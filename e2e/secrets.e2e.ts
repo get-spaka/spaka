@@ -155,6 +155,11 @@ describe("a website's secrets", () => {
   });
 
   test("the values appear nowhere but sealed in Spaka's keeping", async () => {
+    const conversation = await launched.window.getByTestId("conversation").textContent();
+    expect(conversation).not.toContain(VALUE);
+    expect(conversation).not.toContain(MAILER);
+    // Read once the app is closed: Windows keeps the files of a running app locked.
+    await launched.app.close();
     const found: string[] = [];
     const search = (dir: string) => {
       for (const entry of readdirSync(dir)) {
@@ -171,8 +176,5 @@ describe("a website's secrets", () => {
     search(launched.dataDir);
     search(path);
     expect(found).toEqual([]);
-    const conversation = await launched.window.getByTestId("conversation").textContent();
-    expect(conversation).not.toContain(VALUE);
-    expect(conversation).not.toContain(MAILER);
   });
 });
