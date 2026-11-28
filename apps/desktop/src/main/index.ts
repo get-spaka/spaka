@@ -64,7 +64,7 @@ import { en as t } from "../shared/strings/en";
 import { Agent, projectNameFrom } from "./agent/agent";
 import { AgentAuth } from "./agent/auth";
 import { claudeModelName, claudeReplacement } from "./agent/claude-models";
-import { agentBinary, cleanEnv, nodeLauncher, withPathFirst } from "./agent/confinement";
+import { agentBinary, appBundle, cleanEnv, nodeLauncher, withPathFirst } from "./agent/confinement";
 import { findGitBash, GIT_FOR_WINDOWS_URL, gitBashEnv } from "./agent/git-bash";
 import { instructionsFor } from "./agent/instructions";
 import { namingModelFor } from "./agent/naming";
@@ -114,6 +114,7 @@ import { Packages } from "./packages/packages";
 import { pnpmFolders } from "./packages/pnpm";
 import { ensureRolldown } from "./packages/rolldown";
 import { Preview } from "./preview/preview";
+import { ServerProcess } from "./preview/server-process";
 import { testRecordFile } from "./preview/test-records";
 import { isEffort, Projects, readProjectFile } from "./projects";
 import {
@@ -124,6 +125,7 @@ import {
   recordsCsv,
   SiteUnavailable,
 } from "./publish/management";
+import { SECRET_NAME, SiteSecrets } from "./secrets/site-secrets";
 import { Skills } from "./skills/skills";
 import { APTABASE_KEY, errorType, type PUBLISH_WAYS, Stats } from "./stats";
 import { adaptMessage, copyTemplate, removalMessage, removalsOf, reviewNote, stepMessage } from "./templates/adapt";
@@ -366,9 +368,22 @@ async function main() {
   const fonts = new Fonts(app.isPackaged ? join(process.resourcesPath, "fonts") : join(here, "../../fonts"));
   let contentTimer: NodeJS.Timeout | undefined;
   const preview: Preview = new Preview(win, {
-    block: (id) => {
+    // A site's server modules run in a process of their own (ADR 0014), their files and database in Spaka's data.
+    serverProcess: (project, { data, onSaid }) =>
+      new ServerProcess({
+        root: project.path,
+        filesDir: join(app.getPath("userData"), "server-files", project.id),
+        dbFile: join(app.getPath("userData"), "server-db", project.id, "data.sqlite"),
+        hostFile: join(app.isPackaged ? join(process.resourcesPath, "hosts") : join(here, "../hosts"), "modules.mjs"),
+        readable: [appBundle()],
+        data,
+        // The website's secrets alone, read at each start of the process (Q501).
+        secrets: () => siteSecrets.values(project.id),
+        onSaid,
+      }),
+    block: async (id) => {
       const block = blocks.get(id);
-      return block && blockShown(block);
+      return block ? blockShown(block) : undefined;
     },
     font: (path) => fonts.path(path),
     // The modules of the packages the site's scripts import (ADR 0013).
@@ -508,6 +523,8 @@ async function main() {
   const connectors = new Connectors(userData, vault);
   // Each website's management token, for its published site (Q183).
   const tokens = new ManagementTokens(userData, vault);
+  // Each website's secrets, for its server modules and its exports (Q501, Q558).
+  const siteSecrets = new SiteSecrets(userData, vault);
   // Free images for the agent and the maker (Q150); a folder of made-up ones for the checks.
   const images: ImageFinder = env.imagesFixture ? new FixtureImages(env.imagesFixture) : new ImageSearch();
   // The images generated in each website's turn, at most GENERATIONS_A_TURN (Q426).
@@ -566,6 +583,17 @@ async function main() {
           ipc.emit("packages:changed", project.id);
           makeModules(project.path);
           return answer;
+        },
+        // A secret the website's modules need: the maker gives it in a card, the agent learns only that (Q559).
+        askSecret: async ({ name, purpose, where }, signal) => {
+          if (!SECRET_NAME.test(name))
+            return `${name} is not a secret's name: capitals, digits and underscores, starting with a letter (PAYMENT_KEY).`;
+          if (siteSecrets.has(project.id, name))
+            return `${name} is already set: the modules read it as env.${name}. The maker replaces it in the website's settings if need be.`;
+          const got = await agent.askSecret(project.id, { name, purpose, ...(where ? { where } : {}) }, signal);
+          if (got?.answer.kind === "secret" && siteSecrets.has(project.id, name))
+            return `The maker gave ${name}: the website's server modules read it as env.${name}. You do not see its value; never ask for it in the conversation.`;
+          return `The maker did not give ${name}${got ? " for now" : ""}. Leave the module able to run without it (it says what is missing), and tell the maker they can give it later in the website's settings, in Secrets.`;
         },
         removePackage: async (name, signal) => {
           const { text } = await packages.remove(project.path, name, signal);
@@ -1232,6 +1260,8 @@ async function main() {
     if (!message) return;
     // While the agent waits, what the maker types answers it (Q284).
     const waiting = current && agent.waitingFor(current.id);
+    // A secret is given in its card only: words typed meanwhile, which may hold it, stay in the box (Q559).
+    if (current && waiting && "purpose" in waiting) throw new Error(t.secrets.giveInCard);
     if (current && waiting) {
       editor.leaveRecord();
       const note = notesFor(current.id).take();
@@ -1391,10 +1421,10 @@ async function main() {
     }
   };
   ipc.handle("export:last", (builder) => lastExport().folders[builder] ?? null);
-  ipc.handle("export:choices", () => {
+  ipc.handle("export:choices", async () => {
     if (!current) throw new Error("No project is open.");
     const last = lastExport().builder;
-    return { ...publishChoices(current.path, current.name), ...(last ? { last } : {}) };
+    return { ...(await publishChoices(current.path, current.name)), ...(last ? { last } : {}) };
   });
   ipc.handle("projects:set-form-service", (datasource, url) => {
     if (!current) throw new Error("No project is open.");
@@ -1420,6 +1450,7 @@ async function main() {
     // The packages' known flaws, said with each export (Q521).
     const flawWarnings = await packages.flaws(current.path).then(exportWarnings, () => [t.packages.exportUnchecked]);
     const exported = current;
+    const serverHost = preview.serverOf(exported.path);
     const result = await exportProject(current.path, folder, {
       builder,
       name: current.name,
@@ -1431,6 +1462,15 @@ async function main() {
           ]),
         ),
       hostsDir: app.isPackaged ? join(process.resourcesPath, "hosts") : join(here, "../hosts"),
+      server: {
+        ...(serverHost ? { host: serverHost } : {}),
+        bundle: (modules, target) => packageModules.server(exported.path, modules, target),
+        // Those the modules read with no value too, which the export leaves for the maker to give.
+        secrets: {
+          ...Object.fromEntries(siteSecrets.list(exported.id, exported.path).map((s) => [s.name, ""])),
+          ...siteSecrets.values(exported.id),
+        },
+      },
       ...(formServices ? { formServices } : {}),
       managementToken: () => tokens.ensure(current!.id),
     }).catch((error) => {
@@ -1458,6 +1498,37 @@ async function main() {
     if (!removed.ok) throw new Error(removed.text);
     ipc.emit("packages:changed", project.id);
     return packagesWithWeights(project.path);
+  });
+  // The website's secrets (Q558): listed without their values; given, replaced, removed by the maker.
+  const secretsChanged = (projectId: string) => {
+    ipc.emit("secrets:changed", projectId);
+    if (current?.id === projectId) preview.serverChanged();
+  };
+  ipc.handle("secrets:list", () => (current ? siteSecrets.list(current.id, current.path) : []));
+  ipc.handle("secrets:set", (name, value) => {
+    if (!current) throw new Error("No project is open.");
+    siteSecrets.set(current.id, name, value);
+    secretsChanged(current.id);
+    return siteSecrets.list(current.id, current.path);
+  });
+  ipc.handle("secrets:remove", (name) => {
+    if (!current) throw new Error("No project is open.");
+    siteSecrets.remove(current.id, name);
+    secretsChanged(current.id);
+    return siteSecrets.list(current.id, current.path);
+  });
+  ipc.handle("secrets:provide", (cardId, value) => {
+    if (!current) throw new Error("No project is open.");
+    const card = agent.waitingFor(current.id);
+    if (!card || card.id !== cardId || !("purpose" in card))
+      throw new Error("The agent no longer asks for this secret.");
+    siteSecrets.set(current.id, card.name, value, {
+      purpose: card.purpose,
+      ...(card.where ? { where: card.where } : {}),
+    });
+    secretsChanged(current.id);
+    editor.leaveRecord();
+    agent.answer(current.id, cardId, { kind: "secret" }, notesFor(current.id).take());
   });
   ipc.handle("export:reveal", (folder) => {
     if (!env.background && existsSync(folder)) shell.showItemInFolder(folder);
@@ -1543,11 +1614,11 @@ async function main() {
     preview.agentView.close();
   });
   ipc.handle("gallery:list", () => blocks.list().map(described));
-  ipc.handle("gallery:thumbnail", (id) => {
+  ipc.handle("gallery:thumbnail", async (id) => {
     const block = blocks.get(id);
     const theme = preview.runtime?.theme();
     if (!block || theme === undefined) throw new Error("No such block, or no project open.");
-    return thumbnails.get(id, blockShown(block), theme);
+    return thumbnails.get(id, await blockShown(block), theme);
   });
   // The Theme tab (Q93): values shown while a gesture lasts, written at its end.
   const themed = (values: Record<string, string>, base?: string) => {
@@ -1627,17 +1698,17 @@ async function main() {
       })
       .sort((a, b) => (b.submitted ?? "").localeCompare(a.submitted ?? ""));
   };
-  ipc.handle("content:list", () => {
+  ipc.handle("content:list", async () => {
     if (!current) return [];
     const data = contentSource();
-    const use = datasourceUse();
+    const use = await datasourceUse();
     return data.names().map((name): ContentDatasource => ({ ...contentDatasource(name, data), ...use(name) }));
   });
   /**
    * Which pages show each datasource (Q210, Q211), each page rendered once;
    * a section list is one named after a page (home-faq), listed under it.
    */
-  const datasourceUse = () => {
+  const datasourceUse = async () => {
     const runtime = preview.runtime;
     const shownBy = new Map<string, Set<string>>();
     const pages = new Map<string, string>();
@@ -1646,7 +1717,7 @@ async function main() {
       pages.set(route.file, route.route);
     }
     for (const [file, route] of pages)
-      for (const name of runtime?.renderPage(file, route).datasources ?? [])
+      for (const name of (await runtime?.renderPage(file, route))?.datasources ?? [])
         shownBy.set(name, new Set([...(shownBy.get(name) ?? []), route]));
     const byKey = [...pages].map(([file, route]) => ({ file, route, key: pageKey(file) }));
     return (name: string): Pick<ContentDatasource, "usedBy" | "section"> => {
@@ -1657,8 +1728,8 @@ async function main() {
       };
     };
   };
-  ipc.handle("content:delete-datasource", (name) => {
-    const use = datasourceUse()(name);
+  ipc.handle("content:delete-datasource", async (name) => {
+    const use = (await datasourceUse())(name);
     if (!use.section || use.usedBy.length) throw new Error("Only a section list no page shows can be deleted.");
     const label = contentSource().definition(name).definition?.label ?? titleOf(name);
     return editor.deleteDatasource(name, label);

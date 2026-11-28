@@ -1,6 +1,6 @@
 # Spaka v2 : plan de construction des paquets et des modules serveur (Q490-Q535)
 
-## État (2026-11-27) : la sonde et les tranches 1 à 4 faites
+## État (2026-11-28) : la sonde et les tranches 1 à 7 faites
 
 | Tranche | Fait | Commits |
 |---|---|---|
@@ -9,9 +9,9 @@
 | 2. `add_package`, ses règles et la section Paquets | ✅ | 0cc63a3 |
 | 3. Les paquets dans le navigateur | ✅ | 7936aee ; sous Windows, Rolldown seul (Q557) ec86e33 |
 | 4. Les 37 templates passent aux paquets | ✅ | aed0742 ; get-spaka/templates 6fa8752 (branche `template/packages`) |
-| 5. Les modules serveur dans l'aperçu | | |
-| 6. Les secrets | | |
-| 7. Les exports statique, Node et Cloudflare | | |
+| 5. Les modules serveur dans l'aperçu | ✅ | 57c1276 |
+| 6. Les secrets | ✅ | 3ea6df4 |
+| 7. Les exports statique, Node et Cloudflare | ✅ | 75fb817 |
 | 8. Le déploiement sur Cloudflare depuis Spaka | | |
 | 9. Le template de l'école de surf | | |
 | 10. Registres privés et dépôts git | | |
@@ -267,6 +267,26 @@ Fait le 2026-11-27 :
 - Un nouveau skill, `server-modules`, avec la règle TypeScript, les trois fonctions, les secrets, le SQL et le cache. Un mot dans les instructions des deux agents.
 - Vérification e2e : un `load` qui appelle une API, une `action` avec son champ piège, une `route`, une migration, et une erreur qui arrive à l'agent.
 
+Décidé en route (des choix techniques, sans nouvelle question) :
+- **L'hôte est empaqueté avec les deux serveurs publiés** (`scripts/bundle-hosts.mjs` → `out/hosts/modules.mjs`, livré dans les ressources de l'app) : il est lisible sous `--permission` et dans le sandbox sans être écrit nulle part, et il réutilise le code du runtime (`moduleHost`, les migrations), que l'export Node reprendra.
+- **Le canal est celui d'IPC de Node** (`stdio: "ipc"`), qui marche sous `--permission` ; `console` est renvoyé par ce canal, et la sortie standard d'un module y est lue aussi.
+- **La base de l'aperçu** est `<userData>/server-db/<id>/data.sqlite`, à côté du dossier inscriptible `server-files/<id>/`. Elle a la table `records`, vide : dans l'aperçu, ce que les visiteurs envoient reste des fiches de test, que l'API `data` lit et que le SQL ne voit pas. Le skill le dit.
+- **Le process ne démarre qu'au premier `load`, `action` ou `route`** qui nomme un module existant : un site sans `server/` n'en lance jamais.
+- **Une erreur de `load` est une note de la page** (`load weather: … (server/weather.ts:12)`), comme une balise qui échoue ; une erreur d'`action` ou de `route`, ce que les modules affichent et une migration qui échoue sont des erreurs de la page dans `look_at_preview` (`server/book: …`, `server console: …`). Une migration qui échoue est redite à chaque regard jusqu'à ce qu'elle change.
+- **Un appel qui dure plus de 30 s** arrête le process (une boucle infinie le bloquerait tout entier), qui redémarre au suivant.
+- **L'aperçu ne limite pas le maker** : il ne passe pas d'adresse de visiteur, comme pour `/_data/`, et la limite par visiteur ne vaut qu'une fois publié.
+- **Le Node 26 du système n'a plus `--experimental-transform-types`** : les tests prennent l'Electron du dépôt (Node 24), comme l'app.
+
+Fait le 2026-11-28 :
+- **`runtime/server.ts`** : les types des modules, `moduleHost` (l'import paresseux, refait après un échec ; le cache par arguments, 500 entrées au plus ; les données rendues simples, une date en texte ISO), `durationMs` et `VisitorLimiter`.
+- **`runtime/runtime.ts`** : le rendu devient asynchrone, chaque rendu avec son état (fichier, notes, datasources lues) et son instance de Liquid (0,02 ms) ; la balise `{% load nom arg: valeur %}` ; `/_server/<nom>` (l'action par htmx, avec le champ piège et la limite par visiteur, son fragment `answer` ; la route sinon) ; l'API `data` (`list`, et `add` validé comme un formulaire). Tout ce qui rendait dans l'app, le builder et les tests attend maintenant le rendu.
+- **`runtime/hosts/modules.ts`** (les modules de `server/`, les migrations de `server/migrations/` dans la table `spaka_migrations`, une par transaction, arrêtées à la première qui échoue ; le SQL sur `node:sqlite`) et **`hosts/modules-main.ts`**, l'hôte, avec **`modules-protocol.ts`** pour les messages.
+- **`preview/server-process.ts`** : un process par site, lancé par `sandbox-exec` sur macOS avec un profil tiré de celui du shell Pi (`confinedProfile` dans `agent/pi/shell.ts` : lecture du projet, de l'hôte et du bundle de l'app, écriture dans les deux dossiers du site, aucun autre programme), sous `--permission` partout ; l'environnement ne tient que les secrets du site (vides jusqu'à la tranche 6) ; redémarré quand `server/`, `package.json` ou le lockfile changent.
+- **L'agent** : le skill `server-modules` (les trois fonctions, le contexte, la balise, le formulaire, la base et ses migrations, la règle TypeScript, les paquets, ce qu'un module ne peut pas faire) ; les instructions et le skill htmx-patterns en parlent.
+- **Vérifié** :
+  - les tests unitaires : 8 pour la balise, le cache, `/_server/` et l'API `data` ; 4 pour le process réel (TypeScript, migrations, permissions et sandbox, erreurs situées, `console`, redémarrage après un module bloqué) ;
+  - `e2e/server-modules.e2e.ts` : un `load` qui appelle une API locale, gardé en cache ; une réservation par `action` jusqu'à « complet », le robot ignoré ; un calendrier par `route` ; l'erreur d'écriture dans le projet et le `console.log` dans le regard de l'agent ; une migration qui échoue ; un module changé relancé.
+
 ### 6. Les secrets
 
 - Un magasin par site, chiffré par `safeStorage`, et une section Secrets dans les réglages du site.
@@ -274,14 +294,44 @@ Fait le 2026-11-27 :
 - Le process serveur reçoit les secrets du site, et rien d'autre, dans son environnement. Un secret manquant donne une erreur claire.
 - Vérification : la valeur n'apparaît jamais dans la conversation, les fichiers, les journaux ni l'historique.
 
+Décidé en route (Q558 et Q559, sur des propositions visuelles, et des choix techniques sans nouvelle question) :
+- **La section Secrets ne réaffiche jamais une valeur** (Q558) : un secret se remplace ou se retire ; ceux que les modules lisent sans valeur sont « Missing », avec leur champ en place. Spaka les trouve en lisant `server/` (`env.NOM`, `env["NOM"]`, et les noms tirés de `env` par déstructuration).
+- **La carte d'`ask_secret` est une carte de question avec un champ masqué** (Q559). La valeur part par son propre canal (`secrets:provide`) ; la conversation n'en garde que « donné ». Des mots tapés dans la zone de message pendant qu'elle attend y restent : ils pourraient être la clé.
+- **Un secret lu sans valeur lève une erreur claire** dans le module (un `Proxy` sur `env`), qui arrive à l'agent avec les notes de la page.
+- **Le process serveur redémarre** quand un secret change, avec les nouvelles valeurs.
+- **`ask_secret` est refusé en mode plan**, comme `add_package`. Un secret déjà donné n'est pas redemandé : l'agent apprend qu'il existe.
+
+Fait le 2026-11-28 :
+- **`main/secrets/site-secrets.ts`** : un fichier `site-secrets.bin` chiffré par le coffre (`safeStorage`, ou le faux coffre des vérifications), par site : valeur, à quoi il sert, où le trouver, date ; et les secrets lus par les modules.
+- **L'agent** : `ask_secret(name, purpose, where_to_find)` pour Claude et le harness Pi ; la carte de Spaka (`agent.askSecret`) ; la réponse dit « donné » ou « pas donné », jamais la valeur ; le skill `server-modules` a une section Secrets.
+- **L'interface** : `SecretCard.tsx` et la section Secrets de `SiteSettings.tsx`.
+- **Vérifié** : les tests unitaires (le magasin, les secrets lus par les modules, la carte dans la conversation, l'erreur d'un secret manquant dans le vrai process) ; `e2e/secrets.e2e.ts` sur un enregistrement rejoué (`fixtures/secrets-recording.ts`) dont `ask_secret` tourne pour de vrai : l'erreur avant, la carte, les mots gardés dans la zone, « donné » pour l'agent, le module qui lit la clé ; le refus ; la section (manquant donné en place, remplacé, retiré) ; et la valeur absente de tout le dossier de données de Spaka et du projet (hors `site-secrets.bin`), comme de la conversation affichée.
+
 ### 7. Les exports statique, Node et Cloudflare
 
 - **Statique** : chaque `load` tourne à l'export (par le process serveur). `action` et `route` sont refusées, avec le message de l'export.
-- **Node** : le build SSR de Vite empaquette `server/` et ses paquets à côté de `server.mjs`. Le serveur applique les migrations à son démarrage, et le dossier inscriptible vit à côté de `data.sqlite`. L'export avertit pour un paquet qui ne s'empaquette pas.
+- **Node** : le Rolldown de Spaka (`platform: "node"`, comme pour le navigateur depuis Q557, plutôt que le build SSR de Vite) empaquette `server/` et ses paquets à côté de `server.mjs`. Le serveur applique les migrations à son démarrage, et le dossier inscriptible vit à côté de `data.sqlite`. L'export avertit pour un paquet qui ne s'empaquette pas.
 - **Cloudflare** : wrangler empaquette le Worker à l'export, avec les migrations D1 de `server/migrations/`, les secrets en `.env` pour `wrangler secret`, et l'avertissement pour le dossier inscriptible absent.
   - Wrangler tourne avec un préchargement qui pose `process.defaultApp = true` : sans lui, yargs prend Electron lancé comme Node pour une app empaquetée et lit le chemin du script comme une commande.
   - `WRANGLER_SEND_METRICS=false`, et `XDG_CONFIG_HOME` dans le dossier wrangler de Spaka, où vont ses journaux.
 - Vérification : les trois exports du site de la tranche 5, Node lancé et Cloudflare avec `wrangler dev`.
+
+Décidé en route (des choix techniques, sans nouvelle question) :
+- **Le Rolldown de Spaka empaquette `server/` pour Node comme pour Cloudflare**, dans l'hôte de build de la tranche 3 (un mode « serveur », toujours sous les permissions de Node, en WebAssembly). Il sort `modules.mjs`, qui importe chaque module à son premier appel, et leurs morceaux dans `server/`, paquets compris. Pour Cloudflare il résout les paquets comme workerd (`workerd`, `worker`, `browser`), laisse les modules de Node à la compatibilité Node.js du Worker, et wrangler emballe le tout au déploiement.
+- **Rolldown part du vrai chemin du projet** : le code empaqueté nomme chaque fichier `server/book.ts`, et rien des dossiers de la machine.
+- **Un empaquetage qui échoue arrête l'export**, avec la raison de Rolldown (un paquet au code natif, un fichier manquant) : un site publié sans ses modules casserait en silence. Ses avertissements arrivent avec ceux de l'export.
+- **Statique** : les `load` tournent par le process serveur de l'aperçu, avec ses données. Un module qui a une `action` ou une `route` ne bloque pas l'export : l'export dit qu'elle n'a pas de serveur là (Q503), comme il le dit d'un formulaire sans service. `server/` n'est jamais copié dans les fichiers publiés.
+- **`site.json` gagne `server`** : les noms des modules, ceux des secrets, et les migrations. Le serveur Node applique les migrations à son démarrage ; le Worker reçoit celles de `server/migrations/` à la suite de `0001_records.sql` (`0002_places.sql`…), que `wrangler d1 migrations apply` applique une fois chacune.
+- **Les secrets dans `.env`** : ceux que Spaka garde remplacent ceux d'un export précédent ; ceux que les modules lisent sans valeur y sont en commentaire, à donner là. Pour Cloudflare, ils sont aussi dans `.dev.vars` (pour `wrangler dev`) et dans `secrets.required`. Un secret vide compte comme absent.
+- **Le dossier de fichiers** : `data/files` sur Node (à côté de `data.sqlite`, dans le volume `/data` avec Docker). Pour Cloudflare, l'export avertit quand un module prend `files`.
+- **Un `load` coupé par un redémarrage du process de l'aperçu** (un module changé, un secret donné) est refait une fois sur le nouveau process ; une `action` ou une `route` jamais, elle a pu écrire.
+- **Reporté à la tranche 8** : le préchargement de wrangler et ses variables, qui ne servent qu'à faire tourner le wrangler de Spaka ; et le mot « table » au singulier de l'étape de la base dans le guide de Publish, qui change avec le déploiement depuis Spaka (proposition visuelle).
+
+Fait le 2026-11-28 :
+- **Le runtime** : `hosts/node.ts` (les migrations au démarrage, `data/files`, les secrets lus dans l'environnement) et `hosts/worker.ts` (SQL sur D1, les secrets des bindings) font tourner `modules.mjs` ; `secretsEnv` et `modulesAmong` sont partagés avec l'aperçu.
+- **Les constructeurs** : `BuildOptions.server` (le process de l'aperçu, l'empaquetage, les secrets) ; `writeServerModules` et les lignes de `.env` dans `shared.ts` ; les guides Node et Cloudflare en parlent ; le skill `server-modules` a une section « Once published ».
+- **L'app** : `PackageModules.server` et le mode serveur de `build-host.mjs` ; `export:run` leur passe le process de l'aperçu, l'empaquetage et les secrets.
+- **Vérifié** : les tests unitaires (le runtime publié sur Node et sur un faux D1 ; l'empaquetage réel pour Node, exécuté, et pour un Worker ; les trois constructeurs, `.env` stable d'un export à l'autre ; un `load` qui survit à un redémarrage) ; `e2e/server-exports.e2e.ts` : l'export statique avec la réponse du `load` dans la page et l'avertissement de l'`action` ; le serveur Node lancé (migrations, secret de `.env`, réservation, calendrier, `data/files`) ; le Worker sous `wrangler dev` sur un D1 local ; et `servers`, `export`, `server-modules`, `secrets` toujours verts.
 
 ### 8. Le déploiement sur Cloudflare depuis Spaka
 
