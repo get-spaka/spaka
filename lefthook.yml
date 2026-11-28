@@ -19,10 +19,13 @@ pre-commit:
       run: ../../../node_modules/.bin/biome check --diagnostic-level=error .
 # The types, the unit tests, then the whole-app checks named after what the
 # push changes, the app built first (scripts/pre-push.ts, e2e/changed.ts).
+# A script, not a command: Lefthook skips a pre-push command when it sees no
+# changed file ("no matching push files"), as for a new branch, which has no
+# @{push} to compare with; scripts/pre-push.ts reads the change itself.
 pre-push:
-  commands:
-    checks:
-      run: node scripts/pre-push.ts
+  scripts:
+    "checks.sh":
+      runner: sh
       # Git's lines on what the push sends of each branch, from which the change is read.
       use_stdin: true
 # After a checkout or a pull, the templates' submodule gets its own hooks once it is there.
