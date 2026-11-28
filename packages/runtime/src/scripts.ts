@@ -180,7 +180,10 @@ export const STILL_CSS = `html:not([data-spaka-moving]) *, html:not([data-spaka-
  * it waits for window.__spakaStart.go(). Before a new rendering takes the page's
  * place, the preview calls stop(), which runs each module's stop(document) at
  * once, on the page its start changed; once the rendering is complete, start()
- * runs start(document) again.
+ * runs start(document) again. Its started is true once the modules have
+ * loaded and their first start(document) is done: a package's module, made on
+ * its first request, can take seconds (ADR 0013), and the preview's pictures
+ * and checks wait for the page as visitors see it (ADR 0011).
  */
 export const START_JS = `(() => {
   const me = document.currentScript;
@@ -190,6 +193,9 @@ export const START_JS = `(() => {
   const list = (name) => (me && me.dataset[name] || "").split(" ").filter(Boolean);
   const paths = list("modules");
   let modules = [];
+  // go() called; the modules loaded; then started on the page, which the preview waits for.
+  let going = false;
+  let loaded = false;
   let started = false;
   const each = async (fn, root) => {
     for (const { path, module } of modules) {
@@ -202,20 +208,22 @@ export const START_JS = `(() => {
     (error) => { report("could not load " + path, error); return { path, module: {} }; },
   )));
   const go = async () => {
-    if (started) return;
-    started = true;
+    if (going) return;
+    going = true;
     modules = await load();
+    loaded = true;
     await each("start", document);
+    started = true;
   };
   document.addEventListener("htmx:after:process", (event) => {
     const root = event.target;
-    if (!started || root === document.body || root === document.documentElement) return;
+    if (!loaded || root === document.body || root === document.documentElement) return;
     void each("start", root);
   });
   // Stopped at once, not awaited: the preview changes the page right after.
   let stopped = false;
   const stop = () => {
-    if (!started || stopped) return;
+    if (!loaded || stopped) return;
     stopped = true;
     for (const { path, module } of modules) {
       if (typeof module.stop !== "function") continue;
@@ -226,7 +234,7 @@ export const START_JS = `(() => {
     }
   };
   const start = async () => {
-    if (!started || !stopped) return;
+    if (!loaded || !stopped) return;
     stopped = false;
     await each("start", document);
   };

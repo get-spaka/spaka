@@ -113,6 +113,41 @@ test("the start script starts the modules on load and on what htmx brings, waits
   expect(calls.slice(2)).toEqual(["stop", "start document"]);
 });
 
+test("the start script is started once its modules have loaded and started, not as it begins loading them (ADR 0011, ADR 0013)", async () => {
+  const script = { dataset: { modules: "/a.js" }, hasAttribute: (n: string) => n === "data-wait" };
+  const document = {
+    currentScript: script,
+    readyState: "complete",
+    body: {},
+    documentElement: {},
+    addEventListener: () => {},
+  };
+  const window: { __spakaStart?: { go(): Promise<void>; started: boolean } } = {};
+  // A package's module, made on its first request, comes late (seconds, for Motion).
+  let arrive = () => {};
+  const arrived = new Promise<void>((r) => {
+    arrive = r;
+  });
+  let ran = false;
+  const module = {
+    start: () => {
+      ran = true;
+    },
+  };
+  const run = new Function("document", "window", "__import", START_JS.replace(/import\(path\)/, "__import(path)"));
+  run(document, window, async () => {
+    await arrived;
+    return module;
+  });
+  const going = window.__spakaStart!.go();
+  await new Promise((r) => setTimeout(r, 0));
+  expect(window.__spakaStart?.started).toBe(false);
+  arrive();
+  await going;
+  expect(ran).toBe(true);
+  expect(window.__spakaStart?.started).toBe(true);
+});
+
 test("the cascade layers are ordered before daisyUI's stylesheet, utilities last, as in an export", () => {
   const head = previewHead({ vendorBase: "/v", theme: "" });
   expect(head.indexOf("@layer theme, base, daisyui, components, utilities;")).toBeGreaterThan(-1);
