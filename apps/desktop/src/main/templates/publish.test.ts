@@ -6,6 +6,7 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:f
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
+import { changelogProblems, checkTemplate } from "./check";
 import {
   type Bucket,
   CATALOGUE_CACHE,
@@ -14,11 +15,15 @@ import {
   PUBLISHED_FORMAT,
   type PublishedCatalogue,
   parsePublished,
+  planFromRelease,
   planPublish,
   publish,
+  touchedTemplates,
+  versionProblems,
 } from "./publish";
 import { publishMain } from "./publish-main";
 import { r2Bucket } from "./publish-r2";
+import { readTemplateFolder } from "./reader";
 import { readZip } from "./zip";
 
 const BUILT_IN = join(import.meta.dirname, "../../../templates");
@@ -39,8 +44,14 @@ function checkout(): string {
 function bump(root: string, id: string, change: (manifest: Record<string, unknown>) => void) {
   const file = join(root, id, "template.json");
   const manifest = JSON.parse(readFileSync(file, "utf8"));
+  const before = manifest.version;
   change(manifest);
   writeFileSync(file, JSON.stringify(manifest, null, 2));
+  // A new version has its entry in CHANGELOG.md, as the checks ask (Q560).
+  if (manifest.version !== before) {
+    const changelog = join(root, id, CHANGELOG);
+    writeFileSync(changelog, `## ${manifest.version}\n\nA test's change.\n\n${readFileSync(changelog, "utf8")}`);
+  }
 }
 
 /** A bucket that refuses to overwrite with `once`, as R2 does with If-None-Match: *; and the order things came in. */
@@ -180,7 +191,6 @@ describe("publishing the templates", { timeout: 60_000 }, () => {
 
   test("the .zip holds the pictures of its pages, never its cover, hover or history", async () => {
     const root = checkout();
-    writeFileSync(join(root, "reel", CHANGELOG), "## 1.0.0\n\nFirst published.\n");
     const plan = await planPublish(root, NONE, OFFLINE);
     const reel = plan.versions.find((v) => v.entry.id === "reel")!;
     const paths = [...readZip(reel.files[0]!.bytes).keys()];
@@ -282,5 +292,153 @@ describe("the publish script", () => {
     } finally {
       console.error = error;
     }
+  });
+});
+
+describe("a template's CHANGELOG.md (Q560)", () => {
+  const ok = "# Reel\n\nIntro.\n\n## 1.2.0\n\nNew hero.\n\n## 1.1.0\n\nFirst on packages.\n";
+  test("an entry for template.json's version, first, each with what it changes", () => {
+    expect(changelogProblems(ok, "1.2.0")).toEqual([]);
+    expect(changelogProblems(undefined, "1.2.0")).toEqual([expect.stringMatching(/CHANGELOG\.md is missing/)]);
+    expect(changelogProblems("# Reel\n", "1.2.0")).toEqual([expect.stringMatching(/has no entry/)]);
+    expect(changelogProblems(ok, "1.3.0")).toEqual([expect.stringMatching(/has no entry for 1\.3\.0/)]);
+    expect(changelogProblems(ok, "1.1.0")).toEqual([expect.stringMatching(/the entry for 1\.1\.0.*comes first/)]);
+    expect(changelogProblems("## 1.2.0\n\n## 1.1.0\n\nx\n", "1.2.0")).toEqual([
+      expect.stringMatching(/1\.2\.0 says nothing/),
+    ]);
+    expect(changelogProblems("## next\n\nx\n## 1.2.0\n\ny\n", "1.2.0")).toEqual([
+      expect.stringMatching(/"## next" is not a version/),
+      expect.stringMatching(/comes first/),
+    ]);
+  });
+
+  test("required of a finished template, and never a warning of what it holds", async () => {
+    const root = checkout();
+    const files = readTemplateFolder(join(root, "reel"));
+    const version = JSON.parse(files.get("template.json")!.toString("utf8")).version;
+    const { errors, warnings } = await checkTemplate(files, { finished: true });
+    expect(errors).toEqual([]);
+    expect(warnings.join("\n")).not.toMatch(/CHANGELOG/);
+    files.delete(CHANGELOG);
+    expect((await checkTemplate(files, { finished: true })).errors).toContainEqual(
+      expect.stringMatching(new RegExp(`CHANGELOG\\.md is missing: add "## ${version.replace(/\./g, "\\.")}"`)),
+    );
+    // An imported template need not have one.
+    expect((await checkTemplate(files)).errors.join("\n")).not.toMatch(/CHANGELOG/);
+  }, 60_000);
+});
+
+describe("a pull request's check (Q560)", () => {
+  const published: PublishedCatalogue = {
+    format: PUBLISHED_FORMAT,
+    templates: [
+      {
+        id: "reel",
+        version: "1.1.0",
+        name: "Reel",
+        description: "A creative studio's site, its work scrolling sideways.",
+        category: "portfolio",
+        tags: [],
+        author: { name: "Spaka" },
+        licence: "MIT",
+        zip: { path: "templates/reel/1.1.0/template.zip", sha256: "a".repeat(64), size: 1 },
+      },
+    ],
+  };
+
+  test("the templates a change touches, by folder, their CHANGELOG.md aside", () => {
+    expect(
+      touchedTemplates([
+        "reel/pages/index.liquid",
+        "reel/CHANGELOG.md",
+        "aspect/CHANGELOG.md",
+        "README.md",
+        "beacon/template.json",
+      ]),
+    ).toEqual(["beacon", "reel"]);
+  });
+
+  test("files changed without a new version, a version gone back or already published: refused", () => {
+    expect(versionProblems("reel", "1.2.0", "1.1.0", published)).toEqual([]);
+    expect(versionProblems("aspect", "1.0.0", undefined, published)).toEqual([]);
+    expect(versionProblems("reel", "1.1.0", "1.1.0", published)).toEqual([expect.stringMatching(/already published/)]);
+    expect(versionProblems("aspect", "1.0.0", "1.0.0", published)).toEqual([
+      expect.stringMatching(/files changed but its version did not/),
+    ]);
+    expect(versionProblems("aspect", "0.9.0", "1.0.0", published)).toEqual([expect.stringMatching(/goes back/)]);
+  });
+});
+
+describe("the first publish, from release v17", () => {
+  const zip = Buffer.from("reel's zip");
+  const sum = createHash("sha256").update(zip).digest("hex");
+  const manifest = {
+    name: "Reel",
+    description: "A creative studio's site, its work scrolling sideways.",
+    category: "portfolio" as const,
+    tags: [],
+    author: { name: "Spaka" },
+    licence: "MIT",
+  };
+  const release = {
+    format: 1 as const,
+    release: "v17",
+    templates: [
+      {
+        ...manifest,
+        id: "reel",
+        version: "1.2.0",
+        app: "0.2.0",
+        zip: { file: "reel-1.2.0.zip", sha256: sum, size: zip.length },
+        cover: "reel-1.2.0-cover.webp",
+      },
+    ],
+    earlier: [
+      {
+        ...manifest,
+        id: "reel",
+        version: "1.1.2",
+        release: "v16",
+        zip: { file: "reel-1.1.2.zip", sha256: sum, size: zip.length },
+      },
+    ],
+  };
+  const files: Record<string, Buffer> = {
+    "https://r.example/releases/download/v17/reel-1.2.0.zip": zip,
+    "https://r.example/releases/download/v17/reel-1.2.0-cover.webp": Buffer.from("cover"),
+    "https://r.example/releases/download/v16/reel-1.1.2.zip": zip,
+  };
+  const get = async (url: string) => {
+    const bytes = files[url];
+    if (!bytes) throw new Error(`${url}: HTTP 404`);
+    return bytes;
+  };
+
+  test("each version from the release that holds it, in its own folder, unbuilt", async () => {
+    const plan = await planFromRelease(release, "https://r.example/releases", NONE, get);
+    expect(plan.versions.map((v) => v.files.map((f) => f.path))).toEqual([
+      ["templates/reel/1.2.0/template.zip", "templates/reel/1.2.0/cover.webp"],
+      ["templates/reel/1.1.2/template.zip"],
+    ]);
+    expect(plan.catalogue.templates.map((t) => `${t.version} ${t.app ?? "any app"}`)).toEqual([
+      "1.2.0 0.2.0",
+      "1.1.2 any app",
+    ]);
+    expect(plan.catalogue.templates[0]).not.toHaveProperty("release");
+    const { bucket, catalogue } = memoryBucket();
+    await publish(plan, bucket);
+    expect(await planFromRelease(release, "https://r.example/releases", catalogue()!, get)).toMatchObject({
+      changed: false,
+    });
+  });
+
+  test("a .zip that is not the one its catalogue names stops it before anything is sent", async () => {
+    const broken = {
+      ...release,
+      earlier: [{ ...release.earlier[0]!, zip: { ...release.earlier[0]!.zip, sha256: "b".repeat(64) } }],
+    };
+    await expect(planFromRelease(broken, "https://r.example/releases", NONE, get)).rejects.toThrow(
+      /not the file its catalogue names/,
+    );
   });
 });

@@ -14,8 +14,9 @@
 // template:snapshot` takes the latest release's catalogue and pictures to ship
 // with the app (Q247). Since Q560 they are published one by one to
 // templates.spaka.app instead: `pnpm template:publish --to <folder>` writes
-// what would be sent, and `pnpm template:publish-script` rebuilds the script
-// the CI publishes with.
+// what would be sent, `pnpm template:changed [base]` checks the templates a
+// change touches as a pull request's CI does, and `pnpm
+// template:publish-script` rebuilds the script the CI publishes with.
 import { spawnSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -95,6 +96,12 @@ if (command === "check") {
   const at = args.indexOf("--to");
   const argv = at >= 0 ? args.map((a, i) => (i === at + 1 ? resolve(a) : a)) : args;
   process.exit(await publishMain([templates, ...argv]));
+} else if (command === "changed") {
+  // A pull request's check of the templates (Q560): those changed since a git ref of the submodule (origin/main).
+  const flags = args.filter((a) => a.startsWith("--"));
+  const [base = "origin/main"] = args.filter((a) => !a.startsWith("--"));
+  const { publishMain } = await cli();
+  process.exit(await publishMain([templates, "--changed-since", base, ...flags]));
 } else if (command === "publish-script") {
   // The publish script of the templates' repository (Q560), rebuilt after the checks change here.
   await repositoryScript("publish-entry.ts", "template:publish-script", join(templates, "scripts/publish.mjs"));
@@ -130,7 +137,7 @@ if (command === "check") {
   );
 } else {
   console.error(
-    "Usage: pnpm template:check <folder or .zip> | template:install <folder> | template:shoot <folder> | template:image find|use|generate … | template:release <out> <tag> [previous] | template:snapshot | template:release-script | template:publish --to <folder> [--catalogue <path or address> | --empty] [--offline] | template:publish-script",
+    "Usage: pnpm template:check <folder or .zip> | template:install <folder> | template:shoot <folder> | template:image find|use|generate … | template:release <out> <tag> [previous] | template:snapshot | template:release-script | template:publish --to <folder> [--catalogue <path or address> | --empty] [--offline] | template:changed [base, origin/main] [--offline] | template:publish-script",
   );
   process.exit(2);
 }

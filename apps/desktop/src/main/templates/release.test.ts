@@ -190,6 +190,7 @@ describe("the templates of a packaged app", { timeout: 60_000 }, () => {
     cpSync(join(BUILT_IN, "beacon"), join(root, "beacon"), { recursive: true });
     const manifest = JSON.parse(readFileSync(join(root, "beacon/template.json"), "utf8"));
     writeFileSync(join(root, "beacon/template.json"), JSON.stringify({ ...manifest, version: "9.0.0" }));
+    writeFileSync(join(root, "beacon/CHANGELOG.md"), "## 9.0.0\n\nA test's version.\n");
     const v2out = scratch();
     await buildRelease(root, v2out, "v2", undefined, OFFLINE);
     const { fetch, asked, state } = server({ v1: v1.out, v2: v2out }, "v2");
@@ -260,6 +261,7 @@ describe("earlier versions for older apps (Q368)", () => {
     const root = scratch();
     cpSync(join(BUILT_IN, "aspect"), join(root, "aspect"), { recursive: true });
     writeFileSync(join(root, "aspect", MANIFEST), JSON.stringify({ ...aspect(), version: "1.1.0", app: "0.2.0" }));
+    writeFileSync(join(root, "aspect/CHANGELOG.md"), "## 1.1.0\n\nA test's version.\n");
     const v8: Catalogue = { format: 1, release: "v8", templates: [entry("aspect", "1.0.0")], earlier: [] };
     const v10out = scratch();
     const v10 = await buildRelease(root, v10out, "v10", v8, OFFLINE);

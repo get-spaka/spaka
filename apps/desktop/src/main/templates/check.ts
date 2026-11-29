@@ -25,6 +25,7 @@ import { guideSections, HOME, PAGES_SECTION, pageTypes, strayPageHeadings } from
 import { shotPages } from "./pictures";
 import {
   BLOCKS,
+  CHANGELOG,
   DESIGN_SKILL,
   GUIDE,
   pageName,
@@ -76,7 +77,8 @@ export async function checkTemplate(files: TemplateFiles, { finished = false } =
 
   // ---- what it holds ----------------------------------------------------------
   for (const top of new Set(paths.map((p) => p.split("/")[0]!)))
-    if (!TEMPLATE_ENTRIES.has(top)) warnings.push(`${top} is not part of a template: it is not copied into a site.`);
+    if (!TEMPLATE_ENTRIES.has(top) && top !== CHANGELOG)
+      warnings.push(`${top} is not part of a template: it is not copied into a site.`);
   for (const path of paths) {
     if (/\.(?:sh|command|exe|app|bat|cmd|ps1|dmg|pkg|node|dylib|so|dll|wasm)$/i.test(path))
       errors.push(`${path}: a template holds no programs.`);
@@ -338,7 +340,39 @@ export async function checkTemplate(files: TemplateFiles, { finished = false } =
   if (missing.length)
     (finished ? errors : warnings).push(`Its pictures are missing (${missing.join(", ")}): run pnpm template:shoot.`);
 
+  // ---- its history (Q560) -----------------------------------------------------
+  if (finished) errors.push(...changelogProblems(files.get(CHANGELOG)?.toString("utf8"), manifest.version));
+
   return { template, errors, warnings };
+}
+
+/**
+ * What is wrong with a template's CHANGELOG.md (Q560): one entry per version,
+ * `## x.y.z` followed by what it changes, the newest first, which is the
+ * version of its template.json.
+ */
+export function changelogProblems(text: string | undefined, version: string): string[] {
+  const add = `add "## ${version}" at its top, with a line on what this version changes`;
+  if (text === undefined) return [`${CHANGELOG} is missing: ${add} (Q560).`];
+  const problems: string[] = [];
+  const entries: { version: string; body: string }[] = [];
+  for (const part of text.split(/^## /m).slice(1)) {
+    const [heading = "", ...body] = part.split("\n");
+    entries.push({ version: heading.trim(), body: body.join("\n").trim() });
+  }
+  if (!entries.length) return [`${CHANGELOG} has no entry: ${add}.`];
+  const seen = new Set<string>();
+  for (const entry of entries) {
+    if (!EXACT_VERSION.test(entry.version))
+      problems.push(`${CHANGELOG}: "## ${entry.version}" is not a version such as 1.0.0.`);
+    else if (seen.has(entry.version)) problems.push(`${CHANGELOG}: ${entry.version} has two entries.`);
+    else if (!entry.body) problems.push(`${CHANGELOG}: the entry for ${entry.version} says nothing.`);
+    seen.add(entry.version);
+  }
+  if (!seen.has(version)) problems.push(`${CHANGELOG} has no entry for ${version}: ${add}.`);
+  else if (entries[0]!.version !== version)
+    problems.push(`${CHANGELOG}: the entry for ${version}, the version of template.json, comes first.`);
+  return problems;
 }
 
 /**

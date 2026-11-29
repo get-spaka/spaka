@@ -37,6 +37,9 @@ export const DESIGN_SKILL = (id: string) => `.spaka/skills/${id}-design`;
 /** Its guide, for the agent that adapts it (Q299): kept for the adaptation only, never among the website's files (Q307). */
 export const GUIDE = "TEMPLATE.md";
 
+/** Its history, one entry per version (Q560): read by the checks, never in its .zip nor in a website. */
+export const CHANGELOG = "CHANGELOG.md";
+
 /** What a template holds at its root; anything else is not copied into a project. */
 export const TEMPLATE_ENTRIES = new Set([
   "template.json",
