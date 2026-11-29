@@ -14,6 +14,7 @@ Every change to what the maker sees (a component, an indicator, a dialog, a colo
 ## Checking
 
 - The app launched for a check runs in background mode (`SPAKA_BACKGROUND=1`, as `e2e/app.ts` does): no window shown, no focus taken from the person working on the same machine.
+- A test makes its temporary files with `os.tmpdir()`, which names the run's own folder, removed when the run ends (Q563), and removes them itself when it can (`afterEach`, `afterAll`, a launched app's `close()`).
 - The templates are the `apps/desktop/templates` submodule, published from get-spaka/templates.
 
 ## Pull requests

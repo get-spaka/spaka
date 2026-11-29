@@ -8,5 +8,6 @@ export default defineConfig({
     environment: "node",
     testTimeout: process.env.CI ? 15_000 : 5000,
     retry: process.env.CI ? 1 : 0,
+    globalSetup: ["../../scripts/test-temp.ts"],
   },
 });
