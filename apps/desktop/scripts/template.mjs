@@ -12,7 +12,10 @@
 // [previous catalogue]` builds a release here as its CI does, `pnpm
 // template:release-script` rebuilds the script its CI runs, and `pnpm
 // template:snapshot` takes the latest release's catalogue and pictures to ship
-// with the app (Q247).
+// with the app (Q247). Since Q560 they are published one by one to
+// templates.spaka.app instead: `pnpm template:publish --to <folder>` writes
+// what would be sent, and `pnpm template:publish-script` rebuilds the script
+// the CI publishes with.
 import { spawnSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -38,18 +41,17 @@ async function cli() {
   return import(pathToFileURL(out).href);
 }
 
-/** The release script for the public repository: the app's checks, bundled with all they need, for Node alone. */
-async function releaseScript(out) {
+/** A script for the public repository: the app's checks, bundled with all they need, for Node alone. */
+async function repositoryScript(entry, command, out) {
   const { build } = await import("rolldown");
   await build({
-    input: join(desktop, "src/main/templates/release-entry.ts"),
+    input: join(desktop, `src/main/templates/${entry}`),
     platform: "node",
     logLevel: "warn",
     output: {
       file: out,
       format: "esm",
-      banner:
-        "// Built by `pnpm template:release-script` in Spaka's repository, from the app's own checks: do not edit.",
+      banner: `// Built by \`pnpm ${command}\` in Spaka's repository, from the app's own checks: do not edit.`,
     },
   });
 }
@@ -81,8 +83,22 @@ if (command === "check") {
   process.exit(await snapshotMain(join(desktop, "templates-catalogue"), process.env.SPAKA_TEMPLATES_URL));
 } else if (command === "release-script") {
   // The release script of the templates' repository, rebuilt after the checks change here.
-  await releaseScript(join(templates, "scripts/release.mjs"));
+  await repositoryScript("release-entry.ts", "template:release-script", join(templates, "scripts/release.mjs"));
   console.log("✓ apps/desktop/templates/scripts/release.mjs: commit it in the templates' repository.");
+} else if (command === "publish") {
+  // What publishing the submodule's templates would send (Q560), into a folder; R2 is the CI's alone.
+  if (args.includes("--r2")) {
+    console.error("pnpm template:publish writes into a folder: R2 is published by the templates' CI alone.");
+    process.exit(2);
+  }
+  const { publishMain } = await cli();
+  const at = args.indexOf("--to");
+  const argv = at >= 0 ? args.map((a, i) => (i === at + 1 ? resolve(a) : a)) : args;
+  process.exit(await publishMain([templates, ...argv]));
+} else if (command === "publish-script") {
+  // The publish script of the templates' repository (Q560), rebuilt after the checks change here.
+  await repositoryScript("publish-entry.ts", "template:publish-script", join(templates, "scripts/publish.mjs"));
+  console.log("✓ apps/desktop/templates/scripts/publish.mjs: commit it in the templates' repository.");
 } else if (command === "shoot") {
   // --clock <instant>: the time the pages are photographed at (else the template's own, or now).
   const clockAt = args.indexOf("--clock");
@@ -114,7 +130,7 @@ if (command === "check") {
   );
 } else {
   console.error(
-    "Usage: pnpm template:check <folder or .zip> | template:install <folder> | template:shoot <folder> | template:image find|use|generate … | template:release <out> <tag> [previous] | template:snapshot | template:release-script",
+    "Usage: pnpm template:check <folder or .zip> | template:install <folder> | template:shoot <folder> | template:image find|use|generate … | template:release <out> <tag> [previous] | template:snapshot | template:release-script | template:publish --to <folder> [--catalogue <path or address> | --empty] [--offline] | template:publish-script",
   );
   process.exit(2);
 }

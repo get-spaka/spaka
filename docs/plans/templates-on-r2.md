@@ -1,11 +1,11 @@
 # Spaka v2 : plan de construction des templates publiés un par un sur R2 (Q560)
 
-## État (2026-11-29) : conçu, rien de construit
+## État (2026-11-29) : la tranche 1 faite
 
 | Tranche | Fait | Commits |
 |---|---|---|
-| 0. Les prérequis de Matt : le bucket, `templates.spaka.app`, le jeton | en cours : le bucket créé (2026-11-29) | |
-| 1. Le catalogue au format 2 et la publication | | |
+| 0. Les prérequis de Matt : le bucket, `templates.spaka.app`, le jeton | en cours : bucket, domaine, verrou, WAF, débit et cache faits (2026-11-29) ; restent le jeton, l'environnement `publish` et l'alerte de budget | |
+| 1. Le catalogue au format 2 et la publication | ✅ | fb25369 |
 | 2. Les vérifications d'un template : version et CHANGELOG.md | | |
 | 3. La CI de get-spaka/templates et la première publication | | |
 | 4. L'app lit `templates.spaka.app` | | |
@@ -15,7 +15,7 @@
 
 Tu as constaté qu'une release GitHub ne peut pas porter plus de 1000 fichiers. Chaque template en prend trois (son .zip, sa couverture, son survol), donc le catalogue s'arrêterait vers 333 templates. Tu as aussi voulu qu'un merge ne publie que le template qui change, et pas tous les autres à nouveau. La décision est Q560, dans `docs/v2.0-decisions.md` (section « Templates »), avec l'[ADR 0016](../adr/0016-templates-published-one-by-one-to-r2.md) :
 - tout part sur un bucket R2 à `https://templates.spaka.app` : `catalogue.json`, les couvertures, les survols et les .zip ;
-- chaque version a son dossier, `templates/<id>/<version>/`, écrit une fois, jamais écrasé ni supprimé ; seul `catalogue.json` change ;
+- chaque version a son dossier, `templates/<id>/<version>/`, écrit une fois, jamais écrasé, jamais supprimé par la publication ; seul `catalogue.json` change. Une version peut être supprimée délibérément, une fois sortie du catalogue, en enlevant d'abord la règle du verrou ;
 - chaque push sur main de get-spaka/templates publie les versions que main a et que le catalogue n'a pas, puis le catalogue en dernier. Il n'y a plus de releases ;
 - une PR qui change les fichiers d'un template sans changer sa version échoue ;
 - chaque template a un `CHANGELOG.md`, une entrée par version, exigée par la vérification de la PR ;
@@ -92,6 +92,18 @@ Matt les fait lui-même : l'agent ne touche à aucun compte ni à aucun jeton. L
 **La dépense**
 12. Une alerte de budget sur le compte, par exemple à 5 $ (Billable Usage, ou Notifications). Elle couvre R2 sans pouvoir l'isoler, et part le lendemain du seuil atteint. Le tableau de bord de R2 montre les opérations de classe A et B.
 
+**Fait (2026-11-29)**, par `cf` 1.0.0-rc.6, Matt connecté par `cf auth login --no-use-keyring` (la session gardée dans le dossier temporaire, jamais dans le trousseau, puis supprimée).
+- Déjà en place : bucket `spaka-templates` en Standard (WEUR), `r2.dev` fermé, pas de CORS, `templates.spaka.app` rattaché avec son certificat, TLS 1.3 au minimum (plus strict que 1.2), « Always Use HTTPS », Bot Fight Mode éteint.
+- Posés : le verrou `template-versions-forever` sur `templates/` ; la règle WAF, la limitation de débit et la Cache Rule, chacune la première de sa phase sur la zone `spaka.app`.
+- Vérifié de l'extérieur, sans jeton :
+  - `/catalogue.json` et un chemin sous `/templates/` répondent 404 ;
+  - `/`, `/autre`, `/?x=1`, `/catalogue.json?x=1` et un POST répondent 403 ;
+  - `http://` redirige vers `https://` ;
+  - `r2.dev` répond 401 ;
+  - un `fetch` de Node, comme celui de l'app, passe sans défi.
+- La règle de débit ne peut regarder que le chemin (plan Free) : elle vaut aussi pour un chemin `/templates/…` des autres sites de `spaka.app`.
+- Reste à Matt : le jeton R2 de la CI, l'environnement `publish` et ses secrets, l'alerte de budget (Billable Usage ; `cf` ne couvre que Workers et Durable Objects).
+
 **Fini quand** :
 - `https://templates.spaka.app/catalogue.json` répond 404 (le bucket est vide) ;
 - `https://templates.spaka.app/?x=1` et `https://templates.spaka.app/autre` répondent 403 ;
@@ -100,14 +112,13 @@ Matt les fait lui-même : l'agent ne touche à aucun compte ni à aucun jeton. L
 
 ## Tranche 1. Le catalogue au format 2 et la publication
 
-Dans `apps/desktop/src/main/templates/` :
-- `release.ts` devient `publish.ts`. On y trouve :
+Dans `apps/desktop/src/main/templates/`, `publish.ts` s'ajoute à côté de `release.ts`, qui reste tant que la CI des templates fait des releases (tranche 3) et que l'app lit le format 1 (tranche 4). On y trouve :
   - le type du catalogue au format 2 ;
   - `planPublish(root, online)`, qui renvoie les versions à publier et le catalogue qui suivra ;
   - `buildVersion`, qui construit le .zip (sans `CHANGELOG.md` ni les couvertures) et les images d'une version, après la vérification d'un template fini, paquets en ligne compris (Q546) ;
   - `publish(plan, bucket)`.
 - `bucket` est une interface (`put(path, bytes, headers)`) : R2 par `aws4fetch` en CI, un dossier en local et dans les tests.
-- `release-main.ts` devient `publish-main.ts`, l'entrée du script empaqueté. Les commandes `template:publish` et `template:publish-script` remplacent les deux anciennes.
+- `publish-main.ts` est l'entrée du script empaqueté ; R2 est dans `publish-r2.ts`, pour que l'app ne charge jamais `aws4fetch`. Les commandes `template:publish` et `template:publish-script` s'ajoutent aux deux anciennes, qui partent à la tranche 3.
 - Le lecteur de l'app (`library.ts`, `parseCatalogue`) reste au format 1 jusqu'à la tranche 4.
 
 Tests unitaires, avec un faux bucket en mémoire qui refuse d'écraser comme R2 :
@@ -118,6 +129,12 @@ Tests unitaires, avec un faux bucket en mémoire qui refuse d'écraser comme R2 
 - un template qui échoue à sa vérification arrête tout, sans rien envoyer.
 
 **Fini quand** `pnpm template:publish <dossier>` sur le sous-module, à partir d'un catalogue vide, écrit les 37 templates dans la disposition prévue, avec un catalogue au format 2 que relit `planPublish` sans rien trouver à publier.
+
+**Fait (2026-11-29).**
+- `pnpm template:publish --to <dossier> --empty` sur le sous-module, paquets vérifiés en ligne : 37 versions, 112 fichiers, 483 Mo, dans `templates/<id>/<version>/`. Relancé avec `--catalogue <dossier>/catalogue.json` : « Nothing to publish ».
+- Les 37 .zip sont identiques, octet pour octet, à ceux de v17. La première publication de la tranche 3 n'a donc à reprendre de v17 que ses 26 versions anciennes, qui viennent de v16.
+- 13 tests unitaires (`publish.test.ts`), dont le bucket R2 contre un faux `fetch` : la requête signée, `If-None-Match: *`, le 412, et une erreur qui ne montre jamais le jeton.
+- Le vrai `If-None-Match: *` de R2 sera vérifié à la tranche 3, avec le vrai bucket.
 
 ## Tranche 2. Les vérifications d'un template : version et CHANGELOG.md
 
