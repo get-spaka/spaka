@@ -50,7 +50,11 @@ function bump(root: string, id: string, change: (manifest: Record<string, unknow
   // A new version has its entry in CHANGELOG.md, as the checks ask (Q560).
   if (manifest.version !== before) {
     const changelog = join(root, id, CHANGELOG);
-    writeFileSync(changelog, `## ${manifest.version}\n\nA test's change.\n\n${readFileSync(changelog, "utf8")}`);
+    // Its entry above the newest one, under the title.
+    writeFileSync(
+      changelog,
+      readFileSync(changelog, "utf8").replace(/^## /m, `## ${manifest.version}\n\n- fix: a test's change.\n\n## `),
+    );
   }
 }
 
@@ -266,6 +270,40 @@ describe("the R2 bucket", () => {
     expect(asked.at(-1)!.headers.get("if-none-match")).toBeNull();
   });
 
+  test("a file the bucket lock keeps (409 ObjectLockedByBucketPolicy) exists too; any other 409 is an error", async () => {
+    let answer = "<Error><Code>ObjectLockedByBucketPolicy</Code></Error>";
+    const bucket = r2Bucket(access, (async () => new Response(answer, { status: 409 })) as unknown as typeof fetch);
+    const zip = { type: "application/zip", cache: IMMUTABLE, once: true };
+    expect(await bucket.put("templates/reel/1.0.0/template.zip", Buffer.from("zip"), zip)).toBe("exists");
+    answer = "<Error><Code>BucketNotEmpty</Code></Error>";
+    await expect(bucket.put("templates/reel/1.0.0/template.zip", Buffer.from("zip"), zip)).rejects.toThrow(
+      /HTTP 409 BucketNotEmpty/,
+    );
+  });
+
+  test("R2's own failures (5xx, no answer) are tried again three times, then said", async () => {
+    const waited: number[] = [];
+    const answers: (number | "down")[] = [500, "down", 200];
+    const bucket = r2Bucket(
+      access,
+      (async () => {
+        const next = answers.shift() ?? 503;
+        if (next === "down") throw new TypeError("fetch failed");
+        return new Response("<Error><Code>InternalError</Code></Error>", { status: next });
+      }) as unknown as typeof fetch,
+      async (ms) => {
+        waited.push(ms);
+      },
+    );
+    const file = { type: "image/webp", cache: IMMUTABLE, once: true };
+    expect(await bucket.put("templates/reel/1.0.0/hover.webp", Buffer.from("webp"), file)).toBe("put");
+    expect(waited).toEqual([1000, 3000]);
+    await expect(bucket.put("templates/reel/1.0.0/hover.webp", Buffer.from("webp"), file)).rejects.toThrow(
+      /R2 refused templates\/reel\/1\.0\.0\/hover\.webp: HTTP 503 InternalError/,
+    );
+    expect(waited).toEqual([1000, 3000, 1000, 3000, 9000]);
+  });
+
   test("an error says R2's code, never the token", async () => {
     const bucket = r2Bucket(
       access,
@@ -295,20 +333,53 @@ describe("the publish script", () => {
   });
 });
 
-describe("a template's CHANGELOG.md (Q560)", () => {
-  const ok = "# Reel\n\nIntro.\n\n## 1.2.0\n\nNew hero.\n\n## 1.1.0\n\nFirst on packages.\n";
+describe("a template's CHANGELOG.md (Q560, Q561)", () => {
+  const ok =
+    "# Reel\n\nIntro.\n\n## 1.2.0\n\n- feat: a new hero.\n- fix(menu): the prices line up\n  at phone width.\n\n## 1.1.0\n\n- feat: first on packages.\n";
   test("an entry for template.json's version, first, each with what it changes", () => {
     expect(changelogProblems(ok, "1.2.0")).toEqual([]);
     expect(changelogProblems(undefined, "1.2.0")).toEqual([expect.stringMatching(/CHANGELOG\.md is missing/)]);
     expect(changelogProblems("# Reel\n", "1.2.0")).toEqual([expect.stringMatching(/has no entry/)]);
     expect(changelogProblems(ok, "1.3.0")).toEqual([expect.stringMatching(/has no entry for 1\.3\.0/)]);
     expect(changelogProblems(ok, "1.1.0")).toEqual([expect.stringMatching(/the entry for 1\.1\.0.*comes first/)]);
-    expect(changelogProblems("## 1.2.0\n\n## 1.1.0\n\nx\n", "1.2.0")).toEqual([
+    expect(changelogProblems("## 1.2.0\n\n## 1.1.0\n\n- fix: x\n", "1.2.0")).toEqual([
       expect.stringMatching(/1\.2\.0 says nothing/),
     ]);
-    expect(changelogProblems("## next\n\nx\n## 1.2.0\n\ny\n", "1.2.0")).toEqual([
+    expect(changelogProblems("## next\n\n- fix: x\n## 1.2.0\n\n- fix: y\n", "1.2.0")).toEqual([
       expect.stringMatching(/"## next" is not a version/),
       expect.stringMatching(/comes first/),
+    ]);
+  });
+
+  test("each line a change, its type one of Conventional Commits', a line indented under it continuing it", () => {
+    for (const line of [
+      "- feat: x",
+      "- fix: x",
+      "- style: x",
+      "- refactor!: x",
+      "- perf: x",
+      "- docs: x",
+      "- chore(deps): x",
+    ])
+      expect(changelogProblems(`## 1.2.0\n\n${line}\n`, "1.2.0")).toEqual([]);
+    for (const line of [
+      "New hero.",
+      "- New hero.",
+      "- fixed: x",
+      "- Fix: x",
+      "- fix:x",
+      "- fix: ",
+      "* fix: x",
+      "  - fix: x",
+    ])
+      expect(changelogProblems(`## 1.2.0\n\n${line}\n`, "1.2.0"), line).toEqual([
+        expect.stringMatching(
+          /is not a line "- <type>: what changes", the type one of feat, fix, style, refactor, perf, docs, chore \(Q561\)/,
+        ),
+      ]);
+    // An older entry is held to it too.
+    expect(changelogProblems("## 1.2.0\n\n- feat: x\n\n## 1.1.0\n\nFirst.\n", "1.2.0")).toEqual([
+      expect.stringMatching(/1\.1\.0: "First\." is not a line/),
     ]);
   });
 

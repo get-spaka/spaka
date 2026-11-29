@@ -191,7 +191,11 @@ describe("the templates of a packaged app, from templates.spaka.app (Q560)", { t
     const file = join(first.root, "beacon/template.json");
     writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, "utf8")), version: "9.0.0" }));
     const changelog = join(first.root, "beacon", CHANGELOG);
-    writeFileSync(changelog, `## 9.0.0\n\nA test's version.\n\n${readFileSync(changelog, "utf8")}`);
+    // Its entry above the newest one, under the title.
+    writeFileSync(
+      changelog,
+      readFileSync(changelog, "utf8").replace(/^## /m, "## 9.0.0\n\n- feat: a test's version.\n\n## "),
+    );
     await publish(await planPublish(first.root, first.catalogue, OFFLINE), folderBucket(first.out));
     const { fetch, asked, state } = server(first.out);
     const cache = scratch();
