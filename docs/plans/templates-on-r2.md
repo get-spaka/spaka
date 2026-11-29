@@ -1,0 +1,191 @@
+# Spaka v2 : plan de construction des templates publiés un par un sur R2 (Q560)
+
+## État (2026-11-29) : conçu, rien de construit
+
+| Tranche | Fait | Commits |
+|---|---|---|
+| 0. Les prérequis de Matt : le bucket, `templates.spaka.app`, le jeton | en cours : le bucket créé (2026-11-29) | |
+| 1. Le catalogue au format 2 et la publication | | |
+| 2. Les vérifications d'un template : version et CHANGELOG.md | | |
+| 3. La CI de get-spaka/templates et la première publication | | |
+| 4. L'app lit `templates.spaka.app` | | |
+| 5. La documentation et la vérification en vrai | | |
+
+## Contexte
+
+Tu as constaté qu'une release GitHub ne peut pas porter plus de 1000 fichiers. Chaque template en prend trois (son .zip, sa couverture, son survol), donc le catalogue s'arrêterait vers 333 templates. Tu as aussi voulu qu'un merge ne publie que le template qui change, et pas tous les autres à nouveau. La décision est Q560, dans `docs/v2.0-decisions.md` (section « Templates »), avec l'[ADR 0016](../adr/0016-templates-published-one-by-one-to-r2.md) :
+- tout part sur un bucket R2 à `https://templates.spaka.app` : `catalogue.json`, les couvertures, les survols et les .zip ;
+- chaque version a son dossier, `templates/<id>/<version>/`, écrit une fois, jamais écrasé ni supprimé ; seul `catalogue.json` change ;
+- chaque push sur main de get-spaka/templates publie les versions que main a et que le catalogue n'a pas, puis le catalogue en dernier. Il n'y a plus de releases ;
+- une PR qui change les fichiers d'un template sans changer sa version échoue ;
+- chaque template a un `CHANGELOG.md`, une entrée par version, exigée par la vérification de la PR ;
+- un template dont le dossier quitte main quitte le catalogue, et ses fichiers restent sur R2.
+
+Aucune app Spaka n'est encore publiée : aucune ne lit l'ancien format, et le passage se fait sans période de transition.
+
+L'ordre est imposé par le paquetage. `pnpm package` et les `dist:*` prennent l'instantané du catalogue en ligne (`template:snapshot`). L'app ne peut donc passer à `templates.spaka.app` (tranche 4) qu'une fois l'adresse servie (tranche 3). D'ici là, elle continue de lire la release v17, et la CI de paquetage reste verte.
+
+## Choix techniques (sans nouvelle décision de produit)
+
+**Le catalogue, format 2**
+- `{ format: 2, templates: [...] }` : une entrée par version publiée, avec le manifeste, `app` (la plus ancienne app qui l'ouvre, Q368), `zip: { path, sha256, size }`, `cover` et `hover`.
+- Les chemins sont relatifs à l'adresse de base : `templates/aspect/1.1.2/template.zip`.
+- `release` et `earlier` disparaissent : l'app prend, pour chaque id, la plus récente version qu'elle sait ouvrir, parmi toutes celles du catalogue.
+- Le catalogue est reconstruit à chaque publication à partir de celui en ligne :
+  - les versions déjà publiées des templates encore présents dans main ;
+  - plus les nouvelles ;
+  - sans les templates dont le dossier a quitté main.
+
+**L'envoi vers R2**
+- R2 parle l'API S3. Le script de publication signe ses requêtes avec `aws4fetch` (une petite bibliothèque MIT, sans dépendances), empaqueté dans le script comme le sont déjà les vérifications de l'app. Il tourne donc avec Node 24 seul, rien d'installé, comme `release.mjs` aujourd'hui.
+- Un fichier de version part avec `If-None-Match: *` : R2 refuse d'écraser un objet qui existe. L'immuabilité tient donc côté serveur aussi, pas seulement dans le script. Un 412 sur un fichier dont le sha256 est déjà celui attendu passe (une publication reprise) ; un autre sha256 arrête tout.
+- En-têtes :
+  - fichiers de version : `Cache-Control: public, max-age=31536000, immutable` ;
+  - `catalogue.json` : `Cache-Control: public, max-age=300` ;
+  - types MIME posés à l'envoi.
+- Ordre : les fichiers de toutes les nouvelles versions, puis le catalogue. Le catalogue ne nomme jamais un fichier absent.
+- Ce qui est en ligne se lit par l'adresse publique (`GET https://templates.spaka.app/catalogue.json`). Le jeton ne sert qu'à écrire.
+
+**Les secrets de la CI** (créés par Matt, jamais lus ni écrits par l'agent)
+- `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` : les secrets de l'environnement GitHub `publish` de get-spaka/templates, ouvert à `main` seule ; le nom du bucket est la variable `R2_BUCKET`.
+- Le jeton n'écrit que dans ce bucket (« Object Read & Write », limité au bucket), et le verrou sur `templates/` empêche même lui d'écraser une version.
+
+**Le CHANGELOG.md d'un template**
+- Des titres `## <version>`, la plus récente en haut, chacun suivi d'au moins une ligne.
+- `template:check` exige une entrée pour la `version` du manifeste.
+- Il reste hors du .zip : c'est l'historique du template, pas un fichier du site du maker.
+
+**Le développement**
+- `SPAKA_TEMPLATES_URL` continue de pointer l'app vers une autre adresse : un dossier publié localement, servi par les tests.
+- `pnpm template:release` devient `pnpm template:publish <dossier>` : construit dans un dossier ce qui serait publié par rapport au catalogue en ligne, sans rien envoyer. Il garde `--catalogue <chemin ou adresse>` pour partir d'un autre catalogue.
+- `template:release-script` devient `template:publish-script`, qui reconstruit `scripts/publish.mjs` dans le sous-module.
+
+## Tranche 0. Les prérequis de Matt
+
+Matt les fait lui-même : l'agent ne touche à aucun compte ni à aucun jeton. Le bucket est créé (Matt, 2026-11-29). Les réglages ci-dessous viennent d'une recherche dans la documentation de Cloudflare, sur le plan Free (2026-11-29). Ce qu'ils coûtent : presque rien. Le stockage (environ 0,5 Go aujourd'hui, à peu près 13 Mo de plus par version) reste sous les 10 Go gratuits de R2 pendant environ 700 versions. Les sorties sont gratuites. Ce que sert le cache n'atteint jamais R2. Le seul risque de coût, ce sont des requêtes qui contournent le cache ; les règles WAF le ferment.
+
+**Le bucket**
+1. Le bucket R2, par exemple `spaka-templates`, dans le compte Cloudflare de Spaka, en stockage Standard (pas Infrequent Access : pas de gratuité, des frais de lecture, 30 jours minimum).
+2. L'adresse `r2.dev` fermée : le cache, le WAF et la protection contre les bots n'y marchent pas, et le bucket y resterait joignable malgré les règles du domaine.
+3. Un verrou (bucket lock) sur le préfixe `templates/`, sans fin. Une version publiée ne peut plus être écrasée ni supprimée, même avec un jeton volé ou par un bug : R2 répond 409. Il n'empêche ni les nouvelles versions ni `catalogue.json`, à la racine. Pour retirer un jour une version, un administrateur enlève d'abord la règle.
+4. Pas de CORS : l'app télécharge depuis son processus principal, pas depuis une page.
+
+**Le domaine `templates.spaka.app`** (la zone spaka.app sur Cloudflare)
+5. Le domaine personnalisé du bucket, l'accès public par lui seul. TLS 1.2 au minimum, « Always Use HTTPS ».
+6. **Bot Fight Mode reste éteint.** Il vaut pour toute la zone, peut défier les requêtes qui ne viennent pas d'un navigateur (celles de l'app), et sur le plan Free aucune règle ne l'en exempte : l'app ne pourrait plus télécharger ses templates.
+7. Une règle WAF personnalisée, action « Block » (5 sur le plan Free, sans regex) :
+   ```
+   (http.host eq "templates.spaka.app") and (
+     not http.request.method in {"GET" "HEAD"}
+     or http.request.uri.query ne ""
+     or not (http.request.uri.path eq "/catalogue.json" or starts_with(http.request.uri.path, "/templates/"))
+   )
+   ```
+   Ni l'app ni l'instantané n'emploient de query string : les bloquer arrête les requêtes qui contournent le cache. Tout autre chemin est bloqué avant R2, car le WAF passe avant le cache.
+8. La règle de limitation de débit (une sur le plan Free, comptée par IP sur 10 s) : chemins commençant par `/templates/`, environ 120 requêtes par 10 s, puis blocage. Elle reste large, car `template:snapshot` télécharge les 74 images à la suite au paquetage ; la tranche 4 mesure son débit réel.
+9. Une Cache Rule pour `http.host eq "templates.spaka.app"` : « Eligible for cache », Edge TTL et Browser TTL « Use cache-control header if present ». Sans elle, `catalogue.json` ne serait pas mis en cache (Cloudflare ne cache pas le `.json` par défaut). Avec elle, les en-têtes du script décident : un an `immutable` pour les fichiers de version, 5 minutes pour le catalogue. Rien n'est jamais à purger. Le Smart Tiered Cache est automatique pour R2. Cache Reserve n'est pas utile.
+
+**Le jeton et la CI**
+10. Un jeton d'API R2 « Object Read & Write », limité à ce bucket.
+11. Ses trois valeurs (`R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`) comme secrets d'un **environnement** GitHub `publish` de get-spaka/templates, autorisé pour la branche `main` seule ; le nom du bucket comme variable `R2_BUCKET`. Un workflow lancé par une PR ne peut jamais les lire.
+
+**La dépense**
+12. Une alerte de budget sur le compte, par exemple à 5 $ (Billable Usage, ou Notifications). Elle couvre R2 sans pouvoir l'isoler, et part le lendemain du seuil atteint. Le tableau de bord de R2 montre les opérations de classe A et B.
+
+**Fini quand** :
+- `https://templates.spaka.app/catalogue.json` répond 404 (le bucket est vide) ;
+- `https://templates.spaka.app/?x=1` et `https://templates.spaka.app/autre` répondent 403 ;
+- l'adresse `r2.dev` ne répond plus ;
+- l'environnement `publish` et ses secrets figurent dans les réglages du dépôt.
+
+## Tranche 1. Le catalogue au format 2 et la publication
+
+Dans `apps/desktop/src/main/templates/` :
+- `release.ts` devient `publish.ts`. On y trouve :
+  - le type du catalogue au format 2 ;
+  - `planPublish(root, online)`, qui renvoie les versions à publier et le catalogue qui suivra ;
+  - `buildVersion`, qui construit le .zip (sans `CHANGELOG.md` ni les couvertures) et les images d'une version, après la vérification d'un template fini, paquets en ligne compris (Q546) ;
+  - `publish(plan, bucket)`.
+- `bucket` est une interface (`put(path, bytes, headers)`) : R2 par `aws4fetch` en CI, un dossier en local et dans les tests.
+- `release-main.ts` devient `publish-main.ts`, l'entrée du script empaqueté. Les commandes `template:publish` et `template:publish-script` remplacent les deux anciennes.
+- Le lecteur de l'app (`library.ts`, `parseCatalogue`) reste au format 1 jusqu'à la tranche 4.
+
+Tests unitaires, avec un faux bucket en mémoire qui refuse d'écraser comme R2 :
+- rien à publier quand le catalogue en ligne a déjà toutes les versions ;
+- une seule version nouvelle publie ses trois fichiers puis le catalogue, dans cet ordre ;
+- un template retiré de main quitte le catalogue, et ses fichiers ne sont pas supprimés ;
+- un 412 sur des octets identiques passe, sur des octets différents arrête avant le catalogue ;
+- un template qui échoue à sa vérification arrête tout, sans rien envoyer.
+
+**Fini quand** `pnpm template:publish <dossier>` sur le sous-module, à partir d'un catalogue vide, écrit les 37 templates dans la disposition prévue, avec un catalogue au format 2 que relit `planPublish` sans rien trouver à publier.
+
+## Tranche 2. Les vérifications d'un template : version et CHANGELOG.md
+
+- `checkTemplate` exige un `CHANGELOG.md` qui a une entrée pour la version du manifeste ; `FORMAT.md` dit son format.
+- Une vérification de PR, `template:changed <base>` : pour chaque template dont un fichier change par rapport à la base :
+  - sa version doit avoir changé et ne doit pas être déjà dans le catalogue en ligne ;
+  - il passe la vérification d'un template fini.
+  
+  Un dossier supprimé passe : il quittera le catalogue.
+- Les 37 templates reçoivent leur `CHANGELOG.md`, une entrée pour leur version actuelle (« As published in v17 »), sans reconstruire leur historique depuis git. C'est une PR de get-spaka/templates, et une version de plus pour aucun d'eux : le `CHANGELOG.md` n'entre pas dans le .zip, donc rien ne change dans ce qui est publié. La règle « fichiers changés, version changée » ignore donc `CHANGELOG.md`.
+- Le skill `making-templates` (étape 6) dit d'écrire l'entrée du CHANGELOG avec la nouvelle version.
+
+**Fini quand** une PR d'essai qui change Aspect sans changer sa version échoue en disant pourquoi, et passe une fois la version et l'entrée ajoutées.
+
+## Tranche 3. La CI de get-spaka/templates et la première publication
+
+Elle demande la tranche 0.
+- `.github/workflows/publish.yml`, sur push vers main :
+  - lint, puis `node scripts/publish.mjs . --bucket r2` ;
+  - `concurrency: { group: publish, cancel-in-progress: false }`, pour que deux merges rapprochés publient l'un après l'autre.
+  - le job tourne dans l'environnement `publish`, le seul qui a les secrets.
+- `.github/workflows/check.yml`, sur pull request : le lint et `template:changed` contre la base.
+- `release.yml` est supprimé. Les releases v16 et v17 restent sur GitHub.
+- La première publication part du catalogue de v17 :
+  - un script de migration, lancé une fois en CI (`workflow_dispatch`), copie les fichiers de v17 dans la disposition par version, en vérifiant chaque sha256 contre le catalogue de v17 ;
+  - il prend aussi les versions anciennes que le catalogue liste sous `earlier` ;
+  - il écrit ensuite le catalogue au format 2.
+
+  Les octets restent ceux de v17 : aucune version n'est reconstruite. Le push suivant ne trouve rien à publier.
+- `README.md` et `scripts/README.md` du dépôt disent le nouveau chemin ; `FORMAT.md` garde la règle de la version.
+
+**Fini quand** `https://templates.spaka.app/catalogue.json` liste les 37 templates au format 2. Chaque fichier qu'il nomme doit répondre avec le sha256 et la taille annoncés (vérifié par un script, depuis cette machine, sans jeton). Et un merge d'essai (une coquille corrigée dans un template, version et entrée ajoutées) doit publier cette seule version.
+
+## Tranche 4. L'app lit `templates.spaka.app`
+
+- `library.ts` :
+  - `TEMPLATES_URL = "https://templates.spaka.app"` ;
+  - le catalogue est lu à `<url>/catalogue.json` ;
+  - les fichiers sont lus à `<url>/<path>` ;
+  - le cache reste `template-cache/templates/<id>/<version>/` ;
+  - `parseCatalogue` ne lit que le format 2.
+- `snapshotMain` prend, pour l'instantané livré, le catalogue et les images des seules versions que cette version de l'app ouvrira. Son débit reste sous la limitation de la tranche 0 (environ 120 requêtes par 10 s) : à mesurer, et à ralentir s'il le faut.
+- `e2e/templates-download.e2e.ts` sert un dossier publié par `template:publish` sur un serveur local, à la place d'une release. Ses cas restent ceux d'aujourd'hui :
+  - pas d'instantané ;
+  - les images ;
+  - un téléchargement vérifié et gardé ;
+  - hors ligne ;
+  - un .zip altéré refusé.
+- Les autres e2e qui passent par `SPAKA_TEMPLATES_URL` (`images-field`, `agent-questions`) suivent.
+- Le pointeur du sous-module passe au commit de la tranche 3, dans la même PR.
+
+**Fini quand** `pnpm package` prend l'instantané depuis `templates.spaka.app`, et que l'app paquetée, lancée en arrière-plan (`SPAKA_BACKGROUND=1`) avec un cache vide, montre les 37 templates, en ouvre un en grand et le télécharge depuis `templates.spaka.app`.
+
+## Tranche 5. La documentation et la vérification en vrai
+
+- `docs/v2.0-decisions.md` : le paragraphe « As built » de Q560.
+- La ligne de `docs/plans/README.md`.
+- Le skill `making-templates` (étape 6 et son « Done when ») :
+  - le merge sur main publie ;
+  - plus de tag ;
+  - le pointeur du sous-module bouge par une PR de l'app.
+- La mémoire est mise à jour.
+- Une vraie vérification, de bout en bout : un template changé pour de vrai dans une PR de get-spaka/templates (une correction attendue, choisie avec Matt), mergé, publié seul. Puis vu dans l'app paquetée avec la nouvelle version, l'ancienne restant téléchargeable par son chemin.
+
+**Fini quand** le skill décrit le nouveau chemin et que la vérification en vrai est passée et notée ici.
+
+## Hors de ce plan
+
+- Une page de templates sur spaka.app qui lirait le même catalogue.
+- Les templates proposés par les makers (Q266), qui passeront par le même chemin de PR.
+- Supprimer un jour des versions que plus aucune app ne lit.
