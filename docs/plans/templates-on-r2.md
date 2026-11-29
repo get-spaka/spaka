@@ -1,13 +1,13 @@
 # Spaka v2 : plan de construction des templates publiés un par un sur R2 (Q560)
 
-## État (2026-11-29) : les tranches 1 et 2 faites, la 3 prête jusqu'à la première publication
+## État (2026-11-29) : les tranches 0 à 3 faites ; templates.spaka.app sert les 37 templates
 
 | Tranche | Fait | Commits |
 |---|---|---|
-| 0. Les prérequis de Matt : le bucket, `templates.spaka.app`, le jeton | en cours : bucket, domaine, verrou, WAF, débit et cache faits (2026-11-29) ; restent le jeton, l'environnement `publish` et l'alerte de budget | |
+| 0. Les prérequis de Matt : le bucket, `templates.spaka.app`, le jeton | ✅ (l'alerte de budget, de Matt, non vérifiée ici) | |
 | 1. Le catalogue au format 2 et la publication | ✅ | fb25369 |
-| 2. Les vérifications d'un template : version et CHANGELOG.md | ✅ | 82a3259 ; get-spaka/templates 54d0fae (branche `publish/changelogs`) |
-| 3. La CI de get-spaka/templates et la première publication | prête : le workflow et la reprise de v17 essayés dans un dossier ; la première publication attend le jeton | 4a2548a ; get-spaka/templates 6b55ba8 (branche `publish/workflow`) |
+| 2. Les vérifications d'un template : version et CHANGELOG.md | ✅ | 82a3259 ; get-spaka/templates#2 (82cde97) |
+| 3. La CI de get-spaka/templates et la première publication | ✅ (le merge d'essai attend une vraie correction de template) | 7efc04b ; get-spaka/templates#3 (3897100) |
 | 4. L'app lit `templates.spaka.app` | | |
 | 5. La documentation et la vérification en vrai | | |
 
@@ -192,12 +192,13 @@ Elle demande la tranche 0.
   - dans l'environnement `publish`, une publication à la fois ;
   - tant qu'aucun catalogue n'est publié, il saute la publication avec un avertissement qui dit de lancer la reprise.
 - `release.yml` est supprimé, et le README dit le nouveau chemin.
-- Reste, dans l'ordre :
-  1. le jeton et l'environnement `publish` (Matt) ;
-  2. merger les deux PR de get-spaka/templates ;
-  3. lancer « Publish » à la main avec `https://github.com/get-spaka/templates/releases/download/v17/catalogue.json` ;
-  4. vérifier le catalogue et chaque fichier depuis cette machine ;
-  5. faire un merge d'essai.
+- **La première publication (2026-11-29).**
+  - L'environnement `publish` de get-spaka/templates : ouvert à `main` seule, ses trois secrets, `R2_BUCKET=spaka-templates`, rien au niveau du dépôt. Matt l'a créé avec le jeton R2 « Object Read & Write » limité au bucket.
+  - get-spaka/templates#2 et #3 ont été mergés en squash par `gh stack merge` (82cde97, 3897100).
+  - Le « Publish » lancé par le push a sauté la publication, faute de catalogue, comme prévu.
+  - Lancé à la main avec le catalogue de v17 (run 46248330284) : « 63 versions published, to R2; the catalogue lists 37 templates, 63 versions », puis « Nothing to publish » depuis main.
+  - Vérifié depuis cette machine par `templates.spaka.app` : le catalogue au format 2 (37 templates, 63 versions, `max-age=300`, servi par le cache) ; les 189 fichiers qu'il nomme répondent 200, chaque .zip avec la taille et le sha256 annoncés (`immutable`, un an), chaque image en `image/webp`. 189 requêtes espacées n'ont pas touché la limitation de débit.
+- Reste : un merge d'essai, avec une vraie correction de template (une version et son entrée), qui doit publier cette seule version.
 
 ## Tranche 4. L'app lit `templates.spaka.app`
 
