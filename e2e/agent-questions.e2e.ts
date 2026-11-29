@@ -12,9 +12,9 @@
 // - ember: Ember adapted page by page (Q302-Q313) from a message that settles
 //   how guests book: the card of pages before any file changes, the home
 //   page's choices asked without booking, the home page alone done, then
-//   Continue to the visit page and its call button; from a release built here
-//   of the templates' repository and served on 127.0.0.1, since the published
-//   one has no guides by page type yet.
+//   Continue to the visit page and its call button; from the templates'
+//   repository as it is here, published into a folder and served on
+//   127.0.0.1.
 //
 // Spaka's own harness, with Gemini 4 Hydrogen and the AI Studio key
 // set as GEMINI_API_KEY in the terminal or the repository's .env, in the development build
@@ -151,15 +151,15 @@ describe.skipIf(!realClaude || !CLAUDE_CASES.length)(
       mkdirSync(runsDir, { recursive: true });
       rmSync(record, { force: true });
       rmSync(dataDir, { recursive: true, force: true });
-      // A release of the templates' repository as it is here, served as GitHub serves the published ones.
-      const out = mkdtempSync(join(tmpdir(), "spaka-release-"));
-      const built = spawnSync("node", ["apps/desktop/scripts/template.mjs", "release", out, "v5-local"], {
+      // The templates' repository as it is here, published into a folder served as templates.spaka.app serves them.
+      const out = mkdtempSync(join(tmpdir(), "spaka-published-"));
+      const built = spawnSync("node", ["apps/desktop/scripts/template.mjs", "publish", "--to", out, "--empty"], {
         cwd: join(import.meta.dirname, ".."),
         stdio: ["ignore", "pipe", "inherit"],
       });
       expect(built.status).toBe(0);
       server = createServer((req, res) => {
-        const file = /^\/releases\/(?:latest\/download|download\/v5-local)\/([\w.-]+)$/.exec(req.url ?? "")?.[1];
+        const file = /^\/((?:templates\/[\w-]+\/[\w.+-]+\/)?[\w.-]+)$/.exec(req.url ?? "")?.[1];
         if (!file || !existsSync(join(out, file))) return void res.writeHead(404).end();
         res.writeHead(200).end(readFileSync(join(out, file)));
       });
@@ -172,7 +172,7 @@ describe.skipIf(!realClaude || !CLAUDE_CASES.length)(
           SPAKA_AGENT_CONFIG_DIR: configDir,
           SPAKA_AGENT_RECORD: record,
           SPAKA_DATA_DIR: dataDir,
-          SPAKA_TEMPLATES_URL: `http://127.0.0.1:${port}/releases`,
+          SPAKA_TEMPLATES_URL: `http://127.0.0.1:${port}`,
           SPAKA_TEMPLATES_SNAPSHOT: mkdtempSync(join(tmpdir(), "spaka-snapshot-")),
         },
       });

@@ -1,12 +1,12 @@
 // The templates a new website may start from (Q245, Q249): Spaka's own and
 // those the maker imported, kept in the app's data. Spaka's come from a
-// folder while it is developed, or from the catalogue of the public
-// repository's releases (Q247, Q250): the app ships a snapshot of it with the
-// pictures, reads the latest one when it starts, and downloads a template's
-// .zip, checked against its sha256, into its cache when the maker views it
-// large or chooses it. Each template is then a folder in the template format.
-// Of a template's versions in the catalogue, the app takes the newest one its
-// own version opens, from the release that holds it, or shows none (Q368).
+// folder while it is developed, or from the catalogue published at
+// templates.spaka.app (Q247, Q560, ADR 0016): the app ships a snapshot of it
+// with the pictures, reads it again when it starts, and downloads a
+// template's .zip, checked against its sha256, into its cache when the maker
+// views it large or chooses it. Each template is then a folder in the template
+// format. Of a template's versions in the catalogue, the app takes the newest
+// one its own version opens, or shows none (Q368).
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -14,23 +14,23 @@ import type { TemplateImport, TemplateSummary } from "../../shared/ipc";
 import { USER_AGENT } from "../media/search";
 import { checkTemplate } from "./check";
 import { MANIFEST, Manifest, olderVersion } from "./manifest";
+import { type PublishedCatalogue, type PublishedEntry, parsePublished, TEMPLATES_URL } from "./publish";
 import { readTemplateFolder, readTemplateZip, type TemplateFiles } from "./reader";
-import { CATALOGUE_FILE, type Catalogue, type EarlierEntry, parseCatalogue } from "./release";
+import { CATALOGUE_FILE } from "./release";
 import { ZIP_LIMITS } from "./zip";
 
 /** An imported template waits this long for the maker to add it. */
 const PENDING_MS = 30 * 60_000;
 
-/** The public repository's releases (Q250): get-spaka/templates. */
-export const TEMPLATES_RELEASES = "https://github.com/get-spaka/templates/releases";
+export { TEMPLATES_URL };
 
 /** Where Spaka's own templates come from. */
 export type TemplateSource =
   /** A folder of template folders: the repository's, while Spaka is developed. */
   | { folder: string }
   | {
-      /** The releases' address: `<releases>/latest/download/catalogue.json`, `<releases>/download/<tag>/<file>`. */
-      releases: string;
+      /** Where the templates are published: `<url>/catalogue.json`, and each file at `<url>/<its path>`. */
+      url: string;
       /** The catalogue and pictures shipped with the app. */
       snapshot: string;
       /** The latest catalogue, pictures and downloaded templates. */
@@ -42,7 +42,7 @@ export type TemplateSource =
 
 export class TemplateLibrary {
   private pending = new Map<string, { files: TemplateFiles; at: number }>();
-  private latest: Catalogue | undefined;
+  private latest: PublishedCatalogue | undefined;
   private downloads = new Map<string, Promise<string>>();
 
   constructor(
@@ -50,7 +50,7 @@ export class TemplateLibrary {
     /** The maker's imported templates. */
     private readonly imported: string,
   ) {
-    if ("releases" in source) this.latest = readCatalogue(join(source.cache, CATALOGUE_FILE));
+    if ("url" in source) this.latest = readCatalogue(join(source.cache, CATALOGUE_FILE));
   }
 
   /** Every template, by name (Q396: no longer the originals first). */
@@ -117,7 +117,7 @@ export class TemplateLibrary {
     const cached = join(this.source.cache, "pictures", name);
     if (!existsSync(cached)) {
       try {
-        const bytes = await this.fetchBytes(`${this.source.releases}/download/${entry.release}/${name}`);
+        const bytes = await this.fetchBytes(`${this.source.url}/${name}`);
         mkdirSync(dirname(cached), { recursive: true });
         writeFileSync(cached, bytes);
       } catch {
@@ -128,15 +128,15 @@ export class TemplateLibrary {
   }
 
   /**
-   * Reads the latest release's catalogue (at the app's start); whether the list
+   * Reads the published catalogue (at the app's start); whether the list
    * changed. Offline, or with an answer it cannot read, the one it had stays.
    */
   async refresh(): Promise<boolean> {
-    if (!("releases" in this.source)) return false;
-    let catalogue: Catalogue | undefined;
+    if (!("url" in this.source)) return false;
+    let catalogue: PublishedCatalogue | undefined;
     try {
-      const bytes = await this.fetchBytes(`${this.source.releases}/latest/download/${CATALOGUE_FILE}`);
-      catalogue = parseCatalogue(bytes.toString("utf8"));
+      const bytes = await this.fetchBytes(`${this.source.url}/${CATALOGUE_FILE}`);
+      catalogue = parsePublished(bytes.toString("utf8"));
     } catch {
       return false;
     }
@@ -149,24 +149,23 @@ export class TemplateLibrary {
   }
 
   /** The latest catalogue read, or the one shipped with the app. */
-  private catalogue(): Catalogue | undefined {
-    if (!("releases" in this.source)) return undefined;
+  private catalogue(): PublishedCatalogue | undefined {
+    if (!("url" in this.source)) return undefined;
     return this.latest ?? readCatalogue(join(this.source.snapshot, CATALOGUE_FILE));
   }
 
-  /** Each template's version this app takes, with the release holding it. */
-  private entries(): EarlierEntry[] {
-    if (!("releases" in this.source)) return [];
+  /** Each template's version this app takes. */
+  private entries(): PublishedEntry[] {
+    if (!("url" in this.source)) return [];
     return compatibleEntries(this.catalogue(), this.source.app);
   }
 
-  private async download(entry: EarlierEntry, dir: string): Promise<string> {
-    const source = this.source as Extract<TemplateSource, { releases: string }>;
-    const { release } = entry;
+  private async download(entry: PublishedEntry, dir: string): Promise<string> {
+    const source = this.source as Extract<TemplateSource, { url: string }>;
     if (entry.zip.size > ZIP_LIMITS.bytes) throw new Error(`${entry.name} is too large to download.`);
     let zip: Buffer;
     try {
-      zip = await this.fetchBytes(`${source.releases}/download/${release}/${entry.zip.file}`);
+      zip = await this.fetchBytes(`${source.url}/${entry.zip.path}`);
     } catch {
       throw new Error(`${entry.name} could not be downloaded: check the connection, then try again.`);
     }
@@ -189,7 +188,7 @@ export class TemplateLibrary {
   }
 
   private async fetchBytes(url: string): Promise<Buffer> {
-    const source = this.source as Extract<TemplateSource, { releases: string }>;
+    const source = this.source as Extract<TemplateSource, { url: string }>;
     const answer = await (source.fetch ?? fetch)(url, { headers: { "user-agent": USER_AGENT } });
     if (!answer.ok) throw new Error(`HTTP ${answer.status}`);
     return Buffer.from(await answer.arrayBuffer());
@@ -284,9 +283,9 @@ function webpFile(file: string): string | null {
   return existsSync(file) ? `data:image/webp;base64,${readFileSync(file).toString("base64")}` : null;
 }
 
-function readCatalogue(file: string): Catalogue | undefined {
+function readCatalogue(file: string): PublishedCatalogue | undefined {
   try {
-    return parseCatalogue(readFileSync(file, "utf8"));
+    return parsePublished(readFileSync(file, "utf8"));
   } catch {
     return undefined;
   }
@@ -294,14 +293,12 @@ function readCatalogue(file: string): Catalogue | undefined {
 
 /**
  * Each template's newest version an app of version `app` opens: one whose
- * `app` is at most its own (Q368), from the catalogue's release or, for an
- * earlier one, from the release that holds it. A template with none is left out.
+ * `app` is at most its own (Q368). A template with none is left out.
  */
-export function compatibleEntries(catalogue: Catalogue | undefined, app: string): EarlierEntry[] {
+export function compatibleEntries(catalogue: PublishedCatalogue | undefined, app: string): PublishedEntry[] {
   if (!catalogue) return [];
-  const all = [...catalogue.templates.map((t) => ({ ...t, release: catalogue.release })), ...catalogue.earlier];
-  const chosen = new Map<string, EarlierEntry>();
-  for (const entry of all) {
+  const chosen = new Map<string, PublishedEntry>();
+  for (const entry of catalogue.templates) {
     if (entry.app && olderVersion(app, entry.app)) continue;
     const known = chosen.get(entry.id);
     if (!known || olderVersion(known.version, entry.version)) chosen.set(entry.id, entry);

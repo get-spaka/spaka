@@ -1,8 +1,9 @@
 // `pnpm template:check <folder or .zip>`: a template's checks, for its author
 // (and for us, making the app's own), its packages' online; `pnpm
 // template:install`, its packages and lockfile; `pnpm template:image`, its
-// images; `pnpm template:release` and `pnpm template:snapshot`, Spaka's
-// releases. Bundled and run by scripts/template.mjs.
+// images; `pnpm template:publish`, `pnpm template:changed` and `pnpm
+// template:snapshot`, Spaka's published templates (Q560). Bundled and run by
+// scripts/template.mjs.
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { IMAGE_ASPECTS, IMAGE_MODELS, type ImageAspect } from "../../shared/image-models";
@@ -15,12 +16,12 @@ import { pnpmFolders, pnpmInProject } from "../packages/pnpm";
 import { Unreachable } from "../packages/rules";
 import { checkTemplate } from "./check";
 import { checkPackagesOnline } from "./check-packages";
-import { TEMPLATES_RELEASES } from "./library";
+import { compatibleEntries, TEMPLATES_URL } from "./library";
+import { type PublishedCatalogue, parsePublished } from "./publish";
 import { readTemplateFolder, readTemplateZip } from "./reader";
-import { CATALOGUE_FILE, type Catalogue, parseCatalogue } from "./release";
+import { CATALOGUE_FILE } from "./release";
 
 export { publishMain } from "./publish-main";
-export { releaseMain } from "./release-main";
 
 export async function main(args: string[]): Promise<number> {
   const finished = args.includes("--finished");
@@ -238,26 +239,26 @@ export async function generateMain(args: string[]): Promise<number> {
 }
 
 /**
- * `pnpm template:snapshot`: the latest release's catalogue and pictures, into
- * `dir` (apps/desktop/templates-catalogue), shipped with the packaged app
- * (Q247); the pictures of the earlier versions it keeps too, from their own
- * releases (Q368). Offline, a snapshot taken earlier stays, with a warning.
+ * `pnpm template:snapshot`: the catalogue published at templates.spaka.app
+ * (Q560) and the pictures of the versions an app of version `app` opens
+ * (Q368), into `dir` (apps/desktop/templates-catalogue), shipped with the
+ * packaged app (Q247), each picture at its path in the catalogue. Offline, a
+ * snapshot taken earlier stays, with a warning.
  */
-export async function snapshotMain(dir: string, releases = TEMPLATES_RELEASES): Promise<number> {
-  const get = async (url: string) => {
-    const answer = await fetch(url, { headers: { "user-agent": USER_AGENT } });
-    if (!answer.ok) throw new Error(`${url}: HTTP ${answer.status}`);
+export async function snapshotMain(dir: string, app: string, url = TEMPLATES_URL): Promise<number> {
+  const get = async (address: string) => {
+    const answer = await fetch(address, { headers: { "user-agent": USER_AGENT } });
+    if (!answer.ok) throw new Error(`${address}: HTTP ${answer.status}`);
     return Buffer.from(await answer.arrayBuffer());
   };
-  let catalogue: Catalogue | undefined;
+  let catalogue: PublishedCatalogue | undefined;
   const pictures = new Map<string, Buffer>();
+  const started = Date.now();
   try {
-    const text = (await get(`${releases}/latest/download/${CATALOGUE_FILE}`)).toString("utf8");
-    catalogue = parseCatalogue(text);
-    if (!catalogue) throw new Error("The latest catalogue is of a format this app does not read.");
-    for (const t of [...catalogue.templates.map((t) => ({ ...t, release: catalogue!.release })), ...catalogue.earlier])
-      for (const name of [t.cover, t.hover])
-        if (name) pictures.set(name, await get(`${releases}/download/${t.release}/${name}`));
+    catalogue = parsePublished((await get(`${url}/${CATALOGUE_FILE}`)).toString("utf8"));
+    if (!catalogue) throw new Error("The published catalogue is of a format this app does not read.");
+    for (const t of compatibleEntries(catalogue, app))
+      for (const path of [t.cover, t.hover]) if (path) pictures.set(path, await get(`${url}/${path}`));
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     if (existsSync(join(dir, CATALOGUE_FILE))) {
@@ -270,7 +271,13 @@ export async function snapshotMain(dir: string, releases = TEMPLATES_RELEASES): 
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, CATALOGUE_FILE), `${JSON.stringify(catalogue, null, 2)}\n`);
-  for (const [name, bytes] of pictures) writeFileSync(join(dir, name), bytes);
-  console.log(`✓ ${catalogue.templates.length} templates of release ${catalogue.release}, in ${dir}`);
+  for (const [path, bytes] of pictures) {
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    writeFileSync(join(dir, path), bytes);
+  }
+  const ids = new Set(catalogue.templates.map((t) => t.id)).size;
+  console.log(
+    `✓ ${ids} templates, ${pictures.size} pictures for app ${app}, from ${url} in ${((Date.now() - started) / 1000).toFixed(1)} s, in ${dir}`,
+  );
   return 0;
 }

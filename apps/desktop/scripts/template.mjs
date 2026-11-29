@@ -8,17 +8,14 @@
 // the app's own code, bundled here on the fly so that Node runs them as they are.
 // Spaka's own templates live in the public repository
 // get-spaka/templates, a submodule at apps/desktop/templates (Q250,
-// Q265, Q267), and are released from it: `pnpm template:release <out> <tag>
-// [previous catalogue]` builds a release here as its CI does, `pnpm
-// template:release-script` rebuilds the script its CI runs, and `pnpm
-// template:snapshot` takes the latest release's catalogue and pictures to ship
-// with the app (Q247). Since Q560 they are published one by one to
-// templates.spaka.app instead: `pnpm template:publish --to <folder>` writes
-// what would be sent, `pnpm template:changed [base]` checks the templates a
-// change touches as a pull request's CI does, and `pnpm
-// template:publish-script` rebuilds the script the CI publishes with.
+// Q265, Q267), and are published from it one by one to templates.spaka.app
+// (Q560): `pnpm template:publish --to <folder>` writes what would be sent,
+// `pnpm template:changed [base]` checks the templates a change touches as a
+// pull request's CI does, `pnpm template:publish-script` rebuilds the script
+// that CI runs, and `pnpm template:snapshot` takes the published catalogue
+// and pictures to ship with the app (Q247).
 import { spawnSync } from "node:child_process";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -68,24 +65,11 @@ if (command === "check") {
 } else if (command === "image") {
   const { imageMain } = await cli();
   process.exit(await imageMain(args, join(root, "e2e/.runs/template-images")));
-} else if (command === "release") {
-  const flags = args.filter((a) => a.startsWith("--"));
-  const [out, tag, previous] = args.filter((a) => !a.startsWith("--"));
-  if (!out || !tag) {
-    console.error(
-      "Usage: pnpm template:release <out folder> <tag> [previous catalogue.json: path or address] [--offline]",
-    );
-    process.exit(2);
-  }
-  const { releaseMain } = await cli();
-  process.exit(await releaseMain([templates, resolve(out), tag, ...(previous ? [previous] : []), ...flags]));
 } else if (command === "snapshot") {
   const { snapshotMain } = await cli();
-  process.exit(await snapshotMain(join(desktop, "templates-catalogue"), process.env.SPAKA_TEMPLATES_URL));
-} else if (command === "release-script") {
-  // The release script of the templates' repository, rebuilt after the checks change here.
-  await repositoryScript("release-entry.ts", "template:release-script", join(templates, "scripts/release.mjs"));
-  console.log("✓ apps/desktop/templates/scripts/release.mjs: commit it in the templates' repository.");
+  // The pictures of the versions this app opens (Q368): the version it is packaged at.
+  const { version } = JSON.parse(readFileSync(join(desktop, "package.json"), "utf8"));
+  process.exit(await snapshotMain(join(desktop, "templates-catalogue"), version, process.env.SPAKA_TEMPLATES_URL));
 } else if (command === "publish") {
   // What publishing the submodule's templates would send (Q560), into a folder; R2 is the CI's alone.
   if (args.includes("--r2")) {
@@ -137,7 +121,7 @@ if (command === "check") {
   );
 } else {
   console.error(
-    "Usage: pnpm template:check <folder or .zip> | template:install <folder> | template:shoot <folder> | template:image find|use|generate … | template:release <out> <tag> [previous] | template:snapshot | template:release-script | template:publish --to <folder> [--catalogue <path or address> | --empty] [--offline] | template:changed [base, origin/main] [--offline] | template:publish-script",
+    "Usage: pnpm template:check <folder or .zip> | template:install <folder> | template:shoot <folder> | template:image find|use|generate … | template:snapshot | template:publish --to <folder> [--catalogue <path or address> | --empty] [--offline] | template:changed [base, origin/main] [--offline] | template:publish-script",
   );
   process.exit(2);
 }

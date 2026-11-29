@@ -42,9 +42,9 @@ export type Environment = {
   /** Where to record the replies of the harness's models. */
   piRecord: string | undefined;
   /**
-   * Where Spaka's templates are released (Q250): the app then reads their
-   * catalogue and downloads them, as a packaged app does from the public
-   * repository's releases; unset in development, where they are read from the
+   * Where Spaka's templates are published (Q560): the app then reads their
+   * catalogue and downloads them, as a packaged app does from
+   * templates.spaka.app; unset in development, where they are read from the
    * repository's folder.
    */
   templatesUrl: string | undefined;
