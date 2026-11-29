@@ -20,7 +20,14 @@ export function r2AccessFrom(env: NodeJS.ProcessEnv): R2Access | { missing: stri
   };
 }
 
-export function r2Bucket(access: R2Access, fetcher: typeof fetch = fetch): Bucket {
+/** Each wait before trying a request again that R2 failed (a 5xx, or no answer). */
+const RETRIES = [1_000, 3_000, 9_000];
+
+export function r2Bucket(
+  access: R2Access,
+  fetcher: typeof fetch = fetch,
+  wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms)),
+): Bucket {
   const client = new AwsClient({
     accessKeyId: access.keyId,
     secretAccessKey: access.secret,
@@ -29,7 +36,18 @@ export function r2Bucket(access: R2Access, fetcher: typeof fetch = fetch): Bucke
   });
   const base = `https://${access.account}.r2.cloudflarestorage.com/${encodeURIComponent(access.bucket)}`;
   const url = (path: string) => `${base}/${path.split("/").map(encodeURIComponent).join("/")}`;
-  const send = async (path: string, init: RequestInit) => fetcher(await client.sign(url(path), init));
+  /** A request, signed afresh each time; tried again while R2 fails on its side. */
+  const send = async (path: string, init: RequestInit): Promise<Response> => {
+    for (let attempt = 0; ; attempt++) {
+      const answer = await fetcher(await client.sign(url(path), init)).catch((error: unknown) => error as Error);
+      const failed = answer instanceof Error || answer.status >= 500;
+      if (!failed || attempt >= RETRIES.length) {
+        if (answer instanceof Error) throw new Error(`R2 did not answer for ${path}: ${answer.message}`);
+        return answer;
+      }
+      await wait(RETRIES[attempt]!);
+    }
+  };
   return {
     async put(path, bytes, { type, cache, once }) {
       const answer = await send(path, {
@@ -42,9 +60,12 @@ export function r2Bucket(access: R2Access, fetcher: typeof fetch = fetch): Bucke
           ...(once ? { "if-none-match": "*" } : {}),
         },
       });
-      if (once && answer.status === 412) return "exists";
-      if (!answer.ok) throw new Error(`R2 refused ${path}: ${await why(answer)}`);
-      return "put";
+      if (answer.ok) return "put";
+      const reason = await why(answer);
+      // A file already there: If-None-Match's 412, or, under the bucket lock on templates/ (Q560), its 409
+      // before If-None-Match is even read. publish() then compares what is there with what it would send.
+      if (once && (answer.status === 412 || reason === "HTTP 409 ObjectLockedByBucketPolicy")) return "exists";
+      throw new Error(`R2 refused ${path}: ${reason}`);
     },
     async get(path) {
       const answer = await send(path, { method: "GET" });

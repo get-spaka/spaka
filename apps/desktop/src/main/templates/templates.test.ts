@@ -61,7 +61,7 @@ ${body}
 function good(): Record<string, string | Buffer> {
   return {
     "template.json": JSON.stringify(MANIFEST, null, 2),
-    "CHANGELOG.md": "# Atelier\n\n## 1.0.0\n\nThe first version.\n",
+    "CHANGELOG.md": "# Atelier\n\n## 1.0.0\n\n- feat: the first version.\n",
     "theme.css":
       ":root {\n  --theme-color-primary: oklch(0.55 0.12 40);\n  --theme-color-surface: oklch(0.98 0.01 80);\n}\n",
     "pages/index.liquid": page(

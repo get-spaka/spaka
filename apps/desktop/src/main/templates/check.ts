@@ -347,27 +347,43 @@ export async function checkTemplate(files: TemplateFiles, { finished = false } =
 }
 
 /**
- * What is wrong with a template's CHANGELOG.md (Q560): one entry per version,
- * `## x.y.z` followed by what it changes, the newest first, which is the
- * version of its template.json.
+ * The types a CHANGELOG.md line starts with (Q561): Conventional Commits'.
+ */
+export const CHANGE_TYPES = ["feat", "fix", "style", "refactor", "perf", "docs", "chore"] as const;
+
+/** `- fix: …`, `- feat(menu): …`, `- refactor!: …`; a line indented under it continues it. */
+const CHANGE_LINE = new RegExp(`^- (${CHANGE_TYPES.join("|")})(\\([a-z0-9-]+\\))?!?: \\S`);
+
+/**
+ * A template's CHANGELOG.md (Q560, Q561): "## <version>" per version, the
+ * newest first, the one template.json says among them; each entry lines of
+ * `- <type>: what changes`, the type one of Conventional Commits'.
  */
 export function changelogProblems(text: string | undefined, version: string): string[] {
-  const add = `add "## ${version}" at its top, with a line on what this version changes`;
+  const add = `add "## ${version}" at its top, with a line "- fix: what this version changes" (or feat, style, refactor, perf, docs, chore)`;
   if (text === undefined) return [`${CHANGELOG} is missing: ${add} (Q560).`];
   const problems: string[] = [];
-  const entries: { version: string; body: string }[] = [];
+  const entries: { version: string; lines: string[] }[] = [];
   for (const part of text.split(/^## /m).slice(1)) {
     const [heading = "", ...body] = part.split("\n");
-    entries.push({ version: heading.trim(), body: body.join("\n").trim() });
+    entries.push({ version: heading.trim(), lines: body.filter((l) => l.trim()) });
   }
   if (!entries.length) return [`${CHANGELOG} has no entry: ${add}.`];
   const seen = new Set<string>();
   for (const entry of entries) {
-    if (!EXACT_VERSION.test(entry.version))
+    if (!EXACT_VERSION.test(entry.version)) {
       problems.push(`${CHANGELOG}: "## ${entry.version}" is not a version such as 1.0.0.`);
-    else if (seen.has(entry.version)) problems.push(`${CHANGELOG}: ${entry.version} has two entries.`);
-    else if (!entry.body) problems.push(`${CHANGELOG}: the entry for ${entry.version} says nothing.`);
+      continue;
+    }
+    if (seen.has(entry.version)) problems.push(`${CHANGELOG}: ${entry.version} has two entries.`);
+    else if (!entry.lines.length) problems.push(`${CHANGELOG}: the entry for ${entry.version} says nothing.`);
     seen.add(entry.version);
+    // Each line a change; a line indented under one continues it.
+    for (const [i, line] of entry.lines.entries())
+      if (!CHANGE_LINE.test(line) && !(i > 0 && /^\s{2,}\S/.test(line)))
+        problems.push(
+          `${CHANGELOG}, ${entry.version}: "${line.trim().slice(0, 60)}" is not a line "- <type>: what changes", the type one of ${CHANGE_TYPES.join(", ")} (Q561).`,
+        );
   }
   if (!seen.has(version)) problems.push(`${CHANGELOG} has no entry for ${version}: ${add}.`);
   else if (entries[0]!.version !== version)

@@ -5,11 +5,11 @@
 | Tranche | Fait | Commits |
 |---|---|---|
 | 0. Les prérequis de Matt : le bucket, `templates.spaka.app`, le jeton | ✅ (l'alerte de budget, de Matt, non vérifiée ici) | |
-| 1. Le catalogue au format 2 et la publication | ✅ | fb25369 |
-| 2. Les vérifications d'un template : version et CHANGELOG.md | ✅ | 82a3259 ; get-spaka/templates#2 (82cde97) |
-| 3. La CI de get-spaka/templates et la première publication | ✅ (le merge d'essai attend une vraie correction de template) | 7efc04b ; get-spaka/templates#3 (3897100) |
-| 4. L'app lit `templates.spaka.app` | ✅ | (ce commit) ; get-spaka/templates#5 |
-| 5. La documentation et la vérification en vrai | | |
+| 1. Le catalogue au format 2 et la publication | ✅ | #25 (dfedf7e) |
+| 2. Les vérifications d'un template : version et CHANGELOG.md | ✅ | #27 (5341bd4) ; get-spaka/templates#2 (82cde97) |
+| 3. La CI de get-spaka/templates et la première publication | ✅ | #28 (60cac5f) ; get-spaka/templates#3 (3897100) |
+| 4. L'app lit `templates.spaka.app` | ✅ | #29 (bc31e48) ; get-spaka/templates#5 (51f9141) |
+| 5. La documentation et la vérification en vrai | ✅ | (cette PR) ; get-spaka/templates#6 (adb826f), #7 (819e0b4) ; #30 (`template:shoot --against`) |
 
 ## Contexte
 
@@ -198,7 +198,7 @@ Elle demande la tranche 0.
   - Le « Publish » lancé par le push a sauté la publication, faute de catalogue, comme prévu.
   - Lancé à la main avec le catalogue de v17 (run 46248330284) : « 63 versions published, to R2; the catalogue lists 37 templates, 63 versions », puis « Nothing to publish » depuis main.
   - Vérifié depuis cette machine par `templates.spaka.app` : le catalogue au format 2 (37 templates, 63 versions, `max-age=300`, servi par le cache) ; les 189 fichiers qu'il nomme répondent 200, chaque .zip avec la taille et le sha256 annoncés (`immutable`, un an), chaque image en `image/webp`. 189 requêtes espacées n'ont pas touché la limitation de débit.
-- Reste : un merge d'essai, avec une vraie correction de template (une version et son entrée), qui doit publier cette seule version.
+- Le merge d'essai avec une vraie correction est fait à la tranche 5.
 
 ## Tranche 4. L'app lit `templates.spaka.app`
 
@@ -241,6 +241,13 @@ Elle demande la tranche 0.
 - Une vraie vérification, de bout en bout : un template changé pour de vrai dans une PR de get-spaka/templates (une correction attendue, choisie avec Matt), mergé, publié seul. Puis vu dans l'app paquetée avec la nouvelle version, l'ancienne restant téléchargeable par son chemin.
 
 **Fini quand** le skill décrit le nouveau chemin et que la vérification en vrai est passée et notée ici.
+
+- **Fait (2026-11-29).**
+  - La correction choisie avec Matt : les 26 avertissements du lint de get-spaka/templates, dans six templates (Batten, Coteau, Cursus, Decal, Heats, Saucer), chacun en 1.1.1. Chaque template photographié avant et après : ses 80 images de pages sont les mêmes, à des poussières de rendu près. La comparaison est devenue `pnpm template:shoot <dossier> --against <ref>` (#30).
+  - Q561 en chemin, à la demande de Matt : chaque ligne d'un CHANGELOG.md porte un type de Conventional Commits, exigé par la vérification ; les 37 entrées de v17 sont réécrites (templates#6).
+  - Le merge de templates#6 a publié… à moitié : R2 a répondu 500 au troisième fichier (`batten/1.1.1/hover.webp`), le catalogue n'a pas été écrit. La relance a buté dès le premier fichier sur `409 ObjectLockedByBucketPolicy` : le verrou refuse un fichier déjà là avant de lire `If-None-Match`, et le script n'attendait que le 412. `publish-r2.ts` prend désormais ce 409 pour « déjà là » (puis compare les octets) et retente les pannes de R2 (5xx, pas de réponse) après 1, 3 et 9 s (templates#7).
+  - Le push du merge de templates#7 a publié les six versions seules (run 46259802839) : les deux fichiers de Batten « already there », le catalogue à 37 templates, 69 versions.
+  - L'app paquetée (celle de la tranche 4), cache vide, lancée en arrière-plan une fois le nouveau catalogue servi : Batten listé en 1.1.1, ouvert en grand, téléchargé dans `template-cache/templates/batten/1.1.1/`. 1.1.0 reste téléchargeable par son chemin. Le catalogue a mis environ cinq minutes à arriver : le cache de Cloudflare a deux étages, et l'un s'était rempli 26 s avant la fin de la publication.
 
 ## Hors de ce plan
 
