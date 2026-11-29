@@ -1,6 +1,6 @@
 # Spaka v2 : plan de construction des paquets et des modules serveur (Q490-Q535)
 
-## État (2026-11-28) : la sonde et les tranches 1 à 7 faites
+## État (2026-11-29) : la sonde et les tranches 1 à 7 et 9 faites, la 8 mise de côté
 
 | Tranche | Fait | Commits |
 |---|---|---|
@@ -12,8 +12,8 @@
 | 5. Les modules serveur dans l'aperçu | ✅ | 57c1276 |
 | 6. Les secrets | ✅ | 3ea6df4 |
 | 7. Les exports statique, Node et Cloudflare | ✅ | 75fb817 |
-| 8. Le déploiement sur Cloudflare depuis Spaka | | |
-| 9. Le template de l'école de surf | | |
+| 8. Le déploiement sur Cloudflare depuis Spaka | mise de côté (2026-11-29) | |
+| 9. Le template de l'école de surf | ✅ | get-spaka/templates 4d4a76a (branche `template/swash`) ; ici, la branche `templates/swash` |
 | 10. Registres privés et dépôts git | | |
 | 11. Vérifications avec les vrais agents | | |
 
@@ -344,6 +344,17 @@ Fait le 2026-11-28 :
 
 - Avec le skill making-templates : un brief que tu approuves d'abord. Puis la houle et le vent d'Open-Meteo en `load` avec cache, la réservation d'un cours en `action` avec des places limitées en SQL, le calendrier des cours en `.ics` par une `route` (paquet ical-generator), et un paquet côté navigateur si le design le demande.
 - Son guide (`TEMPLATE.md`) dit ce que le template fait côté serveur ; il n'a besoin d'aucun secret.
+- **Fait (2026-11-29).** Swash, brief approuvé ([`docs/template-briefs/swash.md`](../template-briefs/swash.md)) :
+  - Fogline Surf School à Linda Mar, Pacifica, en écran partagé ; la ligne de houle (`swell.js`) suit la hauteur et la période du jour.
+  - Quatre modules :
+    - `conditions` : un `load` gardé 30 min, qui appelle les API marine et prévision d'Open-Meteo ;
+    - `schedule` : un `load`, la semaine moins les places prises en SQL ;
+    - `book` : une `action`, qui prend les places en une requête qui ne peut pas surbooker, puis ajoute la réservation à `bookings` ;
+    - `calendar` : une `route` avec `ical-generator`, à l'heure de la plage.
+  - Q562 : l'API gratuite d'Open-Meteo est non commerciale. La clé `OPEN_METEO_KEY` reste facultative, et le crédit CC BY est montré à côté des données.
+  - `template:check` rend les pages avec chaque `load` muet et vérifie `server/` (imports, fichiers, `"app": "0.2.0"`) ; `server` fait partie d'un template.
+  - La mesure des regards ne prend plus un lien vers `/_server/…` pour une page manquante.
+  - Essayés pour de vrai : Open-Meteo, une réservation refusée au-delà des places, un `.ics` à 16:30 UTC pour 8:30 à Pacifica. Le paquet navigateur est Motion, pour l'échelle des niveaux.
 
 ### 10. Registres privés et dépôts git
 

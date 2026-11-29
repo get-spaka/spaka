@@ -51,6 +51,7 @@ export const TEMPLATE_ENTRIES = new Set([
   "media",
   "fonts",
   "scripts",
+  "server",
   "styles",
   "package.json",
   "pnpm-lock.yaml",

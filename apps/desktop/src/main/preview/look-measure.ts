@@ -108,7 +108,7 @@ export const measure = (width: number) => `(() => {
     if (!href || href.startsWith("#") || /^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith("//")) continue;
     let url;
     try { url = new URL(href, location.href); } catch { continue; }
-    if (url.origin !== location.origin || /\\.[a-z0-9]{2,5}$/i.test(url.pathname) || /^\\/(_data|__spaka|media)\\//.test(url.pathname)) continue;
+    if (url.origin !== location.origin || /\\.[a-z0-9]{2,5}$/i.test(url.pathname) || /^\\/(_data|_server|__spaka|media)\\//.test(url.pathname)) continue;
     if (paths.has(url.pathname)) continue;
     paths.add(url.pathname);
     links.push({ path: url.pathname, name: nameOf(a) });

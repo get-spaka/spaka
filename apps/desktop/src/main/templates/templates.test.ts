@@ -532,6 +532,92 @@ describe("its checks", () => {
     ).toBe("");
   });
 
+  describe("its server modules (Q511)", () => {
+    const server = {
+      "server/conditions.ts": `export const cache = "30m";
+import type { Spot } from "./types.ts";
+export async function load(args: { lat: number }) {
+  const answer = await fetch("https://api.open-meteo.com/v1/forecast");
+  return { call: "Clean.", spot: args as unknown as Spot };
+}
+`,
+      "server/types.ts": "export type Spot = { lat: number };\n",
+      "server/book.ts": `import { animate } from "motion";
+export async function action(fields: Record<string, string>, { sql }) {
+  await sql.run("UPDATE seats SET taken = taken + 1 WHERE session = ?", fields.session);
+  return "Booked.";
+}
+`,
+      "server/migrations/0001-seats.sql": "CREATE TABLE seats (session TEXT PRIMARY KEY, taken INTEGER NOT NULL);\n",
+      "scripts/reveal.js": "export function start() {}",
+      "pages/index.liquid": page(
+        "Home — Atelier",
+        `{% load conditions lat: 37.6 %}<section class="bg-base-100">{% if conditions %}<h1>{{ conditions.call }}</h1>{% else %}<h1>We call it at 7.</h1>{% endif %}</section>`,
+      ),
+    };
+
+    test("its pages render as when the service does not answer, a module importing a package counting as its use", async () => {
+      const result = await check(server);
+      expect(result.errors).toEqual([]);
+      expect(result.warnings).toEqual([]);
+    });
+
+    test("a load names a module of server/ that exports one", async () => {
+      expect(
+        await errorsOf({
+          ...server,
+          "pages/about.liquid": page("About — Atelier", "{% load tides %}<section></section>"),
+        }),
+      ).toMatch(/pages\/about\.liquid \(\/about\): load tides: there is no server module named tides/);
+      expect(
+        await errorsOf({
+          ...server,
+          "pages/about.liquid": page("About — Atelier", "{% load book %}<section></section>"),
+        }),
+      ).toMatch(/load book: server\/book exports no load function/);
+    });
+
+    test("its imports: packages package.json lists, its own files with their extensions", async () => {
+      expect(
+        await errorsOf({
+          ...server,
+          "server/calendar.ts": 'import ical from "ical-generator";\nexport function route() {}',
+        }),
+      ).toMatch(/server\/calendar\.ts imports ical-generator, which package\.json does not list/);
+      expect(
+        await errorsOf({ ...server, "server/calendar.ts": 'import { a } from "./types";\nexport function route() {}' }),
+      ).toMatch(/server\/calendar\.ts imports "\.\/types" without its extension/);
+      expect(
+        await errorsOf({
+          ...server,
+          "server/calendar.ts": 'import { a } from "https://esm.sh/x";\nexport function route() {}',
+        }),
+      ).toMatch(/https:\/\/esm\.sh\/x is imported from an address/);
+      expect(
+        await errorsOf({
+          ...server,
+          "server/calendar.ts": 'import { createHash } from "node:crypto";\nexport function route() {}',
+        }),
+      ).toBe("");
+    });
+
+    test("server/ holds modules and migrations, for Spaka 0.2.0", async () => {
+      expect(await warningsOf({ ...server, "server/notes.txt": "x" })).toMatch(
+        /server\/notes\.txt: server\/ holds modules \(\.ts, \.js\) and migrations \(migrations\/\*\.sql\) only/,
+      );
+      const { app: _app, ...older } = MANIFEST;
+      expect(
+        await errorsOf({
+          ...server,
+          "package.json": null,
+          "pnpm-lock.yaml": null,
+          "server/book.ts": "export function action() {}",
+          "template.json": JSON.stringify(older),
+        }),
+      ).toMatch(/server modules need Spaka 0\.2\.0 or later: add "app": "0\.2\.0" to template\.json/);
+    });
+  });
+
   test("what is no template's is named, programs refused", async () => {
     expect(await warningsOf({ "notes.txt": "x" })).toMatch(/notes\.txt is not part of a template/);
     expect(await errorsOf({ "scripts/install.sh": "rm -rf /" })).toMatch(/no programs/);
