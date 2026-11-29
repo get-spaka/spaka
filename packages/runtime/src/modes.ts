@@ -1,4 +1,4 @@
-// Light & dark (ADR 0017, Q563-Q568): a site whose theme.css has a dark block
+// Light & dark (ADR 0017, Q564-Q569): a site whose theme.css has a dark block
 // shows the visitor's device's mode, or the one they chose, which their
 // browser keeps. This script, Spaka's own, runs first in the head, so the
 // page never shows the other mode first.

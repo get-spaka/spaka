@@ -42,7 +42,7 @@ describe("the palettes", () => {
       join(path, "theme.css"),
       `${IMPORT}\n\n${theme().replace(/--theme-font-body:[^;]*;/, "--theme-font-body: 'Inter', system-ui, sans-serif;")}`,
     );
-    // A palette the agent made for this website, kept in Spaka's data for it (Q565), and one made for
+    // A palette the agent made for this website, kept in Spaka's data for it (Q566), and one made for
     // another website, which this one never offers.
     const id = (await invoke("projects:current")).id as string;
     const palettesOf = (project: string) => {
@@ -114,7 +114,7 @@ describe("the palettes", () => {
     await until(async () => (await primary()) === "#123456");
   });
 
-  test("this website's palettes: Site's own, then the agent's, a moon on the dark ones; never another website's (Q565)", async () => {
+  test("this website's palettes: Site's own, then the agent's, a moon on the dark ones; never another website's (Q566)", async () => {
     const group = launched.window.getByTestId("site-palettes");
     const saved = group.getByTestId("palette-saved-margot-dark");
     expect(await group.getByTestId("palette-own").count()).toBe(1);
@@ -128,7 +128,7 @@ describe("the palettes", () => {
     expect(await tile("forest").getByLabel("Dark palette").count()).toBe(0);
   });
 
-  test("a site with one mode: one list, light and dark mixed, two palettes to ask for and the button to give it light & dark (Q564)", async () => {
+  test("a site with one mode: one list, light and dark mixed, two palettes to ask for and the button to give it light & dark (Q565)", async () => {
     const w = launched.window;
     expect(await w.getByTestId("modes-back").count()).toBe(0);
     expect(await w.getByTestId("mode").count()).toBe(0);
@@ -144,7 +144,7 @@ describe("the palettes", () => {
     await launched.capture("theme-one-mode");
   });
 
-  test("an edited palette of Spaka's is kept as one of the website's, then edited in place (Q569)", async () => {
+  test("an edited palette of Spaka's is kept as one of the website's, then edited in place (Q570)", async () => {
     const w = launched.window;
     const forest = PALETTES.find((p) => p.id === "forest")!.colors;
     await tile("forest").click();

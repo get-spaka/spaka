@@ -566,7 +566,7 @@ async function main() {
         return generateImage(credentials, id, request, signal);
       });
     };
-  // This website's palettes (Q565): the agent's, kept for each website in Spaka's data, beside Site's own.
+  // This website's palettes (Q566): the agent's, kept for each website in Spaka's data, beside Site's own.
   const paletteLibraries = new Map<string, PaletteLibrary>();
   const paletteLibraryFor = (projectId: string) => {
     let library = paletteLibraries.get(projectId);
@@ -609,7 +609,7 @@ async function main() {
             return `The maker gave ${name}: the website's server modules read it as env.${name}. You do not see its value; never ask for it in the conversation.`;
           return `The maker did not give ${name}${got ? " for now" : ""}. Leave the module able to run without it (it says what is missing), and tell the maker they can give it later in the website's settings, in Secrets.`;
         },
-        // A palette the agent made: into theme.css and this website's palettes (Q565, ADR 0017).
+        // A palette the agent made: into theme.css and this website's palettes (Q566, ADR 0017).
         savePalette: async (palette) => savePalette(project.path, paletteLibraryFor(project.id), palette),
         removePackage: async (name, signal) => {
           const { text } = await packages.remove(project.path, name, signal);
@@ -1646,7 +1646,7 @@ async function main() {
     return { css: fonts.withFaces(css, [...new Set(ids)], base), ids: [...new Set(ids)] };
   };
   // The "Site's own" palette: the agent's first colours (Q113), then as the maker edits it (Q114), kept on this machine.
-  // A site with Light & dark has one for each mode: the dark one from the agent's first dark block (Q565).
+  // A site with Light & dark has one for each mode: the dark one from the agent's first dark block (Q566).
   const ownFile = (mode: ThemeMode = "light") =>
     current && join(projects.dataFor(current.id), mode === "dark" ? "own-palette-dark.json" : "own-palette.json");
   const ownPalette = (mode: ThemeMode = "light"): ThemeValues | undefined => {

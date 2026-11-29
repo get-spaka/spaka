@@ -115,7 +115,7 @@ ${STATUS_COLORS.map(([d, v]) => `  ${d}: ${v};`).join("\n")}
 ${DARK_VARIANT}
 ${ZOOMED_IMAGE}`;
 
-/** The dark palette of a site with Light & dark: a second block of theme.css, its colors only (ADR 0017, Q568). */
+/** The dark palette of a site with Light & dark: a second block of theme.css, its colors only (ADR 0017, Q569). */
 export const DARK_SELECTOR = `:root[${MODE_ATTRIBUTE}="dark"]`;
 const DARK_BLOCK = new RegExp(`:root\\[${MODE_ATTRIBUTE}=(["']?)dark\\1\\]\\s*\\{([^}]*)\\}`);
 
@@ -124,7 +124,7 @@ export function darkBlock(css: string): string | undefined {
   return DARK_BLOCK.exec(css.replace(/\/\*[\s\S]*?\*\//g, ""))?.[2];
 }
 
-/** Whether a site has Light & dark: its theme.css has a dark block (Q563). */
+/** Whether a site has Light & dark: its theme.css has a dark block (Q564). */
 export function hasLightAndDark(css: string | undefined): boolean {
   return !!css && darkBlock(css) !== undefined;
 }

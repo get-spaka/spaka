@@ -5,7 +5,7 @@
 | Tranche | Fait | Commits |
 |---|---|---|
 | 0. Les propositions visuelles et les choix de Benjamin | ✅ | [propositions](https://claude.ai/artifact/N5Xvaqx9GDYB3vdvLM2wRN), [placement de Modes](https://claude.ai/artifact/5CLU5urNKzrFSz6x2QGNiT), [Save as a palette](https://claude.ai/artifact/RdwnE9FU3LqUNyf9dtMuNb) |
-| 1. Les décisions (Q563-Q569), l'ADR 0017, ce plan | ✅ | (à commiter) |
+| 1. Les décisions (Q564-Q570), l'ADR 0017, ce plan | ✅ | (à commiter) |
 | 2. Le runtime : le bloc sombre déplié par `themeStyle()`, le script d'en-tête, les attributs épargnés par l'aperçu | ✅ | (à commiter) ; `modes.test.ts`, `theme.test.ts`, `scripts.test.ts`, e2e `modes` (export statique sur un appareil clair puis sombre, choix du visiteur gardé d'une visite à l'autre, mode de l'aperçu gardé à un nouveau rendu) |
 | 3. La lecture et l'écriture du thème : deux blocs dans `theme-file.ts`, l'IPC avec le mode | ✅ | (à commiter) ; `theme-file.test.ts`, e2e `modes` (lecture et écriture de chaque mode ; un site dont le bloc sombre est retiré ne montre plus de mode) |
 | 4. Les palettes du site : leur fichier, l'IPC, les vignettes, « Save as a palette » et la note Undo | ✅ | (à commiter) ; `palette-library.test.ts`, `history.test.ts`, e2e `theme-palettes` |
@@ -23,7 +23,7 @@ Un site n'avait qu'une palette. Le bouton « Ask for a dark palette » demandait
 
 ## Ce qui est décidé
 
-Voir `docs/v2.0-decisions.md`, section « Light and dark » (Q563-Q569), et l'[ADR 0017](../adr/0017-light-and-dark-in-one-theme-css.md). En bref :
+Voir `docs/v2.0-decisions.md`, section « Light and dark » (Q564-Q570), et l'[ADR 0017](../adr/0017-light-and-dark-in-one-theme-css.md). En bref :
 
 - **Les deux états.** Un site a un seul mode, ou Light & dark : c'est tout ce qui se règle. La façon dont le visiteur obtient son mode est écrite dans le site par l'agent ; ce n'est pas un réglage.
 - **La section Modes**, en tête de l'onglet :
@@ -36,7 +36,7 @@ Voir `docs/v2.0-decisions.md`, section « Light and dark » (Q563-Q569), et l'[A
 
   Jamais celles d'un autre site. Sur un site Light & dark, seules les palettes du mode réglé sont montrées ; une lune marque les palettes sombres.
 - **Les demandes à l'agent, sous les palettes** : sur un site à un seul mode, « Ask for a light palette » et « Ask for a dark palette », qui remplacent la palette du site ; sur un site Light & dark, une seule demande, pour le mode réglé.
-- **Les couleurs retouchées** (Q569) :
+- **Les couleurs retouchées** (Q570) :
   - « Save as a palette », à droite de Colors, les garde parmi les palettes du site ;
   - les palettes du site se retouchent sur place ;
   - choisir une autre palette remplace les retouches non enregistrées, avec une note « … · Undo ».

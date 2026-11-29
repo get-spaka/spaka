@@ -2,9 +2,9 @@
 // roundness, buttons, relief, density and borders, Q226) and the fonts. The page follows while a gesture lasts (a colour dragged in the
 // picker, the slider moved); theme.css is written once, at its end, as one
 // version. Only the theme's core values change; the rest of the file stays.
-// A site has One mode or Light & dark (Q563): with Light & dark, the
+// A site has One mode or Light & dark (Q564): with Light & dark, the
 // selector chooses the mode whose palette is set, the shape and fonts being
-// both modes' (Q566).
+// both modes' (Q567).
 import { AlertTriangle, BookmarkPlus, Moon, Sun, SunMoon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { FontChoice, SavedPalette, ThemeMode, ThemeValues } from "../../shared/ipc";
@@ -19,7 +19,7 @@ import { Tip } from "./ui/tip";
 
 const COLORS = Object.keys(PALETTES[0]!.colors) as (keyof PaletteColors)[];
 
-/** A palette offered as a tile: one of this website's (Site's own, the agent's, Q565) or one of Spaka's. */
+/** A palette offered as a tile: one of this website's (Site's own, the agent's, Q566) or one of Spaka's. */
 type Tile = { id: string; name: string; tip?: string; dark?: boolean; colors: ThemeValues };
 
 export function ThemeTab({
@@ -29,17 +29,17 @@ export function ThemeTab({
 }: {
   theme: string;
   working: boolean;
-  /** Sends the agent a request: a palette, or the two modes (Q564). */
+  /** Sends the agent a request: a palette, or the two modes (Q565). */
   onAskAgent: (message: string) => void;
 }) {
   const [values, setValues] = useState<ThemeValues>({});
   const [fonts, setFonts] = useState<FontChoice[]>([]);
   // The colours of the agent's first design, offered first among the palettes (Q113).
   const [own, setOwn] = useState<ThemeValues>();
-  // This website's palettes (Q565), the agent's, kept for this website.
+  // This website's palettes (Q566), the agent's, kept for this website.
   const [library, setLibrary] = useState<SavedPalette[]>([]);
   const [error, setError] = useState<string>();
-  // Light & dark (Q563), and the mode being set (Q566): light on a site with one mode.
+  // Light & dark (Q564), and the mode being set (Q567): light on a site with one mode.
   const [lightAndDark, setLightAndDark] = useState(false);
   const [chosenMode, setMode] = useState<ThemeMode>("light");
   const mode: ThemeMode = lightAndDark ? chosenMode : "light";
@@ -56,7 +56,7 @@ export function ThemeTab({
     });
     void spaka.invoke("palettes:list").then(setLibrary);
   }, [theme, mode]);
-  // The preview shows the mode being set, and its own again once the tab is left (Q566).
+  // The preview shows the mode being set, and its own again once the tab is left (Q567).
   useEffect(() => {
     if (!lightAndDark) return;
     void spaka.invoke("theme:show-mode", mode);
@@ -64,7 +64,7 @@ export function ThemeTab({
   }, [lightAndDark, mode]);
 
   // A colour edited while one of this website's palettes is shown edits that palette too: Site's own
-  // (Q114), or one the agent or the maker saved (Q569). Spaka's own never change.
+  // (Q114), or one the agent or the maker saved (Q570). Spaka's own never change.
   const matches = (colors: ThemeValues, v: ThemeValues) => {
     const set = COLORS.filter((c) => colors[c]);
     return set.length > 0 && set.every((c) => same(v[c], colors[c]));
@@ -76,7 +76,7 @@ export function ThemeTab({
     return saved ? { own: false, id: saved.id } : undefined;
   };
   const editing = useRef<Target>(undefined);
-  // Where edited colours came from, to name their copy (Q569): the palette of Spaka's shown when the edit
+  // Where edited colours came from, to name their copy (Q570): the palette of Spaka's shown when the edit
   // began, none when they came from no tile; and the note when edited colours are replaced.
   const origin = useRef<string | undefined>(undefined);
   /** Before an edit: remember which of Spaka's palettes it starts from, if the colours are one of them. */
@@ -128,7 +128,7 @@ export function ThemeTab({
 
   if (!theme) return <p className="px-4 py-3 text-xs text-muted-foreground">{t.theme.noProject}</p>;
   const radius = Number.parseFloat(values["--theme-radius"] ?? "0.75") || 0;
-  // The tile the colours are now, if any: none after an edit of one of Spaka's palettes (Q569).
+  // The tile the colours are now, if any: none after an edit of one of Spaka's palettes (Q570).
   const tiles: Tile[] = [
     ...(own ? [{ id: "own", name: t.theme.own, colors: own }] : []),
     ...library.map((p) => ({ ...p, id: `saved-${p.id}` })),
@@ -152,7 +152,7 @@ export function ThemeTab({
           data-testid={`palette-${p.id}`}
           aria-pressed={current}
           onClick={() => {
-            // Edited colours not saved are replaced: a note brings them back (Q569, as Q137).
+            // Edited colours not saved are replaced: a note brings them back (Q570, as Q137).
             if (unsaved) setReplaced({ ...(origin.current ? { name: origin.current } : {}), at: Date.now() });
             origin.current = undefined;
             apply(Object.fromEntries(set.map((c) => [c, p.colors[c]!])));
@@ -183,7 +183,7 @@ export function ThemeTab({
     );
   };
   const grid = (tiles: Tile[]) => <div className="grid grid-cols-3 gap-2">{tiles.map(tile)}</div>;
-  // With Light & dark, the palettes of the mode being set; with one mode, all of them (Q565).
+  // With Light & dark, the palettes of the mode being set; with one mode, all of them (Q566).
   const forMode = (dark?: boolean) => !lightAndDark || !!dark === (mode === "dark");
   const saved = library.filter((p) => forMode(p.dark));
   const ready = PALETTES.filter((p) => forMode(p.dark));
@@ -193,7 +193,7 @@ export function ThemeTab({
       {working && <p className="text-xs text-muted-foreground">{t.theme.busy}</p>}
       {error && <p className="text-xs text-destructive">{error}</p>}
 
-      {/* The mode, at the head in both states (Q563, Q564, Q566): a site with one mode turns to Light & dark
+      {/* The mode, at the head in both states (Q564, Q565, Q567): a site with one mode turns to Light & dark
           through the agent; a site with Light & dark chooses the mode being set, and goes back to one mode
           through the conversation, since the site's switch or menu goes too. */}
       <Group title={t.theme.modes}>

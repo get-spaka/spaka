@@ -1,4 +1,4 @@
-// This website's palettes (Q565): the palettes the agent made for a website,
+// This website's palettes (Q566): the palettes the agent made for a website,
 // kept for that website in Spaka's data, beside Site's own, and offered in its
 // Theme tab before Spaka's twelve. Never offered to another website.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -99,7 +99,7 @@ export class PaletteLibrary {
 
   /**
    * One palette's colors changed in place, its name and place in the list
-   * kept: a palette of the website edited while it is shown (Q569, as Q114 for
+   * kept: a palette of the website edited while it is shown (Q570, as Q114 for
    * Site's own). None when there is no such palette.
    */
   update(id: string, colors: Record<string, string | undefined>): SavedPalette | undefined {

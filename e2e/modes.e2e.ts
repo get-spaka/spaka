@@ -5,7 +5,7 @@ import { extname, join, normalize } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { type LaunchedApp, launchApp, runsDir, SLOW } from "./app.ts";
 
-// A site with Light & dark (ADR 0017, Q563-Q568): its dark block is the
+// A site with Light & dark (ADR 0017, Q564-Q569): its dark block is the
 // device's dark mode, a visitor's choice is kept in their browser and applied
 // before the page is drawn, Tailwind's dark: follows the mode shown, and the
 // preview keeps the mode it shows through a new rendering.
@@ -182,11 +182,11 @@ describe("a site with Light & dark", () => {
     await until(() => inPreview(`document.documentElement.getAttribute("data-spaka-mode") === null`));
   });
 
-  test("the Theme tab of a site with Light & dark: the selector sets one mode's palette, shape and fonts are both (Q566)", async () => {
+  test("the Theme tab of a site with Light & dark: the selector sets one mode's palette, shape and fonts are both (Q567)", async () => {
     const w = launched.window;
     await w.getByTestId("tab-theme").click();
     await w.getByTestId("mode").waitFor();
-    // No way back to one mode in the tab: it is asked in the conversation (Q563).
+    // No way back to one mode in the tab: it is asked in the conversation (Q564).
     expect(await w.getByTestId("ask-both").count()).toBe(0);
     expect(await w.getByTestId("modes-back").textContent()).toContain("ask in the conversation");
     expect(await w.getByTestId("mode-light").getAttribute("aria-pressed")).toBe("true");
@@ -225,7 +225,7 @@ describe("a site with Light & dark", () => {
     await invoke("theme:apply", { "--theme-color-surface": "#1c1410" }, false, "dark");
   });
 
-  test("the Theme tab reads and writes each mode's colors; a site back to one mode shows no mode (Q563, Q566)", async () => {
+  test("the Theme tab reads and writes each mode's colors; a site back to one mode shows no mode (Q564, Q567)", async () => {
     const path = (await invoke("projects:current")).path as string;
     const dark = await invoke("theme:get", "dark");
     expect(dark.lightAndDark).toBe(true);

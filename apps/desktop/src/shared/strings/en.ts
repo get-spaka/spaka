@@ -765,9 +765,9 @@ export const en = {
     own: "Site's own",
     ownTip: "Go back to the colors the agent first chose for this website",
     paletteTip: "Use this palette's colors",
-    // This website's palettes (Q565): Site's own, then the agent's for this website.
+    // This website's palettes (Q566): Site's own, then the agent's for this website.
     sitePalettes: "This website's",
-    // Edited colours kept as a palette of the website (Q569), and the note when they are replaced.
+    // Edited colours kept as a palette of the website (Q570), and the note when they are replaced.
     savePalette: "Save as a palette",
     savePaletteTip: "Keep these colors as one of this website's palettes",
     editedName: (from?: string) => (from ? `${from}, edited` : "My palette"),
@@ -822,7 +822,7 @@ export const en = {
       "--theme-color-text": "Text",
     } as Record<string, string>,
     hardToRead: (ratio: string) => `Hard to read on its background (${ratio}:1)`,
-    // One mode or Light & dark (Q563), the mode being set (Q566) and the requests to the agent (Q564).
+    // One mode or Light & dark (Q564), the mode being set (Q567) and the requests to the agent (Q565).
     modesBack: "Light & dark. To go back to one mode, ask in the conversation.",
     modes: "Modes",
     modeShown: "Mode being set",

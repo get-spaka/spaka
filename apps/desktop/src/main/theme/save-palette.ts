@@ -1,4 +1,4 @@
-// save_palette (Q565, ADR 0017): a palette the agent made, written into the
+// save_palette (Q566, ADR 0017): a palette the agent made, written into the
 // site's theme.css, in :root or in the dark block, and kept among the site's palettes.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

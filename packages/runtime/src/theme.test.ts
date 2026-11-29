@@ -70,7 +70,7 @@ const LIGHT_AND_DARK = `:root {
   --theme-color-text: #f5ede4
 }`;
 
-test("a site with Light & dark has a dark block in theme.css, its colors only (Q568)", () => {
+test("a site with Light & dark has a dark block in theme.css, its colors only (Q569)", () => {
   expect(darkBlock(LIGHT_AND_DARK)).toContain("--theme-color-surface: #1c1410;");
   expect(darkBlock(LIGHT_AND_DARK)).not.toContain("--theme-radius");
   expect(darkBlock(":root[data-spaka-mode=dark] { --a: 1; }")).toBe(" --a: 1; ");

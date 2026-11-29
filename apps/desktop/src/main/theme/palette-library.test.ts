@@ -8,7 +8,7 @@ const fileIn = () => join(mkdtempSync(join(tmpdir(), "palettes-")), "palettes.js
 const at = () => new Date("2026-11-29T10:00:00Z");
 const margotDark = { "--theme-color-primary": "#fb923c", "--theme-color-surface": "#1c1410" };
 
-test("a website's saved palette is kept in its file and offered again, the latest first (Q565)", () => {
+test("a website's saved palette is kept in its file and offered again, the latest first (Q566)", () => {
   const file = fileIn();
   const library = new PaletteLibrary(file, at);
   expect(library.list()).toEqual([]);
@@ -62,7 +62,7 @@ test("a damaged file is read as no palette, and an entry that is not one is left
   expect(JSON.parse(readFileSync(file, "utf8")).map((p: { id: string }) => p.id)).toEqual(["b"]);
 });
 
-test("a palette of the website is edited in place, its name and place kept (Q569)", () => {
+test("a palette of the website is edited in place, its name and place kept (Q570)", () => {
   const library = new PaletteLibrary(fileIn(), at);
   library.save({ name: "Night", dark: true, colors: margotDark });
   library.save({ name: "Day", dark: false, colors: { "--theme-color-surface": "#ffffff" } });

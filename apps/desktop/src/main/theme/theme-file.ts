@@ -2,7 +2,7 @@
 // values (THEME_VARIABLES), changed where they are written, the rest of the
 // file left as the agent or the maker wrote it. A site with Light & dark has a
 // second block, `:root[data-spaka-mode="dark"]`, holding its dark colors only;
-// everything else stays in `:root`, shared by both modes (ADR 0017, Q566).
+// everything else stays in `:root`, shared by both modes (ADR 0017, Q567).
 import { DARK_SELECTOR, THEME_VARIABLES } from "@spaka/runtime";
 
 export type ThemeVariable = (typeof THEME_VARIABLES)[number];
@@ -69,7 +69,7 @@ function darkBlockOf(css: string): Block | undefined {
   return { start: m.index, open, close, declarations: declarationsOf(css, masked, open, close) };
 }
 
-/** Whether the site has Light & dark: its theme.css has a dark block (Q563). */
+/** Whether the site has Light & dark: its theme.css has a dark block (Q564). */
 export function hasDarkMode(css: string | undefined): boolean {
   return !!css && darkBlockOf(css) !== undefined;
 }

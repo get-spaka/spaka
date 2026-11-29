@@ -56,7 +56,7 @@ export type AskSecret = (
   secret: { name: string; purpose: string; where?: string },
   signal?: AbortSignal,
 ) => Promise<string>;
-/** A palette the agent made, into theme.css and this website's palettes (Q565). */
+/** A palette the agent made, into theme.css and this website's palettes (Q566). */
 export type SavePalette = (palette: {
   name: string;
   /** root: the site's palette, or its light one with Light & dark; dark: its dark block (ADR 0017). */

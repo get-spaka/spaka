@@ -82,14 +82,14 @@ const lightAndDark = `${agentTheme}
 }
 `;
 
-test("a site with Light & dark has a dark block; one written in a comment does not count (Q563)", () => {
+test("a site with Light & dark has a dark block; one written in a comment does not count (Q564)", () => {
   expect(hasDarkMode(lightAndDark)).toBe(true);
   expect(hasDarkMode(agentTheme)).toBe(false);
   expect(hasDarkMode(`${agentTheme}/* :root[data-spaka-mode="dark"] { } */`)).toBe(false);
   expect(hasDarkMode(undefined)).toBe(false);
 });
 
-test("the light mode reads :root alone; the dark mode, the dark block's colors over the shared values (Q566)", () => {
+test("the light mode reads :root alone; the dark mode, the dark block's colors over the shared values (Q567)", () => {
   expect(readTheme(lightAndDark)).toEqual(readTheme(agentTheme));
   expect(readTheme(lightAndDark, "dark")).toEqual({
     ...readTheme(agentTheme),

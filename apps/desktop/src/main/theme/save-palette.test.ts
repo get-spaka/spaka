@@ -24,7 +24,7 @@ function site() {
   return { root, library, theme: () => readFileSync(join(root, "theme.css"), "utf8") };
 }
 
-test("a dark palette for a site with one mode gives it Light & dark, and joins the website's palettes with a moon (Q565)", () => {
+test("a dark palette for a site with one mode gives it Light & dark, and joins the website's palettes with a moon (Q566)", () => {
   const { root, library, theme } = site();
   const answer = savePalette(root, library, {
     name: "Chez Margot dark",

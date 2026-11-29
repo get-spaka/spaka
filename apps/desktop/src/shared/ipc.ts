@@ -130,7 +130,7 @@ export type GalleryBlock = {
 export type ThemeValues = Record<string, string>;
 /** The mode the Theme tab sets on a site with Light & dark (ADR 0017). */
 export type ThemeMode = "light" | "dark";
-/** One of this website's palettes (Q565): made by the agent for it, kept in Spaka's data for that website. */
+/** One of this website's palettes (Q566): made by the agent for it, kept in Spaka's data for that website. */
 export type SavedPalette = {
   id: string;
   name: string;
@@ -885,15 +885,15 @@ export type Invokes = {
   "theme:show": (values: ThemeValues, mode?: ThemeMode) => void;
   /** Writes these values into theme.css, at the end of a gesture: one version (Q93). */
   /** `own`: the colours also become the project's "Site's own" palette of that mode (Q114). */
-  /** `mode`: on a site with Light & dark, the dark mode's colors go to its dark block (Q566). */
+  /** `mode`: on a site with Light & dark, the dark mode's colors go to its dark block (Q567). */
   "theme:apply": (values: ThemeValues, own?: boolean, mode?: ThemeMode) => { label: string; files: string[] };
-  /** The mode the Theme tab sets, shown in the preview without being kept; null gives the page its own (Q566). */
+  /** The mode the Theme tab sets, shown in the preview without being kept; null gives the page its own (Q567). */
   "theme:show-mode": (mode: ThemeMode | null) => void;
-  /** The open website's palettes, the latest saved first (Q565). */
+  /** The open website's palettes, the latest saved first (Q566). */
   "palettes:list": () => SavedPalette[];
-  /** Colors the maker edited, kept as one of the website's palettes, first in the list (Q569). */
+  /** Colors the maker edited, kept as one of the website's palettes, first in the list (Q570). */
   "palettes:save": (colors: ThemeValues, name: string) => SavedPalette;
-  /** One of the website's palettes edited in place, while it is the one shown (Q569). */
+  /** One of the website's palettes edited in place, while it is the one shown (Q570). */
   "palettes:update": (id: string, colors: ThemeValues) => SavedPalette | undefined;
   /** The Content tab (Q148): the project's datasources and their records. */
   "content:list": () => ContentDatasource[];
