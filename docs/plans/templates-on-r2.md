@@ -5,7 +5,7 @@
 | Tranche | Fait | Commits |
 |---|---|---|
 | 0. Les prérequis de Matt : le bucket, `templates.spaka.app`, le jeton | en cours : le bucket créé (2026-11-29) | |
-| 1. Le catalogue au format 2 et la publication | ✅ | (ce commit) |
+| 1. Le catalogue au format 2 et la publication | ✅ | 6c77ba6 |
 | 2. Les vérifications d'un template : version et CHANGELOG.md | | |
 | 3. La CI de get-spaka/templates et la première publication | | |
 | 4. L'app lit `templates.spaka.app` | | |
