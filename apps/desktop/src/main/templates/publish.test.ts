@@ -442,3 +442,28 @@ describe("the first publish, from release v17", () => {
     );
   });
 });
+
+describe("the publish script, to R2", () => {
+  const env = { R2_ACCOUNT_ID: "a", R2_ACCESS_KEY_ID: "k", R2_SECRET_ACCESS_KEY: "s", R2_BUCKET: "b" };
+  test("reads the catalogue from the bucket itself, and refuses to publish when the bucket has none", async () => {
+    const root = checkout();
+    const asked: string[] = [];
+    const real = globalThis.fetch;
+    globalThis.fetch = (async (input: Request | string) => {
+      const url = typeof input === "string" ? input : input.url;
+      asked.push(url);
+      return new Response(null, { status: 404 });
+    }) as typeof fetch;
+    const errors: string[] = [];
+    const error = console.error;
+    console.error = (m: string) => errors.push(m);
+    try {
+      expect(await publishMain([root, "--r2"], env)).toBe(1);
+    } finally {
+      globalThis.fetch = real;
+      console.error = error;
+    }
+    expect(asked).toEqual(["https://a.r2.cloudflarestorage.com/b/catalogue.json"]);
+    expect(errors.at(-1)).toMatch(/holds no catalogue\.json: take up a release first/);
+  });
+});

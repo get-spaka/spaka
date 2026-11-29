@@ -95,9 +95,14 @@ export async function publishMain(args: string[], env: NodeJS.ProcessEnv = proce
       if ("missing" in access) throw new Error(`R2's access is missing: ${access.missing.join(", ")}.`);
       bucket = r2Bucket(access);
     } else bucket = folderBucket(resolve(to!));
+    // Taking up a release is the first publish: a catalogue not published yet is then an empty one.
+    // To R2, the catalogue is read from the bucket itself, never from the cache in front of it (5 minutes):
+    // two merges close together then never start from the same one.
     const online: PublishedCatalogue = empty
       ? { format: PUBLISHED_FORMAT, templates: [] }
-      : await readOnline(catalogue);
+      : r2 && !value("--catalogue")
+        ? await readFromBucket(bucket, { missingIsEmpty: release !== undefined })
+        : await readOnline(catalogue, { missingIsEmpty: release !== undefined });
     if (empty) console.warn("! --empty: every template is published, as if none were.");
     const plan = release
       ? await planFromRelease(await readRelease(release), releasesOf(release), online)
@@ -182,8 +187,9 @@ async function checkChanged(
 
 /**
  * The published catalogue; without it nothing is published, lest a version be
- * sent again over itself. A pull request's check, which sends nothing, takes
- * a catalogue not published yet for an empty one.
+ * sent again over itself. A pull request's check, which sends nothing, and
+ * the first publish, taking up a release, take a catalogue not published yet
+ * (a 404, never another error) for an empty one.
  */
 async function readOnline(from: string, { missingIsEmpty = false } = {}): Promise<PublishedCatalogue> {
   let text: string;
@@ -201,6 +207,21 @@ async function readOnline(from: string, { missingIsEmpty = false } = {}): Promis
   } else text = readFileSync(from, "utf8");
   const catalogue = parsePublished(text);
   if (!catalogue) throw new Error(`The published catalogue is of a format this script does not read: ${from}`);
+  return catalogue;
+}
+
+/** The catalogue as the bucket holds it now. */
+async function readFromBucket(bucket: Bucket, { missingIsEmpty = false } = {}): Promise<PublishedCatalogue> {
+  const bytes = await bucket.get(CATALOGUE_FILE);
+  if (!bytes) {
+    if (missingIsEmpty) {
+      console.warn("! The bucket holds no catalogue yet: this is the first publish.");
+      return { format: PUBLISHED_FORMAT, templates: [] };
+    }
+    throw new Error("The bucket holds no catalogue.json: take up a release first (--from-release), or --empty.");
+  }
+  const catalogue = parsePublished(bytes.toString("utf8"));
+  if (!catalogue) throw new Error("The bucket's catalogue.json is of a format this script does not read.");
   return catalogue;
 }
 

@@ -1,13 +1,13 @@
 # Spaka v2 : plan de construction des templates publiés un par un sur R2 (Q560)
 
-## État (2026-11-29) : la tranche 1 faite
+## État (2026-11-29) : les tranches 0 à 3 faites ; templates.spaka.app sert les 37 templates
 
 | Tranche | Fait | Commits |
 |---|---|---|
-| 0. Les prérequis de Matt : le bucket, `templates.spaka.app`, le jeton | en cours : bucket, domaine, verrou, WAF, débit et cache faits (2026-11-29) ; restent le jeton, l'environnement `publish` et l'alerte de budget | |
+| 0. Les prérequis de Matt : le bucket, `templates.spaka.app`, le jeton | ✅ (l'alerte de budget, de Matt, non vérifiée ici) | |
 | 1. Le catalogue au format 2 et la publication | ✅ | fb25369 |
-| 2. Les vérifications d'un template : version et CHANGELOG.md | | |
-| 3. La CI de get-spaka/templates et la première publication | | |
+| 2. Les vérifications d'un template : version et CHANGELOG.md | ✅ | 82a3259 ; get-spaka/templates#2 (82cde97) |
+| 3. La CI de get-spaka/templates et la première publication | ✅ (le merge d'essai attend une vraie correction de template) | 7efc04b ; get-spaka/templates#3 (3897100) |
 | 4. L'app lit `templates.spaka.app` | | |
 | 5. La documentation et la vérification en vrai | | |
 
@@ -149,6 +149,20 @@ Tests unitaires, avec un faux bucket en mémoire qui refuse d'écraser comme R2 
 
 **Fini quand** une PR d'essai qui change Aspect sans changer sa version échoue en disant pourquoi, et passe une fois la version et l'entrée ajoutées.
 
+**Fait (2026-11-29).**
+- `checkTemplate` exige, pour un template fini, un `CHANGELOG.md` dont la première entrée est la version de son `template.json`, chaque entrée `## x.y.z` suivie de ce qu'elle change. Pour un template importé, il n'est ni exigé ni signalé.
+- `node scripts/publish.mjs . --changed-since <ref>` (ou `pnpm template:changed`) : pour chaque template dont un fichier change depuis la base, `CHANGELOG.md` à part, la version doit avoir monté, ne pas être publiée déjà, et le template doit passer la vérification d'un template fini, paquets en ligne. Un catalogue pas encore publié (404) compte pour vide. Les dossiers qui ne sont pas des templates (`scripts/`, `.github/`) sont ignorés.
+- Dans get-spaka/templates :
+  - les 37 `CHANGELOG.md` (« As published in release v17, the first on packages ») ;
+  - `.github/workflows/check.yml`, sans secret ;
+  - `FORMAT.md` et `README.md` ;
+  - `scripts/publish.mjs`, laissé hors de Biome comme `release.mjs`.
+- Essayé sur trois commits d'essai d'Aspect, avec le script empaqueté :
+  - fichiers changés sans nouvelle version : refusé ;
+  - version 1.2.1 sans entrée : refusé ;
+  - version et entrée : « ready to publish ».
+- 144 tests des templates, dont les nouveaux ; le skill `making-templates` (étape 6) demande l'entrée et `pnpm template:changed`.
+
 ## Tranche 3. La CI de get-spaka/templates et la première publication
 
 Elle demande la tranche 0.
@@ -167,6 +181,24 @@ Elle demande la tranche 0.
 - `README.md` et `scripts/README.md` du dépôt disent le nouveau chemin ; `FORMAT.md` garde la règle de la version.
 
 **Fini quand** `https://templates.spaka.app/catalogue.json` liste les 37 templates au format 2. Chaque fichier qu'il nomme doit répondre avec le sha256 et la taille annoncés (vérifié par un script, depuis cette machine, sans jeton). Et un merge d'essai (une coquille corrigée dans un template, version et entrée ajoutées) doit publier cette seule version.
+
+**Fait jusqu'ici (2026-11-29).**
+- `--from-release <catalogue d'une release>` reprend les fichiers d'une release tels quels, chaque .zip vérifié contre la taille et le sha256 de son catalogue, sans rien reconstruire.
+  - Essayé dans un dossier depuis v17 : 63 versions (37 de v17, 26 anciennes de v16), 726 Mo.
+  - Relancé, et après une publication depuis main : rien à envoyer.
+- Vers R2, le script lit le catalogue dans le bucket lui-même, pas à travers le cache de 5 minutes : deux merges rapprochés ne partent jamais du même catalogue. Sans catalogue dans le bucket, une publication depuis main refuse ; seule la reprise d'une release part de rien.
+- `.github/workflows/publish.yml` :
+  - sur push vers main, et à la main avec `from_release` ;
+  - dans l'environnement `publish`, une publication à la fois ;
+  - tant qu'aucun catalogue n'est publié, il saute la publication avec un avertissement qui dit de lancer la reprise.
+- `release.yml` est supprimé, et le README dit le nouveau chemin.
+- **La première publication (2026-11-29).**
+  - L'environnement `publish` de get-spaka/templates : ouvert à `main` seule, ses trois secrets, `R2_BUCKET=spaka-templates`, rien au niveau du dépôt. Matt l'a créé avec le jeton R2 « Object Read & Write » limité au bucket.
+  - get-spaka/templates#2 et #3 ont été mergés en squash par `gh stack merge` (82cde97, 3897100).
+  - Le « Publish » lancé par le push a sauté la publication, faute de catalogue, comme prévu.
+  - Lancé à la main avec le catalogue de v17 (run 46248330284) : « 63 versions published, to R2; the catalogue lists 37 templates, 63 versions », puis « Nothing to publish » depuis main.
+  - Vérifié depuis cette machine par `templates.spaka.app` : le catalogue au format 2 (37 templates, 63 versions, `max-age=300`, servi par le cache) ; les 189 fichiers qu'il nomme répondent 200, chaque .zip avec la taille et le sha256 annoncés (`immutable`, un an), chaque image en `image/webp`. 189 requêtes espacées n'ont pas touché la limitation de débit.
+- Reste : un merge d'essai, avec une vraie correction de template (une version et son entrée), qui doit publier cette seule version.
 
 ## Tranche 4. L'app lit `templates.spaka.app`
 
