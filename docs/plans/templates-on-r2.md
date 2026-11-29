@@ -4,7 +4,7 @@
 
 | Tranche | Fait | Commits |
 |---|---|---|
-| 0. Les prérequis de Matt : le bucket, `templates.spaka.app`, le jeton | en cours : le bucket créé (2026-11-29) | |
+| 0. Les prérequis de Matt : le bucket, `templates.spaka.app`, le jeton | en cours : bucket, domaine, verrou, WAF, débit et cache faits (2026-11-29) ; restent le jeton, l'environnement `publish` et l'alerte de budget | |
 | 1. Le catalogue au format 2 et la publication | ✅ | 6c77ba6 |
 | 2. Les vérifications d'un template : version et CHANGELOG.md | | |
 | 3. La CI de get-spaka/templates et la première publication | | |
@@ -91,6 +91,18 @@ Matt les fait lui-même : l'agent ne touche à aucun compte ni à aucun jeton. L
 
 **La dépense**
 12. Une alerte de budget sur le compte, par exemple à 5 $ (Billable Usage, ou Notifications). Elle couvre R2 sans pouvoir l'isoler, et part le lendemain du seuil atteint. Le tableau de bord de R2 montre les opérations de classe A et B.
+
+**Fait (2026-11-29)**, par `cf` 1.0.0-rc.6, Matt connecté par `cf auth login --no-use-keyring` (la session gardée dans le dossier temporaire, jamais dans le trousseau, puis supprimée).
+- Déjà en place : bucket `spaka-templates` en Standard (WEUR), `r2.dev` fermé, pas de CORS, `templates.spaka.app` rattaché avec son certificat, TLS 1.3 au minimum (plus strict que 1.2), « Always Use HTTPS », Bot Fight Mode éteint.
+- Posés : le verrou `template-versions-forever` sur `templates/` ; la règle WAF, la limitation de débit et la Cache Rule, chacune la première de sa phase sur la zone `spaka.app`.
+- Vérifié de l'extérieur, sans jeton :
+  - `/catalogue.json` et un chemin sous `/templates/` répondent 404 ;
+  - `/`, `/autre`, `/?x=1`, `/catalogue.json?x=1` et un POST répondent 403 ;
+  - `http://` redirige vers `https://` ;
+  - `r2.dev` répond 401 ;
+  - un `fetch` de Node, comme celui de l'app, passe sans défi.
+- La règle de débit ne peut regarder que le chemin (plan Free) : elle vaut aussi pour un chemin `/templates/…` des autres sites de `spaka.app`.
+- Reste à Matt : le jeton R2 de la CI, l'environnement `publish` et ses secrets, l'alerte de budget (Billable Usage ; `cf` ne couvre que Workers et Durable Objects).
 
 **Fini quand** :
 - `https://templates.spaka.app/catalogue.json` répond 404 (le bucket est vide) ;
