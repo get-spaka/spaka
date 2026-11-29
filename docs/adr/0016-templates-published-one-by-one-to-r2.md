@@ -8,11 +8,11 @@ Until now a tag `v*` of get-spaka/templates built a release of every template an
 
 Since Q560 the templates are served from a Cloudflare R2 bucket at an address of Spaka's own, `https://templates.spaka.app`. Everything moves there: the catalogue, the pictures and the .zip files.
 
-- A template's version has its own folder: `templates/<id>/<version>/` holds `template.zip`, `cover.webp` and `hover.webp`. It is written once, then never overwritten or deleted. `catalogue.json`, at the root, is the only file that changes.
+- A template's version has its own folder: `templates/<id>/<version>/` holds `template.zip`, `cover.webp` and `hover.webp`. It is written once and never overwritten; publishing never deletes it. `catalogue.json`, at the root, is the only file that changes.
 - Each push to main of get-spaka/templates publishes. The CI compares each template's id and version in main with the published catalogue. Each one missing is checked, then its files are uploaded, and catalogue.json is written last. Merging one template publishes that template alone. A publish that fails is retried by the next push, since the comparison always starts from what is online.
 - A pull request that changes a template's files without changing its version fails. A published version is never replaced: the app keeps it in its cache under `<id>/<version>` and would never see the change.
 - Each template keeps its history in a `CHANGELOG.md` in its folder, one entry per version, required by the pull request's check. There are no GitHub releases any more.
-- A template whose folder leaves main leaves the catalogue at the next publish, so new apps no longer show it. Its files stay on R2.
+- A template whose folder leaves main leaves the catalogue at the next publish, so new apps no longer show it. Its files stay on R2 until they are deleted on purpose (below).
 
 ## Considered options
 
@@ -27,9 +27,9 @@ Since Q560 the templates are served from a Cloudflare R2 bucket at an address of
 
 - The app reads `https://templates.spaka.app/catalogue.json` at its start, and the files from the same address. It still ships the catalogue and the pictures, taken when it is packaged, and keeps the last catalogue it read. `SPAKA_TEMPLATES_URL` still points development at another address.
 - The catalogue lists every published version of each template, with the oldest app it needs (Q368). The app takes the newest one it can open. The `release` and `earlier` fields go, and with them Q380's carrying forward of earlier versions from one release to the next. No Spaka app has been published yet, so none reads the old format.
-- Old versions are never deleted, so the bucket only grows: about 10 to 15 MB per template version today. R2 charges for storage, not for downloads.
+- Publishing deletes no old version, so the bucket grows: about 10 to 15 MB per template version today. R2 charges for storage, not for downloads.
 - The CI of get-spaka/templates holds an R2 token that can write to the bucket, in a `publish` environment open to `main` alone, so that no pull request's workflow reads it. Matt creates the bucket, its domain and the token, and enters the token there.
-- A bucket lock on `templates/`, with no end, makes R2 itself refuse to overwrite or delete a published version, even with that token. Withdrawing one means removing the lock first.
+- A bucket lock on `templates/`, with no end, makes R2 itself refuse to overwrite or delete a published version, even with that token. Deleting a version on purpose (a template withdrawn for good, an image whose licence turns out wrong) is still possible: once the version has left the catalogue, an account administrator removes or narrows the lock's rule, then deletes its files. An app that still holds an older catalogue naming them says the template could not be downloaded.
 - Cloudflare's Bot Fight Mode stays off on spaka.app: on the Free plan nothing exempts the app's requests from it. WAF rules allow only GET and HEAD, no query string, and only `/catalogue.json` and `/templates/`, so that no request gets around the cache. The settings are in the plan's slice 0.
 - Publishes run one at a time, so that two merges close together never write the catalogue over each other.
 - The first publish uploads every version the v17 catalogue lists. Releases v16 and v17 stay on GitHub, and no new release is made after them.
