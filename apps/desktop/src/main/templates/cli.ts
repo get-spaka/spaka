@@ -19,6 +19,7 @@ import { TEMPLATES_RELEASES } from "./library";
 import { readTemplateFolder, readTemplateZip } from "./reader";
 import { CATALOGUE_FILE, type Catalogue, parseCatalogue } from "./release";
 
+export { publishMain } from "./publish-main";
 export { releaseMain } from "./release-main";
 
 export async function main(args: string[]): Promise<number> {

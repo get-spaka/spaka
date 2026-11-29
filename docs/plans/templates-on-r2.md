@@ -1,11 +1,11 @@
 # Spaka v2 : plan de construction des templates publiés un par un sur R2 (Q560)
 
-## État (2026-11-29) : conçu, rien de construit
+## État (2026-11-29) : la tranche 1 faite
 
 | Tranche | Fait | Commits |
 |---|---|---|
 | 0. Les prérequis de Matt : le bucket, `templates.spaka.app`, le jeton | en cours : le bucket créé (2026-11-29) | |
-| 1. Le catalogue au format 2 et la publication | | |
+| 1. Le catalogue au format 2 et la publication | ✅ | (ce commit) |
 | 2. Les vérifications d'un template : version et CHANGELOG.md | | |
 | 3. La CI de get-spaka/templates et la première publication | | |
 | 4. L'app lit `templates.spaka.app` | | |
@@ -100,14 +100,13 @@ Matt les fait lui-même : l'agent ne touche à aucun compte ni à aucun jeton. L
 
 ## Tranche 1. Le catalogue au format 2 et la publication
 
-Dans `apps/desktop/src/main/templates/` :
-- `release.ts` devient `publish.ts`. On y trouve :
+Dans `apps/desktop/src/main/templates/`, `publish.ts` s'ajoute à côté de `release.ts`, qui reste tant que la CI des templates fait des releases (tranche 3) et que l'app lit le format 1 (tranche 4). On y trouve :
   - le type du catalogue au format 2 ;
   - `planPublish(root, online)`, qui renvoie les versions à publier et le catalogue qui suivra ;
   - `buildVersion`, qui construit le .zip (sans `CHANGELOG.md` ni les couvertures) et les images d'une version, après la vérification d'un template fini, paquets en ligne compris (Q546) ;
   - `publish(plan, bucket)`.
 - `bucket` est une interface (`put(path, bytes, headers)`) : R2 par `aws4fetch` en CI, un dossier en local et dans les tests.
-- `release-main.ts` devient `publish-main.ts`, l'entrée du script empaqueté. Les commandes `template:publish` et `template:publish-script` remplacent les deux anciennes.
+- `publish-main.ts` est l'entrée du script empaqueté ; R2 est dans `publish-r2.ts`, pour que l'app ne charge jamais `aws4fetch`. Les commandes `template:publish` et `template:publish-script` s'ajoutent aux deux anciennes, qui partent à la tranche 3.
 - Le lecteur de l'app (`library.ts`, `parseCatalogue`) reste au format 1 jusqu'à la tranche 4.
 
 Tests unitaires, avec un faux bucket en mémoire qui refuse d'écraser comme R2 :
@@ -118,6 +117,12 @@ Tests unitaires, avec un faux bucket en mémoire qui refuse d'écraser comme R2 
 - un template qui échoue à sa vérification arrête tout, sans rien envoyer.
 
 **Fini quand** `pnpm template:publish <dossier>` sur le sous-module, à partir d'un catalogue vide, écrit les 37 templates dans la disposition prévue, avec un catalogue au format 2 que relit `planPublish` sans rien trouver à publier.
+
+**Fait (2026-11-29).**
+- `pnpm template:publish --to <dossier> --empty` sur le sous-module, paquets vérifiés en ligne : 37 versions, 112 fichiers, 483 Mo, dans `templates/<id>/<version>/`. Relancé avec `--catalogue <dossier>/catalogue.json` : « Nothing to publish ».
+- Les 37 .zip sont identiques, octet pour octet, à ceux de v17. La première publication de la tranche 3 n'a donc à reprendre de v17 que ses 26 versions anciennes, qui viennent de v16.
+- 13 tests unitaires (`publish.test.ts`), dont le bucket R2 contre un faux `fetch` : la requête signée, `If-None-Match: *`, le 412, et une erreur qui ne montre jamais le jeton.
+- Le vrai `If-None-Match: *` de R2 sera vérifié à la tranche 3, avec le vrai bucket.
 
 ## Tranche 2. Les vérifications d'un template : version et CHANGELOG.md
 
