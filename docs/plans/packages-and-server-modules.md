@@ -13,7 +13,7 @@
 | 6. Les secrets | ✅ | 3ea6df4 |
 | 7. Les exports statique, Node et Cloudflare | ✅ | 75fb817 |
 | 8. Le déploiement sur Cloudflare depuis Spaka | mise de côté (2026-11-29) | |
-| 9. Le template de l'école de surf | ✅ | get-spaka/templates 4d4a76a (branche `template/swash`) ; ici, la branche `templates/swash` |
+| 9. Le template de l'école de surf | ✅ | get-spaka/templates#8 (611b02a) ; ici, PR #32 |
 | 10. Registres privés et dépôts git | | |
 | 11. Vérifications avec les vrais agents | | |
 
