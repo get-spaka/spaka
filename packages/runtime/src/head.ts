@@ -2,8 +2,9 @@
 // libraries a project is written for (ADR 0004, ADR 0006) and its theme.
 // Projects never load them themselves.
 import { LAYER_ORDER } from "./layers.ts";
+import { modeScript } from "./modes.ts";
 import { NO_ASSETS, type SiteAssets, STILL_CSS, scriptTags } from "./scripts.ts";
-import { BRIDGE_CSS, TAILWIND_THEME, themeStyle } from "./theme.ts";
+import { BRIDGE_CSS, hasLightAndDark, TAILWIND_THEME, themeStyle } from "./theme.ts";
 
 /**
  * The libraries the preview serves, by file name, with the package file each
@@ -42,6 +43,8 @@ export function previewHead({
     `<style id="spaka-layers" data-spaka-runtime>${LAYER_ORDER}</style>`,
     `<link rel="stylesheet" href="${base}/daisyui.css" data-spaka-runtime>`,
     `<style id="spaka-theme" data-spaka-runtime>${themeStyle(theme)}</style>`,
+    // Always there in the preview, since the Theme tab can turn a site to Light & dark without a reload (ADR 0017).
+    modeScript(" data-spaka-runtime"),
     `<style id="spaka-bridge" data-spaka-runtime>${BRIDGE_CSS}</style>`,
     `<style id="spaka-still" data-spaka-runtime>${STILL_CSS}</style>`,
     `<style id="spaka-styles" type="text/tailwindcss" data-spaka-runtime>${tailwindStyle(styles)}</style>`,
@@ -62,12 +65,17 @@ export const START_SCRIPT = "spaka-start.js";
 /** Where an export puts the site's own assets: the compiled stylesheet and htmx. */
 export const ASSETS = "assets";
 
-/** The head of every page of an exported or published site: its compiled stylesheet, its theme, htmx, its scripts. */
-export function exportHead(hasTheme: boolean, assets: SiteAssets = NO_ASSETS): string {
+/**
+ * The head of every page of an exported or published site: its compiled
+ * stylesheet, its theme, htmx, its scripts. A site with Light & dark gets the
+ * mode script after its theme, which it reads (ADR 0017).
+ */
+export function exportHead(theme: string | undefined, assets: SiteAssets = NO_ASSETS): string {
   return [
     `<meta charset="utf-8">`,
     `<meta name="viewport" content="width=device-width, initial-scale=1">`,
-    hasTheme ? `<link rel="stylesheet" href="/theme.css">` : "",
+    theme !== undefined ? `<link rel="stylesheet" href="/theme.css">` : "",
+    hasLightAndDark(theme) ? modeScript() : "",
     `<link rel="stylesheet" href="/${ASSETS}/site.css">`,
     `<script src="/${ASSETS}/htmx.js" defer></script>`,
     ...scriptTags(assets, `/${ASSETS}/${START_SCRIPT}`, { wait: false }),

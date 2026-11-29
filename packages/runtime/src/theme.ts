@@ -1,6 +1,7 @@
 // The theme: about twenty core values every project defines in theme.css
 // (ADR 0006), and the bridge that points daisyUI's and Tailwind's names at
 // them, so that `btn-primary`, `bg-base-200` or `font-heading` follow the theme.
+import { DARK_VARIANT, MODE_ATTRIBUTE, MODES_PROPERTY } from "./modes.ts";
 
 /** daisyUI variable, theme variable, fallback used before theme.css exists. */
 export const THEME_MAP: readonly (readonly [daisy: string, theme: string, fallback: string])[] = [
@@ -111,17 +112,48 @@ ${STATUS_COLORS.map(([d, v]) => `  ${d}: ${v};`).join("\n")}
   --font-heading: var(--theme-font-heading, ${FONT_FALLBACK});
   --font-body: var(--theme-font-body, ${FONT_FALLBACK});
 }
+${DARK_VARIANT}
 ${ZOOMED_IMAGE}`;
+
+/** The dark palette of a site with Light & dark: a second block of theme.css, its colors only (ADR 0017, Q568). */
+export const DARK_SELECTOR = `:root[${MODE_ATTRIBUTE}="dark"]`;
+const DARK_BLOCK = new RegExp(`:root\\[${MODE_ATTRIBUTE}=(["']?)dark\\1\\]\\s*\\{([^}]*)\\}`);
+
+/** The declarations of theme.css's dark block; none on a site with one mode. */
+export function darkBlock(css: string): string | undefined {
+  return DARK_BLOCK.exec(css.replace(/\/\*[\s\S]*?\*\//g, ""))?.[2];
+}
+
+/** Whether a site has Light & dark: its theme.css has a dark block (Q563). */
+export function hasLightAndDark(css: string | undefined): boolean {
+  return !!css && darkBlock(css) !== undefined;
+}
 
 /**
  * The theme as a page shows it: theme.css, and the color scheme its
  * background calls for, so that a dark site has dark scrollbars and form
- * controls (Q225). Never written into theme.css itself.
+ * controls (Q225). On a site with Light & dark, the dark block is also the
+ * device's dark mode, unless the visitor chose light (ADR 0017). Never
+ * written into theme.css itself.
  */
 export function themeStyle(css: string): string {
+  const dark = darkBlock(css);
+  const light = dark === undefined ? css : css.replace(/\/\*[\s\S]*?\*\//g, "").replace(DARK_BLOCK, "");
+  let out = `${css}\n:root { color-scheme: ${schemeOf(light)}; }\n`;
+  if (dark === undefined) return out;
+  const body = dark.trim().replace(/;?$/, ";");
+  const scheme = schemeOf(dark);
+  out += `${DARK_SELECTOR} { color-scheme: ${scheme}; }\n`;
+  out += `@media (prefers-color-scheme: dark) {\n  :root:not([${MODE_ATTRIBUTE}="light"]) { ${body} color-scheme: ${scheme}; }\n}\n`;
+  out += `:root { ${MODES_PROPERTY}: 2; }\n`;
+  return out;
+}
+
+/** "dark" for a background darker than mid-grey, else "light". */
+function schemeOf(css: string): "dark" | "light" {
   const surface = /--theme-color-surface\s*:\s*([^;}]+)/.exec(css)?.[1]?.trim();
   const l = surface ? lightnessOf(surface) : undefined;
-  return `${css}\n:root { color-scheme: ${l !== undefined && l < 0.5 ? "dark" : "light"}; }\n`;
+  return l !== undefined && l < 0.5 ? "dark" : "light";
 }
 
 /** A color's perceived lightness, 0 to 1, for the common notations; none for another. */

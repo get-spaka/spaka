@@ -217,9 +217,9 @@ export function Conversation({
         <ThemeTab
           theme={preview.theme}
           working={editingPaused}
-          onAskDark={() => {
+          onAskAgent={(message) => {
             setTab("conversation");
-            void spaka.invoke("conversation:send", t.theme.askDarkMessage);
+            void spaka.invoke("conversation:send", message);
           }}
         />
       ) : (

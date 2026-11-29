@@ -127,15 +127,23 @@ export class History {
     return snapshot;
   }
 
-  /** A file as it was after the first turn of the agent that wrote it. */
-  firstByAgent(path: string): string | undefined {
-    const hash = this.list().find((s) => s.kind === "turn" && path in s.files)?.files[path];
-    if (!hash) return undefined;
-    try {
-      return readFileSync(join(this.objects, hash), "utf8");
-    } catch {
-      return undefined;
+  /** A file as it was after the first turn of the agent that wrote it; with `matches`, the first such version that matches. */
+  firstByAgent(path: string, matches?: (content: string) => boolean): string | undefined {
+    const seen = new Set<string>();
+    for (const s of this.list()) {
+      const hash = s.kind === "turn" ? s.files[path] : undefined;
+      if (!hash || seen.has(hash)) continue;
+      seen.add(hash);
+      let content: string;
+      try {
+        content = readFileSync(join(this.objects, hash), "utf8");
+      } catch {
+        if (matches) continue;
+        return undefined;
+      }
+      if (!matches || matches(content)) return content;
     }
+    return undefined;
   }
 
   /** The snapshot an "undo" goes back to: the one before the last change. */

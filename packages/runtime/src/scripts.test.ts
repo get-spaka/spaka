@@ -43,18 +43,18 @@ test("the libraries a site made before packages lists by their address are no lo
   expect(notes).toEqual([
     expect.stringMatching(/^scripts\/libraries\.json: no longer loaded\. Add each library with add_package/),
   ]);
-  expect(exportHead(true, assets)).not.toContain("unpkg");
+  expect(exportHead(":root {}", assets)).not.toContain("unpkg");
   expect(previewHead({ vendorBase: "/v", theme: "", assets })).not.toContain("unpkg");
 });
 
 test("published, the start script imports the modules", () => {
-  const head = exportHead(true, siteAssets(site).assets);
+  const head = exportHead(":root {}", siteAssets(site).assets);
   expect(head).toContain(
     '<script src="/assets/spaka-start.js" data-modules="/scripts/b-scroll.mjs /scripts/reveal.js" defer></script>',
   );
   expect(head).not.toContain("data-wait");
   expect(head).not.toContain("/scripts/lib/");
-  expect(exportHead(true)).not.toContain("spaka-start");
+  expect(exportHead(":root {}")).not.toContain("spaka-start");
 });
 
 test("in the preview no script of the site is in the head: the start script loads them in visitor mode (Q242)", () => {
@@ -229,7 +229,7 @@ test("the import map points each package the scripts import, as installed, to it
     'scripts/scene.js: "Not/A/Name" is not the name of a package, nor a path inside one.',
   ]);
   // In the head, before the scripts, in the preview as once published; a "<" never closes it.
-  const head = exportHead(false, assets);
+  const head = exportHead(undefined, assets);
   expect(head).toContain(
     `<script type="importmap">{"imports":{"@floating-ui/dom":"/assets/packages/@floating-ui/dom@1.7.4.js","embla-carousel":"/assets/packages/embla-carousel@8.6.0.js","three":"/assets/packages/three@0.187.0.js","three/addons/controls/OrbitControls.js":"/assets/packages/three@0.187.0/addons/controls/OrbitControls.js"}}</script><script src="/assets/spaka-start.js"`,
   );
@@ -241,7 +241,7 @@ test("the import map points each package the scripts import, as installed, to it
   );
   expect(importMap([])).toBe("");
   // A site.json written before packages has none.
-  expect(exportHead(false, { modules: ["scripts/a.js"], styles: [] })).not.toContain("importmap");
+  expect(exportHead(undefined, { modules: ["scripts/a.js"], styles: [] })).not.toContain("importmap");
   // A package's name, then maybe a path inside it.
   expect(specifierPackage("three/addons/controls/OrbitControls.js")).toEqual({
     name: "three",
@@ -250,4 +250,16 @@ test("the import map points each package the scripts import, as installed, to it
   expect(specifierPackage("@floating-ui/dom")).toEqual({ name: "@floating-ui/dom" });
   expect(specifierPackage("three/../etc")).toBeUndefined();
   expect(specifierPackage("Not/A/Name")).toBeUndefined();
+});
+
+test("a site with Light & dark gets the mode script after its theme, before anything is drawn (ADR 0017)", () => {
+  const dark = ':root { --theme-color-surface: #fff; }\n:root[data-spaka-mode="dark"] { --theme-color-surface: #000; }';
+  const head = exportHead(dark);
+  expect(head.indexOf("window.__spakaMode")).toBeGreaterThan(head.indexOf('href="/theme.css"'));
+  expect(head.indexOf("window.__spakaMode")).toBeLessThan(head.indexOf("/assets/site.css"));
+  expect(exportHead(":root { --theme-color-surface: #fff; }")).not.toContain("__spakaMode");
+  expect(exportHead(undefined)).not.toContain("__spakaMode");
+  // The preview always has it: the Theme tab turns a site to Light & dark without a reload.
+  const preview = previewHead({ vendorBase: "/v", theme: "" });
+  expect(preview.indexOf("__spakaMode")).toBeGreaterThan(preview.indexOf('id="spaka-theme"'));
 });

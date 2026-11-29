@@ -2,9 +2,12 @@
 // roundness, buttons, relief, density and borders, Q226) and the fonts. The page follows while a gesture lasts (a colour dragged in the
 // picker, the slider moved); theme.css is written once, at its end, as one
 // version. Only the theme's core values change; the rest of the file stays.
-import { AlertTriangle, Moon } from "lucide-react";
+// A site has One mode or Light & dark (Q563): with Light & dark, the
+// selector chooses the mode whose palette is set, the shape and fonts being
+// both modes' (Q566).
+import { AlertTriangle, BookmarkPlus, Moon, Sun, SunMoon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import type { FontChoice, ThemeValues } from "../../shared/ipc";
+import type { FontChoice, SavedPalette, ThemeMode, ThemeValues } from "../../shared/ipc";
 import { contrast, PALETTES, type PaletteColors, parseColor, READ_TOGETHER } from "../../shared/palettes";
 import { spaka } from "../lib/bridge";
 import { messageOf } from "../lib/errors";
@@ -16,103 +19,326 @@ import { Tip } from "./ui/tip";
 
 const COLORS = Object.keys(PALETTES[0]!.colors) as (keyof PaletteColors)[];
 
-export function ThemeTab({ theme, working, onAskDark }: { theme: string; working: boolean; onAskDark: () => void }) {
+/** A palette offered as a tile: one of this website's (Site's own, the agent's, Q565) or one of Spaka's. */
+type Tile = { id: string; name: string; tip?: string; dark?: boolean; colors: ThemeValues };
+
+export function ThemeTab({
+  theme,
+  working,
+  onAskAgent,
+}: {
+  theme: string;
+  working: boolean;
+  /** Sends the agent a request: a palette, or the two modes (Q564). */
+  onAskAgent: (message: string) => void;
+}) {
   const [values, setValues] = useState<ThemeValues>({});
   const [fonts, setFonts] = useState<FontChoice[]>([]);
   // The colours of the agent's first design, offered first among the palettes (Q113).
   const [own, setOwn] = useState<ThemeValues>();
+  // This website's palettes (Q565), the agent's, kept for this website.
+  const [library, setLibrary] = useState<SavedPalette[]>([]);
   const [error, setError] = useState<string>();
+  // Light & dark (Q563), and the mode being set (Q566): light on a site with one mode.
+  const [lightAndDark, setLightAndDark] = useState(false);
+  const [chosenMode, setMode] = useState<ThemeMode>("light");
+  const mode: ThemeMode = lightAndDark ? chosenMode : "light";
   // While the maker is in a gesture, the theme read back from the disk does not overwrite what is shown.
   const gesture = useRef(false);
   useEffect(() => {
     if (gesture.current || !theme) return;
-    void spaka.invoke("theme:get").then((got) => {
+    void spaka.invoke("theme:get", mode).then((got) => {
       if (gesture.current) return;
       setValues(got.values);
       setFonts(got.fonts);
       setOwn(got.own);
+      setLightAndDark(got.lightAndDark);
     });
-  }, [theme]);
+    void spaka.invoke("palettes:list").then(setLibrary);
+  }, [theme, mode]);
+  // The preview shows the mode being set, and its own again once the tab is left (Q566).
+  useEffect(() => {
+    if (!lightAndDark) return;
+    void spaka.invoke("theme:show-mode", mode);
+    return () => void spaka.invoke("theme:show-mode", null);
+  }, [lightAndDark, mode]);
 
-  // A colour edited while "Site's own" is the palette shown edits that palette too (Q114).
-  const isOwn = (v: ThemeValues) => !!own && COLORS.filter((c) => own[c]).every((c) => same(v[c], own[c]));
-  const editingOwn = useRef(false);
+  // A colour edited while one of this website's palettes is shown edits that palette too: Site's own
+  // (Q114), or one the agent or the maker saved (Q569). Spaka's own never change.
+  const matches = (colors: ThemeValues, v: ThemeValues) => {
+    const set = COLORS.filter((c) => colors[c]);
+    return set.length > 0 && set.every((c) => same(v[c], colors[c]));
+  };
+  type Target = { own: true } | { own: false; id: string } | undefined;
+  const sitePaletteShown = (v: ThemeValues): Target => {
+    if (own && matches(own, v)) return { own: true };
+    const saved = library.find((p) => matches(p.colors, v));
+    return saved ? { own: false, id: saved.id } : undefined;
+  };
+  const editing = useRef<Target>(undefined);
+  // Where edited colours came from, to name their copy (Q569): the palette of Spaka's shown when the edit
+  // began, none when they came from no tile; and the note when edited colours are replaced.
+  const origin = useRef<string | undefined>(undefined);
+  /** Before an edit: remember which of Spaka's palettes it starts from, if the colours are one of them. */
+  const noteOrigin = (v: ThemeValues) => {
+    if (sitePaletteShown(v)) return;
+    const spakas = PALETTES.find((p) => matches(p.colors, v));
+    if (spakas) origin.current = spakas.name;
+  };
+  const [replaced, setReplaced] = useState<{ name?: string; at: number }>();
+  useEffect(() => {
+    if (!replaced) return;
+    const timer = setTimeout(() => setReplaced(undefined), 8000);
+    return () => clearTimeout(timer);
+  }, [replaced]);
+  const editTarget = (target: Target, next: ThemeValues) => {
+    if (target?.own) setOwn((o) => ({ ...o, ...next }));
+    else if (target)
+      setLibrary((l) => l.map((p) => (p.id === target.id ? { ...p, colors: { ...p.colors, ...next } } : p)));
+  };
   const show = (next: ThemeValues) => {
-    if (!gesture.current) editingOwn.current = isOwn(values);
+    if (!gesture.current) {
+      editing.current = sitePaletteShown(values);
+      noteOrigin(values);
+    }
     gesture.current = true;
+    setReplaced(undefined);
     setValues((v) => ({ ...v, ...next }));
-    if (editingOwn.current) setOwn((o) => ({ ...o, ...next }));
-    void spaka.invoke("theme:show", next);
+    editTarget(editing.current, next);
+    void spaka.invoke("theme:show", next, mode);
   };
   const apply = (next: ThemeValues, ownToo = false) => {
     gesture.current = false;
     setError(undefined);
     setValues((v) => ({ ...v, ...next }));
     if (ownToo) setOwn((o) => ({ ...o, ...next }));
-    void spaka.invoke("theme:apply", next, ownToo).catch((e) => setError(messageOf(e)));
+    void spaka.invoke("theme:apply", next, ownToo, mode).catch((e) => setError(messageOf(e)));
   };
-  const applyColor = (next: ThemeValues) => apply(next, gesture.current ? editingOwn.current : isOwn(values));
+  const applyColor = (next: ThemeValues) => {
+    if (!gesture.current) noteOrigin(values);
+    const target = gesture.current ? editing.current : sitePaletteShown(values);
+    setReplaced(undefined);
+    editTarget(target, next);
+    apply(next, !!target?.own);
+    if (target && !target.own)
+      void spaka
+        .invoke("palettes:update", target.id, { ...colorsOf(values), ...next })
+        .catch((e) => setError(messageOf(e)));
+  };
 
   if (!theme) return <p className="px-4 py-3 text-xs text-muted-foreground">{t.theme.noProject}</p>;
   const radius = Number.parseFloat(values["--theme-radius"] ?? "0.75") || 0;
-  const tiles: { id: string; name: string; tip?: string; colors: ThemeValues }[] = [
-    ...(own ? [{ id: "own", name: t.theme.own, tip: t.theme.ownTip, colors: own }] : []),
+  // The tile the colours are now, if any: none after an edit of one of Spaka's palettes (Q569).
+  const tiles: Tile[] = [
+    ...(own ? [{ id: "own", name: t.theme.own, colors: own }] : []),
+    ...library.map((p) => ({ ...p, id: `saved-${p.id}` })),
     ...PALETTES,
   ];
+  const shown = tiles.find((p) => matches(p.colors, values));
+  const unsaved = !shown && COLORS.some((c) => values[c]);
+  const saveAsPalette = () =>
+    void spaka
+      .invoke("palettes:save", colorsOf(values), t.theme.editedName(origin.current))
+      .then(() => spaka.invoke("palettes:list"))
+      .then(setLibrary)
+      .catch((e) => setError(messageOf(e)));
+  const tile = (p: Tile) => {
+    const set = COLORS.filter((c) => p.colors[c]);
+    const current = set.every((c) => same(values[c], p.colors[c]));
+    return (
+      <Tip key={p.id} text={p.tip ?? t.theme.paletteTip}>
+        <button
+          type="button"
+          data-testid={`palette-${p.id}`}
+          aria-pressed={current}
+          onClick={() => {
+            // Edited colours not saved are replaced: a note brings them back (Q569, as Q137).
+            if (unsaved) setReplaced({ ...(origin.current ? { name: origin.current } : {}), at: Date.now() });
+            origin.current = undefined;
+            apply(Object.fromEntries(set.map((c) => [c, p.colors[c]!])));
+          }}
+          className={cn(
+            "overflow-hidden rounded-md border text-left text-[11px] disabled:opacity-50",
+            current ? "ring-2 ring-primary" : "hover:border-foreground/40",
+          )}
+        >
+          <div className="flex h-8" style={{ background: p.colors["--theme-color-surface"] }}>
+            {(
+              [
+                "--theme-color-primary",
+                "--theme-color-secondary",
+                "--theme-color-accent",
+                "--theme-color-neutral",
+              ] as const
+            ).map((c) => (
+              <span key={c} className="m-1 flex-1 rounded-sm" style={{ background: p.colors[c] }} />
+            ))}
+          </div>
+          <div className="flex items-center gap-1 px-1.5 py-1">
+            {p.dark && <Moon className="size-2.5 shrink-0 text-muted-foreground" aria-label={t.theme.darkPalette} />}
+            <span className="truncate">{p.name}</span>
+          </div>
+        </button>
+      </Tip>
+    );
+  };
+  const grid = (tiles: Tile[]) => <div className="grid grid-cols-3 gap-2">{tiles.map(tile)}</div>;
+  // With Light & dark, the palettes of the mode being set; with one mode, all of them (Q565).
+  const forMode = (dark?: boolean) => !lightAndDark || !!dark === (mode === "dark");
+  const saved = library.filter((p) => forMode(p.dark));
+  const ready = PALETTES.filter((p) => forMode(p.dark));
 
   return (
     <fieldset data-testid="theme" disabled={working} className="min-w-0 flex-1 space-y-6 overflow-y-auto px-4 py-3">
       {working && <p className="text-xs text-muted-foreground">{t.theme.busy}</p>}
       {error && <p className="text-xs text-destructive">{error}</p>}
 
-      <Group title={t.theme.palettes}>
-        <div className="grid grid-cols-3 gap-2">
-          {tiles.map((p) => {
-            const set = COLORS.filter((c) => p.colors[c]);
-            const current = set.every((c) => same(values[c], p.colors[c]));
-            return (
-              <Tip key={p.id} text={p.tip ?? t.theme.paletteTip}>
-                <button
-                  type="button"
-                  data-testid={`palette-${p.id}`}
-                  aria-pressed={current}
-                  onClick={() => apply(Object.fromEntries(set.map((c) => [c, p.colors[c]!])))}
-                  className={cn(
-                    "overflow-hidden rounded-md border text-left text-[11px] disabled:opacity-50",
-                    current ? "ring-2 ring-primary" : "hover:border-foreground/40",
-                  )}
-                >
-                  <div className="flex h-8" style={{ background: p.colors["--theme-color-surface"] }}>
-                    {(
-                      [
-                        "--theme-color-primary",
-                        "--theme-color-secondary",
-                        "--theme-color-accent",
-                        "--theme-color-neutral",
-                      ] as const
-                    ).map((c) => (
-                      <span key={c} className="m-1 flex-1 rounded-sm" style={{ background: p.colors[c] }} />
-                    ))}
-                  </div>
-                  <div className="px-1.5 py-1">{p.name}</div>
-                </button>
-              </Tip>
-            );
-          })}
-        </div>
-        <Button
-          variant="outline"
-          size="sm"
-          className="mt-2 w-full"
-          onClick={onAskDark}
-          tip={t.theme.askDarkTip}
-          data-testid="ask-dark"
-        >
-          <Moon /> {t.theme.askDark}
-        </Button>
+      {/* The mode, at the head in both states (Q563, Q564, Q566): a site with one mode turns to Light & dark
+          through the agent; a site with Light & dark chooses the mode being set, and goes back to one mode
+          through the conversation, since the site's switch or menu goes too. */}
+      <Group title={t.theme.modes}>
+        {lightAndDark ? (
+          <>
+            <fieldset
+              aria-label={t.theme.modeShown}
+              data-testid="mode"
+              className="flex rounded-md border p-0.5 text-xs"
+            >
+              {(["light", "dark"] as const).map((m) => (
+                <Tip key={m} text={t.theme.modeTip(m)}>
+                  <button
+                    type="button"
+                    data-testid={`mode-${m}`}
+                    aria-pressed={mode === m}
+                    onClick={() => setMode(m)}
+                    className={cn(
+                      "flex flex-1 items-center justify-center gap-1.5 rounded-sm px-1.5 py-1 disabled:opacity-50",
+                      mode === m ? "bg-primary text-primary-foreground" : "hover:bg-muted",
+                    )}
+                  >
+                    {m === "light" ? <Sun className="size-3.5" /> : <Moon className="size-3.5" />}
+                    {m === "light" ? t.theme.modeLight : t.theme.modeDark}
+                  </button>
+                </Tip>
+              ))}
+            </fieldset>
+            <p data-testid="modes-back" className="text-[11px] text-muted-foreground">
+              {t.theme.modesBack}
+            </p>
+          </>
+        ) : (
+          <>
+            <p data-testid="one-mode" className="text-[11px] text-muted-foreground">
+              {t.theme.oneMode}
+            </p>
+            <Button
+              variant="outline"
+              size="sm"
+              className="w-full"
+              onClick={() => onAskAgent(t.theme.askBothMessage)}
+              tip={t.theme.askBothTip}
+              data-testid="ask-both"
+            >
+              <SunMoon /> {t.theme.askBoth}
+            </Button>
+            <p className="text-[11px] text-muted-foreground">{t.theme.askBothText}</p>
+          </>
+        )}
       </Group>
 
-      <Group title={t.theme.colors}>
+      <Group title={t.theme.palettes}>
+        {(own || saved.length > 0) && (
+          <>
+            <SubTitle>{t.theme.sitePalettes}</SubTitle>
+            <div data-testid="site-palettes">
+              {grid([
+                ...(own ? [{ id: "own", name: t.theme.own, tip: t.theme.ownTip, colors: own }] : []),
+                ...saved.map((p) => ({ ...p, id: `saved-${p.id}` })),
+              ])}
+            </div>
+            <SubTitle>{t.theme.spakas}</SubTitle>
+          </>
+        )}
+        {grid(ready)}
+        {replaced && (
+          <div
+            data-testid="colors-replaced"
+            className="flex items-center gap-2 rounded-md bg-foreground py-1 pr-1 pl-2.5 text-xs text-background"
+          >
+            <span className="flex-1">{t.theme.changesReplaced(replaced.name)}</span>
+            <Tip text={t.theme.undoReplacedTip}>
+              <button
+                type="button"
+                data-testid="colors-replaced-undo"
+                onClick={() => {
+                  // The colours come back, and so does where they came from.
+                  origin.current = replaced.name;
+                  setReplaced(undefined);
+                  void spaka.invoke("history:undo");
+                }}
+                className="rounded px-1.5 py-0.5 font-medium hover:bg-background/20"
+              >
+                {t.preview.undo}
+              </button>
+            </Tip>
+          </div>
+        )}
+        {lightAndDark ? (
+          <Button
+            variant="outline"
+            size="sm"
+            className="mt-2 w-full"
+            onClick={() => onAskAgent(t.theme.askModeMessage(mode))}
+            tip={mode === "dark" ? t.theme.askDarkTip : t.theme.askLightTip}
+            data-testid="ask-mode"
+          >
+            {mode === "dark" ? <Moon /> : <Sun />} {mode === "dark" ? t.theme.askDark : t.theme.askLight}
+          </Button>
+        ) : (
+          <>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                className={ASK}
+                onClick={() => onAskAgent(t.theme.askLightMessage)}
+                tip={t.theme.askLightTip}
+                data-testid="ask-light"
+              >
+                <Sun /> {t.theme.askLight}
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                className={ASK}
+                onClick={() => onAskAgent(t.theme.askDarkMessage)}
+                tip={t.theme.askDarkTip}
+                data-testid="ask-dark"
+              >
+                <Moon /> {t.theme.askDark}
+              </Button>
+            </div>
+          </>
+        )}
+      </Group>
+
+      <Group
+        title={t.theme.colors}
+        action={
+          unsaved && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="-my-1 h-6 gap-1 px-1.5 text-[11px] normal-case tracking-normal"
+              onClick={saveAsPalette}
+              tip={t.theme.savePaletteTip}
+              data-testid="save-palette"
+            >
+              <BookmarkPlus className="size-3.5 text-primary" /> {t.theme.savePalette}
+            </Button>
+          )
+        }
+      >
         <div className="space-y-1.5">
           {COLORS.map((name) => (
             <ColorRow
@@ -126,6 +352,15 @@ export function ThemeTab({ theme, working, onAskDark }: { theme: string; working
           ))}
         </div>
       </Group>
+
+      {lightAndDark && (
+        <div
+          data-testid="both-modes"
+          className="flex items-center gap-2 text-[11px] text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border"
+        >
+          {t.theme.bothModes}
+        </div>
+      )}
 
       <Group title={t.theme.shape}>
         <div className="flex items-center gap-3 text-xs">
@@ -285,10 +520,26 @@ const STYLES = [
   read: (value?: string) => string | undefined;
 }[];
 
-function Group({ title, children }: { title: string; children: React.ReactNode }) {
+/** An ask button beside another: its label may take two lines in a narrow panel. */
+const ASK = "h-auto min-h-8 whitespace-normal py-1.5 text-xs leading-tight";
+
+/** A palette's colours among theme values. */
+function colorsOf(values: ThemeValues): ThemeValues {
+  return Object.fromEntries(COLORS.filter((c) => values[c]).map((c) => [c, values[c]!]));
+}
+
+/** A part of a group: this website's palettes, Spaka's. */
+function SubTitle({ children }: { children: React.ReactNode }) {
+  return <h3 className="pt-1 text-[11px] text-muted-foreground">{children}</h3>;
+}
+
+function Group({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section className="space-y-2">
-      <h2 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{title}</h2>
+      <div className="flex min-h-5 items-center justify-between gap-2">
+        <h2 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{title}</h2>
+        {action}
+      </div>
       {children}
     </section>
   );

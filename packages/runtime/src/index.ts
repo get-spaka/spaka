@@ -69,6 +69,7 @@ export {
   needsCredit,
   withSrcset,
 } from "./media.ts";
+export { MODE_ATTRIBUTE, MODE_KEY, SHOWN_ATTRIBUTE } from "./modes.ts";
 export {
   addDefinitionFields,
   moveRecordItem,
@@ -134,6 +135,9 @@ export { MissingTable, RECORDS_SCHEMA, type SqlDatabase, SqlStore } from "./sql.
 export { injectTrace, type Repair, repairTemplate, type Scan, scan } from "./template.ts";
 export {
   BRIDGE_CSS,
+  DARK_SELECTOR,
+  darkBlock,
+  hasLightAndDark,
   lightnessOf,
   repairCss,
   STATUS_COLORS,

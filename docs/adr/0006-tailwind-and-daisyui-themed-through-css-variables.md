@@ -18,4 +18,4 @@ daisyUI is the component layer because it is MIT-licensed, ships no JavaScript (
 - In the preview the stylesheet is daisyUI's prebuilt one plus Tailwind's in-browser compiler, which showed no unstyled frame in the spike. At export the stylesheet is compiled.
 - daisyUI has no font variables, so fonts come straight from the theme's variables.
 - Beside its colors, fonts and roundness, a theme may set the corners of buttons and fields, relief, density and the width of borders; absent, they keep daisyUI's look. daisyUI's status colors are not theme values: they are derived from the theme's background in the browser, so that they belong to every palette (Q225-Q228).
-- A project has one palette. A second one for dark mode is added only on the maker's request.
+- A project has one palette. A second one for dark mode is added only on the maker's request. Since Q563, a project has one mode or two, light and dark ([ADR 0017](0017-light-and-dark-in-one-theme-css.md)).

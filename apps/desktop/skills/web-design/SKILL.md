@@ -47,6 +47,36 @@ The move follows the business's character, never its trade alone: every trade fi
 - Text on its surface, and each `-content` on its color, reads at a contrast of 4.5:1 or more.
 - The four style values (`--theme-radius-field`, `--theme-depth`, `--theme-size`, `--theme-border`) follow the direction too: square and flat for precise, pill and raised for friendly, fine borders for quiet, bold ones for graphic.
 
+### Light & dark
+
+When the maker asks for a light and a dark mode, the second palette is the same site at another hour, not another brand: the same hues in their roles, the primary a little lighter on a dark surface (a deeper one on a light surface), a dark surface tinted by the primary's hue rather than pure black, text off-white rather than pure white. Each palette is written with `save_palette`: the light one at `root`, the dark one at `dark`.
+
+Then ask the maker, in one question card, how visitors get one mode or the other:
+
+1. Their device's mode (recommended): nothing to add, the site follows the phone or computer.
+2. A switch in the header, light or dark.
+3. A switch in the footer.
+4. A menu in the footer: light, dark, or the device's.
+
+A maker may also want the switch in a menu of the header, or the menu in the header: write what they say. The control goes in the shared header or footer part, so it is on every page, with its words in the page's language. It needs no script: Spaka keeps the visitor's choice and shows it from the first frame.
+
+```html
+<!-- A switch: the moon shows in the light mode, the sun in the dark. -->
+<button type="button" data-spaka-mode-set="toggle" class="btn btn-ghost btn-circle btn-sm" aria-label="Light or dark mode">
+  <svg class="size-5 dark:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z"/></svg>
+  <svg class="hidden size-5 dark:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+</button>
+
+<!-- A menu. -->
+<select data-spaka-mode class="select select-sm w-auto" aria-label="Appearance">
+  <option value="device">Device</option>
+  <option value="light">Light</option>
+  <option value="dark">Dark</option>
+</select>
+```
+
+Buttons of their own work too: `data-spaka-mode-set="light"`, `"dark"` or `"device"`, each told `aria-pressed` when chosen. Tailwind's `dark:` follows the mode shown: use it only for what differs beyond the colors (an icon, a picture), since the colors already come from the theme.
+
 ## 4. Layout and rhythm
 
 - Ask for the hero by its move, the move's own words first: `{ kind: "hero", query: "giant type hero, graphic and loud" }`, and place the block made for it. When the move you chose needs a layout no hero has, place the nearest and rewrite its structure for the move: the hero is the one block whose structure you may change (the gallery skill).

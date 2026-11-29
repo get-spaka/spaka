@@ -131,8 +131,12 @@ The set of named design values (colours, fonts, radii, spacing…) that gives a 
 _Avoid_: Design system, style, skin
 
 **Palette**:
-The colour values of a theme. A project has one palette, and may add a second that visitors who prefer a dark display see instead.
-_Avoid_: Colour scheme, mode
+The colour values of a theme. A project with one mode has one palette; a project with Light & dark has two, a light one and a dark one, sharing the theme's other values. The palettes the agent makes for a project are kept as that project's palettes, with its Site's own palette, and offered to no other project.
+_Avoid_: Colour scheme, mode (a mode is which palette a visitor sees)
+
+**Mode**:
+Light or dark: which of a project's palettes a visitor sees. A project has **One mode** or **Light & dark**; with Light & dark, the visitor gets their device's mode, or the one they chose with a switch or a menu, which their browser keeps.
+_Avoid_: Theme (the theme holds both modes), appearance (Spaka's own interface setting), colour scheme
 
 **Block**:
 A ready-made piece of a page (a hero, a pricing table, a form bound to a datasource…) that is copied from the gallery into a project, where it becomes a shared part, and from then on belongs to that project. A block that lists things brings its datasource with it, with sample records.

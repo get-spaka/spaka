@@ -74,6 +74,8 @@ if (thumbnail) {
 ipcRenderer.on("preview:message", (_event, message: ToPreview) => {
   if (message.type === "render") render(message.html, message.final);
   else if (message.type === "theme") setTheme(message.css, message.styles);
+  else if (message.type === "mode")
+    pageWorld(`window.__spakaMode && window.__spakaMode.show(${JSON.stringify(message.mode ?? undefined)})`);
   else if (message.type === "clip") thumbStyle(message.top);
   else if (message.type === "editor") {
     editor?.set(message.mode, message.paused, !!message.sideways);
@@ -105,7 +107,7 @@ function render(html: string, final: boolean) {
   // they start again once the rendering is complete (ADR 0011).
   if (moving) pageWorld("window.__spakaStart && window.__spakaStart.stop()");
   syncHead(doc);
-  syncAttributes(document.documentElement, doc.documentElement);
+  syncAttributes(document.documentElement, doc.documentElement, KEPT_ON_HTML);
   if (moving) document.documentElement.setAttribute("data-spaka-moving", "");
   syncAttributes(document.body, doc.body);
   Idiomorph.morph(document.body, [...doc.body.childNodes], {
@@ -172,8 +174,12 @@ function syncHead(doc: Document) {
   }
 }
 
-function syncAttributes(target: Element, source: Element) {
-  for (const { name } of [...target.attributes]) if (!source.hasAttribute(name)) target.removeAttribute(name);
+/** What Spaka itself sets on <html>, which no rendering carries: the mode a site with Light & dark shows (ADR 0017). */
+const KEPT_ON_HTML = new Set(["data-spaka-mode", "data-spaka-mode-shown"]);
+
+function syncAttributes(target: Element, source: Element, kept?: Set<string>) {
+  for (const { name } of [...target.attributes])
+    if (!source.hasAttribute(name) && !kept?.has(name)) target.removeAttribute(name);
   for (const { name, value } of [...source.attributes])
     if (target.getAttribute(name) !== value) target.setAttribute(name, value);
 }
@@ -252,4 +258,6 @@ function setTheme(css: string, styles?: string) {
   // Tailwind's browser build watches its style: a change compiles the page again.
   const own = document.getElementById("spaka-styles");
   if (own && styles !== undefined && own.textContent !== styles) own.textContent = styles;
+  // A theme that gains or loses its dark block turns the site to Light & dark or back (ADR 0017).
+  pageWorld("window.__spakaMode && window.__spakaMode.apply()");
 }

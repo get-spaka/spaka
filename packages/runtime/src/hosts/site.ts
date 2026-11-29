@@ -30,11 +30,11 @@ export function siteRuntime(
   managementToken?: string,
   server?: ServerHost,
 ): Runtime {
-  const hasTheme = site.files["theme.css"] !== undefined;
+  const theme = site.files["theme.css"];
   return new Runtime(memorySource(site.files), {
     repair: false,
     trace: false,
-    head: () => exportHead(hasTheme, site.assets),
+    head: () => exportHead(theme, site.assets),
     images: site.images,
     collected,
     ...(managementToken ? { managementToken } : {}),

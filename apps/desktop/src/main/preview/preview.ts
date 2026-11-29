@@ -532,6 +532,11 @@ export class Preview {
     if (this.site) this.send({ type: "theme", css: themeStyle(css) });
   }
 
+  /** The mode the Theme tab is setting on a site with Light & dark, shown without being kept; null gives the page its own (ADR 0017). */
+  showMode(mode: "light" | "dark" | null) {
+    if (this.site) this.send({ type: "mode", mode });
+  }
+
   setComments(comments: PageComment[]) {
     this.comments = comments;
     this.send({ type: "comments", comments });
