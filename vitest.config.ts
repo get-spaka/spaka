@@ -4,5 +4,7 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   test: {
     projects: ["packages/*", "apps/desktop"],
+    // The run's temporary files go in a folder of its own, removed at its end (Q563).
+    globalSetup: ["./scripts/test-temp.ts"],
   },
 });

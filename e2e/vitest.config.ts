@@ -15,5 +15,7 @@ export default defineConfig({
     expect: { poll: { timeout: process.env.CI ? 15_000 : 1_000 } },
     retry: process.env.CI ? 1 : 0,
     fileParallelism: false,
+    // The run's temporary files, the app's among them, go in a folder of its own, removed at its end (Q563).
+    globalSetup: ["../scripts/test-temp.ts"],
   },
 });
