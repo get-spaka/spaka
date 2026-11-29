@@ -12,8 +12,8 @@ import { basename, dirname, join } from "node:path";
 import { checkTemplate } from "./check";
 import { checkPackagesOnline } from "./check-packages";
 import { MANIFEST, Manifest, olderVersion } from "./manifest";
-import { readTemplateFolder, type TemplateFiles } from "./reader";
-import { CATALOGUE_FILE, templateFolders } from "./release";
+import { CHANGELOG, readTemplateFolder, type TemplateFiles } from "./reader";
+import { CATALOGUE_FILE, type Catalogue, type EarlierEntry, templateFolders } from "./release";
 import { writeZip } from "./zip";
 
 /** Where the templates are published (Q560). */
@@ -22,8 +22,7 @@ export const TEMPLATES_URL = "https://templates.spaka.app";
 /** The format of the catalogue published at templates.spaka.app; the releases' was 1. */
 export const PUBLISHED_FORMAT = 2;
 
-/** A template's history, one entry per version (Q560): never in its .zip, never in a website. */
-export const CHANGELOG = "CHANGELOG.md";
+export { CHANGELOG };
 
 export type PublishedEntry = Manifest & {
   /** Its .zip: its path from the catalogue's address, sha256 (hex) and size in bytes. */
@@ -89,17 +88,124 @@ export async function planPublish(
   if (twice) throw new Error(`Two templates are named "${twice}".`);
   const kept = new Set(ids);
   const removed = [...new Set(online.templates.map((t) => t.id))].filter((id) => !kept.has(id)).sort();
-  const templates = [...online.templates.filter((t) => kept.has(t.id)), ...versions.map((v) => v.entry)].sort(
-    (a, b) =>
-      a.id.localeCompare(b.id) ||
-      (olderVersion(a.version, b.version) ? 1 : olderVersion(b.version, a.version) ? -1 : 0),
-  );
+  const templates = byIdNewestFirst([
+    ...online.templates.filter((t) => kept.has(t.id)),
+    ...versions.map((v) => v.entry),
+  ]);
   return {
     versions,
     removed,
     catalogue: { format: PUBLISHED_FORMAT, templates },
     changed: versions.length > 0 || removed.length > 0,
   };
+}
+
+/** The catalogue's order: by id, then each template's newest version first. */
+const byIdNewestFirst = (entries: PublishedEntry[]) =>
+  entries.sort(
+    (a, b) =>
+      a.id.localeCompare(b.id) ||
+      (olderVersion(a.version, b.version) ? 1 : olderVersion(b.version, a.version) ? -1 : 0),
+  );
+
+/**
+ * The versions of a GitHub release of the templates (format 1, Q250) the
+ * `online` catalogue lacks, each as it is in the release that holds it, its
+ * .zip checked against the size and sha256 its catalogue gives: the first
+ * publish to templates.spaka.app takes up v17 and the earlier versions it
+ * keeps for older apps (Q368), unbuilt.
+ */
+export async function planFromRelease(
+  release: Catalogue,
+  releases: string,
+  online: PublishedCatalogue,
+  get: (url: string) => Promise<Buffer> = download,
+): Promise<PublishPlan> {
+  const published = new Set(online.templates.map((t) => `${t.id}@${t.version}`));
+  const versions: PlannedVersion[] = [];
+  const all: EarlierEntry[] = [
+    ...release.templates.map((t) => ({ ...t, release: release.release })),
+    ...release.earlier,
+  ];
+  for (const old of all) {
+    if (
+      published.has(`${old.id}@${old.version}`) ||
+      versions.some((v) => v.entry.id === old.id && v.entry.version === old.version)
+    )
+      continue;
+    const from = (file: string) => `${releases}/download/${old.release}/${file}`;
+    const zip = await get(from(old.zip.file));
+    if (zip.length !== old.zip.size || sha256(zip) !== old.zip.sha256)
+      throw new Error(`${old.zip.file} of ${old.release} is not the file its catalogue names: nothing was sent.`);
+    const folder = versionFolder(old.id, old.version);
+    const entry: PublishedEntry = {
+      ...Manifest.parse(old),
+      zip: { path: `${folder}/template.zip`, sha256: old.zip.sha256, size: old.zip.size },
+    };
+    const files: Sent[] = [{ path: entry.zip.path, bytes: zip, type: "application/zip" }];
+    for (const which of ["cover", "hover"] as const) {
+      const name = old[which];
+      if (!name) continue;
+      entry[which] = `${folder}/${which}.webp`;
+      files.push({ path: entry[which], bytes: await get(from(name)), type: "image/webp" });
+    }
+    versions.push({ entry, files });
+  }
+  return {
+    versions,
+    removed: [],
+    catalogue: {
+      format: PUBLISHED_FORMAT,
+      templates: byIdNewestFirst([...online.templates, ...versions.map((v) => v.entry)]),
+    },
+    changed: versions.length > 0,
+  };
+}
+
+async function download(url: string): Promise<Buffer> {
+  const answer = await fetch(url, { headers: { "user-agent": "Spaka templates publish (https://spaka.app)" } });
+  if (!answer.ok) throw new Error(`${url}: HTTP ${answer.status}`);
+  return Buffer.from(await answer.arrayBuffer());
+}
+
+/**
+ * The templates a change touches, by their folder, from the paths it changes
+ * (as `git diff --name-only` gives them): its CHANGELOG.md aside, which is
+ * not published (Q560).
+ */
+export function touchedTemplates(paths: string[]): string[] {
+  const ids = new Set<string>();
+  for (const path of paths) {
+    const [id, ...rest] = path.split("/");
+    if (!id || !rest.length || rest.join("/") === CHANGELOG) continue;
+    ids.add(id);
+  }
+  return [...ids].sort();
+}
+
+/**
+ * Why a template a pull request changes cannot be published as it is (Q560):
+ * its files changed but not its version, its version went back, or that
+ * version is already published. `before` is its version on the base branch,
+ * undefined for a new template.
+ */
+export function versionProblems(
+  id: string,
+  now: string,
+  before: string | undefined,
+  published: PublishedCatalogue,
+): string[] {
+  if (published.templates.some((t) => t.id === id && t.version === now))
+    return [
+      `${id} ${now} is already published: a published version is never replaced, give it a new version in template.json and an entry in its ${CHANGELOG}.`,
+    ];
+  if (before === undefined) return [];
+  if (before === now)
+    return [
+      `${id}'s files changed but its version did not (${now}): give it a new version in template.json and an entry in its ${CHANGELOG}.`,
+    ];
+  if (olderVersion(now, before)) return [`${id}'s version goes back, from ${before} to ${now}.`];
+  return [];
 }
 
 /** A template's id and version, from its manifest alone; undefined when it cannot be read. */
