@@ -5,7 +5,7 @@
 | Tranche | Fait | Commits |
 |---|---|---|
 | 0. Les prérequis de Matt : le bucket, `templates.spaka.app`, le jeton | en cours : bucket, domaine, verrou, WAF, débit et cache faits (2026-11-29) ; restent le jeton, l'environnement `publish` et l'alerte de budget | |
-| 1. Le catalogue au format 2 et la publication | ✅ | 6c77ba6 |
+| 1. Le catalogue au format 2 et la publication | ✅ | fb25369 |
 | 2. Les vérifications d'un template : version et CHANGELOG.md | | |
 | 3. La CI de get-spaka/templates et la première publication | | |
 | 4. L'app lit `templates.spaka.app` | | |
@@ -15,7 +15,7 @@
 
 Tu as constaté qu'une release GitHub ne peut pas porter plus de 1000 fichiers. Chaque template en prend trois (son .zip, sa couverture, son survol), donc le catalogue s'arrêterait vers 333 templates. Tu as aussi voulu qu'un merge ne publie que le template qui change, et pas tous les autres à nouveau. La décision est Q560, dans `docs/v2.0-decisions.md` (section « Templates »), avec l'[ADR 0016](../adr/0016-templates-published-one-by-one-to-r2.md) :
 - tout part sur un bucket R2 à `https://templates.spaka.app` : `catalogue.json`, les couvertures, les survols et les .zip ;
-- chaque version a son dossier, `templates/<id>/<version>/`, écrit une fois, jamais écrasé ni supprimé ; seul `catalogue.json` change ;
+- chaque version a son dossier, `templates/<id>/<version>/`, écrit une fois, jamais écrasé, jamais supprimé par la publication ; seul `catalogue.json` change. Une version peut être supprimée délibérément, une fois sortie du catalogue, en enlevant d'abord la règle du verrou ;
 - chaque push sur main de get-spaka/templates publie les versions que main a et que le catalogue n'a pas, puis le catalogue en dernier. Il n'y a plus de releases ;
 - une PR qui change les fichiers d'un template sans changer sa version échoue ;
 - chaque template a un `CHANGELOG.md`, une entrée par version, exigée par la vérification de la PR ;
