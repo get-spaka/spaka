@@ -210,3 +210,111 @@ export async function writeAnimatedWebp(frames: Buffer[], width: number, every: 
   writeFileSync(path, out);
   return (await s(out, { animated: true }).metadata()).pages ?? 1;
 }
+
+/** How far apart two pictures of one page are. */
+export type PictureDifference =
+  | { page: string; same: true; specks: number }
+  | { page: string; same: false; why: "missing before" | "missing after" | "size"; before?: string; after?: string }
+  | { page: string; same: false; why: "pixels"; share: number; diff: string };
+
+/**
+ * A channel apart by this much or less counts as the same: WebP's loss on two
+ * renderings of one page alike to the eye. Two identical renderings give the
+ * same bytes; a font or a moving element caught a frame apart does not.
+ */
+const PIXEL_TOLERANCE = 24;
+/**
+ * Differing pixels touching each other in a group smaller than this are a
+ * speck: text antialiased a little differently, a swinging element caught a
+ * fraction of a pixel apart (Saucer's sign: 39 pixels). A change of the page,
+ * however small to the eye, is a group larger.
+ */
+const SPECK = 64;
+
+/**
+ * The page pictures of a shoot (`pages/<name>-<width>.webp`) against another's:
+ * each page the same, or how it differs. A page whose pixels differ gets a
+ * picture of its own in `diffs`, the differing pixels in red over the page faded.
+ */
+export async function comparePictures(before: string, after: string, diffs: string): Promise<PictureDifference[]> {
+  const s = await sharp();
+  const { existsSync, mkdirSync, readdirSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const names = (dir: string) =>
+    existsSync(join(dir, "pages")) ? readdirSync(join(dir, "pages")).filter((n) => n.endsWith(".webp")) : [];
+  const pages = [...new Set([...names(before), ...names(after)])].sort();
+  const out: PictureDifference[] = [];
+  for (const name of pages) {
+    const page = name.slice(0, -".webp".length);
+    const [a, b] = [join(before, "pages", name), join(after, "pages", name)];
+    if (!existsSync(a) || !existsSync(b)) {
+      out.push({ page, same: false, why: existsSync(a) ? "missing after" : "missing before" });
+      continue;
+    }
+    const [ra, rb] = await Promise.all(
+      [a, b].map((path) => s(path).ensureAlpha().raw().toBuffer({ resolveWithObject: true })),
+    );
+    if (ra!.info.width !== rb!.info.width || ra!.info.height !== rb!.info.height) {
+      const size = (r: typeof ra) => `${r!.info.width}×${r!.info.height}`;
+      out.push({ page, same: false, why: "size", before: size(ra), after: size(rb) });
+      continue;
+    }
+    const { width, height } = ra!.info;
+    const pa = ra!.data;
+    const pb = rb!.data;
+    const apart = new Uint8Array(width * height);
+    for (let p = 0; p < apart.length; p++) {
+      let most = 0;
+      for (let c = 0; c < 3; c++) most = Math.max(most, Math.abs(pa[4 * p + c]! - pb[4 * p + c]!));
+      apart[p] = most > PIXEL_TOLERANCE ? 1 : 0;
+    }
+    // The differing pixels in groups that touch (8 neighbours); a group under SPECK is let go.
+    const kept = new Uint8Array(apart.length);
+    let differing = 0;
+    let specks = 0;
+    for (let p = 0; p < apart.length; p++) {
+      if (apart[p] !== 1) continue;
+      const group = [p];
+      apart[p] = 2;
+      for (let g = 0; g < group.length; g++) {
+        const q = group[g]!;
+        const x = q % width;
+        const y = (q - x) / width;
+        for (let dy = -1; dy <= 1; dy++)
+          for (let dx = -1; dx <= 1; dx++) {
+            const [nx, ny] = [x + dx, y + dy];
+            const r = ny * width + nx;
+            if (nx >= 0 && ny >= 0 && nx < width && ny < height && apart[r] === 1) {
+              apart[r] = 2;
+              group.push(r);
+            }
+          }
+      }
+      if (group.length < SPECK) specks++;
+      else {
+        differing += group.length;
+        for (const q of group) kept[q] = 1;
+      }
+    }
+    if (!differing) {
+      out.push({ page, same: true, specks });
+      continue;
+    }
+    // The page itself, faded, the differing pixels in red.
+    const marked = Buffer.alloc(pa.length);
+    for (let p = 0; p < kept.length; p++) {
+      if (kept[p]) marked.set([255, 0, 0, 255], 4 * p);
+      else {
+        for (let c = 0; c < 3; c++) marked[4 * p + c] = 255 - ((255 - pb[4 * p + c]!) >> 2);
+        marked[4 * p + 3] = 255;
+      }
+    }
+    mkdirSync(diffs, { recursive: true });
+    const diff = join(diffs, `${page}.webp`);
+    await s(marked, { raw: { width, height, channels: 4 }, limitInputPixels: false })
+      .webp({ quality: 80 })
+      .toFile(diff);
+    out.push({ page, same: false, why: "pixels", share: differing / (width * height), diff });
+  }
+  return out;
+}

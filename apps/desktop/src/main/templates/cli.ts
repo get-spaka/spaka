@@ -2,7 +2,8 @@
 // (and for us, making the app's own), its packages' online; `pnpm
 // template:install`, its packages and lockfile; `pnpm template:image`, its
 // images; `pnpm template:publish`, `pnpm template:changed` and `pnpm
-// template:snapshot`, Spaka's published templates (Q560). Bundled and run by
+// template:snapshot`, Spaka's published templates (Q560); `pnpm
+// template:shoot --against`, two shoots' pages compared. Bundled and run by
 // scripts/template.mjs.
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -17,6 +18,7 @@ import { Unreachable } from "../packages/rules";
 import { checkTemplate } from "./check";
 import { checkPackagesOnline } from "./check-packages";
 import { compatibleEntries, TEMPLATES_URL } from "./library";
+import { comparePictures } from "./pictures";
 import { type PublishedCatalogue, parsePublished } from "./publish";
 import { readTemplateFolder, readTemplateZip } from "./reader";
 import { CATALOGUE_FILE } from "./release";
@@ -280,4 +282,31 @@ export async function snapshotMain(dir: string, app: string, url = TEMPLATES_URL
     `✓ ${ids} templates, ${pictures.size} pictures for app ${app}, from ${url} in ${((Date.now() - started) / 1000).toFixed(1)} s, in ${dir}`,
   );
   return 0;
+}
+
+/**
+ * `pnpm template:shoot <folder> --against <ref>`: the pages of the shoot of
+ * `before` (the template at the ref) and of `after` (as it is), one by one;
+ * 1 if one differs, its differing pixels in red in `diffs`.
+ */
+export async function compareMain(before: string, after: string, diffs: string, ref: string): Promise<number> {
+  const pages = await comparePictures(before, after, diffs);
+  if (!pages.length) {
+    console.error("✗ Neither shoot has a page picture.");
+    return 1;
+  }
+  for (const p of pages) {
+    if (p.same) console.log(`✓ ${p.page}: the same${p.specks ? ` (${p.specks} specks of rendering let go)` : ""}`);
+    else if (p.why === "pixels")
+      console.log(`✗ ${p.page}: ${(p.share * 100).toFixed(3)}% of its pixels differ (${p.diff})`);
+    else if (p.why === "size") console.log(`✗ ${p.page}: ${p.before} at ${ref}, ${p.after} now`);
+    else console.log(`✗ ${p.page}: ${p.why === "missing before" ? `not at ${ref}` : "no longer there"}`);
+  }
+  const differing = pages.filter((p) => !p.same).length;
+  console.log(
+    differing
+      ? `${differing} of ${pages.length} page pictures differ from ${ref}.`
+      : `All ${pages.length} page pictures are the same as at ${ref}.`,
+  );
+  return differing ? 1 : 0;
 }
