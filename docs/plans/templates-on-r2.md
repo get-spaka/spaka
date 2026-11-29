@@ -8,7 +8,7 @@
 | 1. Le catalogue au format 2 et la publication | ✅ | fb25369 |
 | 2. Les vérifications d'un template : version et CHANGELOG.md | ✅ | 82a3259 ; get-spaka/templates#2 (82cde97) |
 | 3. La CI de get-spaka/templates et la première publication | ✅ (le merge d'essai attend une vraie correction de template) | 7efc04b ; get-spaka/templates#3 (3897100) |
-| 4. L'app lit `templates.spaka.app` | | |
+| 4. L'app lit `templates.spaka.app` | ✅ | (ce commit) ; get-spaka/templates#5 |
 | 5. La documentation et la vérification en vrai | | |
 
 ## Contexte
@@ -219,6 +219,15 @@ Elle demande la tranche 0.
 - Le pointeur du sous-module passe au commit de la tranche 3, dans la même PR.
 
 **Fini quand** `pnpm package` prend l'instantané depuis `templates.spaka.app`, et que l'app paquetée, lancée en arrière-plan (`SPAKA_BACKGROUND=1`) avec un cache vide, montre les 37 templates, en ouvre un en grand et le télécharge depuis `templates.spaka.app`.
+
+- **Fait (2026-11-29).**
+  - `release-main.ts`, `release-entry.ts`, `pnpm template:release` et `template:release-script` sont retirés. `release.ts` ne garde que le lecteur du format 1, pour reprendre une release (`--from-release`). Un catalogue au format 1 laissé en cache par une app plus ancienne n'est pas lu : l'app prend celui qu'elle livre.
+  - Les tests de l'app paquetée (`library.test.ts`) tournent sur un dossier publié par `planPublish`. Les deux e2e (`templates-download`, `agent-questions`) servent un dossier publié par `template:publish --to … --empty`. `images-field` ne passe pas par l'adresse. Le cas du .zip altéré est couvert par le test unitaire, comme avant.
+  - Le pointeur du sous-module était déjà au commit de la tranche 3 (39bb36a).
+  - Le skill `making-templates` (étape 6) décrit déjà le merge qui publie, sans tag : la commande qu'il citait n'existe plus.
+  - `template:snapshot` : 37 templates, 74 images, 75 requêtes en 2,9 s depuis `templates.spaka.app`. C'est sous la limite de 120 par 10 s, donc pas de ralentissement.
+  - `pnpm package`, puis l'app paquetée lancée en arrière-plan, cache vide : 37 cartes, Reel ouvert en grand, ses images de pages montrées, le template rangé dans `template-cache/templates/reel/`.
+  - get-spaka/templates#5 retire `scripts/release.mjs` et ses mentions ; `publish.mjs` reconstruit est inchangé.
 
 ## Tranche 5. La documentation et la vérification en vrai
 

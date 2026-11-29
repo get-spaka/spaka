@@ -140,7 +140,7 @@ import {
   turnEnded,
 } from "./templates/adaptation";
 import { pagePicture, shownPages } from "./templates/large";
-import { TEMPLATES_RELEASES, TemplateLibrary } from "./templates/library";
+import { TEMPLATES_URL, TemplateLibrary } from "./templates/library";
 import { pagesAnswered, readPagesCard } from "./templates/pages-card";
 import { Fonts } from "./theme/fonts";
 import { readTheme, type ThemeValues, themeColors, writeTheme } from "./theme/theme-file";
@@ -438,15 +438,15 @@ async function main() {
   const tips = new TipOverlay(win);
   await preview.start();
   // The templates a new website may start from (Q245, Q249): Spaka's, from
-  // the public repository's releases once packaged (their catalogue and
-  // pictures shipped with the app, a template downloaded when it is needed,
-  // Q247, Q250) or from the repository's folder in development, and the maker's
-  // imported ones; one is shown large by a viewer of its own.
-  const releases = env.templatesUrl ?? (app.isPackaged ? TEMPLATES_RELEASES : undefined);
+  // templates.spaka.app once packaged (their catalogue and pictures shipped
+  // with the app, a template downloaded when it is needed, Q247, Q560) or from
+  // the repository's folder in development, and the maker's imported ones; one
+  // is shown large by a viewer of its own.
+  const published = env.templatesUrl ?? (app.isPackaged ? TEMPLATES_URL : undefined);
   const templates = new TemplateLibrary(
-    releases
+    published
       ? {
-          releases,
+          url: published,
           snapshot:
             env.templatesSnapshot ??
             (app.isPackaged

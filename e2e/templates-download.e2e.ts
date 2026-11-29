@@ -7,13 +7,13 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { type LaunchedApp, launchApp, SLOW } from "./app.ts";
 
-/** A template's version in the repository's templates, of which the release is built. */
+/** A template's version in the repository's templates, of which the published folder is built. */
 const version = (id: string): string =>
   JSON.parse(readFileSync(join(import.meta.dirname, "../apps/desktop/templates", id, "template.json"), "utf8")).version;
 
-// Spaka's templates as a packaged app has them (Q247, Q250, Q265): from the
-// releases of the public repository, here a release built from the
-// repository's templates as its CI builds one and served on this machine. The
+// Spaka's templates as a packaged app has them (Q247, Q560): from
+// templates.spaka.app, here a folder published from the repository's
+// templates as its CI publishes them, served on this machine. The
 // app starts with no catalogue shipped, reads the latest one, shows the
 // pictures, and downloads a template only when it is viewed large or chosen,
 // checked and kept; offline, it says so and starting from scratch stays possible.
@@ -41,19 +41,23 @@ describe("Spaka's templates, downloaded", () => {
   const zips = () => asked.filter((u) => u.endsWith(".zip"));
 
   beforeAll(async () => {
-    const out = mkdtempSync(join(tmpdir(), "spaka-release-"));
-    // Its packages are not checked online here: template:check and the release's CI do it.
-    const built = spawnSync("node", ["apps/desktop/scripts/template.mjs", "release", out, "v1", "--offline"], {
-      cwd: join(import.meta.dirname, ".."),
-      stdio: ["ignore", "pipe", "inherit"],
-    });
+    const out = mkdtempSync(join(tmpdir(), "spaka-published-"));
+    // Its packages are not checked online here: template:check and the publish's CI do it.
+    const built = spawnSync(
+      "node",
+      ["apps/desktop/scripts/template.mjs", "publish", "--to", out, "--empty", "--offline"],
+      {
+        cwd: join(import.meta.dirname, ".."),
+        stdio: ["ignore", "pipe", "inherit"],
+      },
+    );
     expect(built.status).toBe(0);
-    // The releases, as GitHub serves them: the latest one's files, and each tag's.
+    // templates.spaka.app: each file at its path.
     server = createServer((req, res) => {
       const url = req.url ?? "";
       asked.push(url);
       if (offline) return void res.socket?.destroy();
-      const file = /^\/releases\/(?:latest\/download|download\/v1)\/([\w.-]+)$/.exec(url)?.[1];
+      const file = /^\/((?:templates\/[\w-]+\/[\w.+-]+\/)?[\w.-]+)$/.exec(url)?.[1];
       if (!file || !existsSync(join(out, file))) return void res.writeHead(404).end();
       res.writeHead(200).end(readFileSync(join(out, file)));
     });
@@ -61,7 +65,7 @@ describe("Spaka's templates, downloaded", () => {
     const { port } = server.address() as AddressInfo;
     launched = await launchApp({
       env: {
-        SPAKA_TEMPLATES_URL: `http://127.0.0.1:${port}/releases`,
+        SPAKA_TEMPLATES_URL: `http://127.0.0.1:${port}`,
         SPAKA_TEMPLATES_SNAPSHOT: mkdtempSync(join(tmpdir(), "spaka-snapshot-")),
       },
     });
@@ -77,15 +81,15 @@ describe("Spaka's templates, downloaded", () => {
     // From scratch at first: the templates unfold.
     await w.getByTestId("start-way-template").click();
     await w.locator('[data-testid="template-card"][data-template="reel"]').waitFor();
-    expect(asked[0]).toBe("/releases/latest/download/catalogue.json");
+    expect(asked[0]).toBe("/catalogue.json");
     const ids = await w.getByTestId("template-card").evaluateAll((els) => els.map((el) => el.dataset.template));
-    // Every template of the repository, as the release has them.
+    // Every template of the repository, as the catalogue has them.
     const repository = readdirSync(join(import.meta.dirname, "../apps/desktop/templates")).filter((id) =>
       existsSync(join(import.meta.dirname, "../apps/desktop/templates", id, "template.json")),
     );
     expect([...ids].sort()).toEqual(repository.sort());
     await until(() => w.locator('[data-template="reel"] img[src^="data:image/webp"]').count());
-    expect(asked).toContain(`/releases/download/v1/reel-${version("reel")}-cover.webp`);
+    expect(asked).toContain(`/templates/reel/${version("reel")}/cover.webp`);
     expect(zips()).toEqual([]);
   });
 
@@ -102,13 +106,13 @@ describe("Spaka's templates, downloaded", () => {
     await w.getByTestId("template-problem").getByRole("button").click();
     // The pictures of its pages, from its .zip (Q545).
     await until(() => w.locator('[data-testid="template-picture"][data-page="home"]').count());
-    expect(zips().filter((u) => u.endsWith(`reel-${version("reel")}.zip`))).toHaveLength(2);
+    expect(zips().filter((u) => u === `/templates/reel/${version("reel")}/template.zip`)).toHaveLength(2);
     // Kept: viewed again, it is not downloaded again.
     await w.getByTestId("template-back").click();
     await card.hover();
     await card.getByTestId("template-view").click();
     await until(() => w.locator('[data-testid="template-picture"][data-page="home"]').count());
-    expect(zips().filter((u) => u.endsWith(`reel-${version("reel")}.zip`))).toHaveLength(2);
+    expect(zips().filter((u) => u === `/templates/reel/${version("reel")}/template.zip`)).toHaveLength(2);
     await w.getByTestId("template-back").click();
   });
 

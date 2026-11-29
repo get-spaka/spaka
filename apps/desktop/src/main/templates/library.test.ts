@@ -1,20 +1,33 @@
 // The start screen's templates (Q249, Q264): Spaka's own and the maker's
-// imported ones, listed originals first; an import read, shown, then added.
-// Of a released template's versions, the newest the app's version opens (Q368).
+// imported ones; an import read, shown, then added. A packaged app's, from
+// templates.spaka.app (Q247, Q560): the catalogue and pictures shipped, the
+// catalogue read again, a template downloaded when needed, checked against its
+// sha256, kept in the cache. Of a template's versions, the newest the app's
+// version opens (Q368).
 import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
+import { checkTemplate } from "./check";
 import { pagePicture, shownPages } from "./large";
 import { TemplateLibrary } from "./library";
 import { MANIFEST } from "./manifest";
-import { readTemplateFolder } from "./reader";
-import { CATALOGUE_FILE, type Catalogue, type CatalogueEntry } from "./release";
+import {
+  folderBucket,
+  PUBLISHED_FORMAT,
+  type PublishedCatalogue,
+  type PublishedEntry,
+  planPublish,
+  publish,
+} from "./publish";
+import { CHANGELOG, readTemplateFolder } from "./reader";
+import { CATALOGUE_FILE } from "./release";
 import { writeZip } from "./zip";
 
 const BUILT_IN = join(import.meta.dirname, "../../../templates");
 const scratch = () => mkdtempSync(join(tmpdir(), "spaka-templates-"));
+const APP = "0.2.0";
 
 /** Beacon, copied under another id, as an outside author's template. */
 function outsideTemplate(id: string): string {
@@ -72,70 +85,225 @@ describe("the templates to start from", () => {
   });
 });
 
-describe("the version of a template an app takes (Q368)", () => {
-  const RELEASES = "https://releases.example/spaka-templates/releases";
+const URL = "https://templates.example";
 
+/** Its packages' online check (check-packages.ts), as if npm and OSV found nothing to say. */
+const OFFLINE = { packages: async () => [] };
+
+/** templates.spaka.app as a folder: what a publish wrote (Q560). */
+async function published(ids = ["beacon", "reel"], out = scratch(), online: PublishedCatalogue = NONE) {
+  const root = scratch();
+  for (const id of ids) cpSync(join(BUILT_IN, id), join(root, id), { recursive: true });
+  const plan = await planPublish(root, online, OFFLINE);
+  await publish(plan, folderBucket(out));
+  return { root, out, catalogue: plan.catalogue };
+}
+const NONE: PublishedCatalogue = { format: PUBLISHED_FORMAT, templates: [] };
+
+/** The address's server: each file at its path; offline, it throws; `broken`, a file with a byte changed. */
+function server(out: string) {
+  const asked: string[] = [];
+  const state = { offline: false, broken: undefined as string | undefined };
+  const fetch = (async (input: string | URL | Request) => {
+    const url = String(input);
+    asked.push(url);
+    if (state.offline) throw new TypeError("fetch failed");
+    const path = url.slice(URL.length + 1);
+    if (!path || path.includes("..") || !existsSync(join(out, path))) return new Response("Not Found", { status: 404 });
+    let bytes = readFileSync(join(out, path));
+    if (path === state.broken) {
+      bytes = Buffer.from(bytes);
+      const middle = bytes.length >> 1;
+      bytes[middle] = (bytes[middle] ?? 0) ^ 0xff;
+    }
+    return new Response(bytes);
+  }) as typeof globalThis.fetch;
+  return { fetch, asked, state };
+}
+
+/** The catalogue and the pictures shipped with the app, as template:snapshot takes them. */
+function snapshotOf(out: string, catalogue: PublishedCatalogue): string {
+  const dir = scratch();
+  writeFileSync(join(dir, CATALOGUE_FILE), JSON.stringify(catalogue));
+  for (const t of catalogue.templates)
+    for (const path of [t.cover, t.hover])
+      if (path) {
+        mkdirSync(join(dir, path, ".."), { recursive: true });
+        writeFileSync(join(dir, path), readFileSync(join(out, path)));
+      }
+  return dir;
+}
+
+// A publish checks and zips whole templates: longer than a test's usual time on a slow runner.
+describe("the templates of a packaged app, from templates.spaka.app (Q560)", { timeout: 60_000 }, () => {
+  test("listed from the catalogue shipped, their pictures with it, offline", async () => {
+    const { out, catalogue } = await published();
+    const { fetch, asked, state } = server(out);
+    state.offline = true;
+    const library = new TemplateLibrary(
+      { url: URL, snapshot: snapshotOf(out, catalogue), cache: scratch(), fetch, app: APP },
+      scratch(),
+    );
+    expect(await library.refresh()).toBe(false);
+    expect(library.list().map((t) => t.id)).toEqual(["beacon", "reel"]);
+    expect(await library.picture("reel", "hover")).toMatch(/^data:image\/webp;base64,/);
+    expect(asked.filter((u) => u.endsWith(".webp"))).toEqual([]);
+    // A template is downloaded only when it is needed, and it cannot be offline.
+    await expect(library.dir("reel")).rejects.toThrow(/Reel could not be downloaded: check the connection/);
+  });
+
+  test("a template downloaded once, from its version's folder, checked, then read from the cache", async () => {
+    const { out, catalogue } = await published();
+    const { fetch, asked } = server(out);
+    const cache = scratch();
+    const library = new TemplateLibrary(
+      { url: URL, snapshot: snapshotOf(out, catalogue), cache, fetch, app: APP },
+      scratch(),
+    );
+    const [first, again] = await Promise.all([library.dir("reel"), library.dir("reel")]);
+    expect(first).toBe(again);
+    expect(first.startsWith(cache)).toBe(true);
+    expect(JSON.parse(readFileSync(join(first, "template.json"), "utf8")).id).toBe("reel");
+    expect(existsSync(join(first, "pages/index.liquid"))).toBe(true);
+    expect(existsSync(join(first, CHANGELOG))).toBe(false);
+    expect(await library.dir("reel")).toBe(first);
+    const reel = catalogue.templates.find((t) => t.id === "reel")!;
+    expect(asked.filter((u) => u.endsWith(".zip"))).toEqual([`${URL}/templates/reel/${reel.version}/template.zip`]);
+  });
+
+  test("a download that did not arrive whole is refused", async () => {
+    const { out, catalogue } = await published();
+    const { fetch, state } = server(out);
+    state.broken = catalogue.templates.find((t) => t.id === "beacon")!.zip.path;
+    const cache = scratch();
+    const library = new TemplateLibrary(
+      { url: URL, snapshot: snapshotOf(out, catalogue), cache, fetch, app: APP },
+      scratch(),
+    );
+    await expect(library.dir("beacon")).rejects.toThrow(/Beacon did not arrive whole/);
+    expect(existsSync(join(cache, "templates/beacon"))).toBe(false);
+  });
+
+  test("the catalogue read at the start replaces the shipped one, and is kept for the next start", async () => {
+    const first = await published(["beacon"]);
+    const snapshot = snapshotOf(first.out, first.catalogue);
+    // A new version of Beacon published since.
+    const file = join(first.root, "beacon/template.json");
+    writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, "utf8")), version: "9.0.0" }));
+    const changelog = join(first.root, "beacon", CHANGELOG);
+    writeFileSync(changelog, `## 9.0.0\n\nA test's version.\n\n${readFileSync(changelog, "utf8")}`);
+    await publish(await planPublish(first.root, first.catalogue, OFFLINE), folderBucket(first.out));
+    const { fetch, asked, state } = server(first.out);
+    const cache = scratch();
+    const library = new TemplateLibrary({ url: URL, snapshot, cache, fetch, app: APP }, scratch());
+    expect(await library.refresh()).toBe(true);
+    expect(asked[0]).toBe(`${URL}/catalogue.json`);
+    expect(library.list().map((t) => `${t.id}@${t.version}`)).toEqual(["beacon@9.0.0"]);
+    // Its pictures are not shipped: downloaded from its version's folder, then kept.
+    expect(await library.picture("beacon", "cover")).toMatch(/^data:image\/webp/);
+    expect(asked).toContain(`${URL}/templates/beacon/9.0.0/cover.webp`);
+    expect(await library.dir("beacon")).toBe(join(cache, "templates/beacon/9.0.0"));
+    // The next start, offline, has it still.
+    state.offline = true;
+    const next = new TemplateLibrary({ url: URL, snapshot, cache, fetch, app: APP }, scratch());
+    expect(await next.refresh()).toBe(false);
+    expect(next.list().map((t) => t.version)).toEqual(["9.0.0"]);
+    expect(await next.dir("beacon")).toBe(join(cache, "templates/beacon/9.0.0"));
+    expect(await next.picture("beacon", "cover")).toMatch(/^data:image\/webp/);
+  });
+
+  test("a catalogue of the releases' format, cached by an earlier app, is not read: the shipped one is", async () => {
+    const { out, catalogue } = await published(["reel"]);
+    const cache = scratch();
+    writeFileSync(
+      join(cache, CATALOGUE_FILE),
+      JSON.stringify({ format: 1, release: "v17", templates: [], earlier: [] }),
+    );
+    const library = new TemplateLibrary(
+      { url: URL, snapshot: snapshotOf(out, catalogue), cache, fetch: server(out).fetch, app: APP },
+      scratch(),
+    );
+    expect(library.list().map((t) => t.id)).toEqual(["reel"]);
+  });
+
+  test("an imported template named as one of the catalogue's is refused", async () => {
+    const { out, catalogue } = await published();
+    const library = new TemplateLibrary(
+      { url: URL, snapshot: snapshotOf(out, catalogue), cache: scratch(), fetch: server(out).fetch, app: APP },
+      scratch(),
+    );
+    const dir = join(scratch(), "beacon");
+    mkdirSync(dir);
+    cpSync(join(BUILT_IN, "beacon"), dir, { recursive: true });
+    expect(await library.read(dir)).toEqual({
+      problems: [expect.stringMatching(/already has a template named "beacon"/)],
+    });
+  });
+});
+
+describe("the version of a template an app takes (Q368)", () => {
   /**
-   * Aspect as released: 1.0.0 in v8, which any app opens, kept in v10 beside
-   * 1.1.0, which needs app 0.2.0; and Tomorrow, which no app of today opens.
-   * The app ships v10's catalogue alone, its pictures downloaded when shown.
+   * Aspect as published: 1.0.0, which any app opens, beside 1.1.0, which
+   * needs app 0.2.0; and Tomorrow, which no app of today opens. The app ships
+   * the catalogue alone, its pictures downloaded when shown.
    */
-  function releases() {
+  function catalogueOfAspect() {
     const files = readTemplateFolder(join(BUILT_IN, "aspect"));
     const { app: _, ...manifest } = JSON.parse(files.get(MANIFEST)!.toString("utf8"));
-    const dirs: Record<string, string> = { v8: scratch(), v10: scratch() };
-    const publish = (tag: string, version: string, app?: string): CatalogueEntry => {
-      const m = { ...manifest, version, ...(app ? { app } : {}) };
+    const out = scratch();
+    const put = (path: string, bytes: Buffer) => {
+      mkdirSync(join(out, path, ".."), { recursive: true });
+      writeFileSync(join(out, path), bytes);
+    };
+    const version = (id: string, v: string, app?: string): PublishedEntry => {
+      const m = { ...manifest, id, version: v, ...(app ? { app } : {}) };
       const zip = writeZip(
         new Map(
           [...files, [MANIFEST, Buffer.from(JSON.stringify(m))] as const].filter(([p]) => !p.startsWith("pictures/")),
         ),
       );
-      const file = `aspect-${version}.zip`;
-      writeFileSync(join(dirs[tag]!, file), zip);
-      const cover = `aspect-${version}-cover.webp`;
-      writeFileSync(join(dirs[tag]!, cover), files.get("pictures/cover.webp")!);
-      return { ...m, zip: { file, sha256: createHash("sha256").update(zip).digest("hex"), size: zip.length }, cover };
+      const folder = `templates/${id}/${v}`;
+      put(`${folder}/template.zip`, zip);
+      put(`${folder}/cover.webp`, files.get("pictures/cover.webp")!);
+      return {
+        ...m,
+        zip: {
+          path: `${folder}/template.zip`,
+          sha256: createHash("sha256").update(zip).digest("hex"),
+          size: zip.length,
+        },
+        cover: `${folder}/cover.webp`,
+      };
     };
-    const tomorrow = { ...publish("v10", "3.0.0", "9.0.0"), id: "tomorrow", name: "Tomorrow" };
-    const catalogue: Catalogue = {
-      format: 1,
-      release: "v10",
-      templates: [publish("v10", "1.1.0", "0.2.0"), tomorrow],
-      earlier: [{ ...publish("v8", "1.0.0"), release: "v8" }],
+    const catalogue: PublishedCatalogue = {
+      format: PUBLISHED_FORMAT,
+      templates: [
+        version("aspect", "1.1.0", "0.2.0"),
+        version("aspect", "1.0.0"),
+        { ...version("tomorrow", "3.0.0", "9.0.0"), name: "Tomorrow" },
+      ],
     };
+    put(CATALOGUE_FILE, Buffer.from(JSON.stringify(catalogue)));
     const snapshot = scratch();
     writeFileSync(join(snapshot, CATALOGUE_FILE), JSON.stringify(catalogue));
-    writeFileSync(join(dirs.v10!, CATALOGUE_FILE), JSON.stringify(catalogue));
-    const asked: string[] = [];
-    const fetch = (async (input: string | URL | Request) => {
-      const url = String(input);
-      asked.push(url);
-      const [, tag, file] = /\/(?:latest\/download|download\/([^/]+))\/([^/]+)$/.exec(url) ?? [];
-      const dir = dirs[tag ?? "v10"];
-      if (!dir || !file || !existsSync(join(dir, file))) return new Response("Not Found", { status: 404 });
-      return new Response(readFileSync(join(dir, file)));
-    }) as typeof globalThis.fetch;
+    const { fetch, asked } = server(out);
     const library = (app: string) =>
-      new TemplateLibrary({ releases: RELEASES, snapshot, cache: scratch(), app, fetch }, scratch());
+      new TemplateLibrary({ url: URL, snapshot, cache: scratch(), app, fetch }, scratch());
     return { library, asked };
   }
 
-  test("an app before 0.2.0 takes Aspect 1.0.0, from v8", async () => {
-    const { library, asked } = releases();
+  test("an app before 0.2.0 takes Aspect 1.0.0", async () => {
+    const { library, asked } = catalogueOfAspect();
     const app = library("0.1.0");
     expect(app.list().map((t) => `${t.id}@${t.version}`)).toEqual(["aspect@1.0.0"]);
     const dir = await app.dir("aspect");
     expect(JSON.parse(readFileSync(join(dir, MANIFEST), "utf8")).version).toBe("1.0.0");
     expect(await app.picture("aspect", "cover")).toMatch(/^data:image\/webp/);
-    expect(asked).toEqual([
-      `${RELEASES}/download/v8/aspect-1.0.0.zip`,
-      `${RELEASES}/download/v8/aspect-1.0.0-cover.webp`,
-    ]);
+    expect(asked).toEqual([`${URL}/templates/aspect/1.0.0/template.zip`, `${URL}/templates/aspect/1.0.0/cover.webp`]);
   });
 
-  test("an app of 0.2.0 or later takes Aspect 1.1.0, from v10, the latest catalogue read or not", async () => {
-    const { library, asked } = releases();
+  test("an app of 0.2.0 or later takes Aspect 1.1.0, the catalogue read again or not", async () => {
+    const { library, asked } = catalogueOfAspect();
     for (const version of ["0.2.0", "0.2.1-beta.1", "1.0.0"]) {
       const app = library(version);
       if (version === "1.0.0") await app.refresh();
@@ -146,15 +314,28 @@ describe("the version of a template an app takes (Q368)", () => {
       version: "1.1.0",
       app: "0.2.0",
     });
-    expect(asked).toContain(`${RELEASES}/download/v10/aspect-1.1.0.zip`);
+    expect(asked).toContain(`${URL}/templates/aspect/1.1.0/template.zip`);
   });
 
   test("a template with no version the app opens is not shown", async () => {
-    const { library } = releases();
+    const { library } = catalogueOfAspect();
     const app = library("0.2.0");
     expect(app.get("tomorrow")).toBeUndefined();
     await expect(app.dir("tomorrow")).rejects.toThrow(/no such template/);
     expect(await app.picture("tomorrow", "cover")).toBeNull();
+  });
+
+  test("a template that uses the images field kind says it needs app 0.2.0", async () => {
+    const files = readTemplateFolder(join(BUILT_IN, "aspect"));
+    const { app: _, ...manifest } = JSON.parse(files.get(MANIFEST)!.toString("utf8"));
+    files.set(MANIFEST, Buffer.from(JSON.stringify(manifest)));
+    expect((await checkTemplate(files)).errors).toContainEqual(
+      expect.stringMatching(
+        /^data\/listings\/_datasource\.yaml: the images field kind needs Spaka 0\.2\.0 or later: add "app": "0\.2\.0"/,
+      ),
+    );
+    files.set(MANIFEST, Buffer.from(JSON.stringify({ ...manifest, app: "0.2.0" })));
+    expect((await checkTemplate(files)).errors.filter((e) => /field kind/.test(e))).toEqual([]);
   });
 });
 
