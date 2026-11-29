@@ -1,5 +1,5 @@
 ---
-status: accepted (2026-11-27, Q523, Q527, Q530, Q531, Q533, Q534)
+status: accepted (2026-11-27, Q523, Q527, Q530, Q531, Q533, Q534); Q534 superseded by [ADR 0018](0018-a-builder-makes-a-bundle-a-hosting-service-puts-it-online.md) (2026-11-29, Q575)
 ---
 
 # The Cloudflare builder deploys with a wrangler of Spaka's own
