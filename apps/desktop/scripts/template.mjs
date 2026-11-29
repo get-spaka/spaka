@@ -2,7 +2,8 @@
 // template's checks, online for its packages; `pnpm template:install <folder>`
 // installs its packages with Spaka's pnpm and writes its lockfile; `pnpm template:shoot <folder>` photographs its pages in
 // the app, offscreen, into its pictures/ and a review sheet, and renders each
-// page again as after an edit, checking nothing is left hidden; `pnpm
+// page again as after an edit, checking nothing is left hidden (with
+// `--against <git ref>`, its pages at the ref and now compared instead); `pnpm
 // template:image` finds images and adds them with their credits, or generates
 // them with a key set in the terminal. The checks are
 // the app's own code, bundled here on the fly so that Node runs them as they are.
@@ -15,7 +16,8 @@
 // that CI runs, and `pnpm template:snapshot` takes the published catalogue
 // and pictures to ship with the app (Q247).
 import { spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -92,11 +94,36 @@ if (command === "check") {
   console.log("✓ apps/desktop/templates/scripts/publish.mjs: commit it in the templates' repository.");
 } else if (command === "shoot") {
   // --clock <instant>: the time the pages are photographed at (else the template's own, or now).
-  const clockAt = args.indexOf("--clock");
-  const clock = clockAt >= 0 ? args[clockAt + 1] : undefined;
-  const target = args.find((a, i) => !a.startsWith("--") && (clockAt < 0 || i !== clockAt + 1));
-  if (!target || (clockAt >= 0 && !clock)) {
-    console.error("Usage: pnpm template:shoot <template folder> [--no-build] [--clock 2027-04-14T09:30:00-05:00]");
+  // --pages-only: the pages' pictures alone (no cover, hover or review sheet); --no-again: without
+  // rendering each page again as after an edit; --width desktop|phone: one width alone;
+  // --into <folder>: the pictures there, the template's own pictures/ untouched.
+  // --against <git ref>: the template as it is at the ref and as it is now, photographed
+  // (pages only, no rendering again) and compared page by page, its pictures/ untouched.
+  const VALUED = ["--clock", "--width", "--into", "--against"];
+  const value = (flag) => {
+    const at = args.indexOf(flag);
+    return at >= 0 ? (args[at + 1] ?? "") : undefined;
+  };
+  const target = args.find((a, i) => !a.startsWith("--") && !VALUED.includes(args[i - 1]));
+  const [clock, width, into, against] = VALUED.map(value);
+  const known = new Set([...VALUED, "--no-build", "--pages-only", "--no-again"]);
+  if (
+    !target ||
+    args.some((a) => a.startsWith("--") && !known.has(a)) ||
+    [clock, width, into, against].some((v) => v === "" || v?.startsWith("--")) ||
+    (width && !["desktop", "phone"].includes(width)) ||
+    (against && into)
+  ) {
+    console.error(
+      "Usage: pnpm template:shoot <template folder> [--no-build] [--clock 2027-04-14T09:30:00-05:00] [--pages-only] [--no-again] [--width desktop|phone] [--into <folder> | --against <git ref>]",
+    );
+    process.exit(2);
+  }
+  if ((width || args.includes("--pages-only")) && !into && !against) {
+    // pictures/ is the template's own, which the app and the publish read whole.
+    console.error(
+      "✗ --pages-only and --width take part of the pictures: give --into <folder>, or --against <git ref>.",
+    );
     process.exit(2);
   }
   const run = (cmd, argv, env = {}) =>
@@ -108,20 +135,63 @@ if (command === "check") {
       shell: process.platform === "win32",
     }).status ?? 1;
   if (!args.includes("--no-build") && run("pnpm", ["--filter", "@spaka/desktop", "build"]) !== 0) process.exit(1);
-  process.exit(
+  const shoot = (folder, { pictures, pagesOnly, again }) =>
     run(
       "npx",
-      ["vitest", "run", "--config", "e2e/vitest.config.ts", "e2e/template-shoot.e2e.ts", "e2e/templates-again.e2e.ts"],
+      [
+        "vitest",
+        "run",
+        "--config",
+        "e2e/vitest.config.ts",
+        "e2e/template-shoot.e2e.ts",
+        ...(again ? ["e2e/templates-again.e2e.ts"] : []),
+      ],
       {
         SPAKA_BACKGROUND: "1",
-        SPAKA_TEMPLATE_SHOOT: resolve(target),
+        SPAKA_TEMPLATE_SHOOT: folder,
         ...(clock ? { SPAKA_TEMPLATE_SHOOT_CLOCK: clock } : {}),
+        ...(pictures ? { SPAKA_TEMPLATE_SHOOT_INTO: pictures } : {}),
+        ...(pagesOnly ? { SPAKA_TEMPLATE_SHOOT_PAGES_ONLY: "1" } : {}),
+        ...(width ? { SPAKA_TEMPLATE_SHOOT_WIDTH: width } : {}),
       },
-    ),
-  );
+    );
+  const folder = resolve(target);
+  if (!against) {
+    process.exit(
+      shoot(folder, {
+        pictures: into && resolve(into),
+        pagesOnly: args.includes("--pages-only"),
+        again: !args.includes("--no-again"),
+      }),
+    );
+  }
+  // The template at the ref, out of its repository's history, beside its pictures now.
+  const git = (...argv) => spawnSync("git", ["-C", folder, ...argv], { encoding: "utf8" });
+  const top = git("rev-parse", "--show-toplevel");
+  const prefix = git("rev-parse", "--show-prefix").stdout.trim().replace(/\/$/, "");
+  if (top.status !== 0 || !prefix) {
+    console.error(`✗ ${target} is not a template folder in a git repository.`);
+    process.exit(2);
+  }
+  const out = mkdtempSync(join(tmpdir(), "spaka-shoot-against-"));
+  const archive = spawnSync("git", ["-C", top.stdout.trim(), "archive", against, prefix], { maxBuffer: 2 ** 31 });
+  if (archive.status !== 0) {
+    console.error(`✗ git could not take ${prefix} at ${against}: ${archive.stderr}`);
+    process.exit(2);
+  }
+  const old = join(out, "template");
+  mkdirSync(old);
+  spawnSync("tar", ["-x", "-C", old], { input: archive.stdout });
+  const before = join(out, "before");
+  const after = join(out, "after");
+  console.log(`The pages of ${prefix} at ${against}, then now, into ${out}:`);
+  if (shoot(join(old, prefix), { pictures: before, pagesOnly: true, again: false }) !== 0) process.exit(1);
+  if (shoot(folder, { pictures: after, pagesOnly: true, again: false }) !== 0) process.exit(1);
+  const { compareMain } = await cli();
+  process.exit(await compareMain(before, after, join(out, "diffs"), against));
 } else {
   console.error(
-    "Usage: pnpm template:check <folder or .zip> | template:install <folder> | template:shoot <folder> | template:image find|use|generate … | template:snapshot | template:publish --to <folder> [--catalogue <path or address> | --empty] [--offline] | template:changed [base, origin/main] [--offline] | template:publish-script",
+    "Usage: pnpm template:check <folder or .zip> | template:install <folder> | template:shoot <folder> [--pages-only] [--no-again] [--width desktop|phone] [--into <folder> | --against <git ref>] | template:image find|use|generate … | template:snapshot | template:publish --to <folder> [--catalogue <path or address> | --empty] [--offline] | template:changed [base, origin/main] [--offline] | template:publish-script",
   );
   process.exit(2);
 }

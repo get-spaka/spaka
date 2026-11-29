@@ -2,9 +2,13 @@
 // at, read from the command's --clock or the template's own template.json, and
 // the script that sets it in each page before the page's own; every image
 // loaded at once; a page held still for its whole picture.
+
+import { existsSync, mkdirSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { runInNewContext } from "node:vm";
 import { describe, expect, test } from "vitest";
-import { eagerImagesScript, fixedClockScript, shootClock, stillPageScript } from "./pictures";
+import { comparePictures, eagerImagesScript, fixedClockScript, shootClock, stillPageScript } from "./pictures";
 
 const WEDNESDAY = "2027-04-14T09:30:00-05:00";
 
@@ -211,5 +215,75 @@ describe("a page held still for its whole picture", () => {
     expect(slides).toEqual([]);
     w.created[1]!.callback([{ target: heading, isIntersecting: false }], track);
     expect(slides).toEqual([{ target: heading, isIntersecting: false }]);
+  });
+});
+
+describe("two shoots' pages compared (template:shoot --against)", () => {
+  /** A shoot's folder: each page a picture of one color, with a square of another where given. */
+  async function shoot(pages: Record<string, { color: string; square?: string; height?: number; dots?: number }>) {
+    const sharp = (await import("sharp")).default;
+    const dir = mkdtempSync(join(tmpdir(), "spaka-compare-"));
+    mkdirSync(join(dir, "pages"));
+    for (const [name, { color, square, height = 200, dots = 0 }] of Object.entries(pages)) {
+      const page = sharp({ create: { width: 300, height, channels: 4, background: color } });
+      const dot = await sharp({ create: { width: 2, height: 2, channels: 4, background: "#000000" } })
+        .png()
+        .toBuffer();
+      const specks = Array.from({ length: dots }, (_, i) => ({ input: dot, top: 60 + 12 * i, left: 150 }));
+      const layers = square
+        ? [
+            {
+              input: await sharp({ create: { width: 30, height: 30, channels: 4, background: square } })
+                .png()
+                .toBuffer(),
+              top: 10,
+              left: 10,
+            },
+          ]
+        : specks;
+      await page
+        .composite(layers)
+        .webp({ quality: 78 })
+        .toFile(join(dir, "pages", `${name}.webp`));
+    }
+    return dir;
+  }
+
+  test("specks of rendering are let go; a page with them is the same", async () => {
+    const before = await shoot({ "index-desktop": { color: "#f5efe6" } });
+    const after = await shoot({ "index-desktop": { color: "#f5efe6", dots: 5 } });
+    const [index] = await comparePictures(before, after, join(mkdtempSync(join(tmpdir(), "spaka-compare-")), "diffs"));
+    expect(index).toEqual({ page: "index-desktop", same: true, specks: 5 });
+  });
+
+  test("the same pages are the same; a changed square, a new height, a page gone, each said", async () => {
+    const before = await shoot({
+      "index-desktop": { color: "#f5efe6" },
+      "menu-desktop": { color: "#f5efe6" },
+      "visit-desktop": { color: "#f5efe6" },
+      "about-desktop": { color: "#f5efe6" },
+    });
+    const after = await shoot({
+      "index-desktop": { color: "#f5efe6" },
+      "menu-desktop": { color: "#f5efe6", square: "#1d4ed8" },
+      "visit-desktop": { color: "#f5efe6", height: 240 },
+      "faq-desktop": { color: "#f5efe6" },
+    });
+    const diffs = join(mkdtempSync(join(tmpdir(), "spaka-compare-")), "diffs");
+    const pages = await comparePictures(before, after, diffs);
+    expect(pages.map((p) => [p.page, p.same ? "same" : p.why])).toEqual([
+      ["about-desktop", "missing after"],
+      ["faq-desktop", "missing before"],
+      ["index-desktop", "same"],
+      ["menu-desktop", "pixels"],
+      ["visit-desktop", "size"],
+    ]);
+    const menu = pages.find((p) => p.page === "menu-desktop");
+    if (menu?.same !== false || menu.why !== "pixels") throw new Error("menu should differ by its pixels");
+    // The square, 30 × 30 of 300 × 200, give or take its edges.
+    expect(menu.share).toBeGreaterThan(0.012);
+    expect(menu.share).toBeLessThan(0.02);
+    expect(existsSync(menu.diff)).toBe(true);
+    expect(existsSync(join(diffs, "index-desktop.webp"))).toBe(false);
   });
 });

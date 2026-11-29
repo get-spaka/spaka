@@ -23,11 +23,17 @@ import { previewDriver } from "./preview-driver.ts";
 // or `shoot.clock` in its template.json), whatever the day of the shoot.
 // Every image loads at once, lazy or not; a page's whole picture is taken with
 // the page held still (stillPageScript), the cover and the hover moving.
+// For a comparison (`--pages-only`, `--width`, `--into`, `--against`), the
+// pages alone, at one width or both, into another folder.
 const dir = process.env.SPAKA_TEMPLATE_SHOOT ?? "";
-const DEVICES = [
+const pagesOnly = process.env.SPAKA_TEMPLATE_SHOOT_PAGES_ONLY === "1";
+const ALL_DEVICES = [
   { name: "desktop", width: 1440, height: 900, out: 1200 },
   { name: "phone", width: 390, height: 844, out: 780 },
 ] as const;
+const DEVICES = ALL_DEVICES.filter(
+  (d) => !process.env.SPAKA_TEMPLATE_SHOOT_WIDTH || d.name === process.env.SPAKA_TEMPLATE_SHOOT_WIDTH,
+);
 const HOVER = { width: 640, frames: 14, every: 110, scroll: 14 };
 /** A page is photographed down to this height, in slices of this many pixels. */
 const PAGE_MAX = 16_000;
@@ -141,14 +147,15 @@ describe.skipIf(!dir)("a template's pictures", () => {
     async () => {
       const routes = shotPages(files);
       expect(routes.length).toBeGreaterThan(0);
-      const pictures = join(dir, "pictures");
+      const pictures = process.env.SPAKA_TEMPLATE_SHOOT_INTO || join(dir, "pictures");
       rmSync(pictures, { recursive: true, force: true });
       mkdirSync(join(pictures, "pages"), { recursive: true });
+      // `path` as the template names it, under pictures/.
       const webp = (png: string | string[], width: number, path: string) =>
         writeWebp(
           Array.isArray(png) ? png.map((p) => Buffer.from(p, "base64")) : Buffer.from(png, "base64"),
           width,
-          join(dir, path),
+          join(pictures, path.slice("pictures/".length)),
         );
 
       const shots: { route: string; desktop: string; phone: string }[] = [];
@@ -191,11 +198,12 @@ describe.skipIf(!dir)("a template's pictures", () => {
         }
         shots.push(shot);
       }
+      if (pagesOnly) return;
 
       // The cover: the home page's first screen, once it has moved.
       const cover = (await inWindow(
         "/",
-        DEVICES[0],
+        ALL_DEVICES[0],
         "screen",
         "async ({ wait, png }) => { await wait(2400); return png(); }",
       )) as string;
@@ -204,7 +212,7 @@ describe.skipIf(!dir)("a template's pictures", () => {
       // The hover: the first screen as it comes in, then a slow scroll down it.
       const frames = (await inWindow(
         "/",
-        DEVICES[0],
+        ALL_DEVICES[0],
         "screen",
         `async ({ wait, js, png }) => {
         const frames = [];
