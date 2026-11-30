@@ -2,7 +2,15 @@
 // builders (Q181, Q186): the app knows only their common interface.
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join, relative } from "node:path";
-import { BUILDERS, type BuildOptions, type BuildProject, builderById, collectedUse } from "@spaka/builder";
+import {
+  analyse,
+  BUILDERS,
+  type BuildIO,
+  type BuildOptions,
+  type BuildProject,
+  builderById,
+  reasonLine,
+} from "@spaka/builder";
 import { diskSource } from "@spaka/runtime/node";
 import type { ExportResult, PublishInfo } from "../shared/ipc";
 import { published } from "./history/history";
@@ -48,6 +56,8 @@ export type ExportOptions = {
   packageModules?: BuildOptions["packageModules"];
   /** The website's server modules: their loads, bundling and secrets (ADR 0014). */
   server?: BuildOptions["server"];
+  /** How the build is followed and stopped. */
+  io?: BuildIO;
 };
 
 function buildProject(projectDir: string, name: string): BuildProject {
@@ -61,16 +71,13 @@ function buildProject(projectDir: string, name: string): BuildProject {
 
 /** The ways of exporting, as the Publish dialog lists them (Q181), and the forms that need a form service. */
 export async function publishChoices(projectDir: string, name: string): Promise<PublishInfo> {
-  const project = buildProject(projectDir, name);
-  const use = await collectedUse(project);
+  const needs = await analyse(buildProject(projectDir, name));
   return {
-    choices: await Promise.all(
-      BUILDERS.map(async (b) => {
-        const checked = await b.check(project);
-        return { id: b.id, needs: { ...b.needs }, ...(checked.ok ? {} : { refused: checked.refusal.datasources }) };
-      }),
-    ),
-    forms: use.forms,
+    choices: BUILDERS.map((b) => {
+      const refused = b.supports(needs).refused.flatMap((r) => (r.kind === "shows-collected" ? r.datasources : []));
+      return { id: b.id, needs: { ...b.needs }, ...(refused.length ? { refused } : {}) };
+    }),
+    forms: needs.forms,
   };
 }
 
@@ -78,33 +85,45 @@ export async function exportProject(projectDir: string, chosen: string, options:
   const builder = builderById(options.builder);
   if (!builder) throw new Error(`There is no ${options.builder} export.`);
   const project = buildProject(projectDir, options.name);
-  const checked = await builder.check(project);
-  if (!checked.ok)
-    throw new Error(
-      `A static site cannot show what visitors send (${checked.refusal.datasources.join(", ")}): publish it on a server or on Cloudflare instead.`,
-    );
+  const needs = await analyse(project, options.server?.host);
+  const refused = builder.supports(needs).refused[0];
+  if (refused) throw new Error(reasonLine(refused));
   const folder = exportFolder(chosen, projectDir, options.name);
   // A previous export is replaced: no page that no longer exists is left behind.
-  // What the maker wrote into its .env is given to the builder, which keeps it (Q556).
-  let earlierEnv: string | undefined;
+  // What the maker wrote into its .env is given to the builder, which keeps it (Q556),
+  // and the Worker's configuration, which holds its database's id.
+  const earlier: { env?: string; wranglerConfig?: string } = {};
   if (existsSync(join(folder, MARKER))) {
-    try {
-      earlierEnv = readFileSync(join(folder, ".env"), "utf8");
-    } catch {}
+    const read = (file: string) => {
+      try {
+        return readFileSync(join(folder, file), "utf8");
+      } catch {
+        return undefined;
+      }
+    };
+    const env = read(".env");
+    const wranglerConfig = read("wrangler.jsonc");
+    if (env !== undefined) earlier.env = env;
+    if (wranglerConfig !== undefined) earlier.wranglerConfig = wranglerConfig;
     for (const entry of readdirSync(folder))
       if (!KEPT.has(entry)) rmSync(join(folder, entry), { recursive: true, force: true });
   }
   mkdirSync(folder, { recursive: true });
-  const result = await builder.build(project, {
-    outDir: folder,
-    images: webpCopies,
-    ...(builder.server ? { serverBundle: readFileSync(join(options.hostsDir, builder.server), "utf8") } : {}),
-    ...(options.formServices ? { formServices: options.formServices } : {}),
-    ...(builder.needs.managementToken ? { managementToken: options.managementToken() } : {}),
-    ...(builder.needs.managementToken && earlierEnv !== undefined ? { earlierEnv } : {}),
-    ...(options.packageModules ? { packageModules: options.packageModules } : {}),
-    ...(options.server ? { server: options.server } : {}),
-  });
+  const result = await builder.build(
+    project,
+    {
+      outDir: folder,
+      needs,
+      images: webpCopies,
+      ...(builder.server ? { serverBundle: readFileSync(join(options.hostsDir, builder.server), "utf8") } : {}),
+      ...(options.formServices ? { formServices: options.formServices } : {}),
+      ...(builder.needs.managementToken ? { managementToken: options.managementToken() } : {}),
+      ...(builder.needs.managementToken ? { earlier } : {}),
+      ...(options.packageModules ? { packageModules: options.packageModules } : {}),
+      ...(options.server ? { server: options.server } : {}),
+    },
+    options.io,
+  );
   writeFileSync(join(folder, MARKER), "This folder was exported by Spaka. A new export replaces what it holds.\n");
   return {
     folder,

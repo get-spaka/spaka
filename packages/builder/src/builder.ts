@@ -1,7 +1,8 @@
-// What every way of exporting a website offers (Q181, Q186): the app lists
-// BUILDERS, asks each whether the project can use it, builds with the one the
-// maker picks and shows its guide. A new destination (a hosting of Spaka's
-// own, for one) is one more file in builders/ and one more line in BUILDERS.
+// What every builder offers (Q181, Q186; ADR 0018): the app works out once what
+// a website needs (analyse), asks each builder whether it supports it, and
+// builds with the one chosen into a bundle, which a hosting service puts
+// online. A new kind of output is one more file in builders/ and one more line
+// in BUILDERS; a new place to publish is a hosting service of the app's.
 import type { PackageImport, ProjectSource, ServerHost } from "@spaka/runtime";
 
 /** The project being exported. */
@@ -41,10 +42,13 @@ export type BuildOptions = {
    */
   managementToken?: string;
   /**
-   * The .env of the export this one replaces, read before it is cleared: what
-   * the maker wrote into it (a domain name, Q556) is kept.
+   * What the bundle this one replaces left where it was put, read before it is
+   * replaced: the .env the maker wrote into (a domain name, Q556), kept; the
+   * Worker's configuration, which holds its database's id.
    */
-  earlierEnv?: string;
+  earlier?: { env?: string; wranglerConfig?: string };
+  /** What the website needs (analyse), when the app has worked it out already. */
+  needs?: SiteNeeds;
   /** The day of the export, for the Worker's compatibility date. */
   today?: Date;
   /**
@@ -73,9 +77,21 @@ export type ServerOptions = {
   secrets?: Record<string, string>;
 };
 
-export type BuildResult = {
-  /** Files written, relative to the output folder. */
+/** The kinds of bundle: static files, a Cloudflare Worker, a Node.js server (ADR 0018). */
+export type BundleKind = "static" | "worker" | "node";
+
+/** A file of a bundle: its fingerprint, with which a new publish sends only what changed. */
+export type ManifestEntry = { sha256: string; size: number; type: string };
+
+/** What a builder makes of a project, in a folder (ADR 0018). */
+export type SiteBundle = {
+  kind: BundleKind;
+  /** The folder it was built in. */
+  dir: string;
+  /** Files written, relative to dir, in the order they were written. */
   files: string[];
+  /** Every file of files, by its path. */
+  manifest: Record<string, ManifestEntry>;
   pages: string[];
   fragments: string[];
   /** What the site cannot do the way the preview does. */
@@ -84,19 +100,47 @@ export type BuildResult = {
   name?: string;
 };
 
-/** Why a project cannot use a builder. */
-export type BuildRefusal = {
-  /** A static site cannot show what visitors send: these datasources are shown on a page. */
-  reason: "shows-collected";
-  datasources: string[];
+/** The steps a build reports, each counted as it goes. */
+export type BuildStep = "pages" | "images" | "modules" | "files";
+
+/** How a build is followed and stopped. */
+export type BuildIO = {
+  onProgress?: (step: BuildStep, done: number, total: number) => void;
+  /** Checked between pages, images and files: an aborted build throws its reason. */
+  signal?: AbortSignal;
 };
+
+/** What a website needs, worked out once from its files (ADR 0018). */
+export type SiteNeeds = {
+  /** The collected datasources (Q171) a page or fragment shows. */
+  showsCollected: string[];
+  /** The collected datasources a form sends to. */
+  forms: string[];
+  /** The server modules that answer visitors' forms (action) or other services' calls (route) (ADR 0014). */
+  serverAnswers: { name: string; file: string; kinds: ("action" | "route")[] }[];
+  /** The server modules that may write files (Q524). */
+  writesFiles: string[];
+};
+
+/** Something of a website's that a builder cannot do. */
+export type Reason =
+  | { kind: "shows-collected"; datasources: string[] }
+  | { kind: "server-answers"; name: string; file: string; kinds: ("action" | "route")[] }
+  | { kind: "writes-files"; file: string };
+
+/**
+ * Whether a builder can make a website: refused, it cannot; its limits are
+ * what the website does in the preview that it will not do once published.
+ */
+export type Support = { refused: Reason[]; limits: Reason[] };
 
 /** One step of a builder's guide, worded by the app under the builder's id and the step's. */
 export type GuideStep = { id: string; command?: string };
 
 export interface Builder {
-  /** "static", "node", "cloudflare"… */
+  /** "static", "node", "cloudflare"… : the way of publishing, as the app names it. */
   readonly id: string;
+  readonly kind: BundleKind;
   /** The server the app ships that this builder copies (BuildOptions.serverBundle): "server.mjs", "worker.mjs". */
   readonly server?: string;
   readonly needs: {
@@ -105,9 +149,10 @@ export interface Builder {
     /** Forms send to a form service's address, given per datasource. */
     formServices: boolean;
   };
-  /** Whether this project can use it, and why not. */
-  check(project: BuildProject): Promise<{ ok: true } | { ok: false; refusal: BuildRefusal }>;
-  build(project: BuildProject, options: BuildOptions): Promise<BuildResult>;
-  /** The steps that put the export online, as data the app words. */
-  guide(result: BuildResult): GuideStep[];
+  /** What of the website's needs it cannot do, and why. */
+  supports(needs: SiteNeeds): Support;
+  /** Builds into options.outDir; refused, throws why. */
+  build(project: BuildProject, options: BuildOptions, io?: BuildIO): Promise<SiteBundle>;
+  /** The steps that put the bundle online from a folder, as data the app words. */
+  guide(bundle: SiteBundle): GuideStep[];
 }

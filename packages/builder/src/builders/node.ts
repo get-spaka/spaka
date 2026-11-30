@@ -173,13 +173,14 @@ for one.
 
 export const nodeBuilder: Builder = {
   id: "node",
+  kind: "node",
   server: "server.mjs",
   needs: { managementToken: true, formServices: false },
-  check: async () => ({ ok: true }),
-  async build(project, options) {
+  supports: () => ({ refused: [], limits: [] }),
+  async build(project, options, io) {
     const out = new Output(options.outDir);
     const name = slug(project.name);
-    const site = await writePublishedSite(project, options, out, "server.mjs");
+    const site = await writePublishedSite(project, options, out, "server.mjs", io);
     out.write(
       "package.json",
       `${JSON.stringify(
@@ -191,11 +192,11 @@ export const nodeBuilder: Builder = {
     out.write("Dockerfile", dockerfile);
     out.write("compose.yaml", compose);
     out.write("Caddyfile", caddyfile);
-    writeEnv(out, options.managementToken, options.earlierEnv, [DOMAIN], options.server?.secrets);
+    writeEnv(out, options.managementToken, options.earlier?.env, [DOMAIN], options.server?.secrets);
     out.write(".dockerignore", "data\nnode_modules\n.git\n.env\ncompose.yaml\nCaddyfile\n");
     out.write(".gitignore", "data/\nnode_modules/\n.env\n");
     out.write("README.md", guide(name));
-    return { ...site, files: out.files, name };
+    return { ...site, kind: "node", dir: options.outDir, files: out.files, manifest: out.manifest, name };
   },
   guide: () => [{ id: "docker", command: "docker compose up -d --build" }, { id: "server" }, { id: "address" }],
 };

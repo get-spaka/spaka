@@ -1,11 +1,11 @@
 # Spaka v2 : plan de construction de la publication sur spaka.app (Q571-Q580)
 
-## État (2026-11-29) : conçu, rien de construit
+## État (2026-11-30) : la tranche 1 faite
 
 | Tranche | Fait | Commits |
 |---|---|---|
 | 0. Les prérequis de Matt : le dépôt, Workers for Platforms, la zone, l'e-mail | — | |
-| 1. Le paquet : manifeste, besoins du site, progression | — | |
+| 1. Le paquet : manifeste, besoins du site, progression | ✅ | (cette PR) |
 | 2. Les services d'hébergement dans l'app, le dossier d'abord | — | |
 | 3. get-spaka/hosting : les noms, les déploiements, le Worker de répartition | — | |
 | 4. Les comptes Spaka : le lien par e-mail | — | |
@@ -56,6 +56,17 @@ Dans `packages/builder` (ADR 0018). Le dialogue Publish ne change pas.
 - **`BuildIO`** : `onProgress(step, done, total)` pour `pages`, `images`, `modules` et `bundle`, et `signal`, vérifié entre deux pages et entre deux images.
 - Les en-têtes et les redirections restent ce qu'ils sont aujourd'hui, écrits par chaque builder. Les écrire de façon neutre attendra un service qui en a besoin.
 - Tests : `builders.test.ts` et `index.test.ts` vérifient le manifeste (les empreintes, les fichiers), `supports` sur les fixtures (Swash refusé en statique, avec la raison) et l'arrêt par `signal`.
+
+**Ce qui a été construit** (2026-11-30), et ce qui a bougé :
+- `packages/builder/src/builder.ts` : `SiteNeeds`, `Reason`, `Support`, `SiteBundle`, `ManifestEntry`, `BuildIO`, `BuildStep`, `BundleKind`. Le builder garde son `id` (`static`, `node`, `cloudflare`, la façon de publier telle que l'app la nomme : textes, statistiques, guides) et gagne `kind` (`static`, `node`, `worker`). `check` disparaît, remplacé par `supports(needs)`.
+- `supports` rend `{ refused, limits }`. Une raison refusée empêche le build : un site statique dont une page montre ce que les visiteurs envoient. Une limite est ce que le site fait dans l'aperçu et ne fera pas une fois publié, dit avant l'export, et le build continue, comme aujourd'hui : un module serveur qui répond aux formulaires sur un site statique, un module qui écrit des fichiers sur un Worker. Swash n'est donc pas refusé en statique : ses réservations sont une limite. En faire un refus serait une décision de produit.
+- `analyse(project, host?)` dans `shared.ts` rend les pages qui montrent ce que les visiteurs envoient, les formulaires, les modules qui répondent (d'après le serveur de l'aperçu) et ceux qui écrivent des fichiers. Les secrets et les paquets n'y sont pas : aucun builder n'en dépend, ils viendront avec le service qui en a besoin (tranche 5). `reasonLine` met chaque raison en mots, avec les phrases d'avant.
+- `SiteBundle` : `kind`, `dir`, `files`, `manifest` (sha256, taille, type par extension, `contentType`), `pages`, `fragments`, `warnings`, `name`. Les noms des secrets et des migrations attendent la tranche 5. `Output` tient le manifeste à mesure qu'il écrit.
+- `BuildIO` : les étapes `pages`, `images`, `modules` et `files` (les fichiers du projet copiés tels quels ; c'était `bundle` dans le plan), et `signal`, vérifié avant chaque page, chaque image, chaque fichier et le bundle des modules serveur.
+- `BuildOptions.earlier` (`env`, `wranglerConfig`) remplace `earlierEnv` : le builder Cloudflare ne lit plus `wrangler.jsonc` dans son dossier de sortie, l'app le lui donne. C'est ce qui permettra de construire ailleurs que dans le dossier du maker (tranche 2). `BuildOptions.needs` évite d'analyser deux fois.
+- Le build va toujours dans le dossier choisi par le maker : le dossier de travail de l'app vient avec le service « dossier », tranche 2.
+- `apps/desktop/src/main/export.ts` passe par `analyse` et `supports`, et lit `.env` et `wrangler.jsonc` avant de vider le dossier. Ce que voit le maker ne change pas.
+- Vérifié : `pnpm typecheck`, les tests unitaires (2321), et les e2e `export`, `servers`, `published` et `server-exports`. Deux tests d'`export` qui capturent l'aperçu ont expiré une fois, puis sont passés au second lancement.
 
 ## Tranche 2. Les services d'hébergement dans l'app, le dossier d'abord
 

@@ -5,11 +5,19 @@
 // migration), the management token a required secret. Node.js compatibility
 // comes with the compatibility date: from 2026-08-04 on, Workers turn on
 // nodejs_compat by default, for the npm packages a site may use one day.
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { RECORDS_SCHEMA } from "@spaka/runtime";
 import type { Builder } from "../builder.ts";
-import { envValue, Output, secretLines, serverOf, slug, writeEnv, writePublishedSite } from "../shared.ts";
+import {
+  analyse,
+  envValue,
+  Output,
+  reasonLine,
+  secretLines,
+  serverOf,
+  slug,
+  writeEnv,
+  writePublishedSite,
+} from "../shared.ts";
 
 /** The wrangler the export installs, the one Spaka is tested with. */
 export const WRANGLER_VERSION = "4.160.1";
@@ -121,17 +129,17 @@ then \`npm run dev\`. It uses the test token in \`.dev.vars\`.
 
 export const cloudflareBuilder: Builder = {
   id: "cloudflare",
+  kind: "worker",
   server: "worker.mjs",
   needs: { managementToken: true, formServices: false },
-  check: async () => ({ ok: true }),
-  async build(project, options) {
+  // Workers have no folder to write files in (Q524, Q528).
+  supports: (needs) => ({ refused: [], limits: needs.writesFiles.map((file) => ({ kind: "writes-files", file })) }),
+  async build(project, options, io) {
     const out = new Output(options.outDir);
     const name = slug(project.name);
-    let earlier: string | undefined;
-    try {
-      earlier = readFileSync(join(options.outDir, "wrangler.jsonc"), "utf8");
-    } catch {}
-    const site = await writePublishedSite(project, options, out, "worker.mjs");
+    const earlier = options.earlier?.wranglerConfig;
+    const needs = options.needs ?? (await analyse(project, options.server?.host));
+    const site = await writePublishedSite(project, options, out, "worker.mjs", io);
     const secrets = secretLines(options.server?.secrets).given;
     out.write(
       "wrangler.jsonc",
@@ -158,15 +166,10 @@ export const cloudflareBuilder: Builder = {
     );
     out.write("migrations/0001_records.sql", RECORDS_SCHEMA);
     // The server modules' migrations after it, in their order (Q515): D1 applies each once.
-    const { modules, migrations } = serverOf(project);
+    const { migrations } = serverOf(project);
     for (const [i, m] of migrations.entries())
       out.write(`migrations/${String(i + 2).padStart(4, "0")}_${d1Name(m.name)}.sql`, m.sql);
-    // Workers have no folder to write files in (Q524, Q528).
-    for (const file of Object.values(modules))
-      if (/\{[^}]*\bfiles\b[^}]*\}|\.files\b/.test(project.readFile(file).toString("utf8")))
-        site.warnings.push(
-          `${file} may write files, and a Cloudflare Worker has no folder for them: publish it on a server for that.`,
-        );
+    site.warnings.push(...cloudflareBuilder.supports(needs).limits.map(reasonLine));
     const local = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, "0")).join(
       "",
     );
@@ -174,10 +177,10 @@ export const cloudflareBuilder: Builder = {
       ".dev.vars",
       `# A token for trying the site on this machine only.\nSPAKA_TOKEN=${local}\n${secrets.map((s) => `${s.name}=${envValue(s.value)}\n`).join("")}`,
     );
-    writeEnv(out, options.managementToken, options.earlierEnv, [], options.server?.secrets);
+    writeEnv(out, options.managementToken, options.earlier?.env, [], options.server?.secrets);
     out.write(".gitignore", "node_modules/\n.wrangler/\n.dev.vars\n.env\n");
     out.write("README.md", guide(name));
-    return { ...site, files: out.files, name };
+    return { ...site, kind: "worker", dir: options.outDir, files: out.files, manifest: out.manifest, name };
   },
   guide: () => [
     { id: "install", command: "npm install" },

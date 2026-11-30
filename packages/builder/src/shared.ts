@@ -2,9 +2,10 @@
 // What the builders share: the pages and fragments rendered once, the WebP
 // copies of the images they show (Q156), the Tailwind stylesheet compiled
 // from the classes used, htmx, and the files copied as they are.
+import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
+import { dirname, extname, join } from "node:path";
 import {
   ASSETS,
   BRIDGE_CSS,
@@ -25,30 +26,89 @@ import {
   themeStyle,
 } from "@spaka/runtime";
 import { compile } from "tailwindcss";
-import type { BuildOptions, BuildProject, ImageCopies, ServerTarget } from "./builder.ts";
+import type {
+  BuildIO,
+  BuildOptions,
+  BuildProject,
+  ImageCopies,
+  ManifestEntry,
+  Reason,
+  ServerTarget,
+  SiteNeeds,
+} from "./builder.ts";
 
 const resolveFrom = createRequire(import.meta.url);
 
 /** The widths of an image's WebP copies, never wider than the image (Q156). */
 export const IMAGE_WIDTHS = [480, 960, 1600, 2400];
 
-/** Writes files under a folder and remembers them, relative to the export's folder. */
+/**
+ * Writes files under a folder and remembers them, relative to the export's
+ * folder, each with its fingerprint (ADR 0018). A file written twice keeps
+ * its last content.
+ */
 export class Output {
   constructor(
     private readonly root: string,
     private readonly prefix = "",
     readonly files: string[] = [],
+    readonly manifest: Record<string, ManifestEntry> = {},
   ) {}
   /** The same output, writing under a subfolder (public/). */
   under(folder: string): Output {
-    return new Output(this.root, `${this.prefix}${folder}/`, this.files);
+    return new Output(this.root, `${this.prefix}${folder}/`, this.files, this.manifest);
   }
   write(rel: string, content: string | Buffer) {
-    const abs = join(this.root, this.prefix + rel);
+    const path = this.prefix + rel;
+    const abs = join(this.root, path);
     mkdirSync(dirname(abs), { recursive: true });
     writeFileSync(abs, content);
-    this.files.push(this.prefix + rel);
+    const bytes = typeof content === "string" ? Buffer.from(content) : content;
+    if (!(path in this.manifest)) this.files.push(path);
+    this.manifest[path] = {
+      sha256: createHash("sha256").update(bytes).digest("hex"),
+      size: bytes.length,
+      type: contentType(path),
+    };
   }
+}
+
+const TYPES: Record<string, string> = {
+  ".html": "text/html; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
+  ".json": "application/json",
+  ".jsonc": "application/json",
+  ".txt": "text/plain; charset=utf-8",
+  ".md": "text/markdown; charset=utf-8",
+  ".xml": "application/xml",
+  ".ics": "text/calendar; charset=utf-8",
+  ".sql": "application/sql",
+  ".yaml": "text/yaml; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
+  ".avif": "image/avif",
+  ".gif": "image/gif",
+  ".ico": "image/x-icon",
+  ".woff": "font/woff",
+  ".woff2": "font/woff2",
+  ".ttf": "font/ttf",
+  ".otf": "font/otf",
+  ".pdf": "application/pdf",
+  ".mp4": "video/mp4",
+  ".webm": "video/webm",
+  ".mp3": "audio/mpeg",
+  ".wasm": "application/wasm",
+};
+
+/** The type a file is served with, by its extension; text for the files with none (.env, Dockerfile…). */
+export function contentType(path: string): string {
+  const ext = extname(path).toLowerCase();
+  return ext ? (TYPES[ext] ?? "application/octet-stream") : "text/plain; charset=utf-8";
 }
 
 export type RenderedFile = { rel: string; html: string; file: string; datasources: string[] };
@@ -57,12 +117,20 @@ export type RenderedFile = { rel: string; html: string; file: string; datasource
  * Every page (a record's page and the credits page among them) and every
  * fragment, rendered once; their loads run by the server given (ADR 0014).
  */
-export async function renderSite(source: ProjectSource, server?: ServerHost) {
+export async function renderSite(source: ProjectSource, server?: ServerHost, io?: BuildIO) {
   const runtime = new Runtime(source, { repair: false, trace: false, ...(server ? { server } : {}) });
   const warnings: string[] = [];
   const pages: (RenderedFile & { route: string })[] = [];
-  for (const { route, file } of runtime.routes()) {
+  const routes = runtime.routes();
+  const fragmentFiles = source.list("fragments").filter((f) => /^fragments\/([\w-]+)\.liquid$/.test(f));
+  const total = routes.length + fragmentFiles.length;
+  let done = 0;
+  const rendered = () => io?.onProgress?.("pages", ++done, total);
+  io?.onProgress?.("pages", 0, total);
+  for (const { route, file } of routes) {
+    io?.signal?.throwIfAborted();
     const result = await runtime.renderRoute(route);
+    rendered();
     if (result.status !== 200) {
       warnings.push(`${file} was not exported: ${result.notes.map((n) => n.note).join("; ")}`);
       continue;
@@ -77,10 +145,11 @@ export async function renderSite(source: ProjectSource, server?: ServerHost) {
     });
   }
   const fragments: (RenderedFile & { name: string; params: boolean })[] = [];
-  for (const file of source.list("fragments")) {
-    const name = /^fragments\/([\w-]+)\.liquid$/.exec(file)?.[1];
-    if (!name) continue;
+  for (const file of fragmentFiles) {
+    const name = /^fragments\/([\w-]+)\.liquid$/.exec(file)![1]!;
+    io?.signal?.throwIfAborted();
     const result = await runtime.renderFragment(name, { params: {} });
+    rendered();
     if (result.status !== 200) {
       warnings.push(`${file} was not exported: ${result.notes.map((n) => n.note).join("; ")}`);
       continue;
@@ -117,9 +186,35 @@ export async function collectedUse(project: BuildProject): Promise<{ shown: stri
   return { shown: [...shown].sort(), forms: [...forms].sort() };
 }
 
-/** The collected datasources (Q171) a rendered page or fragment shows. */
-export async function shownCollected(project: BuildProject): Promise<string[]> {
-  return (await collectedUse(project)).shown;
+/**
+ * What a website needs (ADR 0018), worked out once from its files: what its
+ * pages do with what visitors send, and what its server modules do, as the
+ * server given says (without one, no module is known to answer anything).
+ */
+export async function analyse(project: BuildProject, host?: ServerHost): Promise<SiteNeeds> {
+  const { shown, forms } = await collectedUse(project);
+  const { modules } = serverOf(project);
+  const serverAnswers: SiteNeeds["serverAnswers"] = [];
+  const writesFiles: string[] = [];
+  for (const [name, file] of Object.entries(modules)) {
+    const kinds = (await host?.kinds(name).catch(() => undefined)) ?? [];
+    const answers = kinds.filter((k): k is "action" | "route" => k === "action" || k === "route");
+    if (answers.length) serverAnswers.push({ name, file, kinds: answers });
+    if (/\{[^}]*\bfiles\b[^}]*\}|\.files\b/.test(project.readFile(file).toString("utf8"))) writesFiles.push(file);
+  }
+  return { showsCollected: shown, forms, serverAnswers, writesFiles };
+}
+
+/** What a builder cannot do, worded for the maker. */
+export function reasonLine(reason: Reason): string {
+  switch (reason.kind) {
+    case "shows-collected":
+      return `A static site cannot show what visitors send (${reason.datasources.join(", ")}): publish it on a server or on Cloudflare instead.`;
+    case "server-answers":
+      return `${reason.file} answers ${reason.kinds.map((k) => (k === "action" ? "forms" : "other services' calls")).join(" and ")} at /_server/${reason.name}, which a static site cannot: publish it on a server or on Cloudflare for that.`;
+    case "writes-files":
+      return `${reason.file} may write files, and a Cloudflare Worker has no folder for them: publish it on a server for that.`;
+  }
 }
 
 /** The WebP copies of the images the pages show, written beside them; their widths by image. */
@@ -129,12 +224,15 @@ export async function writeImageCopies(
   images: ImageCopies | undefined,
   out: Output,
   warnings: string[],
+  io?: BuildIO,
 ): Promise<Map<string, number[]>> {
   const copies = new Map<string, number[]>();
   if (!images) return copies;
   const files = new Set(project.files);
-  for (const path of imagesIn(html)) {
-    if (!files.has(path)) continue;
+  const shown = imagesIn(html).filter((path) => files.has(path));
+  io?.onProgress?.("images", 0, shown.length);
+  for (const [i, path] of shown.entries()) {
+    io?.signal?.throwIfAborted();
     try {
       const made = await images(path, project.readFile(path), IMAGE_WIDTHS);
       if (!made?.length) continue;
@@ -146,6 +244,7 @@ export async function writeImageCopies(
     } catch (error) {
       warnings.push(`${path}: no smaller copies were made (${error instanceof Error ? error.message : error}).`);
     }
+    io?.onProgress?.("images", i + 1, shown.length);
   }
   return copies;
 }
@@ -183,11 +282,14 @@ export async function writeAssets(
   texts: string[],
   options: Pick<BuildOptions, "packageModules">,
   warnings: string[],
+  io?: BuildIO,
 ) {
   const { assets } = siteAssets(project.source);
   const packages = assets.packages ?? [];
   if (packages.length) {
+    io?.onProgress?.("modules", 0, 1);
     const made = options.packageModules ? await options.packageModules(packages) : new Map();
+    io?.onProgress?.("modules", 1, 1);
     for (const entry of packages) {
       const result = made.get(entry.specifier);
       if (result && "code" in result) out.write(entry.url.slice(1), result.code);
@@ -204,7 +306,13 @@ export async function writeAssets(
   const theme = project.source.read("theme.css");
   if (theme !== undefined) out.write("theme.css", themeStyle(theme));
   const files = new Set(project.files);
-  for (const path of project.files) if (isStatic(path, files)) out.write(path, project.readFile(path));
+  const copied = project.files.filter((path) => isStatic(path, files));
+  io?.onProgress?.("files", 0, copied.length);
+  for (const [i, path] of copied.entries()) {
+    io?.signal?.throwIfAborted();
+    out.write(path, project.readFile(path));
+    io?.onProgress?.("files", i + 1, copied.length);
+  }
 }
 
 /** The project's text files a published site's runtime reads (site.json). */
@@ -255,6 +363,7 @@ export async function writeServerModules(
   out: Output,
   target: ServerTarget,
   warnings: string[],
+  io?: BuildIO,
 ): Promise<PublishedServer | undefined> {
   const { modules, migrations } = serverOf(project);
   const names = Object.keys(modules);
@@ -263,7 +372,10 @@ export async function writeServerModules(
     if (!migrations.length) return undefined;
   } else {
     if (!options.server?.bundle) throw new Error("This export needs Spaka's Rolldown for the server modules.");
+    io?.signal?.throwIfAborted();
+    io?.onProgress?.("modules", 0, 1);
     const bundle = await options.server.bundle(modules, target);
+    io?.onProgress?.("modules", 1, 1);
     if ("error" in bundle) throw new Error(`The server modules could not be bundled: ${bundle.error}`);
     for (const file of bundle.files) out.write(file.path, file.code);
     for (const warning of bundle.warnings) warnings.push(`Server modules: ${warning}`);
@@ -391,20 +503,27 @@ const NO_LOADS: ServerHost = {
  * shown only once visitors send it), site.json for the runtime, and the
  * server the app ships.
  */
-export async function writePublishedSite(project: BuildProject, options: BuildOptions, out: Output, server: string) {
+export async function writePublishedSite(
+  project: BuildProject,
+  options: BuildOptions,
+  out: Output,
+  server: string,
+  io?: BuildIO,
+) {
   if (!options.serverBundle) throw new Error(`This export needs the app's ${server}, which was not given.`);
   // Rendered here only for the images the pages show: the server's loads run once it is published.
-  const { pages, fragments, warnings } = await renderSite(project.source, NO_LOADS);
+  const { pages, fragments, warnings } = await renderSite(project.source, NO_LOADS, io);
   const html = [...pages, ...fragments].map((p) => p.html).join("\n");
   const pub = out.under("public");
-  const copies = await writeImageCopies(html, project, options.images, pub, warnings);
-  await writeAssets(project, pub, [html, ...templateTexts(project)], options, warnings);
+  const copies = await writeImageCopies(html, project, options.images, pub, warnings, io);
+  await writeAssets(project, pub, [html, ...templateTexts(project)], options, warnings, io);
   const modules = await writeServerModules(
     project,
     options,
     out,
     server === "worker.mjs" ? "worker" : "node",
     warnings,
+    io,
   );
   out.write(
     "site.json",
