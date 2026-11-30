@@ -1,12 +1,12 @@
 # Spaka v2 : plan de construction de la publication sur spaka.app (Q571-Q580)
 
-## État (2026-11-30) : la tranche 1 faite
+## État (2026-11-30) : les tranches 1 et 2 faites
 
 | Tranche | Fait | Commits |
 |---|---|---|
 | 0. Les prérequis de Matt : le dépôt, Workers for Platforms, la zone, l'e-mail | — | |
 | 1. Le paquet : manifeste, besoins du site, progression | ✅ | (cette PR) |
-| 2. Les services d'hébergement dans l'app, le dossier d'abord | — | |
+| 2. Les services d'hébergement dans l'app, le dossier d'abord | ✅ | (cette PR) |
 | 3. get-spaka/hosting : les noms, les déploiements, le Worker de répartition | — | |
 | 4. Les comptes Spaka : le lien par e-mail | — | |
 | 5. Le service Spaka dans l'app | — | |
@@ -76,6 +76,14 @@ Dans `packages/builder` (ADR 0018). Le dialogue Publish ne change pas.
 - `export.json` (dans les données de l'app, par site) devient `publish.json` : le service, le dossier ou l'id du site chez le service, l'adresse, le dernier déploiement, l'empreinte de son manifeste et l'instantané d'historique publié. On lit l'ancien fichier pour reprendre son contenu.
 - `stats.ts` : `PUBLISH_WAYS` gagne `spaka`.
 - Tests : les e2e `export`, `servers`, `published` et `server-exports` passent sans changement, et les fichiers produits restent identiques.
+
+**Ce qui a été construit** (2026-11-30), et ce qui a bougé :
+- `apps/desktop/src/main/publish/services/service.ts` : `HostingService` (`id`, `accepts`, `earlier`, `deploy`), `Place` (le service, l'id du site chez lui, l'adresse), `Earlier`, `Deployment`, `DeployIO` et `manifestPrint`, l'empreinte d'un manifeste entier. `names`, `deployments`, `domains` et `management` viendront avec le service Spaka (tranche 5) : aucun service ne s'en sert encore.
+- `publish/services/folder.ts` : le service « dossier », avec `exportFolder`, la marque, ce qu'un nouvel export garde et la copie du paquet fichier par fichier, avec sa progression et son arrêt. Le `.env` et `wrangler.jsonc` d'avant sont lus par `earlier`, avant que rien ne soit remplacé.
+- `export.ts` devient `publish/publish.ts` : `publishProject` construit dans `build/`, dans les données de l'app pour ce site (`projects.dataFor`), vide ce dossier avant le build et le supprime après, même en cas d'échec. Un service qui ne prend pas la sorte du builder est refusé avant le build.
+- `publish/state.ts` : `publish.json` (la façon, les dossiers, le dernier déploiement avec l'empreinte de son manifeste) remplace `export.json`, lu une fois puis supprimé. L'instantané d'historique publié attend la tranche 7, qui s'en sert.
+- Les IPC `export:*` et le dialogue ne changent pas. `PUBLISH_WAYS` gagnera `spaka` avec le service Spaka (tranche 5).
+- Vérifié : `pnpm typecheck`, les tests unitaires (2331, dont 13 nouveaux dans `publish/`), et les e2e `export`, `servers`, `published` et `server-exports` (21) : la page exportée ne diffère pas de l'aperçu.
 
 ## Tranche 3. get-spaka/hosting : les noms, les déploiements, le Worker de répartition
 
