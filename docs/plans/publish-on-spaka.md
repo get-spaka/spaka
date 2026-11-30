@@ -1,6 +1,6 @@
 # Spaka v2 : plan de construction de la publication sur spaka.app (Q571-Q580)
 
-## État (2026-11-30) : les tranches 1 à 5 faites ; rien n'est déployé, en attendant la tranche 0
+## État (2026-11-30) : les tranches 1 à 6 faites ; rien n'est déployé, en attendant la tranche 0
 
 | Tranche | Fait | Commits |
 |---|---|---|
@@ -10,7 +10,7 @@
 | 3. get-spaka/hosting : les noms, les déploiements, le Worker de répartition | ✅, non déployé | get-spaka/hosting#1 |
 | 4. Les comptes Spaka : le lien par e-mail | ✅, non déployé | get-spaka/hosting#2, #40 |
 | 5. Le service Spaka dans l'app | ✅, sans écran (la tranche 6) | #41 |
-| 6. Les écrans A et F : le dialogue, la mise en ligne, la réussite | — | |
+| 6. Les écrans A et F : le dialogue, la mise en ligne, la réussite | ✅ (Q582, version A) | #42 |
 | 7. L'écran C : le bouton Publish qui dit l'état | — | |
 | 8. La vérification en vrai et la documentation | — | |
 
@@ -180,6 +180,32 @@ D'après les maquettes A et F de l'artefact, à reprendre dans `ExportDialog.tsx
 - **F** : les étapes que donnent `onProgress` et l'envoi (pages, images, fichiers envoyés sur le total, bascule), avec « Cancel ». Puis la réussite : l'adresse, « Open the website », « Copy link », et un QR code (une petite bibliothèque, choisie dans la tranche).
 - Les textes dans le bloc `export` de `en.ts`, en anglais américain, avec les mots du glossaire.
 - Tests : l'e2e `export` gagne ces écrans sur le faux serveur. La feuille d'écrans (`e2e/screens-sheet.e2e.ts`) les montre en clair et en sombre.
+
+**Ce qui a été construit** (2026-11-30, #42), et ce qui a bougé :
+- Trois propositions détaillées ont été faites dans l'artefact « Publish Dialog Screens ». Matt a choisi la version A, un seul dialogue dont le contenu change (Q582).
+- `PublishDialog.tsx` remplace `ExportDialog.tsx`. Il s'ouvre sur l'écran A :
+  - la carte « On Spaka », avec le nom proposé d'après celui du site (le `slug` des builders, par `spaka:place`) ;
+  - le nom est vérifié 300 ms après la frappe : libre, déjà au maker, pris avec deux noms libres à cliquer, réservé ou invalide. Les caractères qu'un nom ne peut pas porter ne se tapent pas ;
+  - le bouton « Publish to <nom>.spaka.app ».
+- Sans compte, la carte demande l'e-mail, puis attend le lien (« Check your e-mail », « Cancel »). La mise en ligne part toute seule dès la connexion.
+- La rangée de logos (Netlify, Cloudflare, GitHub Pages, A server, A folder) vient de Simple Icons (CC0), dans `renderer/lib/host-logos.ts` et non `assets/hosts/` : ce sont des tracés, pas des fichiers.
+  - Un clic ouvre l'ancienne façon de publier, devenue `PublishElsewhere.tsx`, avec la façon du logo choisie : Netlify et GitHub Pages pour le statique, Cloudflare, et le serveur pour Node. Un lien « Spaka's hosting » ramène à l'écran A.
+  - Un point orange marque ceux qui ne gardent pas les envois, avec les pages en cause.
+- L'écran F montre les étapes : pages, images, modules, envoi (avec sa barre), bascule. Elles viennent de l'événement `spaka:progress`, nourri par le `onProgress` du build et de l'envoi.
+  - « Cancel » appelle `spaka:cancel-publish`, qui interrompt le build ou l'envoi. Le dialogue revient alors à l'écran A et dit que le site en ligne est celui d'avant.
+  - Pendant la mise en ligne, Échap et le clic à côté ne ferment pas le dialogue.
+- La réussite montre l'adresse, « Open the website », « Copy link », un QR code et « Done ». Le QR code est fait par `uqr` 0.1.3 (MIT, sans dépendance), en SVG, noir sur blanc dans les deux apparences (`QR_GROUND`).
+- Une fois en ligne (`publish.json` dit `place.service: "spaka"`), le dialogue montre :
+  - l'adresse, avec « Copy link » et « Open the website » ;
+  - « Update the website » ;
+  - « What visitors sent », qui ouvre l'onglet Content par `runCommand("tab-content")`, comme ⌘4 ;
+  - « Publish somewhere else ».
+  - Le nombre de changements en attente viendra avec la tranche 7.
+- Les vérifications ne parlent jamais au vrai hébergement : `e2e/app.ts` pointe `SPAKA_HOSTING_API` sur un port fermé, et une vérification qui en a besoin lance `e2e/fake-hosting.ts`. Celui-ci peut ralentir l'envoi (`slow`) pour qu'on voie les étapes.
+- Vérifié :
+  - `e2e/publish-dialog.e2e.ts`, 4 tests : le nom proposé et vérifié, la connexion dans la carte puis la mise en ligne, les étapes, la réussite avec le QR code, l'état en ligne et Content, Cancel ;
+  - les e2e `export`, `servers`, `start`, `preview`, `spaka-hosting` et `spaka-account`, adaptés au clic sur « A folder » ;
+  - la feuille d'écrans ajoute la réussite et l'état en ligne.
 
 ## Tranche 7. L'écran C : le bouton Publish qui dit l'état
 

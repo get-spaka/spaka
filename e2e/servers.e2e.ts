@@ -113,6 +113,7 @@ describe("the Node and Cloudflare exports, run", () => {
       }).observe(document.body, { subtree: true, childList: true });
     });
     await w.getByTestId("export-open").click();
+    await w.getByTestId("publish-elsewhere").click();
     await until(async () => (await w.getByTestId("publish-choice").count()) === 3);
     expect(await w.getByTestId("publish-advanced").getAttribute("aria-expanded")).toBe("true");
     const hiddenAt = await launched.app.evaluate(() => (globalThis as { gridHiddenAt?: number }).gridHiddenAt);
@@ -181,6 +182,7 @@ describe("the Node and Cloudflare exports, run", () => {
   test("Publish: the static way refused, saying why; the last way, Node, chosen again, with its guide", async () => {
     const w = launched.window;
     await w.getByTestId("export-open").click();
+    await w.getByTestId("publish-elsewhere").click();
     await until(async () => (await w.getByTestId("publish-choice").count()) === 3);
     const staticChoice = w.locator('[data-testid="publish-choice"][data-id="static"]');
     expect(await staticChoice.isDisabled()).toBe(true);
@@ -267,6 +269,7 @@ describe("the Node and Cloudflare exports, run", () => {
 
     const w = launched.window;
     await w.getByTestId("export-open").click();
+    await w.getByTestId("publish-elsewhere").click();
     // Published with Node last, so the advanced ways show: the simple one is picked instead.
     await w.locator('[data-testid="publish-choice"][data-id="static"]').click();
     const service = w.locator('[data-testid="form-service"][data-name="contact"]');

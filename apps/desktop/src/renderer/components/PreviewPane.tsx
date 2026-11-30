@@ -36,9 +36,9 @@ import { BEZEL as BEZEL_COLORS, PAGE_WHITE } from "../lib/colors";
 import { t } from "../lib/strings";
 import { cn } from "../lib/utils";
 import { stillToAdapt, useAdaptation } from "./AdaptationBar";
-import { ExportDialog } from "./ExportDialog";
 import { HistoryButtons, HistoryList } from "./HistoryPanel";
 import { PagesGrid, pageName } from "./PagesGrid";
+import { PublishDialog } from "./PublishDialog";
 import { Button, pressedClass } from "./ui/button";
 import { NativeSelect } from "./ui/native-select";
 import { Tip, TipOverPage } from "./ui/tip";
@@ -782,7 +782,7 @@ export function PreviewPane({
               }}
             />
           )}
-          {dialogOpen && <ExportDialog project={project} working={working} onClose={closePublish} />}
+          {dialogOpen && <PublishDialog project={project} working={working} onClose={closePublish} />}
         </div>
         {project && historyOpen && (
           <HistoryList entries={history} disabled={working} onRestore={() => setHistoryOpen(false)} />

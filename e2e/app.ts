@@ -93,6 +93,8 @@ export async function launchApp({
       SPAKA_AGENT_REPLAY: join(import.meta.dirname, "fixtures/bakery.jsonl"),
       // A packaged app sends its statistics to Aptabase: a check's go to a log instead.
       SPAKA_STATS_LOG: join(scratch, "stats.jsonl"),
+      // Spaka's hosting is never the real one in a check: a port that answers nothing, or a check's fake.
+      SPAKA_HOSTING_API: "http://127.0.0.1:9",
       ...env,
     },
   });

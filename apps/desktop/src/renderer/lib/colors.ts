@@ -26,3 +26,6 @@ export const BEZEL = "bg-zinc-800 ring-black/10";
 
 /** A page's white while its picture stands in for it. */
 export const PAGE_WHITE = "bg-white";
+
+/** A QR code's ground and dots, black on white in both appearances so that a phone reads it. */
+export const QR_GROUND = "bg-white text-black";
