@@ -81,7 +81,7 @@ export function spakaService(deps: SpakaServiceDeps): HostingService & {
         ...(body ? { body: body instanceof FormData ? body : JSON.stringify(body) } : {}),
         signal: signal ?? AbortSignal.timeout(60_000),
       });
-    } catch (error) {
+    } catch {
       if (signal?.aborted) throw signal.reason;
       throw new HostingError("unreachable", "Spaka's hosting does not answer. Check the internet connection.");
     }
