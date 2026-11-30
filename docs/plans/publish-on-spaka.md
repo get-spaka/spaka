@@ -1,6 +1,6 @@
 # Spaka v2 : plan de construction de la publication sur spaka.app (Q571-Q580)
 
-## État (2026-11-30) : les tranches 1 à 3 faites ; rien n'est déployé, en attendant la tranche 0
+## État (2026-11-30) : les tranches 1 à 3 faites, la 4 sans son écran ; rien n'est déployé, en attendant la tranche 0
 
 | Tranche | Fait | Commits |
 |---|---|---|
@@ -8,7 +8,7 @@
 | 1. Le paquet : manifeste, besoins du site, progression | ✅ | #36 |
 | 2. Les services d'hébergement dans l'app, le dossier d'abord | ✅ | #37 |
 | 3. get-spaka/hosting : les noms, les déploiements, le Worker de répartition | ✅, non déployé | get-spaka/hosting#1 |
-| 4. Les comptes Spaka : le lien par e-mail | — | |
+| 4. Les comptes Spaka : le lien par e-mail | l'hébergement et le client de l'app ; la ligne « Spaka » des Réglages attend les propositions visuelles | get-spaka/hosting#2, #40 |
 | 5. Le service Spaka dans l'app | — | |
 | 6. Les écrans A et F : le dialogue, la mise en ligne, la réussite | — | |
 | 7. L'écran C : le bouton Publish qui dit l'état | — | |
@@ -43,7 +43,7 @@ Matt les fait lui-même : l'agent ne touche à aucun compte ni à aucun jeton.
 1. Le dépôt privé `get-spaka/hosting`.
 2. Workers for Platforms sur le compte Cloudflare de Spaka (il demande le plan Workers payant), et un dispatch namespace, par exemple `spaka-sites`.
 3. Dans la zone `spaka.app` : un enregistrement générique `*.spaka.app` vers le Worker de répartition. Les noms déjà pris (`templates`, `www`, la racine) gardent leurs propres enregistrements, qui passent avant le générique.
-4. Le service d'e-mail de Cloudflare sur `spaka.app`, avec l'adresse d'envoi (par exemple `hello@spaka.app`). L'état de ce service (bêta ou non, limites d'envoi) est à vérifier au début de la tranche 4.
+4. L'Email Service de Cloudflare (en bêta publique au 2026-11-30, avec le plan Workers payant) : `spaka.app` ajouté comme domaine d'envoi (Compute & AI › Email Service › Onboard Domain), avec les enregistrements DNS qu'il pose (le MX de rebond sur `cf-bounce.spaka.app`, SPF, DKIM, et une politique DMARC). L'API envoie de `hello@spaka.app`. Vérifier qu'un e-mail de connexion arrive dans une vraie boîte, hors des spams.
 5. Le jeton de la CI de get-spaka/hosting, limité aux Workers, à D1 et au namespace, dans un environnement GitHub ouvert à `main` seule.
 6. La demande d'inscription de `spaka.app` dans la Public Suffix List, à faire tôt : la revue prend des semaines. Elle isole les cookies d'un site à l'autre, et un site d'un maker ne pourra pas poser de cookie pour tous les autres.
 
@@ -118,6 +118,25 @@ Dans le dépôt privé (Q579), en TypeScript sur Workers, testé avec wrangler e
 - Le lien ouvre une page de spaka.app qui confirme la connexion. Le lien peut s'ouvrir sur un autre appareil, le téléphone par exemple : l'app ne reçoit donc pas de redirection locale, comme `wrangler login`. Elle interroge `POST /auth/poll {code}` toutes les deux secondes, pendant au plus 15 minutes, puis reçoit sa session.
 - La session va dans le Vault de l'app (comme les comptes des agents), jamais dans un projet. Réglages › Accounts gagne une ligne « Spaka », avec l'adresse e-mail et « Sign out ».
 - Côté hébergement : les comptes et les sessions dans une base D1 de get-spaka/hosting, une limite d'envois par adresse et par heure, et un lien valable 15 minutes et une seule fois.
+
+**Ce qui a été construit** (2026-11-30, get-spaka/hosting#2 et #40), et ce qui a bougé :
+- **L'hébergement** (`src/sign-in.ts`, `migrations/0002_sign_in.sql`). `POST /auth/start {email, device}` répond pareil, que l'adresse ait un compte ou non. Le compte naît à la confirmation de son premier lien.
+- **Le lien ouvre une page de l'API** (`api.spaka.app/auth/confirm/…`), et non de spaka.app. Cette page a un bouton « Sign in » : ouvrir le lien ne confirme rien. Sans ce bouton, les antivirus des messageries, qui ouvrent les liens des e-mails, connecteraient l'app à la place du maker.
+- La session dure 90 jours. Le code, le lien et la session ne sont gardés que par leur sha256.
+- Les limites : 5 e-mails par adresse et par heure, et 20 connexions par adresse IP. Une demande de plus d'un jour est effacée.
+- `POST /auth/sign-out` et `GET /account` (le compte et ses sites) complètent l'API.
+- L'e-mail passe par une interface (`src/mailer.ts`), branchée sur le binding `EMAIL` de l'Email Service, et remplacée par un faux dans les tests.
+- **Le client de l'app** (`apps/desktop/src/main/publish/spaka-account.ts`). `SpakaAccount` envoie la demande avec le nom de l'ordinateur, puis interroge `/auth/poll` à l'intervalle que donne l'hébergement. Une coupure d'internet passagère n'arrête pas la connexion.
+- L'attente s'arrête au bout de 15 minutes, sur une annulation, ou quand une nouvelle demande la remplace. Chaque refus garde son code (`bad-email`, `too-many-sign-ins`, `sign-in-over`, `unreachable`…), que l'écran formulera.
+- La session est chiffrée par le Vault, dans `spaka-account.bin` des données de l'app. Une session refusée par l'hébergement, ou périmée, déconnecte le maker.
+- L'adresse de l'API est `https://api.spaka.app`. Elle se change pour un `wrangler dev` local, en vue de la variable `SPAKA_HOSTING_API` à brancher avec l'écran.
+- **Pas encore fait** : la ligne « Spaka » de Réglages › Accounts et « Check your e-mail ». C'est de l'interface : elle commence par des propositions visuelles (AGENTS.md). Le branchement dans `index.ts` (IPC, état) se fera avec elle.
+- Vérifié :
+  - `pnpm check` de get-spaka/hosting (30 tests, dont 9 de connexion) ;
+  - les tests de `spaka-account.test.ts` (8) ;
+  - `wrangler deploy --dry-run`, qui voit le binding `EMAIL` ;
+  - le parcours entier avec `wrangler dev` et une D1 locale, où l'e-mail est écrit sur le disque au lieu de partir : `SpakaAccount` demande, le lien est confirmé, la session arrive, puis `/account` et la déconnexion.
+- Rien n'est vérifié contre le vrai Email Service : le domaine n'est pas encore ajouté.
 
 ## Tranche 5. Le service Spaka dans l'app
 
