@@ -12,7 +12,8 @@
 | 5. Le service Spaka dans l'app | ✅, sans écran (la tranche 6) | #41 |
 | 6. Les écrans A et F : le dialogue, la mise en ligne, la réussite | ✅ (Q582, version A) | #42 |
 | 7. L'écran C : le bouton Publish qui dit l'état | — | |
-| 8. La vérification en vrai et la documentation | — | |
+| 8. Les autres façons de publier, lisibles par un débutant | — | |
+| 9. La vérification en vrai et la documentation | — | |
 
 ## Contexte
 
@@ -169,7 +170,7 @@ Dans le dépôt privé (Q579), en TypeScript sur Workers, testé avec wrangler e
   - `spaka.test.ts` (4 tests) ;
   - `e2e/spaka-hosting.e2e.ts`, contre `e2e/fake-hosting.ts` (un faux hébergement selon `openapi.yaml`, gardé pour la tranche 6). Le site d'une boulangerie, avec un module serveur, une migration et un secret, part une première fois, puis une seconde avec moins de fichiers, et son adresse est notée ;
   - contre le vrai `wrangler dev` de get-spaka/hosting : la connexion et les noms. Le déploiement demande l'API de Cloudflare, donc la tranche 0.
-- **Pas vérifié** : la lecture des réservations dans l'onglet Content depuis un site en ligne. Elle demande un vrai déploiement, et passe à la tranche 8.
+- **Pas vérifié** : la lecture des réservations dans l'onglet Content depuis un site en ligne. Elle demande un vrai déploiement, et passe à la tranche 9.
 
 ## Tranche 6. Les écrans A et F : le dialogue, la mise en ligne, la réussite
 
@@ -215,7 +216,26 @@ D'après les maquettes A et F de l'artefact, à reprendre dans `ExportDialog.tsx
 - Le repli de la barre quand elle est étroite (`PreviewPane.tsx`, où Publish perd son libellé) tient compte de l'état : un point vert seul.
 - La publication lancée du popover passe par l'écran F, dans le popover lui-même ou dans le dialogue. Ce choix se fait en proposant les deux visuellement à Matt (AGENTS.md).
 
-## Tranche 8. La vérification en vrai et la documentation
+## Tranche 8. Les autres façons de publier, lisibles par un débutant
+
+Ajoutée le 2026-12-01 à la demande de Matt. En essayant la tranche 6, il a cliqué un autre logo que Spaka et il est tombé sur l'ancien écran (`PublishElsewhere.tsx`). Il le trouve « vraiment mauvais et pas clair pour des débutants ». Ce qui ne va pas, vu sur sa capture :
+- **Le logo cliqué est oublié.** Un clic sur Netlify ouvre « With a hosting service ». Le mot Netlify n'apparaît nulle part, et Netlify et GitHub Pages donnent le même écran.
+- **Deux « Recommended » se contredisent** : Spaka dans la carte de l'écran A, puis « With a hosting service » ici.
+- **L'introduction est abstraite** : « Spaka prepares your website; a hosting service puts it online. »
+- **« Other ways to publish (advanced) » s'ouvre tout seul** quand on a cliqué Cloudflare ou A server. Node.js, un terminal et Docker sont alors dans les premières lignes.
+- **Le parcours n'est pas annoncé.** L'étape 2 finit sur « Choose a folder… » sans dire ce qui vient après : glisser le dossier chez Netlify, puis recopier l'adresse.
+- **« ← Spaka's hosting » se lit comme un titre**, pas comme un retour.
+
+La direction, à confirmer par les propositions :
+- **Un écran par logo.** Son titre est le service, avec son logo (« Publish on Netlify »), et la façon de publier est celle du logo : plus de choix entre façons dans cet écran.
+- **Toutes les étapes sont visibles d'avance**, numérotées, en mots simples. Pour Netlify : enregistrer le site dans un dossier, ouvrir Netlify Drop, y glisser le dossier, recopier l'adresse. L'étape en cours est marquée.
+- **Ce que le service ne fait pas** est dit en une ligne, avec les pages en cause : par exemple, les envois des visiteurs ne sont pas gardés.
+- **Cloudflare et A server disent d'abord ce qu'il faut** (un compte, un terminal), avec un retour visible vers Spaka.
+- **L'écran qui suit l'export**, avec ses guides, est revu dans la même passe.
+- **D'abord des propositions visuelles** (AGENTS.md) : deux à quatre versions dans l'app, en clair et en sombre, la recommandée en premier. Seule la version choisie est construite.
+- **Tests** : les e2e `export`, `servers` et `start` suivent les nouveaux écrans, et la feuille d'écrans les montre.
+
+## Tranche 9. La vérification en vrai et la documentation
 
 - Swash publié pour de vrai sur `swash-surf.spaka.app` : les réservations gardées dans D1 et lues par l'onglet Content, une mise à jour qui n'envoie que ce qui change, un retour en arrière par l'API. À faire sur macOS et sur Windows.
 - La skill `spaka-help`, le README, `GLOSSARY.md` (Bundle, Builder, Hosting service sont déjà réécrits) et la ligne de ce plan dans `docs/plans/README.md`.
