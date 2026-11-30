@@ -5,8 +5,8 @@
 | Tranche | Fait | Commits |
 |---|---|---|
 | 0. Les prérequis de Matt : le dépôt, Workers for Platforms, la zone, l'e-mail | — | |
-| 1. Le paquet : manifeste, besoins du site, progression | ✅ | (cette PR) |
-| 2. Les services d'hébergement dans l'app, le dossier d'abord | ✅ | (cette PR) |
+| 1. Le paquet : manifeste, besoins du site, progression | ✅ | #36 |
+| 2. Les services d'hébergement dans l'app, le dossier d'abord | ✅ | #37 |
 | 3. get-spaka/hosting : les noms, les déploiements, le Worker de répartition | — | |
 | 4. Les comptes Spaka : le lien par e-mail | — | |
 | 5. Le service Spaka dans l'app | — | |
