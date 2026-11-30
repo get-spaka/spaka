@@ -1,13 +1,13 @@
 # Spaka v2 : plan de construction de la publication sur spaka.app (Q571-Q580)
 
-## État (2026-11-30) : les tranches 1 et 2 faites
+## État (2026-11-30) : les tranches 1 à 3 faites ; rien n'est déployé, en attendant la tranche 0
 
 | Tranche | Fait | Commits |
 |---|---|---|
-| 0. Les prérequis de Matt : le dépôt, Workers for Platforms, la zone, l'e-mail | — | |
+| 0. Les prérequis de Matt : le dépôt, Workers for Platforms, la zone, l'e-mail | le dépôt seul, créé par l'agent avec l'accord de Matt (2026-11-30) | |
 | 1. Le paquet : manifeste, besoins du site, progression | ✅ | #36 |
 | 2. Les services d'hébergement dans l'app, le dossier d'abord | ✅ | #37 |
-| 3. get-spaka/hosting : les noms, les déploiements, le Worker de répartition | — | |
+| 3. get-spaka/hosting : les noms, les déploiements, le Worker de répartition | ✅, non déployé | get-spaka/hosting#1 |
 | 4. Les comptes Spaka : le lien par e-mail | — | |
 | 5. Le service Spaka dans l'app | — | |
 | 6. Les écrans A et F : le dialogue, la mise en ligne, la réussite | — | |
@@ -99,6 +99,18 @@ Dans le dépôt privé (Q579), en TypeScript sur Workers, testé avec wrangler e
   `GET /sites/:id/deployments` liste les déploiements et `POST /sites/:id/rollback` revient au précédent (l'API le permet ; aucun écran n'en a besoin pour l'instant).
 - Les limites de départ (taille d'un fichier, du site, nombre de déploiements par heure) sont des constantes du dépôt, en attendant l'offre.
 - La CI de get-spaka/hosting déploie l'API et le Worker de répartition à chaque push sur `main`.
+
+**Ce qui a été construit** (2026-11-30, get-spaka/hosting#1), et ce qui a bougé :
+- Le dépôt privé `get-spaka/hosting`, créé avec `gh` (Matt, 2026-11-30), cloné dans `~/dev/spaka-hosting`. Aucune dépendance d'exécution : Biome, TypeScript, Vitest et wrangler aux versions du monorepo. `README.md` dit ce qui reste à faire de la tranche 0.
+- **L'API** (`src/api.ts`, décrite dans `openapi.yaml`), avec sa base D1 `spaka-hosting` (`migrations/0001_hosting.sql` : comptes, sessions, sites, migrations appliquées, déploiements). Le déploiement suit ce que fait Cloudflare. La session d'envoi des assets reçoit le manifeste et rend elle-même les empreintes qui manquent (le sha256 tronqué à 16 octets, ce que Cloudflare demande). L'app envoie donc les fichiers par groupe, `POST /deployments/:id/uploads/:group`, et non un par un (`PUT /uploads/:sha256`). La finalisation reçoit les modules (`worker.mjs`, `modules.mjs`, `site.json`, `server/*.mjs`), les migrations et `deploy` (la date de compatibilité et `runWorkerFirst`, que l'app lit dans `wrangler.jsonc`, et les secrets, dont `SPAKA_TOKEN` exigé). `.env`, le README et `package.json` ne partent jamais.
+- La base D1 d'un site est créée à son premier déploiement, et chaque migration ne s'applique qu'une fois (`site_migrations`). Un refus de Cloudflare marque le déploiement comme échoué, et le déploiement en ligne reste.
+- **Le retour en arrière n'est pas construit.** Cloudflare garde les assets, mais l'API ne garde pas les modules d'un déploiement : revenir au précédent demande de les ranger (dans R2, par exemple). Aucun écran n'en a besoin pour l'instant.
+- **Le Worker de répartition** (`src/dispatch.ts`) : le premier label du nom d'hôte est le nom du site et celui de son Worker. Un nom inconnu, réservé ou invalide, ou un nom d'hôte plus profond, reçoit la page de Spaka. Un site qui plante reçoit une page 502, sans le détail de son erreur.
+- Cloudflare passe par une interface (`src/platform.ts`) : `src/cloudflare.ts` appelle son API, et les tests utilisent un faux.
+- Les sessions sont lues par le sha256 de leur token. Les tables sont prêtes pour la tranche 4.
+- La CI vérifie chaque PR (`pnpm check`). Elle déploie sur `main` une fois la variable `DEPLOY` mise à `true` dans l'environnement `production`, avec le jeton.
+- **À surveiller à la tranche 0** : la route `*.spaka.app/*` attrape aussi les sous-domaines de Spaka. `templates.spaka.app` (le bucket R2) a besoin d'une route sans Worker, sinon le catalogue ne serait plus servi (README, étape 3).
+- Vérifié : `pnpm check` (21 tests : l'API sur le SQLite de Node avec les mêmes migrations, le faux Cloudflare, les requêtes envoyées à l'API de Cloudflare). `wrangler deploy --dry-run` construit les deux Workers. `wrangler dev` de l'API, avec sa D1 locale, répond aux noms et refuse une réservation sans session. Rien n'est vérifié contre Cloudflare lui-même : aucun compte n'est prêt.
 
 ## Tranche 4. Les comptes Spaka : le lien par e-mail
 
