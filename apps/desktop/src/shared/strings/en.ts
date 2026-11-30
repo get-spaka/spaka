@@ -903,6 +903,7 @@ export const en = {
     searchLabel: "Search the settings",
     noMatch: (query: string) => `No setting matches “${query}”.`,
     pages: {
+      spaka: "Spaka account",
       general: "General",
       agent: "Accounts",
       skills: "Skills",
@@ -911,6 +912,7 @@ export const en = {
       about: "About Spaka",
     },
     pageTips: {
+      spaka: "Your Spaka account, to publish your websites at spaka.app",
       general: "The websites' folder, the appearance and the agent's steps",
       agent: "The accounts the agent works with, its model and its replies",
       skills: "What the agent knows how to do, for all your websites",
@@ -919,8 +921,6 @@ export const en = {
       about: "Spaka's version and licence",
     },
     account: {
-      title: "Accounts",
-      tip: "See and connect the agent's accounts",
       checking: "Checking…",
       none: "No account connected",
       connected: (names: string[]) => names.join(", "),
@@ -932,6 +932,43 @@ export const en = {
             : method
               ? "Claude subscription"
               : "Signed in",
+    },
+    // The maker's Spaka account, at the top of the sidebar (Q581), signed in by a link sent by e-mail (Q576).
+    spaka: {
+      signIn: "Sign in",
+      withAccount: "with your Spaka account",
+      tip: "Your Spaka account, to publish your websites at spaka.app",
+      title: "Your Spaka account",
+      pitch: "Publish your websites at name.spaka.app. We e-mail you a link: no password.",
+      email: "E-mail address",
+      placeholder: "you@example.com",
+      sendLink: "Send link",
+      sendLinkTip: "E-mail a link that signs this computer in",
+      check: "Check your e-mail",
+      sent: (email: string) => `We sent a link to ${email}. Open it on any device, then click Sign in.`,
+      waiting: "Waiting for the link…",
+      lasts: "It works for 15 minutes.",
+      cancel: "Cancel",
+      cancelTip: "Stop waiting for the link",
+      signedIn: "Signed in to Spaka on this computer.",
+      sites: "On spaka.app",
+      noSites: "No website published at spaka.app yet.",
+      sitesUnread: "Your websites could not be read: Spaka's hosting does not answer.",
+      open: "Open",
+      openTip: (url: string) => `Open ${url} in your browser`,
+      signOutLabel: "Sign out of Spaka",
+      signOutDetail: "Your websites stay online.",
+      signOut: "Sign out",
+      signOutTip: "Sign this computer out of your Spaka account",
+      errors: {
+        "bad-email": "This is not an e-mail address.",
+        "too-many-sign-ins": "Too many links were asked for: try again in an hour.",
+        "sign-in-over": "The link was not confirmed in time: send another one.",
+        "signed-out": "You were signed out: sign in again.",
+        unreachable: "Spaka's hosting does not answer. Check the internet connection.",
+        cancelled: "",
+        failed: "The sign-in failed: try again.",
+      },
     },
     general: {
       websites: "Websites",

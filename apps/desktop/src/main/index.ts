@@ -9,6 +9,7 @@ import {
   watch,
   writeFileSync,
 } from "node:fs";
+import { hostname } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { query } from "@anthropic-ai/claude-agent-sdk";
@@ -127,6 +128,7 @@ import {
 } from "./publish/management";
 import { publishChoices, publishProject } from "./publish/publish";
 import { folderPlace, folderService } from "./publish/services/folder";
+import { deviceName, SpakaAccount } from "./publish/spaka-account";
 import { readPublishState, writePublishState } from "./publish/state";
 import { SECRET_NAME, SiteSecrets } from "./secrets/site-secrets";
 import { Skills } from "./skills/skills";
@@ -529,6 +531,36 @@ async function main() {
   const connectors = new Connectors(userData, vault);
   // Each website's management token, for its published site (Q183).
   const tokens = new ManagementTokens(userData, vault);
+  // The maker's Spaka account, for publishing at <name>.spaka.app (Q576, Q581).
+  const spakaAccount = new SpakaAccount({
+    userData,
+    vault,
+    device: () => deviceName(hostname()),
+    ...(env.hostingApi ? { api: env.hostingApi } : {}),
+    onChange: (state) => ipc.emit("spaka:account", state),
+  });
+  ipc.handle("spaka:account", () => spakaAccount.state());
+  ipc.handle("spaka:sign-in", (email) => {
+    if (typeof email !== "string") throw new Error("No e-mail address.");
+    // The account's event says how it ends: signed in, or why not.
+    void spakaAccount.signIn(email).catch(() => undefined);
+    return spakaAccount.state();
+  });
+  ipc.handle("spaka:cancel-sign-in", () => {
+    spakaAccount.cancelSignIn();
+    return spakaAccount.state();
+  });
+  ipc.handle("spaka:sign-out", async () => {
+    await spakaAccount.signOut();
+    return spakaAccount.state();
+  });
+  ipc.handle("spaka:sites", async () => {
+    try {
+      return (await spakaAccount.account()).sites;
+    } catch {
+      return null;
+    }
+  });
   // Each website's secrets, for its server modules and its exports (Q501, Q558).
   const siteSecrets = new SiteSecrets(userData, vault);
   // Free images for the agent and the maker (Q150); a folder of made-up ones for the checks.

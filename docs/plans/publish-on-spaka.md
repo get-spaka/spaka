@@ -1,6 +1,6 @@
 # Spaka v2 : plan de construction de la publication sur spaka.app (Q571-Q580)
 
-## État (2026-11-30) : les tranches 1 à 3 faites, la 4 sans son écran ; rien n'est déployé, en attendant la tranche 0
+## État (2026-11-30) : les tranches 1 à 4 faites ; rien n'est déployé, en attendant la tranche 0
 
 | Tranche | Fait | Commits |
 |---|---|---|
@@ -8,7 +8,7 @@
 | 1. Le paquet : manifeste, besoins du site, progression | ✅ | #36 |
 | 2. Les services d'hébergement dans l'app, le dossier d'abord | ✅ | #37 |
 | 3. get-spaka/hosting : les noms, les déploiements, le Worker de répartition | ✅, non déployé | get-spaka/hosting#1 |
-| 4. Les comptes Spaka : le lien par e-mail | l'hébergement et le client de l'app ; la ligne « Spaka » des Réglages attend les propositions visuelles | get-spaka/hosting#2, #40 |
+| 4. Les comptes Spaka : le lien par e-mail | ✅, non déployé | get-spaka/hosting#2, #40 |
 | 5. Le service Spaka dans l'app | — | |
 | 6. Les écrans A et F : le dialogue, la mise en ligne, la réussite | — | |
 | 7. L'écran C : le bouton Publish qui dit l'état | — | |
@@ -130,10 +130,17 @@ Dans le dépôt privé (Q579), en TypeScript sur Workers, testé avec wrangler e
 - L'attente s'arrête au bout de 15 minutes, sur une annulation, ou quand une nouvelle demande la remplace. Chaque refus garde son code (`bad-email`, `too-many-sign-ins`, `sign-in-over`, `unreachable`…), que l'écran formulera.
 - La session est chiffrée par le Vault, dans `spaka-account.bin` des données de l'app. Une session refusée par l'hébergement, ou périmée, déconnecte le maker.
 - L'adresse de l'API est `https://api.spaka.app`. Elle se change pour un `wrangler dev` local, en vue de la variable `SPAKA_HOSTING_API` à brancher avec l'écran.
-- **Pas encore fait** : la ligne « Spaka » de Réglages › Accounts et « Check your e-mail ». C'est de l'interface : elle commence par des propositions visuelles (AGENTS.md). Le branchement dans `index.ts` (IPC, état) se fera avec elle.
+- **L'écran, choisi parmi quatre propositions (Q581, version C)** : le compte Spaka n'est pas une ligne de Réglages › Accounts. Il est le bouton rond en haut de la barre des Réglages, comme le compte Apple dans les Réglages de macOS. Déconnecté, le bouton dit « Sign in, with your Spaka account ». En attente, il dit « Check your e-mail ». Connecté, il porte l'initiale de l'adresse, en violet.
+- Sa page (`renderer/settings/SpakaPage.tsx`, la page `spaka` des Réglages) a trois états :
+  - déconnecté : l'adresse et « Send link », avec l'erreur de l'hébergement dite sous le champ ;
+  - en attente : « Check your e-mail », l'adresse, et « Cancel » ;
+  - connecté : l'adresse, les sites du compte sur spaka.app avec « Open », et « Sign out ».
+- Les comptes de l'agent restent dans la catégorie Accounts.
+- Le branchement : les canaux `spaka:*`, et l'événement `spaka:account` à chaque changement. `SPAKA_HOSTING_API` remplace l'adresse de l'API, pour un `wrangler dev` local ou pour le faux hébergement des vérifications.
 - Vérifié :
   - `pnpm check` de get-spaka/hosting (30 tests, dont 9 de connexion) ;
   - les tests de `spaka-account.test.ts` (8) ;
+  - `e2e/spaka-account.e2e.ts`, l'app en arrière-plan contre un faux hébergement local : l'adresse refusée, l'attente, la confirmation, les sites, la recherche, la déconnexion, l'annulation ;
   - `wrangler deploy --dry-run`, qui voit le binding `EMAIL` ;
   - le parcours entier avec `wrangler dev` et une D1 locale, où l'e-mail est écrit sur le disque au lieu de partir : `SpakaAccount` demande, le lien est confirmé, la session arrive, puis `/account` et la déconnexion.
 - Rien n'est vérifié contre le vrai Email Service : le domaine n'est pas encore ajouté.

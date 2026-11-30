@@ -270,7 +270,7 @@ body{margin:0;background:#808080;display:flex;gap:16px;padding:16px;width:max-co
           .waitFor({ state: "detached" })
           .catch(() => {});
 
-        for (const page of ["general", "agent", "skills", "connectors", "privacy", "about"]) {
+        for (const page of ["spaka", "general", "agent", "skills", "connectors", "privacy", "about"]) {
           await step(launched, `settings-${page}`, async () => {
             await invoke(launched, "settings:open", page);
             await w.getByTestId("settings").waitFor();

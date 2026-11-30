@@ -13,6 +13,7 @@ import {
   type PreviewState,
   type ProjectInfo,
   type SkillInfo,
+  type SpakaAccountState,
   type UpdateState,
 } from "../../shared/ipc";
 import { spaka } from "../lib/bridge";
@@ -120,6 +121,16 @@ export function useUpdate() {
     };
   }, []);
   return update;
+}
+
+/** The maker's Spaka account (Q576, Q581), as the main process says it changes. */
+export function useSpakaAccount() {
+  const [state, setState] = useState<SpakaAccountState | undefined>();
+  useEffect(() => {
+    void spaka.invoke("spaka:account").then(setState);
+    return spaka.on("spaka:account", setState);
+  }, []);
+  return state;
 }
 
 export function useAgentStatus() {

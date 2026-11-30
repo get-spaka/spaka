@@ -83,7 +83,7 @@ describe("the accounts", () => {
     await invoke("settings:open", "agent");
     await until(async () => (await w.getByTestId("settings-title").textContent()) === "Accounts");
     // The panel asks for the accounts as it opens.
-    await until(async () => (await w.getByTestId("settings-account").textContent())?.includes("Gemini"));
+    await until(async () => (await w.locator('[data-setting="gemini-key"]').textContent())?.includes("kept"));
     for (const id of ["account", "api-key", "chatgpt", "openai-key", "gemini-key", "vertex-key", "vertex-gcloud"])
       expect(await w.locator(`[data-setting="${id}"]`).count()).toBe(1);
     expect(await w.locator('[data-setting="gemini-key"]').textContent()).toContain("kept");

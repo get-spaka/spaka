@@ -7,30 +7,21 @@
 // machine, as the management tokens are.
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import type { SpakaAccountError, SpakaAccountState } from "../../shared/ipc";
 import type { Vault } from "../connectors/connectors";
 
-/** The hosting's API, unless SPAKA_HOSTING_API points elsewhere (a local wrangler dev). */
+/** The hosting's API, unless SPAKA_HOSTING_API points elsewhere (a local wrangler dev, a check's fake). */
 export const HOSTING_API = "https://api.spaka.app";
 
 /** Where the account stands, as the app shows it. */
-export type AccountState =
-  | { status: "signed-out"; error?: AccountError["code"] }
-  | { status: "signing-in"; email: string; expires: string }
-  | { status: "signed-in"; email: string; expires: string };
+export type AccountState = SpakaAccountState;
 
 type Session = { session: string; email: string; expires: string };
 
 /** Why the account could not do what was asked, by the code the app words. */
 export class AccountError extends Error {
   constructor(
-    readonly code:
-      | "bad-email"
-      | "too-many-sign-ins"
-      | "sign-in-over"
-      | "signed-out"
-      | "unreachable"
-      | "cancelled"
-      | "failed",
+    readonly code: SpakaAccountError,
     message: string,
   ) {
     super(message);
