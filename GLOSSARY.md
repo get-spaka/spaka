@@ -211,11 +211,15 @@ The program that turns a project's files into served pages, fragments and form h
 _Avoid_: Server, backend, engine
 
 **Builder**:
-Packages a project for one kind of hosting: into a folder the maker deploys, which every builder can make, or, where the app can reach that hosting itself, straight onto it.
-_Avoid_: Exporter, adapter, deployer, destination
+Makes a project into a bundle of one kind: static files, a Cloudflare Worker, or a Node.js server (Q575).
+_Avoid_: Exporter, adapter, deployer
+
+**Bundle**:
+What a builder makes of a project: its files with their fingerprints, of one kind (static, worker, node), which a hosting service puts online. Its fingerprints let a new publish send only what changed.
+_Avoid_: Build, artifact, package (a package is what pnpm installs)
 
 **Published site**:
-A project once a builder's output has been deployed, by the maker from an exported folder or by the app to a host the maker has connected, at an address the app knows. A published site keeps the records visitors send.
+A project once a builder's bundle has been put online, by the maker from an exported folder or by the app to a host the maker has connected, at an address the app knows. A published site keeps the records visitors send.
 _Avoid_: Production, live site, deployment
 
 **Secret**:
@@ -227,8 +231,8 @@ The secret the app generates for a published site, which lets the app, and nothi
 _Avoid_: API key, password, admin token
 
 **Hosting service**:
-A third party that puts a builder's output online for the maker: Netlify, Cloudflare, a platform that runs Docker, or the maker's own server.
-_Avoid_: Host (the runtime's hosts are its Node and Worker servers), provider
+Puts a builder's bundle online for the maker: Spaka's hosting at `<name>.spaka.app`, the maker's Cloudflare account, Netlify, a platform that runs Docker, the maker's own server; or a folder on this computer, which the maker puts online themselves (Q575). A website is published at one place (Q572).
+_Avoid_: Host (the runtime's hosts are its Node and Worker servers), provider, destination
 
 **Form service**:
 A third-party service that receives the forms of a static export, which cannot store them itself.
