@@ -1,0 +1,46 @@
+// How a website was last published on this machine (publish.json, in the
+// project's data of Spaka's): the way chosen, each way's folder, and the last
+// deployment. It replaces export.json, read once and removed.
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import type { Deployment } from "./services/service";
+
+export type PublishState = {
+  /** The builder last used: "static", "node", "cloudflare". */
+  way?: string;
+  /** Each way's folder, for the folder service. */
+  folders: Record<string, string>;
+  /** The last bundle put online, with the way it was built. */
+  deployment?: Deployment & { way: string };
+};
+
+const FILE = "publish.json";
+const OLD = "export.json";
+
+export function readPublishState(dataDir: string): PublishState {
+  const read = (file: string) => {
+    try {
+      return JSON.parse(readFileSync(join(dataDir, file), "utf8"));
+    } catch {
+      return undefined;
+    }
+  };
+  const raw = read(FILE);
+  if (raw && typeof raw === "object")
+    return {
+      ...(typeof raw.way === "string" ? { way: raw.way } : {}),
+      folders: raw.folders && typeof raw.folders === "object" ? raw.folders : {},
+      ...(raw.deployment && typeof raw.deployment === "object" ? { deployment: raw.deployment } : {}),
+    };
+  // export.json: { builder, folders }, and before that { folder } for the static export alone.
+  const old = read(OLD) ?? {};
+  return {
+    ...(typeof old.builder === "string" ? { way: old.builder } : {}),
+    folders: { ...(old.folder ? { static: old.folder } : {}), ...(old.folders ?? {}) },
+  };
+}
+
+export function writePublishState(dataDir: string, state: PublishState) {
+  writeFileSync(join(dataDir, FILE), JSON.stringify(state));
+  if (existsSync(join(dataDir, OLD))) rmSync(join(dataDir, OLD), { force: true });
+}

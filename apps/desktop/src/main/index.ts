@@ -88,7 +88,6 @@ import { EditRefused } from "./editing/edits";
 import { AgentNotes } from "./editing/notes";
 import { useBlocks } from "./editing/use-blocks";
 import { readEnvironment } from "./environment";
-import { exportProject, publishChoices } from "./export";
 import { described, Gallery, ProjectBlocks } from "./gallery/catalogue";
 import { BlockPeek } from "./gallery/peek";
 import { BlockIndex, findWithDesign } from "./gallery/search";
@@ -126,6 +125,9 @@ import {
   recordsCsv,
   SiteUnavailable,
 } from "./publish/management";
+import { publishChoices, publishProject } from "./publish/publish";
+import { folderPlace, folderService } from "./publish/services/folder";
+import { readPublishState, writePublishState } from "./publish/state";
 import { SECRET_NAME, SiteSecrets } from "./secrets/site-secrets";
 import { Skills } from "./skills/skills";
 import { APTABASE_KEY, errorType, type PUBLISH_WAYS, Stats } from "./stats";
@@ -1421,25 +1423,12 @@ async function main() {
     if (!shown) return null;
     return thumbnails.page(shown).catch(() => null);
   });
-  // The static export (decisions): into a folder the maker picks, remembered per project on this machine.
-  const lastExportFile = () => current && join(projects.dataFor(current.id), "export.json");
-  // How the website was last published on this machine: the way chosen, and each way's folder.
-  const lastExport = (): { builder?: string; folders: Record<string, string> } => {
-    const file = lastExportFile();
-    try {
-      const raw = file ? JSON.parse(readFileSync(file, "utf8")) : {};
-      return {
-        ...(typeof raw.builder === "string" ? { builder: raw.builder } : {}),
-        folders: { ...(raw.folder ? { static: raw.folder } : {}), ...(raw.folders ?? {}) },
-      };
-    } catch {
-      return { folders: {} };
-    }
-  };
-  ipc.handle("export:last", (builder) => lastExport().folders[builder] ?? null);
+  // How the website was last published on this machine (publish.json): the way chosen, each way's folder.
+  const publishState = () => (current ? readPublishState(projects.dataFor(current.id)) : { folders: {} });
+  ipc.handle("export:last", (builder) => publishState().folders[builder] ?? null);
   ipc.handle("export:choices", async () => {
     if (!current) throw new Error("No project is open.");
-    const last = lastExport().builder;
+    const last = publishState().way;
     return { ...(await publishChoices(current.path, current.name)), ...(last ? { last } : {}) };
   });
   ipc.handle("projects:set-form-service", (datasource, url) => {
@@ -1467,8 +1456,12 @@ async function main() {
     const flawWarnings = await packages.flaws(current.path).then(exportWarnings, () => [t.packages.exportUnchecked]);
     const exported = current;
     const serverHost = preview.serverOf(exported.path);
-    const result = await exportProject(current.path, folder, {
+    const dataDir = projects.dataFor(exported.id);
+    const result = await publishProject(current.path, {
       builder,
+      service: folderService,
+      place: folderPlace(folder, current.path, current.name),
+      buildDir: join(dataDir, "build"),
       name: current.name,
       packageModules: async (imports) =>
         new Map(
@@ -1494,11 +1487,14 @@ async function main() {
       throw error;
     });
     stats.track("published", { way: builder as (typeof PUBLISH_WAYS)[number] });
-    writeFileSync(
-      lastExportFile()!,
-      JSON.stringify({ builder, folders: { ...lastExport().folders, [builder]: result.folder } }),
-    );
-    return { ...result, warnings: [...result.warnings, ...flawWarnings] };
+    const { deployment, ...exportResult } = result;
+    const state = readPublishState(dataDir);
+    writePublishState(dataDir, {
+      way: builder,
+      folders: { ...state.folders, [builder]: result.folder },
+      deployment: { ...deployment, way: builder },
+    });
+    return { ...exportResult, warnings: [...exportResult.warnings, ...flawWarnings] };
   });
   // The open website's packages, in its settings (Q520), with what visitors download of those made.
   const packagesWithWeights = (path: string) => {
