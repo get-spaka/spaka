@@ -13,7 +13,7 @@
 | 6. Les écrans A et F : le dialogue, la mise en ligne, la réussite | ✅ (Q582, version A) | #42 |
 | 7. L'écran C : le bouton Publish qui dit l'état | — | |
 | 8. Les autres façons de publier, lisibles par un débutant | ✅ (Q583, version A) | #43 |
-| 9. GitHub Pages par son API | — (Q584, Q585, à concevoir) | |
+| 9. GitHub Pages par son API | conçue (Q584-Q588) | |
 | 10. La vérification en vrai et la documentation | — | |
 
 ## Contexte
@@ -265,10 +265,71 @@ La direction, à confirmer par les propositions :
 
 ## Tranche 9. GitHub Pages par son API
 
-Décidée le 2026-12-01 (Q584). Netlify en est sorti avec Q585. Elle sera conçue avant d'être construite. Les questions à trancher :
-- **GitHub Pages** : la connexion par code (« device flow ») et les droits demandés (un dépôt seul ou tous). Pages construit-il depuis une branche, ou par un workflow ?
-- **Le service** : chacun devient un `HostingService` (ADR 0018). Ses étapes remplacent celles de Q583, et le dialogue montre l'écran F puis la réussite, comme pour Spaka.
-- **Les comptes** : où sont-ils connectés (les réglages, ou le dialogue même), et où les jetons sont-ils gardés (le Vault) ?
+Décidée le 2026-12-01 (Q584), Netlify en est sorti avec Q585. Conçue le même jour (Q586-Q588, artefact « GitHub Pages Publishing », version A).
+
+**Ce que GitHub permet et impose** (vérifié dans sa documentation le 2026-12-01) :
+- La connexion par code (« device flow ») marche sans secret dans l'app, une fois activée dans les réglages de l'app GitHub. Le code vit 15 minutes, et on interroge GitHub toutes les 5 secondes au moins.
+- Une app OAuth classique devrait demander le droit `repo` pour les points de l'API Pages, c'est-à-dire tous les dépôts du maker, privés compris. D'où la GitHub App à droits fins (Q587). Elle a d'office accès aux dépôts qu'elle crée.
+- Sur GitHub Free, Pages ne sert que des dépôts publics. Un site de projet est servi sous `https://<compte>.github.io/<dépôt>/`. D'où le chemin de base (Q586).
+- Une branche publiée passe par Jekyll, sauf avec un fichier `.nojekyll` à sa racine. `POST /repos/{o}/{r}/pages` prend `source: {branch, path: "/"}` et rend `html_url`. `GET /repos/{o}/{r}/pages/builds/latest` dit quand la construction est finie.
+- Les limites :
+  - 5000 requêtes par heure ;
+  - surtout 80 écritures par minute et 500 par heure (une requête qui écrit compte pour 5 points) ;
+  - 10 constructions de Pages par heure ;
+  - 1 Go par site, 100 Go de bande passante par mois.
+
+  Il faut donc n'envoyer que les fichiers changés, et y aller au pas.
+
+**0. Les prérequis de Matt.** Enregistrer la GitHub App « Spaka » :
+- les permissions : création de dépôts, Contents et Pages en écriture, Metadata en lecture ;
+- la connexion par code activée ;
+- des jetons qui expirent (8 heures, renouvelés pendant 6 mois).
+
+Son Client ID va dans l'app, comme `HOSTING_API`. Aucun secret n'est dans l'app.
+
+**1. Un essai d'abord** (`docs/spikes/`). Avec un jeton obtenu par la connexion par code, il s'agit de :
+- créer un dépôt public (`POST /user/repos`, `auto_init`) ;
+- y écrire par l'API Git (blobs, arbre, commit, ref) ;
+- activer Pages, puis lire la fin de la construction.
+
+La documentation ne dit pas clairement si un jeton d'utilisateur de GitHub App peut créer un dépôt. S'il ne le peut pas, la question revient à Matt avant d'aller plus loin : une app OAuth avec `public_repo` et `repo`, ou un dépôt que le maker crée lui-même.
+
+**2. Le chemin de base** (Q586) :
+- `BuildOptions.basePath` dans `@spaka/builder`. L'export statique réécrit toutes les adresses internes qu'il écrit : `href`, `src`, `srcset`, `url()` des styles, les attributs htmx, le sitemap, `robots.txt` et la page 404.
+- Le réglage « Base path » rejoint la section avancée des réglages du site, gardé dans `project.json`. Il sert à tous les exports.
+- GitHub Pages le remplit avec `/<dépôt>/` à la première publication dans un dépôt. Ensuite, il garde la valeur du maker.
+- Tests : unitaires dans le builder, et un export servi sous un sous-chemin, comparé à l'aperçu (e2e `export`).
+
+**3. Le compte GitHub dans l'app** (Q587) :
+- `main/publish/github-account.ts`, sur le modèle de `spaka-account.ts` : la connexion par code (`login/device/code`, puis l'attente du jeton), le jeton et son renouvellement gardés par le Vault, le nom du compte (`GET /user`), la déconnexion.
+- Les canaux IPC suivent ceux de Spaka.
+- La page du compte Spaka, dans les réglages, gagne « Connected for publishing » : GitHub, le compte, les dépôts créés par Spaka, et « Disconnect ».
+
+**4. Le service GitHub Pages** (ADR 0018) :
+- `main/publish/services/github.ts`, un `HostingService` dont la place est `{service: "github", id: "<compte>/<dépôt>", url}`.
+- **`checkName`** : le dépôt n'existe pas (libre), existe et vient de Spaka (à soi), ou existe déjà (pris, avec « -2 »).
+- **`deploy`** :
+  - le dépôt public est créé au besoin, avec `.nojekyll` ;
+  - les empreintes Git des fichiers du bundle sont calculées sur place et comparées à l'arbre en ligne ;
+  - seuls les fichiers changés deviennent des blobs, au pas des limites de GitHub ;
+  - puis l'arbre, le commit et la ref ;
+  - Pages est activé la première fois, et l'envoi attend la fin de la construction.
+- **Les étapes de l'écran F** : pages, images, envoi (n sur m fichiers), puis « GitHub builds the website ».
+- Après une publication, l'adresse du site (`siteUrl`) est gardée, comme pour Spaka.
+
+**5. Les écrans** (Q588, version A), dans l'écran GitHub Pages du dialogue :
+- pas encore connecté : une carte « Connect your GitHub account », avec la phrase sur les droits ;
+- la connexion : le code, « Copy and open GitHub », l'attente et « Cancel » ;
+- connecté : « Connected as … · Change », le nom proposé d'après le site et vérifié, puis « Publish to <compte>.github.io/<nom> » ;
+- ensuite, les écrans de Spaka : les étapes, la réussite avec le QR code, puis l'état en ligne avec « Update the website » et « The repository on GitHub » ;
+- un site qui garde ce que les visiteurs envoient reste refusé, comme en tranche 8 ;
+- les étapes à la main de la tranche 8 disparaissent pour GitHub Pages.
+
+**6. Les vérifications** :
+- un faux GitHub (`e2e/fake-github.ts` : la connexion par code, les dépôts, l'API Git, Pages et ses constructions) pour les e2e : connexion, nom pris, première publication, mise à jour qui n'envoie que ce qui change, Cancel ;
+- le chemin de base servi ;
+- la feuille d'écrans ;
+- un vrai essai par Matt avec la GitHub App, sur macOS puis sur Windows.
 
 ## Tranche 10. La vérification en vrai et la documentation
 
