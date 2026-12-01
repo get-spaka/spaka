@@ -13,7 +13,7 @@
 | 6. Les écrans A et F : le dialogue, la mise en ligne, la réussite | ✅ (Q582, version A) | #42 |
 | 7. L'écran C : le bouton Publish qui dit l'état | — | |
 | 8. Les autres façons de publier, lisibles par un débutant | ✅ (Q583, version A) | #43 |
-| 9. GitHub Pages par son API | conçue (Q584-Q588), étapes 0 et 1 faites (app `spaka-publish`, essai réussi) | |
+| 9. GitHub Pages par son API | conçue (Q584-Q589), étapes 0 et 1 faites (app `spaka-publish`, essai réussi) | |
 | 10. La vérification en vrai et la documentation | — | |
 
 ## Contexte
@@ -310,7 +310,7 @@ Décidée le 2026-12-01 (Q584), Netlify en est sorti avec Q585. Conçue le même
 - La connexion par code et le renouvellement du jeton marchent avec le seul Client ID.
 - Le dépôt est créé, écrit par l'API Git, Pages activé, et le site est construit en 27 à 33 s.
 - **Mais l'accord donné par le code ne suffit pas** : sans installation de l'app sur son compte, GitHub refuse tout (403). Le maker doit aussi installer l'app. Une installation sur certains dépôts suffit, et les dépôts que l'app crée la rejoignent d'eux-mêmes.
-- La connexion de l'écran GitHub Pages gagne donc une étape, l'installation. Ses propositions visuelles sont à faire avant l'étape 5.
+- La connexion de l'écran GitHub Pages gagne donc une étape, l'installation : deux étapes annoncées dès le départ, le code puis « Allow Spaka on your account » (Q589, version A de l'artefact « GitHub App Install Step »).
 
 **2. Le chemin de base** (Q586) :
 - `BuildOptions.basePath` dans `@spaka/builder`. L'export statique réécrit toutes les adresses internes qu'il écrit : `href`, `src`, `srcset`, `url()` des styles, les attributs htmx, le sitemap, `robots.txt` et la page 404.
@@ -319,9 +319,9 @@ Décidée le 2026-12-01 (Q584), Netlify en est sorti avec Q585. Conçue le même
 - Tests : unitaires dans le builder, et un export servi sous un sous-chemin, comparé à l'aperçu (e2e `export`).
 
 **3. Le compte GitHub dans l'app** (Q587) :
-- `main/publish/github-account.ts`, sur le modèle de `spaka-account.ts` : la connexion par code (`login/device/code`, puis l'attente du jeton), le jeton et son renouvellement gardés par le Vault, le nom du compte (`GET /user`), la déconnexion.
+- `main/publish/github-account.ts`, sur le modèle de `spaka-account.ts` : la connexion par code (`login/device/code`, puis l'attente du jeton), le jeton et son renouvellement gardés par le Vault, le nom du compte (`GET /user`), l'installation de l'app lue par `GET /user/installations` (Q589), la déconnexion. Le jeton de renouvellement change à chaque renouvellement : le nouveau remplace l'ancien dans le Vault.
 - Les canaux IPC suivent ceux de Spaka.
-- La page du compte Spaka, dans les réglages, gagne « Connected for publishing » : GitHub, le compte, les dépôts créés par Spaka, et « Disconnect ».
+- La page du compte Spaka, dans les réglages, gagne « Connected for publishing » : GitHub, le compte, où l'app est installée avec « Manage on GitHub », les dépôts créés par Spaka, et « Disconnect ».
 
 **4. Le service GitHub Pages** (ADR 0018) :
 - `main/publish/services/github.ts`, un `HostingService` dont la place est `{service: "github", id: "<compte>/<dépôt>", url}`.
@@ -335,16 +335,17 @@ Décidée le 2026-12-01 (Q584), Netlify en est sorti avec Q585. Conçue le même
 - **Les étapes de l'écran F** : pages, images, envoi (n sur m fichiers), puis « GitHub builds the website ».
 - Après une publication, l'adresse du site (`siteUrl`) est gardée, comme pour Spaka.
 
-**5. Les écrans** (Q588, version A), dans l'écran GitHub Pages du dialogue :
-- pas encore connecté : une carte « Connect your GitHub account », avec la phrase sur les droits ;
-- la connexion : le code, « Copy and open GitHub », l'attente et « Cancel » ;
+**5. Les écrans** (Q588 et Q589, versions A), dans l'écran GitHub Pages du dialogue :
+- pas encore connecté : une carte « Connect your GitHub account » qui annonce les deux étapes, « 1. Enter a code on GitHub » et « 2. Allow Spaka on your account », avec la phrase sur les droits ;
+- étape 1 : le code, « Copy and open GitHub », l'attente et « Cancel » ;
+- étape 2, une fois le code accepté : le conseil sur le choix de GitHub, « Open GitHub » vers la page d'installation, l'attente ; cochée seule si l'app est déjà installée ;
 - connecté : « Connected as … · Change », le nom proposé d'après le site et vérifié, puis « Publish to <compte>.github.io/<nom> » ;
 - ensuite, les écrans de Spaka : les étapes, la réussite avec le QR code, puis l'état en ligne avec « Update the website » et « The repository on GitHub » ;
 - un site qui garde ce que les visiteurs envoient reste refusé, comme en tranche 8 ;
 - les étapes à la main de la tranche 8 disparaissent pour GitHub Pages.
 
 **6. Les vérifications** :
-- un faux GitHub (`e2e/fake-github.ts` : la connexion par code, les dépôts, l'API Git, Pages et ses constructions) pour les e2e : connexion, nom pris, première publication, mise à jour qui n'envoie que ce qui change, Cancel ;
+- un faux GitHub (`e2e/fake-github.ts` : la connexion par code, l'installation, les dépôts, l'API Git, Pages et ses constructions) pour les e2e : connexion, nom pris, première publication, mise à jour qui n'envoie que ce qui change, Cancel ;
 - le chemin de base servi ;
 - la feuille d'écrans ;
 - un vrai essai par Matt avec la GitHub App, sur macOS puis sur Windows.
