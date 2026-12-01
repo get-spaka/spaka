@@ -1700,7 +1700,14 @@ async function main() {
       suggested: siteSlug(current.name, "my-website"),
       ...(login ? { login } : {}),
       ...(deployment?.place.service === "github" && deployment.place.url
-        ? { online: { repo: deployment.place.id, url: deployment.place.url, at: deployment.at } }
+        ? {
+            online: {
+              repo: deployment.place.id,
+              url: deployment.place.url,
+              at: deployment.at,
+              repoUrl: github.webUrl(deployment.place.id),
+            },
+          }
         : {}),
     };
   });
@@ -1754,8 +1761,6 @@ async function main() {
     if (!env.background && existsSync(folder)) shell.showItemInFolder(folder);
   });
   const hosts = {
-    "github-new": "https://github.com/new",
-    "github-home": "https://github.com/",
     cloudflare: "https://developers.cloudflare.com/pages/get-started/direct-upload/",
     github: "https://docs.github.com/en/pages/getting-started-with-github-pages/creating-a-github-pages-site",
     "cloudflare-domain": "https://developers.cloudflare.com/pages/configuration/custom-domains/",

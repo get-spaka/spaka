@@ -214,8 +214,9 @@ export function githubService(deps: GitHubServiceDeps): HostingService & {
         if (!files.has(keep) && there.has(keep))
           tree.push({ path: keep, mode: "100644", type: "blob", sha: there.get(keep)! });
 
+      // Counted in files: those sent inside the tree's request are done with it, at the end.
       const changed = blobs.length + tree.filter((e) => e.content !== undefined).length;
-      const total = blobs.length + 1;
+      const total = changed;
       io?.onProgress?.(0, total);
       for (const [i, blob] of blobs.entries()) {
         signal?.throwIfAborted();

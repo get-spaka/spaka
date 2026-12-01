@@ -101,6 +101,11 @@ export class GitHubAccount {
     return (this.deps.now ?? Date.now)();
   }
 
+  /** A page of github.com (a repository's), or the fake's in the checks. */
+  webUrl(path: string): string {
+    return `${this.web}/${path.replace(/^\//, "")}`;
+  }
+
   /** GitHub's page that installs the app on the maker's account (Q589, step 2). */
   installUrl(): string {
     return `${this.web}/apps/${this.app.slug}/installations/new`;

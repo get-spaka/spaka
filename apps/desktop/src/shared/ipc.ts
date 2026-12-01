@@ -201,14 +201,7 @@ export type ElsewhereHost = "cloudflare" | "github" | "server" | "folder";
 /** One step of putting an export online, worded by the app under its builder's id and its own. */
 export type GuideStep = { id: string; command?: string };
 /** A page the Publish dialog opens: a hosting service's, or its help on domain names. */
-export type ExportLink =
-  | "cloudflare"
-  | "github"
-  | "github-new"
-  | "github-home"
-  | "cloudflare-domain"
-  | "github-domain"
-  | "worker-domain";
+export type ExportLink = "cloudflare" | "github" | "cloudflare-domain" | "github-domain" | "worker-domain";
 
 /** One of a website's packages, as its settings list it (Q520). */
 /** A website's secret as its settings show it (Q558): never its value. */
@@ -516,7 +509,11 @@ export type GitHubNameCheck =
 /** A step of publishing on GitHub Pages: the build's, the upload, then GitHub's own build (Q584). */
 export type GitHubPublishStep = "pages" | "images" | "modules" | "files" | "upload" | "build";
 /** The open website's place on GitHub Pages: the name proposed, the account, and where it is online. */
-export type GitHubPlace = { suggested: string; login?: string; online?: { repo: string; url: string; at: string } };
+export type GitHubPlace = {
+  suggested: string;
+  login?: string;
+  online?: { repo: string; url: string; at: string; repoUrl: string };
+};
 /** Why the last connection did not end connected, by the code the interface words. */
 export type GitHubAccountError = "code-over" | "denied" | "signed-out" | "unreachable" | "cancelled" | "failed";
 /** A website of the account, online at spaka.app. */

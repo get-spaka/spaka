@@ -105,7 +105,7 @@ describe("publishing on GitHub Pages", () => {
     // The text inside the tree's request; only the picture as a blob.
     expect(gh.writes).toEqual(["repo terra-lenta", "blob", "tree", "commit", "ref"]);
     expect(steps).toEqual(["build"]);
-    expect(progress.at(-1)).toEqual([2, 2]);
+    expect(progress.at(-1)).toEqual([4, 4]);
     expect(gh.calls).toContain("POST /repos/camille-roux/terra-lenta/pages");
     expect(waits).toContain(5000);
     expect(await pages.checkName("terra-lenta")).toMatchObject({ status: "yours" });

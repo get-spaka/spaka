@@ -216,7 +216,7 @@ describe("exporting the website", () => {
     },
   );
 
-  test("Publish on GitHub Pages (Q583): every step shown from the start, a folder proposed, the steps ticked as they are done; then an update's steps", async () => {
+  test("each hosting service opens its own screen: GitHub Pages by its API (Q584); Cloudflare's steps shown from the start, ticked as they are done, then an update's (Q583)", async () => {
     const w = launched.window;
     await w.getByTestId("export-open").click();
     await w.getByTestId("export-dialog").waitFor();
@@ -229,39 +229,38 @@ describe("exporting the website", () => {
         .locator("button")
         .evaluateAll((els) => els.map((e) => e.getAttribute("data-id"))),
     ).toEqual(["cloudflare", "github", "server", "folder"]);
+    // GitHub Pages: Spaka publishes there itself (Q584), its own screen, no step by hand; a domain name's help.
     await w.locator('[data-testid="publish-host"][data-id="github"]').click();
+    await w.getByTestId("publish-github").waitFor();
+    expect(await w.getByTestId("publish-guide").count()).toBe(0);
+    await w.getByTestId("publish-domain-toggle").click();
+    expect(await w.getByTestId("publish-domain").getAttribute("data-host")).toBe("github");
+    await w.getByTestId("publish-back").click();
+    await w.getByTestId("spaka-card").waitFor();
+    // Cloudflare's steps by hand (Q583): every one from the start, a folder proposed, ticked as they are done.
+    await w.locator('[data-testid="publish-host"][data-id="cloudflare"]').click();
     const screen = w.getByTestId("publish-host-steps");
     await screen.waitFor();
-    expect(await screen.getAttribute("data-host")).toBe("github");
+    expect(await screen.getAttribute("data-host")).toBe("cloudflare");
     expect(await screen.getAttribute("data-mode")).toBe("first");
     const steps = () =>
       w
         .getByTestId("guide-step")
         .evaluateAll((els) => els.map((e) => `${e.getAttribute("data-id")}:${e.getAttribute("data-state")}`));
-    // Every step from the start, the save under way; a folder proposed without asking, beside the projects.
-    expect(await steps()).toEqual(["save:now", "repo:later", "upload:later", "pages:later"]);
+    expect(await steps()).toEqual(["save:now", "install:later", "login:later", "deploy:later", "migrate:later"]);
     await until(async () => (await w.getByTestId("export-folder").textContent())?.includes("Exports"));
-    await launched.capture("publish-github-first");
+    await launched.capture("publish-cloudflare-first");
     await w.getByTestId("export-save").click();
     await expect(w.getByTestId("export-result").textContent()).resolves.toContain("Exports");
-    expect(await steps()).toEqual(["save:done", "repo:now", "upload:next", "pages:next"]);
+    expect(await steps()).toEqual(["save:done", "install:now", "login:next", "deploy:next", "migrate:next"]);
     expect(await w.locator('[data-testid="guide-step"][data-id="save"]').textContent()).toContain("Saved: 2 pages");
-    // GitHub opened, then the folder shown, to upload what it holds.
-    await w.getByTestId("open-host").click();
-    expect(await steps()).toEqual(["save:done", "repo:done", "upload:now", "pages:next"]);
-    await w.getByTestId("show-folder").click();
-    expect(await steps()).toEqual(["save:done", "repo:done", "upload:done", "pages:now"]);
-    // A domain name of one's own, at GitHub Pages: its help (Q555).
-    await w.getByTestId("publish-domain-toggle").click();
-    expect(await w.getByTestId("publish-domain").getAttribute("data-host")).toBe("github");
     await launched.capture("export-dialog-steps");
-    // Opened again, GitHub Pages' screen is the update's, from the same folder; the first steps are a click away.
+    // Opened again, Cloudflare's screen is the update's, from the same folder; the first steps are a click away.
     await w.getByTestId("publish-back").click();
     await w.getByTestId("spaka-card").waitFor();
-    await w.locator('[data-testid="publish-host"][data-id="github"]').click();
+    await w.locator('[data-testid="publish-host"][data-id="cloudflare"]').click();
     await until(async () => (await screen.getAttribute("data-mode")) === "update");
-    expect(await steps()).toEqual(["save:now", "open-repo:later", "upload-again:later"]);
-    await w.getByTestId("publish-move").waitFor();
+    expect(await steps()).toEqual(["save:now", "deploy:later", "migrate:later"]);
     await launched.capture("export-dialog");
     await w.getByTestId("publish-first-steps").click();
     expect(await screen.getAttribute("data-mode")).toBe("first");

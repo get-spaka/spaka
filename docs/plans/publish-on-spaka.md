@@ -13,7 +13,7 @@
 | 6. Les écrans A et F : le dialogue, la mise en ligne, la réussite | ✅ (Q582, version A) | #42 |
 | 7. L'écran C : le bouton Publish qui dit l'état | — | |
 | 8. Les autres façons de publier, lisibles par un débutant | ✅ (Q583, version A) | #43 |
-| 9. GitHub Pages par son API | conçue (Q584-Q589), étapes 0 à 4 faites (app `spaka-publish`, essai réussi, chemin de base, compte GitHub, service GitHub Pages) | |
+| 9. GitHub Pages par son API | conçue (Q584-Q589), étapes 0 à 5 faites (app `spaka-publish`, essai réussi, chemin de base, compte, service, écrans) | |
 | 10. La vérification en vrai et la documentation | — | |
 
 ## Contexte
@@ -382,6 +382,21 @@ Décidée le 2026-12-01 (Q584), Netlify en est sorti avec Q585. Conçue le même
 - ensuite, les écrans de Spaka : les étapes, la réussite avec le QR code, puis l'état en ligne avec « Update the website » et « The repository on GitHub » ;
 - un site qui garde ce que les visiteurs envoient reste refusé, comme en tranche 8 ;
 - les étapes à la main de la tranche 8 disparaissent pour GitHub Pages.
+
+**Fait le 2026-12-01**, tel que construit :
+- **`renderer/components/PublishGitHub.tsx`** fait tout l'écran GitHub Pages du dialogue :
+  - pas connecté : la carte qui annonce les deux étapes et la phrase sur les droits ;
+  - étape 1 : le code, « Copy and open GitHub », l'attente et Cancel ;
+  - étape 2 : le conseil, « Open GitHub », l'attente ;
+  - connecté : « Connected as … · Change », le nom proposé et vérifié, et le bouton ;
+  - puis les étapes (« GitHub builds the website », about a minute), la réussite avec QR code, et l'état en ligne avec « Update the website », « The repository on GitHub » et « Publish somewhere else ».
+- **`PublishElsewhere`** lui laisse l'écran de GitHub une fois le refus passé. Il y ajoute la case des services de formulaire et l'aide pour un domaine à soi.
+- **Ce qui a été retiré** : les étapes à la main de GitHub (chaînes, `github-new` et `github-home`, « Show the folder », « Move to Spaka's hosting »).
+- **Le dialogue** s'ouvre sur l'état GitHub Pages quand le site y a été publié en dernier. Il ne se ferme pas pendant la publication.
+- **`PublishParts.tsx`** porte ce que Spaka et GitHub partagent : la liste des étapes, la réussite, le lien copié, « 2 hours ago ».
+- **Les e2e** :
+  - `e2e/github-pages.e2e.ts` passe tout le chemin contre le faux GitHub, avec des captures claires et sombres (`github-*.png`). Il vérifie la connexion, l'installation, le nom pris, la publication, le chemin de base rempli et le site servi sous `/<dépôt>/`, l'état en ligne, une mise à jour qui n'écrit rien, et les réglages.
+  - `export.e2e` vérifie les étapes à la main sur Cloudflare ; la feuille d'écrans montre la connexion GitHub.
 
 **6. Les vérifications** :
 - un faux GitHub (`e2e/fake-github.ts` : la connexion par code, l'installation, les dépôts, l'API Git, Pages et ses constructions) pour les e2e : connexion, nom pris, première publication, mise à jour qui n'envoie que ce qui change, Cancel ;

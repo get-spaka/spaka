@@ -25,6 +25,7 @@ import { messageOf } from "../lib/errors";
 import { HOST_LOGOS } from "../lib/host-logos";
 import { t } from "../lib/strings";
 import { cn } from "../lib/utils";
+import { PublishGitHub } from "./PublishGitHub";
 import { Button } from "./ui/button";
 import { Tip } from "./ui/tip";
 
@@ -53,25 +54,19 @@ export function builderOf(host: ElsewhereHost, choices: PublishChoice[]): string
 }
 
 /** The steps after the save, the first time and for an update. */
+// GitHub Pages has none: Spaka publishes there itself, by its API (Q584, PublishGitHub).
 const FIRST: Record<ElsewhereHost, string[]> = {
-  github: ["repo", "upload", "pages"],
+  github: [],
   cloudflare: ["install", "login", "deploy", "migrate"],
   server: ["docker", "server"],
   folder: [],
 };
 const UPDATE: Record<ElsewhereHost, string[]> = {
-  github: ["open-repo", "upload-again"],
+  github: [],
   cloudflare: ["deploy", "migrate"],
   server: ["docker"],
   folder: [],
 };
-/** The page a step's button opens. */
-const OPENS: Record<string, ExportLink> = {
-  repo: "github-new",
-  "open-repo": "github-home",
-};
-/** Those that upload what the folder holds, which GitHub takes from the Finder (a folder dragged would add its name to the addresses). */
-const SHOWS = new Set(["upload", "upload-again"]);
 /** Each service's steps for a domain name of one's own, by builder, and its help. */
 const DOMAIN: Record<ElsewhereHost, { steps?: string; help?: ExportLink; helpText?: string }> = {
   github: { help: "github-domain", helpText: t.export.domain.otherHelp.github },
@@ -91,6 +86,8 @@ export function PublishElsewhere({
   host,
   onClose,
   onSpaka,
+  onElsewhere,
+  onBusy,
 }: {
   project: ProjectInfo;
   working: boolean;
@@ -98,6 +95,10 @@ export function PublishElsewhere({
   onClose: () => void;
   /** Back to publishing at spaka.app. */
   onSpaka: () => void;
+  /** Back to the other hosting services. */
+  onElsewhere?: () => void;
+  /** Publishing on GitHub Pages: the dialog cannot be closed meanwhile. */
+  onBusy?: (busy: boolean) => void;
 }) {
   const [info, setInfo] = useState<PublishInfo | null>(null);
   const [folder, setFolder] = useState<string | null>(null);
@@ -210,6 +211,25 @@ export function PublishElsewhere({
     </div>
   );
 
+  const formsBox = forms.length > 0 && (
+    <div
+      className="flex flex-col gap-2 rounded-lg border border-warning/40 bg-warning-muted p-3"
+      data-testid="form-services"
+    >
+      <p className="flex items-center gap-2 text-sm font-medium">
+        <TriangleAlert className="size-4 text-warning" />
+        {e.forms.title(name)}
+      </p>
+      <p className="text-xs text-muted-foreground">{e.forms.body}</p>
+      {forms.map((form) => (
+        <FormService key={form} name={form} initial={project.formServices?.[form] ?? ""} />
+      ))}
+      <TextButton tip={e.backTip} testid="form-services-spaka" onClick={onSpaka}>
+        <span className="text-xs">{e.forms.spaka}</span>
+      </TextButton>
+    </div>
+  );
+
   if (refused.length > 0)
     return (
       <section className="flex flex-col gap-5" data-testid="publish-host-steps" data-host={host} data-refused>
@@ -232,6 +252,25 @@ export function PublishElsewhere({
       </section>
     );
 
+  // GitHub Pages by its API (Q584): Spaka publishes there itself, no step by hand.
+  if (host === "github")
+    return (
+      <PublishGitHub
+        project={project}
+        working={working}
+        onClose={onClose}
+        onElsewhere={onElsewhere ?? onSpaka}
+        onBusy={onBusy ?? (() => undefined)}
+        below={
+          <>
+            {formsBox}
+            {domain && <DomainHelp host={host} />}
+          </>
+        }
+        footer={footer}
+      />
+    );
+
   return (
     <section
       className="flex flex-col gap-5"
@@ -241,24 +280,7 @@ export function PublishElsewhere({
     >
       {header}
 
-      {forms.length > 0 && (
-        <div
-          className="flex flex-col gap-2 rounded-lg border border-warning/40 bg-warning-muted p-3"
-          data-testid="form-services"
-        >
-          <p className="flex items-center gap-2 text-sm font-medium">
-            <TriangleAlert className="size-4 text-warning" />
-            {e.forms.title(name)}
-          </p>
-          <p className="text-xs text-muted-foreground">{e.forms.body}</p>
-          {forms.map((form) => (
-            <FormService key={form} name={form} initial={project.formServices?.[form] ?? ""} />
-          ))}
-          <TextButton tip={e.backTip} testid="form-services-spaka" onClick={onSpaka}>
-            <span className="text-xs">{e.forms.spaka}</span>
-          </TextButton>
-        </div>
-      )}
+      {formsBox}
 
       {technical && (
         <div className="flex flex-col gap-1.5">
@@ -335,7 +357,6 @@ export function PublishElsewhere({
           const words = e.steps[host]?.[id];
           const state = stateOf(index);
           const command = commands.get(id);
-          const opens = OPENS[id];
           return (
             <Step
               key={id}
@@ -346,37 +367,6 @@ export function PublishElsewhere({
               title={words?.title ?? id}
             >
               {words?.detail && state !== "later" && <p className="text-xs text-muted-foreground">{words.detail}</p>}
-              {result && opens && (
-                <Button
-                  variant={state === "now" ? "default" : "outline"}
-                  size="sm"
-                  className="self-start"
-                  tip={t.export.hostTip}
-                  data-testid="open-host"
-                  onClick={() => {
-                    reach(index);
-                    void spaka.invoke("export:open-host", opens);
-                  }}
-                >
-                  {words?.button}
-                </Button>
-              )}
-              {result && SHOWS.has(id) && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="self-start"
-                  tip={t.export.reveal}
-                  data-testid="show-folder"
-                  onClick={() => {
-                    reach(index);
-                    void spaka.invoke("export:reveal", result.folder);
-                  }}
-                >
-                  <FolderOpen />
-                  {e.showFolder}
-                </Button>
-              )}
               {command && <Command command={command} onCopy={() => reach(index)} />}
             </Step>
           );
@@ -388,14 +378,6 @@ export function PublishElsewhere({
       )}
       {result && technical && <p className="text-xs text-muted-foreground">{e.readme}</p>}
 
-      {update && !technical && host !== "folder" && (
-        <div className="flex flex-col gap-2 rounded-lg border p-3" data-testid="publish-move">
-          <p className="text-sm text-muted-foreground">{e.move}</p>
-          <Button variant="outline" tip={e.moveTip} data-testid="publish-move-spaka" onClick={onSpaka}>
-            {e.moveButton}
-          </Button>
-        </div>
-      )}
       {update && (
         <TextButton tip={e.firstStepsTip} testid="publish-first-steps" onClick={() => setUpdate(false)}>
           {e.firstSteps}

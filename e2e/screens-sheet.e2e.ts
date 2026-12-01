@@ -273,14 +273,12 @@ body{margin:0;background:#808080;display:flex;gap:16px;padding:16px;width:max-co
         });
         await w.keyboard.press("Escape");
         await w.getByTestId("export-dialog").waitFor({ state: "detached" });
-        // GitHub Pages' steps (Q583), from the website's state: Publish somewhere else, then its logo.
+        // GitHub Pages by its API (Q584), from the website's state: Publish somewhere else, then its logo.
         await step(launched, "publish-github", async () => {
           await w.getByTestId("export-open").click();
           await w.getByTestId("publish-elsewhere").click();
           await w.locator('[data-testid="publish-host"][data-id="github"]').click();
-          await w.getByTestId("export-save").click();
-          await w.getByTestId("export-result").waitFor({ timeout: 30_000 });
-          await w.getByTestId("open-host").click();
+          await w.getByTestId("github-connect").waitFor();
         });
         await w.keyboard.press("Escape");
         await w
