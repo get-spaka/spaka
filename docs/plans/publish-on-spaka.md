@@ -4,7 +4,7 @@
 
 | Tranche | Fait | Commits |
 |---|---|---|
-| 0. Les prérequis de Matt : le dépôt, Workers for Platforms, la zone, l'e-mail | le dépôt, créé par l'agent avec l'accord de Matt (2026-11-30) ; Workers for Platforms acheté par Matt, le namespace `spaka-sites` et la base D1 `spaka-hosting` créés par l'agent à sa demande (2026-12-01) | hosting b03d7d4, 16240f5 |
+| 0. Les prérequis de Matt : le dépôt, Workers for Platforms, la zone, l'e-mail | le dépôt, créé par l'agent avec l'accord de Matt (2026-11-30) ; Workers for Platforms acheté par Matt, le namespace `spaka-sites` et la base D1 `spaka-hosting` créés par l'agent à sa demande ; la zone, l'Email Service sur `mail.spaka.app` et les jetons faits par Matt, l'API et le Worker de répartition déployés par la CI (2026-12-01). Reste la Public Suffix List, que Matt remet au jour où le site public de Spaka sera en ligne | hosting b03d7d4, 16240f5, #1, #2, #4 |
 | 1. Le paquet : manifeste, besoins du site, progression | ✅ | #36 |
 | 2. Les services d'hébergement dans l'app, le dossier d'abord | ✅ | #37 |
 | 3. get-spaka/hosting : les noms, les déploiements, le Worker de répartition | ✅, non déployé | get-spaka/hosting#1 |
