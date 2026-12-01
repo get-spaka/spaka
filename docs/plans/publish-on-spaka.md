@@ -13,7 +13,7 @@
 | 6. Les écrans A et F : le dialogue, la mise en ligne, la réussite | ✅ (Q582, version A) | #42 |
 | 7. L'écran C : le bouton Publish qui dit l'état | — | |
 | 8. Les autres façons de publier, lisibles par un débutant | ✅ (Q583, version A) | #43 |
-| 9. GitHub Pages par son API | — (Q584, Q585, à concevoir) | |
+| 9. GitHub Pages par son API | conçue (Q584-Q589), étapes 0 à 5 faites (app `spaka-publish`, essai réussi, chemin de base, compte, service, écrans), étape 6 : essai réel réussi sur macOS, Windows à faire ; liste des sites dans les réglages (Q590) faite | |
 | 10. La vérification en vrai et la documentation | — | |
 
 ## Contexte
@@ -265,10 +265,152 @@ La direction, à confirmer par les propositions :
 
 ## Tranche 9. GitHub Pages par son API
 
-Décidée le 2026-12-01 (Q584). Netlify en est sorti avec Q585. Elle sera conçue avant d'être construite. Les questions à trancher :
-- **GitHub Pages** : la connexion par code (« device flow ») et les droits demandés (un dépôt seul ou tous). Pages construit-il depuis une branche, ou par un workflow ?
-- **Le service** : chacun devient un `HostingService` (ADR 0018). Ses étapes remplacent celles de Q583, et le dialogue montre l'écran F puis la réussite, comme pour Spaka.
-- **Les comptes** : où sont-ils connectés (les réglages, ou le dialogue même), et où les jetons sont-ils gardés (le Vault) ?
+Décidée le 2026-12-01 (Q584), Netlify en est sorti avec Q585. Conçue le même jour (Q586-Q588, artefact « GitHub Pages Publishing », version A).
+
+**Ce que GitHub permet et impose** (vérifié dans sa documentation le 2026-12-01) :
+- La connexion par code (« device flow ») marche sans secret dans l'app, une fois activée dans les réglages de l'app GitHub. Le code vit 15 minutes, et on interroge GitHub toutes les 5 secondes au moins.
+- Une app OAuth classique devrait demander le droit `repo` pour les points de l'API Pages, c'est-à-dire tous les dépôts du maker, privés compris. D'où la GitHub App à droits fins (Q587). Elle a d'office accès aux dépôts qu'elle crée.
+- Sur GitHub Free, Pages ne sert que des dépôts publics. Un site de projet est servi sous `https://<compte>.github.io/<dépôt>/`. D'où le chemin de base (Q586).
+- Une branche publiée passe par Jekyll, sauf avec un fichier `.nojekyll` à sa racine. `POST /repos/{o}/{r}/pages` prend `source: {branch, path: "/"}` et rend `html_url`. `GET /repos/{o}/{r}/pages/builds/latest` dit quand la construction est finie.
+- Les limites :
+  - 5000 requêtes par heure ;
+  - surtout 80 écritures par minute et 500 par heure (une requête qui écrit compte pour 5 points) ;
+  - 10 constructions de Pages par heure ;
+  - 1 Go par site, 100 Go de bande passante par mois.
+
+  Il faut donc n'envoyer que les fichiers changés, et y aller au pas.
+
+**0. Les prérequis de Matt : enregistrer la GitHub App.** Pas à pas, d'après la documentation de GitHub (« Registering a GitHub App ») :
+
+1. Ouvrir le formulaire au nom de l'organisation get-spaka, pour que l'app s'affiche « by get-spaka » : github.com → photo de profil → Your organizations → Settings de get-spaka → Developer settings → GitHub Apps → **New GitHub App**.
+2. **GitHub App name** : `Spaka` (34 caractères au plus, unique sur tout GitHub ; s'il est pris, `Spaka Publish`). C'est le nom que le maker lit quand il donne son accord.
+3. **Description** : « Publishes the websites you make with Spaka on GitHub Pages. »
+4. **Homepage URL** : `https://spaka.app`.
+5. **Callback URL** : vide. La connexion par code n'en a pas besoin.
+6. **Expire user authorization tokens** : laisser coché. Le jeton dure 8 heures et se renouvelle pendant 6 mois.
+7. **Request user authorization (OAuth) during installation** : décoché. **Enable Device Flow** : **coché**. **Setup URL** et **Redirect on update** : vides.
+8. **Webhook** : décocher **Active**. Spaka n'écoute aucun événement.
+9. **Repository permissions** :
+   - **Administration** : Read and write. C'est la permission que demande la création d'un dépôt (`POST /user/repos`) ;
+   - **Contents** : Read and write (fichiers, arbres, commits, refs) ;
+   - **Pages** : Read and write ;
+   - **Metadata** : Read-only (imposée par GitHub).
+
+   Tout le reste à No access, Workflows compris. Aucune permission d'organisation ni de compte.
+10. **Where can this GitHub App be installed?** : **Any account**. Puis **Create GitHub App**.
+11. Sur la page de l'app créée, copier le **Client ID** (il commence par `Iv`) et le donner à l'agent. Il n'est pas secret et va dans l'app, comme `HOSTING_API`. Ne générer **ni client secret ni clé privée** : la connexion par code n'en demande pas, et aucun secret n'est dans l'app.
+12. Ne pas encore installer l'app sur un compte. L'essai (étape 1) dira si l'accord donné par la connexion par code suffit, ou si le maker doit aussi installer l'app sur son compte. Un jeton d'utilisateur de GitHub App ne touche en effet que ce que l'app et l'utilisateur peuvent tous deux atteindre.
+
+**1. Un essai d'abord** (`docs/spikes/`). Avec un jeton obtenu par la connexion par code, il s'agit de :
+- créer un dépôt public (`POST /user/repos`, `auto_init`) ;
+- y écrire par l'API Git (blobs, arbre, commit, ref) ;
+- activer Pages, puis lire la fin de la construction.
+
+**Fait le 2026-12-01** ([rapport](../spikes/github-pages.md)), avec l'app `spaka-publish` sur le compte de Matt :
+- La connexion par code et le renouvellement du jeton marchent avec le seul Client ID.
+- Le dépôt est créé, écrit par l'API Git, Pages activé, et le site est construit en 27 à 33 s.
+- **Mais l'accord donné par le code ne suffit pas** : sans installation de l'app sur son compte, GitHub refuse tout (403). Le maker doit aussi installer l'app. Une installation sur certains dépôts suffit, et les dépôts que l'app crée la rejoignent d'eux-mêmes.
+- La connexion de l'écran GitHub Pages gagne donc une étape, l'installation : deux étapes annoncées dès le départ, le code puis « Allow Spaka on your account » (Q589, version A de l'artefact « GitHub App Install Step »).
+
+**2. Le chemin de base** (Q586) :
+- `BuildOptions.basePath` dans `@spaka/builder`. L'export statique réécrit toutes les adresses internes qu'il écrit : `href`, `src`, `srcset`, `url()` des styles, les attributs htmx, le sitemap, `robots.txt` et la page 404.
+- Le réglage « Base path » rejoint la section avancée des réglages du site, gardé dans `project.json`. Il sert à tous les exports.
+- GitHub Pages le remplit avec `/<dépôt>/` à la première publication dans un dépôt. Ensuite, il garde la valeur du maker.
+- Tests : unitaires dans le builder, et un export servi sous un sous-chemin, comparé à l'aperçu (e2e `export`).
+
+**Fait le 2026-12-01**, tel que construit :
+- **La réécriture** : `packages/builder/src/base-path.ts` et `Output`, qui réécrit chaque `.html` et `.css` écrit. Elle couvre :
+  - les attributs `href`, `src`, `srcset`, `action`, `formaction`, `poster`, `hx-get` et les autres requêtes htmx ;
+  - le `data-modules` du script de démarrage et le `content` d'une meta qui est une adresse ;
+  - les `url()` et `@import` des styles en ligne, des blocs `<style>` et des feuilles ;
+  - l'import map.
+- **Ce qui reste tel quel** : le code des scripts du site, et les adresses qui ne partent pas de la racine.
+- **Pas de sitemap, de `robots.txt` ni de page 404** : l'export statique n'en écrit pas aujourd'hui, donc il n'y a rien à réécrire.
+- **Les exports avec un serveur** (Node, Cloudflare) sont servis à la racine de leur adresse. Avec un chemin de base, ils le disent dans un avertissement, sans rien réécrire.
+- **Le réglage** : `basePath` dans `project.json`, rendu normal (`/a/b/`, absent pour `/`), par `projects:set-base-path`. Il est dans la section « Advanced » des réglages du site.
+- **Les tests** : `base-path.test.ts`, `builders.test.ts`, `projects.test.ts`, et l'e2e `export` qui sert l'export sous `/margot/` (0,00 % de différence avec l'aperçu, tout ce qu'il charge sous le chemin de base).
+- Le remplissage par GitHub Pages viendra avec l'étape 4.
+
+**3. Le compte GitHub dans l'app** (Q587) :
+- `main/publish/github-account.ts`, sur le modèle de `spaka-account.ts` : la connexion par code (`login/device/code`, puis l'attente du jeton), le jeton et son renouvellement gardés par le Vault, le nom du compte (`GET /user`), l'installation de l'app lue par `GET /user/installations` (Q589), la déconnexion. Le jeton de renouvellement change à chaque renouvellement : le nouveau remplace l'ancien dans le Vault.
+- Les canaux IPC suivent ceux de Spaka.
+- La page du compte Spaka, dans les réglages, gagne « Connected for publishing » : GitHub, le compte, où l'app est installée avec « Manage on GitHub », les dépôts créés par Spaka, et « Disconnect ».
+
+**Fait le 2026-12-01**, tel que construit :
+- **`main/publish/github-account.ts`** :
+  - la connexion par code, puis l'installation cherchée toutes les 3 s jusqu'à ce qu'elle soit trouvée ; elle est cochée seule si l'app est déjà installée ;
+  - le jeton renouvelé 5 min avant sa fin, le nouveau jeton de renouvellement gardé ;
+  - un renouvellement refusé oublie le compte ;
+  - `request()` renvoie une fois un appel refusé en 401 avec un jeton renouvelé ;
+  - la déconnexion oublie le compte sur l'ordinateur. Sans secret, l'app ne peut pas révoquer le jeton chez GitHub : il finit en 8 heures, et l'installation se retire depuis « Manage on GitHub ».
+- **Les canaux** : `github:account` (et son événement), `github:connect`, `github:cancel`, `github:disconnect`, `github:check` et `github:open` (`code` copie le code puis ouvre la page, `install`, `manage`). `SPAKA_GITHUB` fait passer github.com et son API par un faux GitHub.
+- **La page du compte Spaka** gagne « Connected for publishing », affiché une fois GitHub connecté : le compte, où l'app est installée, « Manage on GitHub » ou « Install on GitHub », et « Disconnect ».
+- **Reste pour l'étape 4** : la liste des dépôts créés par Spaka, qui viendra de l'état de publication.
+- **Les tests** : `github-account.test.ts`, contre un faux GitHub qui répond comme dans l'essai 5. L'e2e de la page viendra avec le faux GitHub de l'étape 6.
+
+**4. Le service GitHub Pages** (ADR 0018) :
+- `main/publish/services/github.ts`, un `HostingService` dont la place est `{service: "github", id: "<compte>/<dépôt>", url}`.
+- **`checkName`** : le dépôt n'existe pas (libre), existe et vient de Spaka (à soi), ou existe déjà (pris, avec « -2 »).
+- **`deploy`** :
+  - le dépôt public est créé au besoin, avec `.nojekyll` ;
+  - les empreintes Git des fichiers du bundle sont calculées sur place et comparées à l'arbre en ligne ;
+  - seuls les fichiers changés deviennent des blobs, au pas des limites de GitHub ;
+  - puis l'arbre, le commit et la ref ;
+  - Pages est activé la première fois, et l'envoi attend la fin de la construction.
+- **Les étapes de l'écran F** : pages, images, envoi (n sur m fichiers), puis « GitHub builds the website ».
+- Après une publication, l'adresse du site (`siteUrl`) est gardée, comme pour Spaka.
+
+**Fait le 2026-12-01**, tel que construit :
+- **`main/publish/services/github.ts`** (`githubService`, `githubPlace`, `pagesAddress`, `gitBlobSha`).
+- **Les dépôts de Spaka** portent le topic `spaka-website`, qui distingue ceux que Spaka a créés. Un dépôt du maker sans ce topic n'est jamais écrit : `checkName` le dit « taken » et propose `-2` et `-3`. Le dépôt `<compte>.github.io` est servi à la racine.
+- **L'envoi** compare les empreintes Git avec l'arbre en ligne :
+  - les fichiers texte changés passent dans la requête de l'arbre ;
+  - les autres sont envoyés en blobs, à 800 ms d'écart ;
+  - un arbre complet retire ce qui a disparu, en gardant le `README.md` et un `CNAME` ;
+  - sans changement, il n'y a pas de commit.
+- **Un nom pris hors de portée** (un dépôt privé hors de l'installation) répond 422 à la création, et l'envoi s'arrête sur « taken ».
+- **Pages** est activé la première fois. L'étape « build » (`DeployIO.onStep`) attend que GitHub ait construit le commit publié, 10 min au plus.
+- **Les canaux** : `github:check-name`, `github:publish` (et `github:progress`), `github:cancel-publish`, `github:place`. Le chemin de base devient `/<dépôt>/` à la première publication dans un dépôt (Q586). La statistique `published` compte `github`.
+- **`e2e/fake-github.ts`** fait le faux GitHub de l'étape 6 : connexion par code, installation, dépôts, API Git, Pages et ses constructions, et le site servi sous `/<dépôt>/`. Les tests unitaires s'en servent déjà (`services/github.test.ts`).
+- **Reste** : la liste des dépôts de Spaka dans les réglages (`GET /user/installations/{id}/repositories`, filtrée par le topic), les mots des erreurs dans l'écran (étape 5), et le chemin de base rempli à la première publication, vérifié par l'e2e (étape 6).
+
+**5. Les écrans** (Q588 et Q589, versions A), dans l'écran GitHub Pages du dialogue :
+- pas encore connecté : une carte « Connect your GitHub account » qui annonce les deux étapes, « 1. Enter a code on GitHub » et « 2. Allow Spaka on your account », avec la phrase sur les droits ;
+- étape 1 : le code, « Copy and open GitHub », l'attente et « Cancel » ;
+- étape 2, une fois le code accepté : le conseil sur le choix de GitHub, « Open GitHub » vers la page d'installation, l'attente ; cochée seule si l'app est déjà installée ;
+- connecté : « Connected as … · Change », le nom proposé d'après le site et vérifié, puis « Publish to <compte>.github.io/<nom> » ;
+- ensuite, les écrans de Spaka : les étapes, la réussite avec le QR code, puis l'état en ligne avec « Update the website » et « The repository on GitHub » ;
+- un site qui garde ce que les visiteurs envoient reste refusé, comme en tranche 8 ;
+- les étapes à la main de la tranche 8 disparaissent pour GitHub Pages.
+
+**Fait le 2026-12-01**, tel que construit :
+- **`renderer/components/PublishGitHub.tsx`** fait tout l'écran GitHub Pages du dialogue :
+  - pas connecté : la carte qui annonce les deux étapes et la phrase sur les droits ;
+  - étape 1 : le code, « Copy and open GitHub », l'attente et Cancel ;
+  - étape 2 : le conseil, « Open GitHub », l'attente ;
+  - connecté : « Connected as … · Change », le nom proposé et vérifié, et le bouton ;
+  - puis les étapes (« GitHub builds the website », about a minute), la réussite avec QR code, et l'état en ligne avec « Update the website », « The repository on GitHub » et « Publish somewhere else ».
+- **`PublishElsewhere`** lui laisse l'écran de GitHub une fois le refus passé. Il y ajoute la case des services de formulaire et l'aide pour un domaine à soi.
+- **Ce qui a été retiré** : les étapes à la main de GitHub (chaînes, `github-new` et `github-home`, « Show the folder », « Move to Spaka's hosting »).
+- **Le dialogue** s'ouvre sur l'état GitHub Pages quand le site y a été publié en dernier. Il ne se ferme pas pendant la publication.
+- **`PublishParts.tsx`** porte ce que Spaka et GitHub partagent : la liste des étapes, la réussite, le lien copié, « 2 hours ago ».
+- **Les e2e** :
+  - `e2e/github-pages.e2e.ts` passe tout le chemin contre le faux GitHub, avec des captures claires et sombres (`github-*.png`). Il vérifie la connexion, l'installation, le nom pris, la publication, le chemin de base rempli et le site servi sous `/<dépôt>/`, l'état en ligne, une mise à jour qui n'écrit rien, et les réglages.
+  - `export.e2e` vérifie les étapes à la main sur Cloudflare ; la feuille d'écrans montre la connexion GitHub.
+
+**6. Les vérifications** :
+- un faux GitHub (`e2e/fake-github.ts` : la connexion par code, l'installation, les dépôts, l'API Git, Pages et ses constructions) pour les e2e : connexion, nom pris, première publication, mise à jour qui n'envoie que ce qui change, Cancel ;
+- le chemin de base servi ;
+- la feuille d'écrans ;
+- un vrai essai par Matt avec la GitHub App, sur macOS puis sur Windows.
+
+**Essai réel sur macOS, réussi le 2026-12-01** : Matt a connecté son compte `mattallty` par l'app de dev (code, puis l'installation déjà faite, cochée seule) et publié un site sur `mattallty.github.io/<dépôt>/`. Le message « Spaka's hosting does not answer » est venu de `api.spaka.app`, pas encore déployée (tranche 0) : GitHub Pages se prend dans la rangée des autres hébergeurs. **Reste** : le même essai sur Windows.
+
+**La liste des sites sur GitHub Pages (Q590, version A2), faite le 2026-12-01** :
+- `services/github.ts` gagne `sites()` : les dépôts de l'installation (`GET /user/installations/{id}/repositories`, 10 pages de 100 au plus), gardés s'ils portent le topic `spaka-website`, le dernier mis à jour d'abord ; le compte donne `installId()`.
+- `github:sites` y ajoute le nom du site de cet ordinateur publié en dernier dans chaque dépôt ; null quand GitHub ne répond pas.
+- `SpakaPage.tsx` : la ligne du compte garde sa phrase sur toute la largeur, Manage on GitHub et Disconnect passent dans un menu ··· ; les sites suivent en retrait, avec l'adresse, le nom du site ou du dépôt, « updated … », l'icône du dépôt et Open ; les états lecture, aucun site, et GitHub qui ne répond pas avec Try again.
+- Vérifié par `services/github.test.ts` et `e2e/github-pages.e2e.ts` (captures `github-settings-*` et `github-settings-menu-*`).
 
 ## Tranche 10. La vérification en vrai et la documentation
 

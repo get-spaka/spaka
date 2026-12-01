@@ -67,6 +67,7 @@ export async function buildStatic(options: {
   server?: BuildOptions["server"];
   needs?: SiteNeeds;
   io?: BuildIO;
+  basePath?: string;
 }): Promise<SiteBundle> {
   const project: BuildProject = {
     name: "",
@@ -74,7 +75,7 @@ export async function buildStatic(options: {
     files: options.files ?? [],
     readFile: options.readFile ?? (() => Buffer.alloc(0)),
   };
-  const out = new Output(options.outDir);
+  const out = new Output(options.outDir, "", [], {}, options.basePath);
   const io = options.io;
   const needs = options.needs ?? (await analyse(project, options.server?.host));
   const { pages, fragments, warnings } = await renderSite(project.source, options.server?.host, io);

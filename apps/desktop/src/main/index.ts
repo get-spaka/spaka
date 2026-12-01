@@ -13,7 +13,7 @@ import { hostname } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { query } from "@anthropic-ai/claude-agent-sdk";
-import { type BuildIO, slug as siteSlug } from "@spaka/builder";
+import { type BuildIO, normalBasePath, slug as siteSlug } from "@spaka/builder";
 import {
   Datasources,
   lightnessOf,
@@ -31,6 +31,7 @@ import { diskSource } from "@spaka/runtime/node";
 import {
   app,
   BrowserWindow,
+  clipboard,
   dialog,
   screen as displays,
   Menu,
@@ -50,6 +51,8 @@ import {
   type ContentRecord,
   type ContentRecordSummary,
   type ExportLink,
+  type GitHubPublishStep,
+  type GitHubSite,
   type HistoryEntry,
   type MediaFound,
   type MediaItem,
@@ -120,6 +123,7 @@ import { Preview } from "./preview/preview";
 import { ServerProcess } from "./preview/server-process";
 import { testRecordFile } from "./preview/test-records";
 import { isEffort, Projects, readProjectFile } from "./projects";
+import { GitHubAccount } from "./publish/github-account";
 import {
   type CsvRecord,
   callSite,
@@ -130,6 +134,7 @@ import {
 } from "./publish/management";
 import { publishChoices, publishProject } from "./publish/publish";
 import { folderPlace, folderService } from "./publish/services/folder";
+import { githubPlace, githubService, pagesAddress } from "./publish/services/github";
 import type { DeployIO, HostingService, Place } from "./publish/services/service";
 import { spakaPlace, spakaService } from "./publish/services/spaka";
 import { deviceName, SpakaAccount } from "./publish/spaka-account";
@@ -564,6 +569,38 @@ async function main() {
     } catch {
       return null;
     }
+  });
+  // The maker's GitHub account, for GitHub Pages (Q587, Q589).
+  const github = new GitHubAccount({
+    userData,
+    vault,
+    ...(env.github ? { web: env.github, api: env.github } : {}),
+    onChange: (state) => ipc.emit("github:account", state),
+  });
+  ipc.handle("github:account", () => github.state());
+  ipc.handle("github:connect", () => {
+    // The account's event says how it ends: connected, or why not.
+    void github.connect().catch(() => undefined);
+    return github.state();
+  });
+  ipc.handle("github:cancel", () => {
+    github.cancel();
+    return github.state();
+  });
+  ipc.handle("github:disconnect", () => {
+    github.disconnect();
+    return github.state();
+  });
+  ipc.handle("github:check", async () => {
+    if (github.login()) await github.findInstall().catch(() => undefined);
+    return github.state();
+  });
+  ipc.handle("github:open", (page) => {
+    const code = github.codePage();
+    // In the background, the checks leave the clipboard of the person working on the same machine alone.
+    if (page === "code" && code && !env.background) clipboard.writeText(code.code);
+    const url = page === "code" ? code?.url : page === "install" ? github.installUrl() : github.manageUrl();
+    if (url && !env.background) void shell.openExternal(url);
   });
   // Each website's secrets, for its server modules and its exports (Q501, Q558).
   const siteSecrets = new SiteSecrets(userData, vault);
@@ -1493,7 +1530,7 @@ async function main() {
   ) => {
     if (!current) throw new Error("No project is open.");
     if (agent.isWorking(current.id)) throw new Error("The agent is working: export once it is done.");
-    const formServices = readProjectFile(current.path)?.formServices;
+    const { formServices, basePath } = readProjectFile(current.path) ?? {};
     // The packages' known flaws, said with each export (Q521).
     const flawWarnings = await packages.flaws(current.path).then(exportWarnings, () => [t.packages.exportUnchecked]);
     const exported = current;
@@ -1523,6 +1560,7 @@ async function main() {
         },
       },
       ...(formServices ? { formServices } : {}),
+      ...(basePath ? { basePath } : {}),
       managementToken: () => tokens.ensure(exported.id),
       ...(follow?.io ? { io: follow.io } : {}),
       ...(follow?.deploy ? { deploy: follow.deploy } : {}),
@@ -1530,7 +1568,9 @@ async function main() {
       stats.track("error", { type: "export" });
       throw error;
     });
-    stats.track("published", { way: (service.id === "spaka" ? "spaka" : builder) as (typeof PUBLISH_WAYS)[number] });
+    stats.track("published", {
+      way: (service.id === "spaka" || service.id === "github" ? service.id : builder) as (typeof PUBLISH_WAYS)[number],
+    });
     const { deployment, ...exportResult } = result;
     const state = readPublishState(dataDir);
     writePublishState(dataDir, {
@@ -1613,6 +1653,83 @@ async function main() {
         : {}),
     };
   });
+  // GitHub Pages, published by Spaka through the Spaka Publish app (Q584, Q587).
+  const githubPages = githubService({ account: github });
+  ipc.handle("github:check-name", (name) => {
+    if (typeof name !== "string") throw new Error("No name.");
+    return githubPages.checkName(name);
+  });
+  ipc.handle("github:publish", async (name) => {
+    if (typeof name !== "string") throw new Error("No name.");
+    if (!current) throw new Error("No project is open.");
+    if (publishing) throw new Error("A website is being published already.");
+    const login = github.login();
+    if (!login) throw new Error("Connect your GitHub account.");
+    const projectId = current.id;
+    const place = githubPlace(login, name);
+    // The base path (Q586): filled by the first publishing to a repository, then the maker's to change.
+    const earlier = readPublishState(projects.dataFor(projectId)).deployment;
+    if (earlier?.place.service !== "github" || earlier.place.id !== place.id) {
+      const { basePath } = pagesAddress(login, name);
+      changed(projects.update(projectId, { basePath: basePath === "/" ? undefined : basePath }));
+    }
+    const stop = new AbortController();
+    publishing = stop;
+    const progress = (step: GitHubPublishStep, done: number, total: number) =>
+      ipc.emit("github:progress", { projectId, step, done, total });
+    try {
+      const { exported, deployment, result } = await publishOpen("static", githubPages, () => place, {
+        io: { signal: stop.signal, onProgress: progress },
+        deploy: {
+          signal: stop.signal,
+          onProgress: (done, total) => progress("upload", done, total),
+          onStep: () => progress("build", 0, 1),
+        },
+      });
+      if (deployment.place.url) changed(projects.update(exported.id, { siteUrl: deployment.place.url }));
+      return { ...result, url: deployment.place.url ?? "" };
+    } finally {
+      if (publishing === stop) publishing = undefined;
+    }
+  });
+  ipc.handle("github:sites", async () => {
+    let sites: GitHubSite[];
+    try {
+      sites = await githubPages.sites();
+    } catch {
+      return null;
+    }
+    // The website on this computer last published to each repository, by its name.
+    const published = new Map<string, string>();
+    for (const project of projects.list()) {
+      const place = readPublishState(projects.dataFor(project.id)).deployment?.place;
+      if (place?.service === "github") published.set(place.id.toLowerCase(), project.name);
+    }
+    return sites.map((site) => {
+      const website = published.get(site.id.toLowerCase());
+      return website ? { ...site, website } : site;
+    });
+  });
+  ipc.handle("github:cancel-publish", () => publishing?.abort(new Error("Publishing was cancelled.")));
+  ipc.handle("github:place", () => {
+    if (!current) throw new Error("No project is open.");
+    const { deployment } = publishState();
+    const login = github.login();
+    return {
+      suggested: siteSlug(current.name, "my-website"),
+      ...(login ? { login } : {}),
+      ...(deployment?.place.service === "github" && deployment.place.url
+        ? {
+            online: {
+              repo: deployment.place.id,
+              url: deployment.place.url,
+              at: deployment.at,
+              repoUrl: github.webUrl(deployment.place.id),
+            },
+          }
+        : {}),
+    };
+  });
   // The open website's packages, in its settings (Q520), with what visitors download of those made.
   const packagesWithWeights = (path: string) => {
     const weights = packageModules.weights(path, importsOf(path));
@@ -1663,8 +1780,6 @@ async function main() {
     if (!env.background && existsSync(folder)) shell.showItemInFolder(folder);
   });
   const hosts = {
-    "github-new": "https://github.com/new",
-    "github-home": "https://github.com/",
     cloudflare: "https://developers.cloudflare.com/pages/get-started/direct-upload/",
     github: "https://docs.github.com/en/pages/getting-started-with-github-pages/creating-a-github-pages-site",
     "cloudflare-domain": "https://developers.cloudflare.com/pages/configuration/custom-domains/",
@@ -1680,6 +1795,12 @@ async function main() {
     const clean = url.trim();
     if (clean && !/^https?:\/\/[^\s]+$/i.test(clean)) throw new Error("This is not a web address.");
     return changed(projects.update(current.id, { siteUrl: clean || undefined }));
+  });
+  ipc.handle("projects:set-base-path", (path) => {
+    if (!current) throw new Error("No project is open.");
+    const normal = normalBasePath(path);
+    if (!normal) throw new Error("A base path is a path, such as /my-website/: no address, space or question mark.");
+    return changed(projects.update(current.id, { basePath: normal === "/" ? undefined : normal }));
   });
   ipc.handle("skills:list", () => skills.list(current?.path));
   ipc.handle("skills:choose-folder", async () => {

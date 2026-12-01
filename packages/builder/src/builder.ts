@@ -59,6 +59,12 @@ export type BuildOptions = {
   packageModules?: (packages: PackageImport[]) => Promise<Map<string, { code: string } | { error: string }>>;
   /** The website's server modules (ADR 0014): without it, an export of a site that has some says so. */
   server?: ServerOptions;
+  /**
+   * Where the website starts in its address (Q586): "/" by default, "/<repository>/"
+   * for GitHub Pages. A static site writes it in front of its addresses; a
+   * website with a server is served from the root of its address.
+   */
+  basePath?: string;
 };
 
 /** Where a website's server modules are bundled for: the Node export's server, or a Cloudflare Worker. */

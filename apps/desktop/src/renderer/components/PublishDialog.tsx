@@ -16,7 +16,6 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
-  Copy,
   ExternalLink,
   Inbox,
   Loader2,
@@ -25,8 +24,7 @@ import {
   Upload,
   X,
 } from "lucide-react";
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { renderSVG } from "uqr";
+import { type ReactNode, useEffect, useState } from "react";
 import type {
   ElsewhereHost,
   ProjectInfo,
@@ -38,13 +36,13 @@ import type {
 import { runCommand } from "../hooks/useCommand";
 import { useSpakaAccount } from "../hooks/useMain";
 import { spaka } from "../lib/bridge";
-import { QR_GROUND } from "../lib/colors";
 import { messageOf } from "../lib/errors";
 import { APP_ICON } from "../lib/icon";
 import { t } from "../lib/strings";
 import { cn } from "../lib/utils";
 import { stillToAdapt, useAdaptation } from "./AdaptationBar";
 import { HostRow, PublishElsewhere } from "./PublishElsewhere";
+import { ago, CopyLink, StepList, Success } from "./PublishParts";
 import { Button } from "./ui/button";
 import { Tip } from "./ui/tip";
 
@@ -82,6 +80,15 @@ export function PublishDialog({
       .invoke("export:choices")
       .then(setInfo)
       .catch(() => undefined);
+    // Published on GitHub Pages last: the dialog opens on its state there (Q584).
+    void spaka
+      .invoke("github:place")
+      .then((github) => {
+        if (!github.online) return;
+        setElsewhereHost("github");
+        setView("elsewhere");
+      })
+      .catch(() => undefined);
   }, []);
   useEffect(
     () =>
@@ -91,7 +98,9 @@ export function PublishDialog({
     [project.id],
   );
 
-  const publishing = view === "publishing";
+  // Publishing on GitHub Pages happens in its own screen (Q584): the dialog stays open meanwhile too.
+  const [busy, setBusy] = useState(false);
+  const publishing = view === "publishing" || busy;
   // Escape closes it, as a click beside it does (Q392); not while the website goes online.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => event.key === "Escape" && !publishing && onClose();
@@ -145,6 +154,8 @@ export function PublishDialog({
             host={elsewhereHost}
             onClose={onClose}
             onSpaka={() => setView("spaka")}
+            onElsewhere={() => setElsewhereHost(undefined)}
+            onBusy={setBusy}
           />
         ) : (
           <>
@@ -484,139 +495,17 @@ function NameLine({
 
 /** Screen F: the build's and the upload's real steps, and Cancel. */
 function Publishing({ address, progress }: { address: string; progress: Progress }) {
-  const order: SpakaPublishStep[] = ["pages", "images", "modules", "upload", "switch"];
-  // The last step started is under way; those before it are done.
-  const current = order.filter((step) => progress[step]).at(-1);
-  const at = current ? order.indexOf(current) : -1;
   return (
-    <section className="flex flex-col gap-4" data-testid="spaka-publishing">
-      <div>
-        <h2 className="text-lg font-semibold">{s.publishing(address)}</h2>
-        <p className="mt-1 text-sm text-muted-foreground">{s.publishingNote}</p>
-      </div>
-      <ol className="flex flex-col gap-2.5">
-        {order
-          .filter((step) => step !== "modules" || progress.modules)
-          .map((step) => {
-            const p = progress[step];
-            const done = order.indexOf(step) < at;
-            const running = step === current;
-            const waiting = !p;
-            return (
-              <li
-                key={step}
-                data-testid="spaka-step"
-                data-step={step}
-                data-state={done ? "done" : running ? "running" : "waiting"}
-                className={cn("flex flex-col gap-1.5 text-sm", waiting && "text-muted-foreground")}
-              >
-                <span className="flex items-center gap-2.5">
-                  {done ? (
-                    <span className="flex size-4 items-center justify-center rounded-full bg-success text-primary-foreground">
-                      <Check className="size-2.5" strokeWidth={3.5} />
-                    </span>
-                  ) : running ? (
-                    <Loader2 className="size-4 animate-spin text-primary" />
-                  ) : (
-                    <span className="size-4 rounded-full border-2" />
-                  )}
-                  <span className="flex-1">{s.steps[step]}</span>
-                  {p && step !== "switch" && (p.total > 0 || running) && (
-                    <span className="text-xs text-muted-foreground">
-                      {running && p.total ? s.of(p.done, p.total) : `${p.total} ${s.stepCount[step]}`}
-                    </span>
-                  )}
-                </span>
-                {running && step === "upload" && p && p.total > 0 && (
-                  <span className="ml-6.5 h-1.5 overflow-hidden rounded-full bg-muted">
-                    <span
-                      className="block h-full rounded-full bg-primary transition-[width]"
-                      style={{ width: `${Math.round((p.done / p.total) * 100)}%` }}
-                    />
-                  </span>
-                )}
-              </li>
-            );
-          })}
-      </ol>
-      <div className="flex justify-end">
-        <Button
-          variant="outline"
-          size="sm"
-          tip={s.cancelPublishTip}
-          data-testid="spaka-cancel-publish"
-          onClick={() => void spaka.invoke("spaka:cancel-publish")}
-        >
-          {s.cancel}
-        </Button>
-      </div>
-    </section>
-  );
-}
-
-/** Screen F's success: the address, opened or copied, and a QR code to see it on a phone. */
-function Success({ url, onDone }: { url: string; onDone: () => void }) {
-  const host = new URL(url).host;
-  const qr = useMemo(() => renderSVG(url, { border: 1 }), [url]);
-  return (
-    <section className="flex flex-col items-center gap-4 text-center" data-testid="spaka-success">
-      <span className="flex size-12 items-center justify-center rounded-full bg-success/15 text-success">
-        <Check className="size-6" strokeWidth={3} />
-      </span>
-      <div>
-        <h2 className="text-lg font-semibold">{s.online}</h2>
-        <p className="mt-1 font-mono text-sm" data-testid="spaka-url">
-          {host}
-        </p>
-      </div>
-      <div className="flex flex-wrap justify-center gap-2">
-        <Button tip={s.openSiteTip} data-testid="spaka-open" onClick={() => void spaka.invoke("app:open-link", url)}>
-          <ExternalLink />
-          {s.openSite}
-        </Button>
-        <CopyLink url={url} />
-      </div>
-      <div className="flex w-full items-center gap-4 rounded-lg border p-3 text-left">
-        <span
-          role="img"
-          aria-label={s.qr(host)}
-          data-testid="spaka-qr"
-          className={cn("size-20 shrink-0 rounded-md p-1 [&_svg]:size-full", QR_GROUND)}
-          // biome-ignore lint/security/noDangerouslySetInnerHtml: uqr's own SVG of the website's address
-          dangerouslySetInnerHTML={{ __html: qr }}
-        />
-        <div className="text-sm">
-          <p className="font-medium">{s.phone}</p>
-          <p className="text-muted-foreground">{s.phoneHelp}</p>
-        </div>
-      </div>
-      <Button variant="outline" className="w-full" tip={s.doneTip} data-testid="spaka-done" onClick={onDone}>
-        {s.done}
-      </Button>
-    </section>
-  );
-}
-
-function CopyLink({ url, small }: { url: string; small?: boolean }) {
-  const [copied, setCopied] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
-  return (
-    <Button
-      variant="outline"
-      size={small ? "sm" : "default"}
-      tip={s.copyTip}
-      data-testid="spaka-copy"
-      onClick={() =>
-        void navigator.clipboard.writeText(url).then(() => {
-          setCopied(true);
-          timer.current = setTimeout(() => setCopied(false), 1500);
-        })
-      }
-    >
-      {copied ? <Check /> : <Copy />}
-      {copied ? s.copied : s.copyLink}
-    </Button>
+    <StepList
+      prefix="spaka"
+      title={s.publishing(address)}
+      note={s.publishingNote}
+      order={["pages", "images", "modules", "upload", "switch"]}
+      progress={progress}
+      labels={s.steps}
+      counts={s.stepCount}
+      onCancel={() => void spaka.invoke("spaka:cancel-publish")}
+    />
   );
 }
 
@@ -690,17 +579,4 @@ function Online({
       </Button>
     </section>
   );
-}
-
-/** "2 hours ago", in the product's English. */
-function ago(at: string): string {
-  const seconds = Math.round((Date.parse(at) - Date.now()) / 1000);
-  const format = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
-  for (const [unit, size] of [
-    ["day", 86400],
-    ["hour", 3600],
-    ["minute", 60],
-  ] as const)
-    if (Math.abs(seconds) >= size) return format.format(Math.round(seconds / size), unit);
-  return format.format(0, "minute");
 }

@@ -231,12 +231,16 @@ The secret the app generates for a published site, which lets the app, and nothi
 _Avoid_: API key, password, admin token
 
 **Hosting service**:
-Puts a builder's bundle online for the maker: Spaka's hosting at `<name>.spaka.app`, the maker's Cloudflare account, Netlify, a platform that runs Docker, the maker's own server; or a folder on this computer, which the maker puts online themselves (Q575). A website is published at one place (Q572).
+Puts a builder's bundle online for the maker: Spaka's hosting at `<name>.spaka.app`, the maker's Cloudflare account, GitHub Pages, a platform that runs Docker, the maker's own server; or a folder on this computer, which the maker puts online themselves (Q575). A website is published at one place (Q572).
 _Avoid_: Host (the runtime's hosts are its Node and Worker servers), provider, destination
 
 **Spaka account**:
 The maker's account at Spaka's hosting, which their websites at `<name>.spaka.app` belong to. The maker signs in to it with a link sent by e-mail, with no password (Q576). It is not one of the agent's accounts (Claude, ChatGPT, OpenAI, Gemini, Vertex AI) (Q581).
 _Avoid_: Login, user, profile
+
+**Base path**:
+Where a website starts in its address: `/` by default, `/<repository>/` on GitHub Pages. Every address a static export writes starts with it; a website with a server is served from the root. It is set among the website's advanced settings, and GitHub Pages fills it by itself (Q586).
+_Avoid_: Base URL, prefix, subdirectory
 
 **Form service**:
 A third-party service that receives the forms of a static export, which cannot store them itself.

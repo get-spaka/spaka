@@ -26,6 +26,7 @@ import {
   themeStyle,
 } from "@spaka/runtime";
 import { compile } from "tailwindcss";
+import { cssWithBasePath, htmlWithBasePath, normalBasePath } from "./base-path.ts";
 import type {
   BuildIO,
   BuildOptions,
@@ -53,13 +54,16 @@ export class Output {
     private readonly prefix = "",
     readonly files: string[] = [],
     readonly manifest: Record<string, ManifestEntry> = {},
+    /** The base path (Q586): the pages and stylesheets written get it in front of their addresses. */
+    private readonly basePath?: string,
   ) {}
   /** The same output, writing under a subfolder (public/). */
   under(folder: string): Output {
-    return new Output(this.root, `${this.prefix}${folder}/`, this.files, this.manifest);
+    return new Output(this.root, `${this.prefix}${folder}/`, this.files, this.manifest, this.basePath);
   }
-  write(rel: string, content: string | Buffer) {
+  write(rel: string, given: string | Buffer) {
     const path = this.prefix + rel;
+    const content = this.basePath ? withBasePath(path, given, this.basePath) : given;
     const abs = join(this.root, path);
     mkdirSync(dirname(abs), { recursive: true });
     writeFileSync(abs, content);
@@ -71,6 +75,14 @@ export class Output {
       type: contentType(path),
     };
   }
+}
+
+/** A page's or a stylesheet's addresses under the base path; any other file as it is. */
+function withBasePath(path: string, content: string | Buffer, base: string): string | Buffer {
+  const ext = extname(path).toLowerCase();
+  if (ext !== ".html" && ext !== ".css") return content;
+  const text = typeof content === "string" ? content : content.toString("utf8");
+  return ext === ".html" ? htmlWithBasePath(text, base) : cssWithBasePath(text, base);
 }
 
 const TYPES: Record<string, string> = {
@@ -535,6 +547,11 @@ export async function writePublishedSite(
     }),
   );
   out.write(server, options.serverBundle);
+  const base = options.basePath === undefined ? "/" : normalBasePath(options.basePath);
+  if (base && base !== "/")
+    warnings.push(
+      `A website with a server is served from the root of its address: its base path (${base}) is for a static site only.`,
+    );
   return {
     pages: pages.map((p) => p.route),
     fragments: fragments.map((f) => `/fragments/${f.name}`),

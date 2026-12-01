@@ -7,6 +7,7 @@ import {
   type ConnectorInfo,
   type ConversationState,
   DEFAULT_APP_SETTINGS,
+  type GitHubAccountState,
   type HistoryEntry,
   type ListedProject,
   type PageComment,
@@ -121,6 +122,16 @@ export function useUpdate() {
     };
   }, []);
   return update;
+}
+
+/** The maker's GitHub account (Q587, Q589), as the main process says it changes. */
+export function useGitHubAccount() {
+  const [state, setState] = useState<GitHubAccountState | undefined>();
+  useEffect(() => {
+    void spaka.invoke("github:account").then(setState);
+    return spaka.on("github:account", setState);
+  }, []);
+  return state;
 }
 
 /** The maker's Spaka account (Q576, Q581), as the main process says it changes. */

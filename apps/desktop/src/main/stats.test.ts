@@ -54,8 +54,8 @@ describe("anonymous statistics (Q331, Q334)", () => {
     expect(checked("published", { way: "cloudflare" }, templates)).toEqual({ way: "cloudflare" });
   });
 
-  test("the ways of publishing are the builders' folders, and Spaka's hosting", () => {
-    expect([...PUBLISH_WAYS].sort()).toEqual([...BUILDERS.map((b) => b.id), "spaka"].sort());
+  test("the ways of publishing are the builders' folders, Spaka's hosting and GitHub Pages (Q584)", () => {
+    expect([...PUBLISH_WAYS].sort()).toEqual([...BUILDERS.map((b) => b.id), "spaka", "github"].sort());
   });
 
   test("nothing is sent with statistics off, without the key, or from a development run", () => {

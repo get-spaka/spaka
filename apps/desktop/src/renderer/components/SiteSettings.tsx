@@ -158,6 +158,8 @@ export function SiteSettings({
 
         <PublishedSite project={project} />
 
+        <Advanced project={project} />
+
         <div className="flex justify-end">
           <Push primary onClick={onClose} tip={t.site.doneTip} testid="site-settings-done">
             {t.site.done}
@@ -394,6 +396,58 @@ function NewSecret({ onSave, onCancel }: { onSave: (name: string, value: string)
       />
       <SecretValue name={name || s.namePlaceholder} onSave={(value) => onSave(name, value)} onCancel={onCancel} />
     </div>
+  );
+}
+
+/** The site's advanced settings (Q586): its base path, "/" at the root of its address. */
+function Advanced({ project }: { project: ProjectInfo }) {
+  const a = t.site.advanced;
+  const [path, setPath] = useState(project.basePath ?? "/");
+  const [note, setNote] = useState<{ error: boolean; text: string }>();
+  const save = async () => {
+    try {
+      const saved = await spaka.invoke("projects:set-base-path", path);
+      setPath(saved.basePath ?? "/");
+      setNote({ error: false, text: a.saved });
+    } catch (e) {
+      setNote({ error: true, text: messageOf(e) });
+    }
+  };
+  return (
+    <Group title={a.title} caption={a.basePathDetail} testid="site-advanced">
+      <Row label={a.basePath} htmlFor="site-base-path">
+        <form
+          className="flex items-center gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void save();
+          }}
+        >
+          <input
+            id="site-base-path"
+            data-testid="site-base-path"
+            value={path}
+            spellCheck={false}
+            onChange={(e) => {
+              setPath(e.target.value);
+              setNote(undefined);
+            }}
+            className="w-40 rounded-md border border-input bg-card px-2 py-1 font-mono text-[12px] outline-none focus:border-ring"
+          />
+          <Push type="submit" testid="site-base-path-save" tip={a.saveTip}>
+            {a.save}
+          </Push>
+        </form>
+      </Row>
+      {note && (
+        <div
+          data-testid="site-base-path-note"
+          className={`px-3 py-2 text-[11px] ${note.error ? "text-destructive" : "text-muted-foreground"}`}
+        >
+          {note.text}
+        </div>
+      )}
+    </Group>
   );
 }
 

@@ -1,14 +1,25 @@
 // The maker's Spaka account, at the top of the settings' sidebar, as an Apple
 // Account heads macOS System Settings (Q581): the round button says who is
 // signed in, and its page signs in by a link sent by e-mail (Q576), shows the
-// account's websites at spaka.app, and signs out. The agent's accounts stay in
-// the Accounts category.
-import { Loader2, Mail, UserRound } from "lucide-react";
+// account's websites at spaka.app, and signs out; under it, the GitHub account
+// and the websites Spaka put on GitHub Pages (Q587, Q590). The agent's accounts
+// stay in the Accounts category.
+import { Ellipsis, Loader2, Mail, UserRound } from "lucide-react";
 import { useEffect, useState } from "react";
-import type { SpakaAccountState, SpakaSite } from "../../shared/ipc";
+import type { GitHubSite, SpakaAccountState, SpakaSite } from "../../shared/ipc";
+import { ago } from "../components/PublishParts";
+import { Button } from "../components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "../components/ui/dropdown-menu";
 import { Tip } from "../components/ui/tip";
+import { useGitHubAccount } from "../hooks/useMain";
 import { spaka } from "../lib/bridge";
 import { SPAKA_ACCOUNT } from "../lib/colors";
+import { HOST_LOGOS } from "../lib/host-logos";
 import { APP_ICON } from "../lib/icon";
 import { t } from "../lib/strings";
 import { cn } from "../lib/utils";
@@ -78,9 +89,168 @@ export function SpakaAccountButton({
 
 /** The account's page. */
 export function SpakaPage({ state }: { state: SpakaAccountState | undefined }) {
-  if (state?.status === "signed-in") return <SignedIn email={state.email} />;
-  if (state?.status === "signing-in") return <Waiting email={state.email} />;
-  return <SignIn error={state?.status === "signed-out" ? state.error : undefined} />;
+  return (
+    <>
+      {state?.status === "signed-in" ? (
+        <SignedIn email={state.email} />
+      ) : state?.status === "signing-in" ? (
+        <Waiting email={state.email} />
+      ) : (
+        <SignIn error={state?.status === "signed-out" ? state.error : undefined} />
+      )}
+      <ConnectedForPublishing />
+    </>
+  );
+}
+
+/**
+ * The other accounts Spaka publishes with (Q587): GitHub, once connected from
+ * the GitHub Pages screen, where the Spaka Publish app is installed, and the
+ * websites Spaka put there (Q590, version A2): indented under the account, its
+ * buttons in a ··· menu so that its sentence has the row's width.
+ */
+function ConnectedForPublishing() {
+  const github = useGitHubAccount();
+  const g = s.github;
+  // The install may have changed on GitHub since: read again when the page opens.
+  useEffect(() => {
+    void spaka.invoke("github:check");
+  }, []);
+  if (github?.status !== "connected" && github?.status !== "install") return null;
+  return (
+    <Group title={s.connected} testid="github-connected">
+      <Row
+        label={
+          <span className="flex items-center gap-2">
+            <svg viewBox="0 0 24 24" className="size-4 shrink-0 fill-current" aria-hidden="true">
+              <path d={HOST_LOGOS.github} />
+            </svg>
+            <span data-testid="github-login">{g.name(github.login)}</span>
+          </span>
+        }
+        detail={
+          <span data-testid="github-install">
+            {github.status === "install" ? g.notInstalled : github.installed === "all" ? g.all : g.selected}
+          </span>
+        }
+      >
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="outline"
+              size="icon-sm"
+              tip={g.more}
+              className="bg-card text-muted-foreground"
+              data-testid="github-more"
+            >
+              <Ellipsis className="size-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {github.status === "connected" ? (
+              <DropdownMenuItem data-testid="github-manage" onSelect={() => void spaka.invoke("github:open", "manage")}>
+                {g.manage}
+              </DropdownMenuItem>
+            ) : (
+              <DropdownMenuItem
+                data-testid="github-install-open"
+                onSelect={() => void spaka.invoke("github:open", "install")}
+              >
+                {g.install}
+              </DropdownMenuItem>
+            )}
+            <DropdownMenuItem data-testid="github-disconnect" onSelect={() => void spaka.invoke("github:disconnect")}>
+              {g.disconnect}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </Row>
+      {github.status === "connected" && <GitHubSites login={github.login} />}
+    </Group>
+  );
+}
+
+/** The websites Spaka put on GitHub Pages, read from GitHub (Q590). */
+function GitHubSites({ login }: { login: string }) {
+  const g = s.github;
+  const [sites, setSites] = useState<GitHubSite[] | null | undefined>();
+  const [reads, setReads] = useState(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: read again for another account, or on Try again.
+  useEffect(() => {
+    let live = true;
+    setSites(undefined);
+    void spaka.invoke("github:sites").then((list) => live && setSites(list));
+    return () => {
+      live = false;
+    };
+  }, [login, reads]);
+  const indent = "pl-9";
+  if (!sites || sites.length === 0)
+    return (
+      <div
+        className={indent}
+        data-testid="github-sites"
+        data-state={sites === undefined ? "reading" : sites ? "none" : "unread"}
+      >
+        <Row
+          label={
+            <span className="text-[11px] text-muted-foreground" data-testid="github-sites-note">
+              {sites === undefined ? g.reading : sites ? g.none : g.unread}
+            </span>
+          }
+        >
+          {sites === null && (
+            <Push tip={g.retryTip} testid="github-sites-retry" onClick={() => setReads((n) => n + 1)}>
+              {g.retry}
+            </Push>
+          )}
+        </Row>
+      </div>
+    );
+  return (
+    <div className="divide-y divide-border" data-testid="github-sites" data-state="listed">
+      {sites.map((site) => {
+        const address = site.url.replace(/^https?:\/\//, "").replace(/\/$/, "");
+        const detail = [site.website ?? g.repository(site.id), site.updatedAt ? g.updated(ago(site.updatedAt)) : ""]
+          .filter(Boolean)
+          .join(" · ");
+        return (
+          <div key={site.id} className={indent} data-testid="github-site" data-id={site.id}>
+            <Row
+              label={
+                <span className="break-all" data-testid="github-site-url">
+                  {address}
+                </span>
+              }
+              detail={detail}
+            >
+              <span className="flex items-center gap-1.5">
+                <Button
+                  variant="outline"
+                  size="icon-sm"
+                  tip={g.repositoryTip(site.id)}
+                  className="bg-card"
+                  data-testid="github-site-repo"
+                  onClick={() => void spaka.invoke("app:open-link", site.repoUrl)}
+                >
+                  <svg viewBox="0 0 24 24" className="size-3.5 fill-current" aria-hidden="true">
+                    <path d={HOST_LOGOS.github} />
+                  </svg>
+                </Button>
+                <Push
+                  tip={s.openTip(site.url)}
+                  testid="github-site-open"
+                  onClick={() => void spaka.invoke("app:open-link", site.url)}
+                >
+                  {s.open}
+                </Push>
+              </span>
+            </Row>
+          </div>
+        );
+      })}
+    </div>
+  );
 }
 
 function Intro({ picture, title, text }: { picture: React.ReactNode; title: string; text: string }) {

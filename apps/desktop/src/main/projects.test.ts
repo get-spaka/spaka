@@ -98,6 +98,21 @@ test("changing the effort is written into the project", () => {
   expect(JSON.parse(readFileSync(join(project.path, ".spaka/project.json"), "utf8")).effort).toBe("high");
 });
 
+test("the base path is kept in project.json, read back made normal; the root and what is not one are left out (Q586)", () => {
+  const project = projects.create("Terra Lenta");
+  const file = join(project.path, ".spaka/project.json");
+  expect(projects.update(project.id, { basePath: "/terra-lenta/" }).basePath).toBe("/terra-lenta/");
+  expect(readProjectFile(project.path)?.basePath).toBe("/terra-lenta/");
+  for (const [written, read] of [
+    ["terra-lenta", "/terra-lenta/"],
+    ["/", undefined],
+    ["https://example.com/x", undefined],
+  ] as const) {
+    writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, "utf8")), basePath: written }));
+    expect(readProjectFile(project.path)?.basePath).toBe(read);
+  }
+});
+
 test("a broken project.json is replaced", () => {
   const folder = join(root, "broken");
   mkdirSync(join(folder, ".spaka"), { recursive: true });

@@ -103,6 +103,46 @@ describe("the static site", () => {
     expect(home).toContain('<form action="https://example.com/f" method="post" class="card">');
     expect(home).not.toContain("_website");
   });
+
+  test("under a base path, every address it writes starts with it; a form service's stays (Q586)", async () => {
+    const site = project({
+      "pages/index.liquid": `<html><head><title>Home</title></head><body class="bg-[url(/media/bg.svg)]"><a href="/about">About</a><img src="/media/logo.svg">${FORM("contact")}</body></html>`,
+      "pages/about.liquid": `<html><body><a href="/">Home</a></body></html>`,
+      "data/contact/_datasource.yaml": CONTACT,
+      "theme.css": "--color-primary: oklch(0.6 0.1 30);",
+      "media/logo.svg": "<svg/>",
+      "media/bg.svg": "<svg/>",
+    });
+    const bundle = await builderById("static")!.build(site, {
+      outDir: out,
+      basePath: "terra-lenta",
+      formServices: { contact: "https://example.com/f" },
+    });
+    const home = readFileSync(join(out, "index.html"), "utf8");
+    expect(home).toContain('<link rel="stylesheet" href="/terra-lenta/theme.css">');
+    expect(home).toContain('<link rel="stylesheet" href="/terra-lenta/assets/site.css">');
+    expect(home).toContain('<script src="/terra-lenta/assets/htmx.js" defer>');
+    expect(home).toContain('<a href="/terra-lenta/about">');
+    expect(home).toContain('<img src="/terra-lenta/media/logo.svg">');
+    expect(home).toContain('<form action="https://example.com/f" method="post"');
+    expect(readFileSync(join(out, "about/index.html"), "utf8")).toContain('<a href="/terra-lenta/">');
+    expect(readFileSync(join(out, "assets/site.css"), "utf8")).toContain("url(/terra-lenta/media/bg.svg)");
+    // The manifest is of what was written, under the base path.
+    const written = readFileSync(join(out, "index.html"));
+    expect(bundle.manifest["index.html"]!.sha256).toBe(createHash("sha256").update(written).digest("hex"));
+  });
+
+  test("a website with a server says that its base path is for a static site only (Q586)", async () => {
+    const result = await builderById("node")!.build(contact(), {
+      outDir: out,
+      serverBundle: "// server",
+      basePath: "/x/",
+    });
+    expect(result.warnings).toContain(
+      "A website with a server is served from the root of its address: its base path (/x/) is for a static site only.",
+    );
+    expect(readFileSync(join(out, "public/assets/site.css"), "utf8")).not.toContain("/x/");
+  });
 });
 
 describe("the Node export", () => {
