@@ -12,8 +12,12 @@ export type PublishState = {
   folders: Record<string, string>;
   /** The folder of each hosting service the maker followed the steps of, for its update (Q583). */
   hosts?: Record<string, string>;
-  /** The last bundle put online, with the way it was built. */
-  deployment?: Deployment & { way: string };
+  /**
+   * The last bundle put online, with the way it was built and the files it
+   * was built from (path → content hash, as the history keeps them), against
+   * which the changes not online yet are counted (Q591).
+   */
+  deployment?: Deployment & { way: string; files?: Record<string, string> };
 };
 
 const FILE = "publish.json";

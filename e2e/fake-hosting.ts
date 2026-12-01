@@ -20,6 +20,8 @@ export type FakeHosting = {
     settings: { compatibilityDate: string; runWorkerFirst: string[]; secrets: Record<string, string> };
     files: Record<string, string>;
   }[];
+  /** The next finalization fails, as when the hosting does not answer. */
+  failNext(): void;
   close(): Promise<void>;
 };
 
@@ -28,6 +30,7 @@ const sha = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
 
 export async function fakeHosting({ slow = 0 }: { slow?: number } = {}): Promise<FakeHosting> {
   let confirmed = false;
+  let fail = false;
   const calls: string[] = [];
   const uploaded: string[][] = [];
   const finalized: FakeHosting["finalized"] = [];
@@ -94,6 +97,8 @@ export async function fakeHosting({ slow = 0 }: { slow?: number } = {}): Promise
     }
     // Uploads and the switch take a moment, for the checks that look at the steps.
     if (slow && /^\/deployments\//.test(path)) await new Promise((r) => setTimeout(r, slow));
+    // A request the app stopped meanwhile (Cancel) does nothing: a real deployment stays unfinished.
+    if (response.destroyed) return;
     const upload = /^\/deployments\/(d\d+)\/uploads\/(\d+)$/.exec(path);
     if (method === "POST" && upload) {
       const deployment = deployments.get(upload[1]!)!;
@@ -111,6 +116,10 @@ export async function fakeHosting({ slow = 0 }: { slow?: number } = {}): Promise
     }
     const finalize = /^\/deployments\/(d\d+)\/finalize$/.exec(path);
     if (method === "POST" && finalize) {
+      if (fail) {
+        fail = false;
+        return answer(503, { error: { code: "unavailable", message: "Spaka's hosting does not answer." } });
+      }
       const files = await form();
       const sent: Record<string, string> = {};
       for (const [key, value] of files.entries())
@@ -134,6 +143,9 @@ export async function fakeHosting({ slow = 0 }: { slow?: number } = {}): Promise
     calls,
     uploaded,
     finalized,
+    failNext: () => {
+      fail = true;
+    },
     close: () => new Promise((resolve) => server.close(() => resolve())),
   };
 }

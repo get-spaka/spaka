@@ -1,3 +1,5 @@
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import type { Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { type LaunchedApp, launchApp, SLOW } from "./app.ts";
@@ -16,6 +18,12 @@ describe("the Publish dialog at spaka.app", () => {
   let w: Page;
   const { invoke, until } = previewDriver(() => launched);
   const check = () => w.getByTestId("spaka-name-check").textContent();
+  // The Publish button's words: its label, or its name once the bar folds it to an icon (Q591).
+  const said = async () =>
+    (await w.getByTestId("export-open").getAttribute("aria-label")) ??
+    (await w.getByTestId("publish-state-label").textContent());
+  // The popover drawn whole, its fading in over.
+  const settled = () => until(() => w.getByTestId("publish-popover").evaluate((el) => el.getAnimations().length === 0));
 
   beforeAll(async () => {
     hosting = await fakeHosting({ slow: 400 });
@@ -89,10 +97,13 @@ describe("the Publish dialog at spaka.app", () => {
     await w.getByTestId("spaka-online").waitFor();
     expect(await w.getByTestId("spaka-url").textContent()).toBe("bakery.spaka.app");
     await launched.capture("publish-spaka-online");
-    // Closed and opened again, it opens on the state.
+    // Closed, the Publish button says the state (Q591); its popover's More… opens the dialog on it.
     await w.keyboard.press("Escape");
     await w.getByTestId("export-dialog").waitFor({ state: "detached" });
+    await until(async () => (await w.getByTestId("export-open").getAttribute("data-state")) === "online");
+    expect(await said()).toBe("Online");
     await w.getByTestId("export-open").click();
+    await w.getByTestId("publish-popover-details").click();
     await w.getByTestId("spaka-online").waitFor();
     await w.getByTestId("spaka-update").click();
     await w.getByTestId("spaka-success").waitFor({ timeout: 30_000 });
@@ -106,6 +117,7 @@ describe("the Publish dialog at spaka.app", () => {
 
   test("Cancel stops publishing; the website online stays as it was", async () => {
     await w.getByTestId("export-open").click();
+    await w.getByTestId("publish-popover-details").click();
     await w.getByTestId("spaka-update").click();
     await w.getByTestId("spaka-publishing").waitFor();
     await w.getByTestId("spaka-cancel-publish").click();
@@ -115,5 +127,88 @@ describe("the Publish dialog at spaka.app", () => {
     );
     expect(hosting.finalized).toHaveLength(2);
     await w.getByTestId("export-close").click();
+  });
+  // Screen C (Q591, version A lightened): the button says the state, its popover publishes the changes.
+  test("the button counts the changes not online yet; its popover names them by page and publishes them", async () => {
+    const { path } = await invoke("projects:current");
+    writeFileSync(join(path, "pages", "menu.liquid"), "<h1>Our breads</h1>\n<p>Rye, spelt and a new sourdough.</p>\n");
+    await w.getByTestId("export-open").click();
+    await w.getByTestId("publish-popover").waitFor();
+    await until(async () => (await w.getByTestId("publish-popover-change").count()) > 0);
+    const lines = await w
+      .getByTestId("publish-popover-change")
+      .evaluateAll((els) => els.map((e) => [(e as HTMLElement).dataset.kind, e.textContent]));
+    expect(lines).toContainEqual(["page", "Menu/menu"]);
+    const count = lines.length;
+    expect(await w.getByTestId("publish-popover-publish").textContent()).toBe(
+      `Publish ${count} ${count === 1 ? "change" : "changes"}`,
+    );
+    // No address line: its tips give it.
+    expect(await w.getByTestId("publish-popover").textContent()).not.toContain("bakery.spaka.app");
+    await settled();
+    await launched.capture("publish-state-popover");
+    await w.keyboard.press("Escape");
+    await w.getByTestId("publish-popover").waitFor({ state: "detached" });
+    expect(await w.getByTestId("export-open").getAttribute("data-state")).toBe("changes");
+    expect(await said()).toBe(`Online · ${count} ${count === 1 ? "change" : "changes"}`);
+    // Folded to an icon where the bar is narrow (the window's width differs between systems), a dot says
+    // changes wait; the page alone at the window's width leaves room for the words.
+    const folded = (await w.getByTestId("export-open").getAttribute("aria-label")) !== null;
+    if (folded) {
+      await launched.capture("publish-state-folded");
+      await w.getByTestId("preview-only").click();
+      await until(async () => (await w.getByTestId("export-open").getAttribute("aria-label")) === null);
+    }
+    expect(await w.getByTestId("publish-state-label").textContent()).toBe(
+      `Online · ${count} ${count === 1 ? "change" : "changes"}`,
+    );
+    await launched.capture("publish-state-button");
+    if (folded) {
+      await w.getByTestId("preview-only").click();
+      await until(async () => (await w.getByTestId("export-open").getAttribute("aria-label")) !== null);
+    }
+    // Published from the popover: its steps there, then everything online.
+    const before = hosting.finalized.length;
+    await w.getByTestId("export-open").click();
+    await w.getByTestId("publish-popover-publish").click();
+    await w.getByTestId("popover-publishing").waitFor();
+    await until(
+      async () =>
+        (await w.locator('[data-testid="popover-step"][data-step="upload"]').getAttribute("data-state")) === "running",
+      30_000,
+    );
+    await settled();
+    await launched.capture("publish-state-steps");
+    // Closed meanwhile, the button goes on saying it.
+    await w.keyboard.press("Escape");
+    await w.getByTestId("publish-popover").waitFor({ state: "detached" });
+    expect(await w.getByTestId("export-open").getAttribute("data-state")).toBe("publishing");
+    expect(await w.getByTestId("publish-state-fill").count()).toBe(1);
+    await until(async () => (await w.getByTestId("export-open").getAttribute("data-state")) === "online", 30_000);
+    expect(hosting.finalized).toHaveLength(before + 1);
+    await w.getByTestId("export-open").click();
+    await w.getByTestId("publish-popover-up-to-date").waitFor();
+    expect(await w.getByTestId("publish-popover-state").textContent()).toContain("published this minute");
+    await settled();
+    await launched.capture("publish-state-done");
+    await w.keyboard.press("Escape");
+  });
+
+  test("a publishing that fails says so on the button; Try again publishes", async () => {
+    const { path } = await invoke("projects:current");
+    writeFileSync(join(path, "pages", "menu.liquid"), "<h1>Our breads</h1>\n<p>Rye and spelt.</p>\n");
+    hosting.failNext();
+    await w.getByTestId("export-open").click();
+    await w.getByTestId("publish-popover-publish").click();
+    await w.getByTestId("publish-popover-retry").waitFor({ timeout: 30_000 });
+    expect(await w.getByTestId("publish-popover-state").textContent()).toContain("Not published");
+    await settled();
+    await launched.capture("publish-state-failed");
+    await w.keyboard.press("Escape");
+    expect(await w.getByTestId("export-open").getAttribute("data-state")).toBe("failed");
+    await w.getByTestId("export-open").click();
+    await w.getByTestId("publish-popover-retry").click();
+    await until(async () => (await w.getByTestId("export-open").getAttribute("data-state")) === "online", 30_000);
+    await w.keyboard.press("Escape");
   });
 });

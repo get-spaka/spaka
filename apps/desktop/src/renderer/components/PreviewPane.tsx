@@ -39,6 +39,7 @@ import { stillToAdapt, useAdaptation } from "./AdaptationBar";
 import { HistoryButtons, HistoryList } from "./HistoryPanel";
 import { PagesGrid, pageName } from "./PagesGrid";
 import { PublishDialog } from "./PublishDialog";
+import { PublishPopover, PublishStateButton, usePublishState } from "./PublishState";
 import { Button, pressedClass } from "./ui/button";
 import { NativeSelect } from "./ui/native-select";
 import { Tip, TipOverPage } from "./ui/tip";
@@ -141,18 +142,25 @@ export function PreviewPane({
   const needRef = useRef(onNeed);
   needRef.current = onNeed;
   const [exporting, setExporting] = useState(false);
+  // The Publish button's popover once the website is online (Q591), over the same picture of the page.
+  const [popoverOpen, setPopoverOpen] = useState(false);
   // Under the publish dialog, a picture of the page where it was (Q392): the native view, hidden meanwhile, would cover the dialog.
   const placed = useRef<{ x: number; y: number; width: number; height: number; radius: number }>(undefined);
   const [picture, setPicture] = useState<{ url: string; at: NonNullable<typeof placed.current> } | null>(null);
-  const openPublish = async () => {
+  const openPublish = async (over: "dialog" | "popover" = "dialog") => {
     const url = await spaka.invoke("preview:snapshot").catch(() => null);
     // The native views gone before the dialog is drawn: the "All pages" live thumbnail stayed over it while it faded in.
     await spaka.invoke("preview:cover").catch(() => {});
     setPicture(url && placed.current ? { url, at: placed.current } : null);
-    setExporting(true);
+    if (over === "popover") setPopoverOpen(true);
+    else setExporting(true);
   };
   const closePublish = () => {
     setExporting(false);
+    setPicture(null);
+  };
+  const closePopover = () => {
+    setPopoverOpen(false);
     setPicture(null);
   };
   // During a template's adaptation, the pages still showing its contents (Q305).
@@ -237,13 +245,21 @@ export function PreviewPane({
   const [frame, setFrame] = useState<{ x: number; y: number; width: number; height: number; radius: number }>();
   const comments = useComments(project?.id);
   const dialogOpen = exporting && project !== null;
+  // The page is a picture while the dialog or the popover is over it.
+  const pageHidden = (exporting || popoverOpen) && project !== null;
+  const published = usePublishState(project?.id, history, pageHidden);
+  // The Publish button: the dialog the first time, the popover once online (Q591).
+  const onPublish = () => {
+    if (popoverOpen) return closePopover();
+    void openPublish(published.status ? "popover" : "dialog");
+  };
   // Every page as thumbnails (Q128), once the website has two (Q140).
   const pageCount = state.routes.filter((r) => !r.generated).length;
   const pagesView = !!project && state.view === "pages" && pageCount >= 2;
   // The menus' items and their shortcuts (Q335): what the bar's buttons do, when they are shown.
   const shown = !!project && state.routes.length > 0;
   useCommands({
-    publish: () => shown && void openPublish(),
+    publish: () => shown && onPublish(),
     "screen-fit": () => shown && setWidth("fit"),
     "screen-desktop": () => shown && setWidth("desktop"),
     "screen-tablet": () => shown && setWidth("tablet"),
@@ -256,14 +272,17 @@ export function PreviewPane({
     "reload-preview": () => project && void spaka.invoke("preview:reload"),
   });
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new project closes the dialog
-  useLayoutEffect(() => setExporting(false), [project?.id]);
+  useLayoutEffect(() => {
+    setExporting(false);
+    setPopoverOpen(false);
+  }, [project?.id]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: layoutKey says when the columns before the area changed
   useLayoutEffect(() => {
     const element = area.current;
     if (!element) return;
     // The native page view would cover the dialog: it is hidden while the dialog is open.
-    if (dialogOpen || covered) {
+    if (pageHidden || covered) {
       setFrame(undefined);
       spaka.send("preview:bounds", null);
       return;
@@ -333,7 +352,7 @@ export function PreviewPane({
       window.removeEventListener("resize", send);
     };
     // The area also moves when the columns before it change width.
-  }, [layoutKey, dialogOpen, covered, width, landscape, historyOpen, pagesView, !!zoom && !zoom.landed]);
+  }, [layoutKey, pageHidden, covered, width, landscape, historyOpen, pagesView, !!zoom && !zoom.landed]);
 
   // Where the page is shown in the page view, in the window.
   const pageRect = (): Rect | undefined => {
@@ -678,7 +697,34 @@ export function PreviewPane({
               {t.comments.sendShort(comments.length)}
             </Button>
           )}
-          {project && state.routes.length > 0 && (
+          {project && state.routes.length > 0 && published.status && (
+            <PublishPopover
+              status={published.status}
+              run={published.run}
+              projectName={project.name}
+              open={popoverOpen}
+              onOpenChange={(open) => {
+                if (open) return;
+                closePopover();
+                published.settle();
+              }}
+              onPublish={() => void published.publish()}
+              onDetails={() => {
+                setPopoverOpen(false);
+                setExporting(true);
+              }}
+              anchor={
+                <PublishStateButton
+                  status={published.status}
+                  run={published.run}
+                  folded={fold > 0}
+                  open={popoverOpen}
+                  onClick={onPublish}
+                />
+              }
+            />
+          )}
+          {project && state.routes.length > 0 && !published.status && (
             <Button
               variant="outline"
               size={fold > 0 ? "icon-sm" : "sm"}
@@ -742,7 +788,7 @@ export function PreviewPane({
               state={state}
               device={deviceOf(width)}
               landscape={landscape}
-              hidden={dialogOpen || covered || !!zoom}
+              hidden={pageHidden || covered || !!zoom}
               layoutKey={`${String(layoutKey)}-${historyOpen}`}
               seen={seen}
               landing={zoom?.landing}
@@ -765,7 +811,7 @@ export function PreviewPane({
               onDone={() => setZoom((z) => (z && !z.toGrid ? { ...z, landed: true } : undefined))}
             />
           )}
-          {dialogOpen && picture && (
+          {pageHidden && picture && (
             <img
               data-testid="publish-page-picture"
               src={picture.url}

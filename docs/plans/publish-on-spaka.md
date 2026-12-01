@@ -11,7 +11,7 @@
 | 4. Les comptes Spaka : le lien par e-mail | ✅, non déployé | get-spaka/hosting#2, #40 |
 | 5. Le service Spaka dans l'app | ✅, sans écran (la tranche 6) | #41 |
 | 6. Les écrans A et F : le dialogue, la mise en ligne, la réussite | ✅ (Q582, version A) | #42 |
-| 7. L'écran C : le bouton Publish qui dit l'état | — | |
+| 7. L'écran C : le bouton Publish qui dit l'état | ✅ (Q591, version A allégée) | #45 |
 | 8. Les autres façons de publier, lisibles par un débutant | ✅ (Q583, version A) | #43 |
 | 9. GitHub Pages par son API | conçue (Q584-Q589), étapes 0 à 5 faites (app `spaka-publish`, essai réussi, chemin de base, compte, service, écrans), étape 6 : essai réel réussi sur macOS, Windows à faire ; liste des sites dans les réglages (Q590) faite | |
 | 10. La vérification en vrai et la documentation | — | |
@@ -216,6 +216,31 @@ D'après les maquettes A et F de l'artefact, à reprendre dans `ExportDialog.tsx
 - La vue native de la page couvrirait le popover : il passe par la vue de superposition des tooltips (d495b4c) ou par l'image de la page de Q392. On choisit dans la tranche, après un essai.
 - Le repli de la barre quand elle est étroite (`PreviewPane.tsx`, où Publish perd son libellé) tient compte de l'état : un point vert seul.
 - La publication lancée du popover passe par l'écran F, dans le popover lui-même ou dans le dialogue. Ce choix se fait en proposant les deux visuellement à Matt (AGENTS.md).
+
+### Faite le 2026-12-01 (Q591, version A allégée)
+
+Choisie parmi trois propositions. Matt a pris A, en demandant de l'alléger : plus de ligne d'adresse, et Copy link et Open en boutons icônes.
+- **Les changements.** `publish.json` garde, avec le dernier déploiement, les fichiers d'où le bundle a été fait (`deployment.files` : chemin → empreinte, comme l'historique les garde, sans les enregistrements de test). `publish/changes.ts` compare ces fichiers à ceux d'aujourd'hui (`History.scan()`), sans build, et nomme chaque changement :
+  - une page par son adresse, nouvelle ou retirée quand elle l'est ;
+  - les pages des enregistrements d'une liste par le nom de la liste ;
+  - le contenu par sa source de données ;
+  - les images ensemble ;
+  - le reste (styles, parts, le thème) comme « Every page ».
+  Le nombre affiché est celui de ces lignes. Un site publié avant cette tranche n'a pas ces fichiers : le popover dit alors « Your changes since the last publishing go online. » et propose « Update the website ».
+- **`publish:status`** donne l'état là où le site est en ligne avec un seul bouton, spaka.app ou GitHub Pages. Ailleurs (un dossier, les guides), il donne null, et le bouton reste « Publish » et ouvre le dialogue. L'état est relu quand l'historique change, quand le popover ou le dialogue s'ouvre ou se ferme, et à la fin d'une publication.
+- **Le bouton** (`PublishState.tsx`) dit « Online », « Online · N changes », « Publishing… » (rempli au fil des étapes) ou « Not published » avec un point rouge. Replié en icône dans une barre étroite, il ne garde qu'un point : vert, orange s'il y a des changements, rouge en cas d'échec. Il a alors l'état pour nom accessible.
+- **Le popover** est un Popover de Radix ancré au bouton.
+  - Contenu : le nom du site et quand il a été publié, Copy link et Open en icônes dont les tooltips donnent l'adresse, les changements (six lignes au plus, puis « and N more ») et « Publish N changes ».
+  - Pied : « What visitors sent » (pour spaka.app seulement) et « More… », qui ouvre le dialogue.
+  - La publication s'y déroule : les vraies étapes (`StepList` en `compact`), puis « Everything is online. ».
+  - On peut le fermer pendant ce temps. En cas d'échec, il dit pourquoi, ajoute que le site en ligne est celui d'avant, et propose « Try again ».
+- **Au-dessus de la page.** Entre la vue de superposition des tooltips et l'image de la page (Q392), c'est l'image qui a été retenue, sans essai de la première : le popover est interactif, et l'image sert déjà sous le dialogue. Tant que le popover est ouvert, la page est donc une image.
+- **Vérifié :**
+  - `changes.test.ts`, 3 tests ;
+  - `e2e/publish-dialog.e2e.ts`, 6 tests. Ils couvrent un fichier changé à la main et compté dans le popover, le bouton replié puis déplié en vue « page seule », la publication depuis le popover fermé en route, l'échec et « Try again » (`failNext` du faux hébergement) ;
+  - `e2e/github-pages.e2e.ts`, en clair et en sombre ;
+  - la feuille d'écrans, qui ajoute l'état du popover.
+  Le faux hébergement n'enregistre plus une requête que l'app a annulée pendant son délai.
 
 ## Tranche 8. Les autres façons de publier, lisibles par un débutant
 

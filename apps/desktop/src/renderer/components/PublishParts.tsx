@@ -22,8 +22,11 @@ export function StepList<Step extends string>({
   labels,
   counts,
   notes,
+  compact,
   onCancel,
 }: {
+  /** Smaller, in the Publish button's popover (Q591). */
+  compact?: boolean;
   /** The test ids' prefix: "spaka", "github". */
   prefix: string;
   title: string;
@@ -40,12 +43,12 @@ export function StepList<Step extends string>({
   const current = order.filter((step) => progress[step]).at(-1);
   const at = current ? order.indexOf(current) : -1;
   return (
-    <section className="flex flex-col gap-4" data-testid={`${prefix}-publishing`}>
+    <section className={cn("flex flex-col", compact ? "gap-3" : "gap-4")} data-testid={`${prefix}-publishing`}>
       <div>
-        <h2 className="text-lg font-semibold">{title}</h2>
-        <p className="mt-1 text-sm text-muted-foreground">{note}</p>
+        <h2 className={cn("font-semibold", compact ? "text-sm" : "text-lg")}>{title}</h2>
+        <p className={cn("mt-1 text-muted-foreground", compact ? "text-xs" : "text-sm")}>{note}</p>
       </div>
-      <ol className="flex flex-col gap-2.5">
+      <ol className={cn("flex flex-col", compact ? "gap-2" : "gap-2.5")}>
         {order
           .filter((step) => step !== "modules" || progress[step])
           .map((step) => {

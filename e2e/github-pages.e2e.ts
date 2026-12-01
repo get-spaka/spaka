@@ -129,7 +129,12 @@ describe("publishing on GitHub Pages", () => {
     await capture("online");
     await w.keyboard.press("Escape");
     await w.getByTestId("export-dialog").waitFor({ state: "detached" });
+    // The Publish button says it is online there (Q591); its popover's More… opens the dialog on GitHub's state.
+    await w.locator('[data-testid="export-open"][data-state="online"]').waitFor();
     await w.getByTestId("export-open").click();
+    expect(await w.getByTestId("publish-popover").textContent()).not.toContain("What visitors sent");
+    await capture("state");
+    await w.getByTestId("publish-popover-details").click();
     await w.getByTestId("github-online").waitFor();
     gh.writes.length = 0;
     await w.getByTestId("github-update").click();
