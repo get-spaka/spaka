@@ -151,18 +151,22 @@ describe("the Publish dialog at spaka.app", () => {
     await w.getByTestId("publish-popover").waitFor({ state: "detached" });
     expect(await w.getByTestId("export-open").getAttribute("data-state")).toBe("changes");
     expect(await said()).toBe(`Online · ${count} ${count === 1 ? "change" : "changes"}`);
-    // Folded to an icon in this narrow bar, a dot says changes wait; wider, the words.
-    expect(await w.getByTestId("export-open").getAttribute("aria-label")).not.toBeNull();
-    await launched.capture("publish-state-folded");
-    // The page alone at the window's width: room for the words.
-    await w.getByTestId("preview-only").click();
-    await until(async () => (await w.getByTestId("export-open").getAttribute("aria-label")) === null);
+    // Folded to an icon where the bar is narrow (the window's width differs between systems), a dot says
+    // changes wait; the page alone at the window's width leaves room for the words.
+    const folded = (await w.getByTestId("export-open").getAttribute("aria-label")) !== null;
+    if (folded) {
+      await launched.capture("publish-state-folded");
+      await w.getByTestId("preview-only").click();
+      await until(async () => (await w.getByTestId("export-open").getAttribute("aria-label")) === null);
+    }
     expect(await w.getByTestId("publish-state-label").textContent()).toBe(
       `Online · ${count} ${count === 1 ? "change" : "changes"}`,
     );
     await launched.capture("publish-state-button");
-    await w.getByTestId("preview-only").click();
-    await until(async () => (await w.getByTestId("export-open").getAttribute("aria-label")) !== null);
+    if (folded) {
+      await w.getByTestId("preview-only").click();
+      await until(async () => (await w.getByTestId("export-open").getAttribute("aria-label")) !== null);
+    }
     // Published from the popover: its steps there, then everything online.
     const before = hosting.finalized.length;
     await w.getByTestId("export-open").click();
