@@ -13,7 +13,7 @@
 | 6. Les écrans A et F : le dialogue, la mise en ligne, la réussite | ✅ (Q582, version A) | #42 |
 | 7. L'écran C : le bouton Publish qui dit l'état | — | |
 | 8. Les autres façons de publier, lisibles par un débutant | ✅ (Q583, version A) | #43 |
-| 9. Netlify et GitHub Pages par leur API | — (Q584, à concevoir) | |
+| 9. GitHub Pages par son API | — (Q584, Q585, à concevoir) | |
 | 10. La vérification en vrai et la documentation | — | |
 
 ## Contexte
@@ -37,7 +37,7 @@ Décisions, dans `docs/v2.0-decisions.md` (section « Publishing ») :
 - L'API de gestion `/_spaka/` et le token de gestion (Q177, Q183, Q191). Pour un site sur spaka.app, l'app envoie elle-même le token comme secret du Worker et connaît l'adresse : l'onglet Content marche sans réglage, et le runtime n'a rien à apprendre.
 - Les façons actuelles (Netlify Drop, Cloudflare et le serveur par dossier, avec leurs guides) restent derrière les logos du dialogue A.
 - Le déploiement sur le compte Cloudflare du maker (ADR 0015, l'ancienne tranche 8 des paquets) n'est pas dans ce plan. Il deviendra un service de plus.
-- Hors du plan : les domaines personnels sur spaka.app (Q574), la vente de domaines (Q573). Netlify et GitHub Pages par leur API y sont entrés le 2026-12-01 (Q584, tranche 9) ; les autres services tiers restent dehors.
+- Hors du plan : les domaines personnels sur spaka.app (Q574), la vente de domaines (Q573). GitHub Pages par son API y est entré le 2026-12-01 (Q584, tranche 9) ; Netlify a quitté le dialogue (Q585), et les autres services tiers restent dehors.
 
 ## Tranche 0. Les prérequis de Matt
 
@@ -256,13 +256,16 @@ La direction, à confirmer par les propositions :
   - le domaine personnel s'ouvre au pied de l'écran.
 - « Publish somewhere else », depuis l'état en ligne, ouvre la rangée de logos.
 - Le choix entre façons, les façons avancées et les anciens textes de l'export sont retirés.
-- **Vérifié** : les e2e `export` (Netlify : la première fois, les étapes cochées, le domaine, puis la mise à jour), `servers` (le refus sur Netlify, le serveur avec sa commande, les formulaires sur Netlify), `start` et `publish-dialog`, ainsi que la feuille d'écrans.
-- **Pas vérifié à la main** : le glisser du dossier jusque sur Netlify Drop, sur macOS et sur Windows.
+- **Netlify retiré** (Q585, le même jour) : en essayant l'écran, Matt a relevé qu'il demandait de glisser un dossier que Spaka connaît déjà. Netlify Drop ne prend qu'un dossier glissé à la main, et son API demanderait un compte connecté ou un jeton sur notre serveur. Le logo, ses étapes, ses liens et le glisser du dossier (`export:drag`) sont retirés.
+- **Vérifié** :
+  - les e2e `export` (GitHub Pages : la première fois, les étapes cochées, le domaine, puis la mise à jour) ;
+  - `servers` (le refus sur GitHub Pages, le serveur avec sa commande, les formulaires sur GitHub Pages) ;
+  - `start` et `publish-dialog` ;
+  - la feuille d'écrans.
 
-## Tranche 9. Netlify et GitHub Pages par leur API
+## Tranche 9. GitHub Pages par son API
 
-Décidée le 2026-12-01 (Q584). Elle sera conçue avant d'être construite. Les questions à trancher :
-- **Netlify** : une app OAuth de Spaka, ou « deploy and claim » (le site créé dans l'équipe Netlify de Spaka puis réclamé par le maker), qui demande un jeton tenu par `api.spaka.app` ?
+Décidée le 2026-12-01 (Q584). Netlify en est sorti avec Q585. Elle sera conçue avant d'être construite. Les questions à trancher :
 - **GitHub Pages** : la connexion par code (« device flow ») et les droits demandés (un dépôt seul ou tous). Pages construit-il depuis une branche, ou par un workflow ?
 - **Le service** : chacun devient un `HostingService` (ADR 0018). Ses étapes remplacent celles de Q583, et le dialogue montre l'écran F puis la réussite, comme pour Spaka.
 - **Les comptes** : où sont-ils connectés (les réglages, ou le dialogue même), et où les jetons sont-ils gardés (le Vault) ?

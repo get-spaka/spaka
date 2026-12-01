@@ -169,45 +169,51 @@ describe("exporting the website", () => {
     expect(diff.differing).toBeLessThan(0.01);
   });
 
-  test("Publish on Netlify (Q583): every step shown from the start, a folder proposed, the steps ticked as they are done; then an update's steps", async () => {
+  test("Publish on GitHub Pages (Q583): every step shown from the start, a folder proposed, the steps ticked as they are done; then an update's steps", async () => {
     const w = launched.window;
     await w.getByTestId("export-open").click();
     await w.getByTestId("export-dialog").waitFor();
     await until(async () => !(await main((u) => u.preview.view.getVisible())));
-    // The dialog opens on spaka.app (Q571); each hosting service of the row opens its own steps.
+    // The dialog opens on spaka.app (Q571); each hosting service of the row opens its own steps. Netlify left it (Q585).
     await w.getByTestId("spaka-card").waitFor();
-    await w.locator('[data-testid="publish-host"][data-id="netlify"]').click();
+    expect(
+      await w
+        .getByTestId("publish-hosts")
+        .locator("button")
+        .evaluateAll((els) => els.map((e) => e.getAttribute("data-id"))),
+    ).toEqual(["cloudflare", "github", "server", "folder"]);
+    await w.locator('[data-testid="publish-host"][data-id="github"]').click();
     const screen = w.getByTestId("publish-host-steps");
     await screen.waitFor();
-    expect(await screen.getAttribute("data-host")).toBe("netlify");
+    expect(await screen.getAttribute("data-host")).toBe("github");
     expect(await screen.getAttribute("data-mode")).toBe("first");
     const steps = () =>
       w
         .getByTestId("guide-step")
         .evaluateAll((els) => els.map((e) => `${e.getAttribute("data-id")}:${e.getAttribute("data-state")}`));
     // Every step from the start, the save under way; a folder proposed without asking, beside the projects.
-    expect(await steps()).toEqual(["save:now", "open:later", "drop:later", "keep:later"]);
+    expect(await steps()).toEqual(["save:now", "repo:later", "upload:later", "pages:later"]);
     await until(async () => (await w.getByTestId("export-folder").textContent())?.includes("Exports"));
-    await launched.capture("publish-netlify-first");
+    await launched.capture("publish-github-first");
     await w.getByTestId("export-save").click();
     await expect(w.getByTestId("export-result").textContent()).resolves.toContain("Exports");
-    expect(await steps()).toEqual(["save:done", "open:now", "drop:next", "keep:next"]);
+    expect(await steps()).toEqual(["save:done", "repo:now", "upload:next", "pages:next"]);
     expect(await w.locator('[data-testid="guide-step"][data-id="save"]').textContent()).toContain("Saved: 2 pages");
-    // Netlify Drop opened, the folder to drag from the dialog.
+    // GitHub opened, then the folder shown, to upload what it holds.
     await w.getByTestId("open-host").click();
-    expect(await steps()).toEqual(["save:done", "open:done", "drop:now", "keep:next"]);
-    expect(await w.getByTestId("export-drag").textContent()).toContain("Drag this onto the page");
-    // A domain name of one's own, at Netlify (Q555).
+    expect(await steps()).toEqual(["save:done", "repo:done", "upload:now", "pages:next"]);
+    await w.getByTestId("show-folder").click();
+    expect(await steps()).toEqual(["save:done", "repo:done", "upload:done", "pages:now"]);
+    // A domain name of one's own, at GitHub Pages: its help (Q555).
     await w.getByTestId("publish-domain-toggle").click();
-    expect(await w.getByTestId("publish-domain").getAttribute("data-host")).toBe("netlify");
-    expect(await w.getByTestId("domain-step").count()).toBe(3);
+    expect(await w.getByTestId("publish-domain").getAttribute("data-host")).toBe("github");
     await launched.capture("export-dialog-steps");
-    // Opened again, Netlify's screen is the update's, from the same folder; the first steps are a click away.
+    // Opened again, GitHub Pages' screen is the update's, from the same folder; the first steps are a click away.
     await w.getByTestId("publish-back").click();
     await w.getByTestId("spaka-card").waitFor();
-    await w.locator('[data-testid="publish-host"][data-id="netlify"]').click();
+    await w.locator('[data-testid="publish-host"][data-id="github"]').click();
     await until(async () => (await screen.getAttribute("data-mode")) === "update");
-    expect(await steps()).toEqual(["save:now", "open-deploys:later", "drop-deploys:later"]);
+    expect(await steps()).toEqual(["save:now", "open-repo:later", "upload-again:later"]);
     await w.getByTestId("publish-move").waitFor();
     await launched.capture("export-dialog");
     await w.getByTestId("publish-first-steps").click();

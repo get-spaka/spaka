@@ -1372,7 +1372,6 @@ export const en = {
       chooseTitle: "Publish somewhere else",
       chooseIntro: "Each hosting service has its own steps. Spaka shows them to you.",
       names: {
-        netlify: "Netlify",
         cloudflare: "Cloudflare",
         github: "GitHub Pages",
         server: "a server",
@@ -1383,7 +1382,6 @@ export const en = {
       updateTitle: (host: string) => `Update on ${host}`,
       onlineAt: (host: string) => `Online at ${host}`,
       lines: {
-        netlify: "Free, and no terminal. About 5 minutes.",
         github: "Free, with a GitHub account. About 10 minutes.",
         cloudflare: "Keeps what visitors send. Free for a small website.",
         server: "Keeps what visitors send, on a server of your own.",
@@ -1409,20 +1407,8 @@ export const en = {
         saved: (pages: number) => `Saved: ${pages} ${pages === 1 ? "page" : "pages"}`,
         show: "Show",
       },
-      drag: "Drag this onto the page",
-      dragTip: "Drag the folder onto the hosting service's page, as from the Finder",
       showFolder: "Show the folder",
       steps: {
-        netlify: {
-          open: { title: "Open Netlify Drop in your browser", button: "Open Netlify Drop" },
-          drop: { title: "Drag the folder onto that page" },
-          keep: {
-            title: "Create a free Netlify account, to keep it online",
-            detail: "Netlify offers it once the website is up. Without one, it takes the website down soon after.",
-          },
-          "open-deploys": { title: "Open your website's Deploys page on Netlify", button: "Open Netlify" },
-          "drop-deploys": { title: "Drag the folder to the bottom of that page" },
-        },
         github: {
           repo: {
             title: "Create a public repository on GitHub",
@@ -1520,7 +1506,6 @@ export const en = {
       elsewhereTip: (host: string) => `Put the website online with ${host}, with its steps`,
       pagesOnly: (pages: string) => `Pages only on those marked: ${pages} could not keep what visitors send.`,
       hosts: {
-        netlify: "Netlify",
         cloudflare: "Cloudflare",
         github: "GitHub Pages",
         server: "A server",
@@ -1581,11 +1566,6 @@ export const en = {
       intro:
         "A domain name, such as example.com, is bought from a registrar (OVH, Gandi, Namecheap…). Its DNS settings, on the registrar's website, say where the name leads. A change there takes from a few minutes to a few hours to show.",
       steps: {
-        static: [
-          "In Netlify, open your website, then “Domain management”, and add your domain name.",
-          "Netlify then shows the DNS records to create. On your registrar's website, in the domain's DNS settings, create them: usually a CNAME record for www that points to your website's .netlify.app address, and one more record for the name without www, with the value Netlify shows.",
-          "Wait until Netlify says the domain name is ready. It turns HTTPS on by itself.",
-        ],
         node: [
           "On your registrar's website, in the domain's DNS settings, create an A record for your domain name, and one for www, that point to your server's IP address (and AAAA records if it has an IPv6 address).",
           "Write the domain name into the folder's .env, as SPAKA_DOMAIN=example.com, www.example.com, and run the Docker command again: Caddy then gets the HTTPS certificate by itself. Without Docker, give the name to your reverse proxy.",
@@ -1599,11 +1579,9 @@ export const en = {
         ],
       } as Record<string, string[]>,
       help: {
-        static: "Netlify's help on domain names",
         cloudflare: "Cloudflare's help on domain names",
       } as Record<string, string>,
       otherHelp: {
-        cloudflare: "Cloudflare Pages' help",
         github: "GitHub Pages' help",
       },
     },

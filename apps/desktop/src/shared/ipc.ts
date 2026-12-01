@@ -195,18 +195,15 @@ export type PublishInfo = {
  * A hosting service of the Publish dialog's row (Q571), whose own steps the
  * dialog shows (Q583): the way its logo publishes, and how.
  */
-export type ElsewhereHost = "netlify" | "cloudflare" | "github" | "server" | "folder";
+export type ElsewhereHost = "cloudflare" | "github" | "server" | "folder";
 /** One step of putting an export online, worded by the app under its builder's id and its own. */
 export type GuideStep = { id: string; command?: string };
 /** A page the Publish dialog opens: a hosting service's, or its help on domain names. */
 export type ExportLink =
-  | "netlify"
-  | "netlify-app"
   | "cloudflare"
   | "github"
   | "github-new"
   | "github-home"
-  | "netlify-domain"
   | "cloudflare-domain"
   | "github-domain"
   | "worker-domain";
@@ -1003,8 +1000,6 @@ export type Sends = {
   /** A tooltip of the preview's bar, over the page; tip:hide takes it away. */
   "tip:show": (tip: OverTip) => void;
   "tip:hide": () => void;
-  /** The export's folder dragged out of the Publish dialog, onto a hosting service's page (Q583). */
-  "export:drag": (folder: string) => void;
   /** Where the preview sits in the window, in CSS pixels; null to hide it. */
   /** `area` is the whole of the preview's column, when a device is shown smaller inside it. */
   /** `parked`: the page is not shown (the thumbnails, a zoom) but kept drawn at its place's size, out of sight. */
@@ -1226,16 +1221,7 @@ export const channels = {
     "media:delete",
     "media:rename",
   ],
-  send: [
-    "app:ready",
-    "preview:bounds",
-    "window:min-width",
-    "preview:grid",
-    "gallery:peek",
-    "tip:show",
-    "tip:hide",
-    "export:drag",
-  ],
+  send: ["app:ready", "preview:bounds", "window:min-width", "preview:grid", "gallery:peek", "tip:show", "tip:hide"],
   events: [
     "projects:changed",
     "project:opened",

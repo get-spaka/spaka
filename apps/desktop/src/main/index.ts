@@ -1567,13 +1567,6 @@ async function main() {
       .slice(0, 80);
     return join(env.projectsDir, "Exports", name || "Website");
   });
-  // The export's folder dragged from the Publish dialog onto a hosting service's page, as from the Finder (Q583).
-  ipc.on("export:drag", (folder) => {
-    if (win.isDestroyed() || typeof folder !== "string" || !existsSync(folder)) return;
-    void app.getFileIcon(folder, { size: "normal" }).then((icon) => {
-      if (!win.isDestroyed()) win.webContents.startDrag({ file: folder, icon });
-    });
-  });
   // Spaka's own hosting, at <name>.spaka.app (Q571, Q578): its names, and the website put online there.
   const spakaHosting = spakaService({
     session: () => spakaAccount.session(),
@@ -1670,13 +1663,10 @@ async function main() {
     if (!env.background && existsSync(folder)) shell.showItemInFolder(folder);
   });
   const hosts = {
-    netlify: "https://app.netlify.com/drop",
-    "netlify-app": "https://app.netlify.com/",
     "github-new": "https://github.com/new",
     "github-home": "https://github.com/",
     cloudflare: "https://developers.cloudflare.com/pages/get-started/direct-upload/",
     github: "https://docs.github.com/en/pages/getting-started-with-github-pages/creating-a-github-pages-site",
-    "netlify-domain": "https://docs.netlify.com/manage/domains/configure-domains/configure-external-dns/",
     "cloudflare-domain": "https://developers.cloudflare.com/pages/configuration/custom-domains/",
     "github-domain": "https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site",
     "worker-domain": "https://developers.cloudflare.com/workers/configuration/routing/custom-domains/",

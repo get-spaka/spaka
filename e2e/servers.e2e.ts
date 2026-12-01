@@ -93,7 +93,7 @@ describe("the Node and Cloudflare exports, run", () => {
   });
 
   test("a static export is refused: a page shows what visitors send", async () => {
-    // Netlify cannot take it: its screen says why, and offers Spaka's hosting instead of steps (Q553, Q583).
+    // GitHub Pages cannot take it: its screen says why, and offers Spaka's hosting instead of steps (Q553, Q583).
     const w = launched.window;
     // The native views are hidden before the dialog is drawn: the "All pages" live thumbnail stayed over it while it faded in.
     await launched.app.evaluate(() => {
@@ -113,7 +113,7 @@ describe("the Node and Cloudflare exports, run", () => {
       }).observe(document.body, { subtree: true, childList: true });
     });
     await w.getByTestId("export-open").click();
-    await w.locator('[data-testid="publish-host"][data-id="netlify"]').click();
+    await w.locator('[data-testid="publish-host"][data-id="github"]').click();
     const refused = w.getByTestId("publish-refused");
     await refused.waitFor();
     expect(await refused.textContent()).toContain("(guestbook)");
@@ -263,8 +263,8 @@ describe("the Node and Cloudflare exports, run", () => {
 
     const w = launched.window;
     await w.getByTestId("export-open").click();
-    // Netlify keeps nothing visitors send: its screen asks for the form's service first (Q583).
-    await w.locator('[data-testid="publish-host"][data-id="netlify"]').click();
+    // GitHub Pages keeps nothing visitors send: its screen asks for the form's service first (Q583).
+    await w.locator('[data-testid="publish-host"][data-id="github"]').click();
     const service = w.locator('[data-testid="form-service"][data-name="contact"]');
     await service.locator("input").fill("https://formspree.io/f/abc");
     await service.getByTestId("form-service-save").click();

@@ -3,8 +3,9 @@
 // version A): titled by the service, with every step shown from the start,
 // numbered, each with its button, the one under way marked and those done
 // ticked. Spaka does what it can: it proposes a folder without asking (it can
-// be changed), opens the service's page, and gives the folder to drag from
-// the dialog onto that page. Once the maker has followed a service's steps,
+// be changed) and opens the service's pages. Netlify left the row (Q585): its
+// Drop page only takes a folder dragged by hand, which Spaka already knows.
+// Once the maker has followed a service's steps,
 // it opens on the steps of an update, from the same folder. A service that
 // cannot take the website says so, and why, rather than show steps; one that
 // would lose what visitors send asks for the forms' services first. The
@@ -32,7 +33,6 @@ const s = t.export.spaka;
 
 /** The row of hosting services, in its order (Q571). */
 export const HOSTS: { id: ElsewhereHost; logo?: string }[] = [
-  { id: "netlify", logo: HOST_LOGOS.netlify },
   { id: "cloudflare", logo: HOST_LOGOS.cloudflare },
   { id: "github", logo: HOST_LOGOS.github },
   { id: "server", logo: HOST_LOGOS.docker },
@@ -40,7 +40,7 @@ export const HOSTS: { id: ElsewhereHost; logo?: string }[] = [
 ];
 
 /** The hosting services that take pages alone: what visitors send is not kept there (Q553). */
-const STATIC_HOSTS = new Set<ElsewhereHost>(["netlify", "github"]);
+const STATIC_HOSTS = new Set<ElsewhereHost>(["github"]);
 /** Those that need a terminal. */
 const TECHNICAL = new Set<ElsewhereHost>(["cloudflare", "server"]);
 
@@ -54,14 +54,12 @@ export function builderOf(host: ElsewhereHost, choices: PublishChoice[]): string
 
 /** The steps after the save, the first time and for an update. */
 const FIRST: Record<ElsewhereHost, string[]> = {
-  netlify: ["open", "drop", "keep"],
   github: ["repo", "upload", "pages"],
   cloudflare: ["install", "login", "deploy", "migrate"],
   server: ["docker", "server"],
   folder: [],
 };
 const UPDATE: Record<ElsewhereHost, string[]> = {
-  netlify: ["open-deploys", "drop-deploys"],
   github: ["open-repo", "upload-again"],
   cloudflare: ["deploy", "migrate"],
   server: ["docker"],
@@ -69,18 +67,13 @@ const UPDATE: Record<ElsewhereHost, string[]> = {
 };
 /** The page a step's button opens. */
 const OPENS: Record<string, ExportLink> = {
-  open: "netlify",
-  "open-deploys": "netlify-app",
   repo: "github-new",
   "open-repo": "github-home",
 };
-/** The steps the folder is dragged in, from the dialog. */
-const DRAGS = new Set(["drop", "drop-deploys"]);
 /** Those that upload what the folder holds, which GitHub takes from the Finder (a folder dragged would add its name to the addresses). */
 const SHOWS = new Set(["upload", "upload-again"]);
 /** Each service's steps for a domain name of one's own, by builder, and its help. */
 const DOMAIN: Record<ElsewhereHost, { steps?: string; help?: ExportLink; helpText?: string }> = {
-  netlify: { steps: "static", help: "netlify-domain", helpText: t.export.domain.help.static },
   github: { help: "github-domain", helpText: t.export.domain.otherHelp.github },
   cloudflare: { steps: "cloudflare", help: "worker-domain", helpText: t.export.domain.help.cloudflare },
   server: { steps: "node" },
@@ -368,20 +361,6 @@ export function PublishElsewhere({
                   {words?.button}
                 </Button>
               )}
-              {result && DRAGS.has(id) && (
-                <div className="flex flex-wrap items-center gap-2">
-                  <FolderTile folder={result.folder} onDrag={() => reach(index)} />
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    tip={t.export.reveal}
-                    data-testid="show-folder"
-                    onClick={() => void spaka.invoke("export:reveal", result.folder)}
-                  >
-                    {e.showFolder}
-                  </Button>
-                </div>
-              )}
               {result && SHOWS.has(id) && (
                 <Button
                   variant="outline"
@@ -491,32 +470,6 @@ function Step({
         {children}
       </div>
     </li>
-  );
-}
-
-/** The export's folder, dragged from the dialog onto the hosting service's page (Q583). */
-function FolderTile({ folder, onDrag }: { folder: string; onDrag: () => void }) {
-  const name = folder.split(/[\\/]/).filter(Boolean).at(-1) ?? folder;
-  return (
-    <Tip text={e.dragTip}>
-      {/* biome-ignore lint/a11y/noStaticElementInteractions: dragged with the pointer; "Show the folder" does the same from the keyboard */}
-      <div
-        draggable
-        data-testid="export-drag"
-        className="flex cursor-grab items-center gap-2.5 rounded-lg border border-dashed border-primary/60 bg-primary/5 px-3 py-2 active:cursor-grabbing"
-        onDragStart={(event) => {
-          event.preventDefault();
-          onDrag();
-          spaka.send("export:drag", folder);
-        }}
-      >
-        <FolderOpen className="size-5 text-primary" />
-        <span className="min-w-0">
-          <span className="block truncate text-sm font-medium">{name}</span>
-          <span className="block text-xs text-muted-foreground">{e.drag}</span>
-        </span>
-      </div>
-    </Tip>
   );
 }
 
