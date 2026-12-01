@@ -273,9 +273,14 @@ body{margin:0;background:#808080;display:flex;gap:16px;padding:16px;width:max-co
         });
         await w.keyboard.press("Escape");
         await w.getByTestId("export-dialog").waitFor({ state: "detached" });
-        // GitHub Pages by its API (Q584), from the website's state: Publish somewhere else, then its logo.
-        await step(launched, "publish-github", async () => {
+        // Online, the Publish button opens its popover (Q591).
+        await step(launched, "publish-state", async () => {
           await w.getByTestId("export-open").click();
+          await w.getByTestId("publish-popover-up-to-date").waitFor();
+        });
+        // GitHub Pages by its API (Q584), from the website's state: More…, Publish somewhere else, then its logo.
+        await step(launched, "publish-github", async () => {
+          await w.getByTestId("publish-popover-details").click();
           await w.getByTestId("publish-elsewhere").click();
           await w.locator('[data-testid="publish-host"][data-id="github"]').click();
           await w.getByTestId("github-connect").waitFor();

@@ -99,7 +99,7 @@ import { BlockPeek } from "./gallery/peek";
 import { BlockIndex, findWithDesign } from "./gallery/search";
 import { blockShown } from "./gallery/shown";
 import { Thumbnails } from "./gallery/thumbnails";
-import { History } from "./history/history";
+import { History, published as isPublished } from "./history/history";
 import {
   GENERATIONS_A_TURN,
   type GeneratedImage,
@@ -123,6 +123,7 @@ import { Preview } from "./preview/preview";
 import { ServerProcess } from "./preview/server-process";
 import { testRecordFile } from "./preview/test-records";
 import { isEffort, Projects, readProjectFile } from "./projects";
+import { pendingChanges } from "./publish/changes";
 import { GitHubAccount } from "./publish/github-account";
 import {
   type CsvRecord,
@@ -1496,6 +1497,9 @@ async function main() {
     if (!shown) return null;
     return thumbnails.page(shown).catch(() => null);
   });
+  /** What a bundle is built from, of what the history keeps: no test records (Q172). */
+  const publishedFiles = (files: Record<string, string>) =>
+    Object.fromEntries(Object.entries(files).filter(([path]) => isPublished(path)));
   // How the website was last published on this machine (publish.json): the way chosen, each way's folder.
   const publishState = (): PublishState => (current ? readPublishState(projects.dataFor(current.id)) : { folders: {} });
   ipc.handle("export:last", (builder) => publishState().folders[builder] ?? null);
@@ -1536,6 +1540,8 @@ async function main() {
     const exported = current;
     const serverHost = preview.serverOf(exported.path);
     const dataDir = projects.dataFor(exported.id);
+    // The files the bundle is built from, for the changes not online yet (Q591).
+    const files = history?.projectId === exported.id ? publishedFiles(history.store.scan()) : undefined;
     const result = await publishProject(current.path, {
       builder,
       service,
@@ -1577,7 +1583,7 @@ async function main() {
       ...state,
       way: builder,
       folders: service.id === "folder" ? { ...state.folders, [builder]: result.folder } : state.folders,
-      deployment: { ...deployment, way: builder },
+      deployment: { ...deployment, way: builder, ...(files ? { files } : {}) },
     });
     return { exported, deployment, result: { ...exportResult, warnings: [...exportResult.warnings, ...flawWarnings] } };
   };
@@ -1709,6 +1715,21 @@ async function main() {
       const website = published.get(site.id.toLowerCase());
       return website ? { ...site, website } : site;
     });
+  });
+  // Where the open website is online with one button, and its changes not online yet (Q591).
+  ipc.handle("publish:status", () => {
+    if (!current) return null;
+    const { deployment } = publishState();
+    const place = deployment?.place;
+    if (!deployment || !place?.url || (place.service !== "spaka" && place.service !== "github")) return null;
+    const now = history?.projectId === current.id ? publishedFiles(history.store.scan()) : undefined;
+    return {
+      service: place.service,
+      name: place.service === "github" ? (place.id.split("/")[1] ?? place.id) : place.id,
+      url: place.url,
+      at: deployment.at,
+      changes: deployment.files && now ? pendingChanges(deployment.files, now, preview.state().routes) : null,
+    };
   });
   ipc.handle("github:cancel-publish", () => publishing?.abort(new Error("Publishing was cancelled.")));
   ipc.handle("github:place", () => {

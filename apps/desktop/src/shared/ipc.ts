@@ -526,6 +526,30 @@ export type GitHubAccountError = "code-over" | "denied" | "signed-out" | "unreac
 export type SpakaSite = { name: string; url: string };
 /** A step of putting a website online at spaka.app (Q582): the build's, then the upload and the switch. */
 export type SpakaPublishStep = "pages" | "images" | "modules" | "files" | "upload" | "switch";
+/**
+ * A change not online yet (Q591), named by page: a page (added or removed
+ * when it is), the pages of a list's records, a datasource's content, the
+ * pictures, or files every page shows (styles, parts, the theme).
+ */
+export type PendingChange =
+  | { kind: "page"; route: string; how?: "added" | "removed" }
+  | { kind: "records"; group: string }
+  | { kind: "content"; datasource: string }
+  | { kind: "pictures"; count: number }
+  | { kind: "everywhere"; count: number };
+/**
+ * The open website's state where it is online with one button, at spaka.app
+ * or on GitHub Pages (Q591): its address, the name it is published under,
+ * when, and its changes not online yet; null changes when it was published
+ * before Spaka kept what it published.
+ */
+export type PublishStatus = {
+  service: "spaka" | "github";
+  name: string;
+  url: string;
+  at: string;
+  changes: PendingChange[] | null;
+};
 export type SpakaPlace = { suggested: string; online?: { name: string; url: string; at: string } };
 /** What Spaka's hosting says of a name: free, the maker's own already, taken (with names that are free), or not one. */
 export type SpakaNameCheck =
@@ -903,6 +927,8 @@ export type Invokes = {
   "github:place": () => GitHubPlace;
   /** The websites Spaka put on the connected account (Q590); null when GitHub does not answer. */
   "github:sites": () => GitHubSite[] | null;
+  /** Where the open website is online with one button, and its changes not online yet (Q591); null elsewhere. */
+  "publish:status": () => PublishStatus | null;
   /** Asks the maker for the folder to export into. Null when they cancel. */
   "export:choose-folder": () => string | null;
   /** Where the open project was last exported on this machine. */
@@ -1210,6 +1236,7 @@ export const channels = {
     "github:cancel-publish",
     "github:place",
     "github:sites",
+    "publish:status",
     "export:choose-folder",
     "export:last",
     "export:choices",
