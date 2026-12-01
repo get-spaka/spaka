@@ -13,7 +13,7 @@ import { hostname } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { query } from "@anthropic-ai/claude-agent-sdk";
-import { type BuildIO, slug as siteSlug } from "@spaka/builder";
+import { type BuildIO, normalBasePath, slug as siteSlug } from "@spaka/builder";
 import {
   Datasources,
   lightnessOf,
@@ -1493,7 +1493,7 @@ async function main() {
   ) => {
     if (!current) throw new Error("No project is open.");
     if (agent.isWorking(current.id)) throw new Error("The agent is working: export once it is done.");
-    const formServices = readProjectFile(current.path)?.formServices;
+    const { formServices, basePath } = readProjectFile(current.path) ?? {};
     // The packages' known flaws, said with each export (Q521).
     const flawWarnings = await packages.flaws(current.path).then(exportWarnings, () => [t.packages.exportUnchecked]);
     const exported = current;
@@ -1523,6 +1523,7 @@ async function main() {
         },
       },
       ...(formServices ? { formServices } : {}),
+      ...(basePath ? { basePath } : {}),
       managementToken: () => tokens.ensure(exported.id),
       ...(follow?.io ? { io: follow.io } : {}),
       ...(follow?.deploy ? { deploy: follow.deploy } : {}),
@@ -1680,6 +1681,12 @@ async function main() {
     const clean = url.trim();
     if (clean && !/^https?:\/\/[^\s]+$/i.test(clean)) throw new Error("This is not a web address.");
     return changed(projects.update(current.id, { siteUrl: clean || undefined }));
+  });
+  ipc.handle("projects:set-base-path", (path) => {
+    if (!current) throw new Error("No project is open.");
+    const normal = normalBasePath(path);
+    if (!normal) throw new Error("A base path is a path, such as /my-website/: no address, space or question mark.");
+    return changed(projects.update(current.id, { basePath: normal === "/" ? undefined : normal }));
   });
   ipc.handle("skills:list", () => skills.list(current?.path));
   ipc.handle("skills:choose-folder", async () => {

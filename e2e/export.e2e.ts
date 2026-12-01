@@ -18,6 +18,7 @@ describe("exporting the website", () => {
   let server: Server;
   let siteOrigin = "";
   const out = join(runsDir, "export");
+  const outBase = join(runsDir, "export-base");
   // biome-ignore lint/suspicious/noExplicitAny: the main process's globals, set for checks
   const main = <T>(fn: (spaka: any, arg: any, electron: any) => T, arg?: unknown) =>
     launched.app.evaluate(
@@ -46,15 +47,64 @@ describe("exporting the website", () => {
     }
   };
   const inPreview = (code: string) => main((u, code) => u.preview.view.webContents.executeJavaScript(code), code);
+  /** The preview's picture against the page at this address, loaded in a view of the same size. */
+  const likePreview = (address: string) =>
+    main(async (u, address, electron) => {
+      // The served page goes into a view of its own, the preview's size, without
+      // the preview's script (which would put the preview's rendering back in).
+      const preview = electron.nativeImage.createFromBuffer(await u.preview.capture());
+      const view = new electron.WebContentsView({ webPreferences: { partition: "export-check" } });
+      u.win.contentView.addChildView(view);
+      view.setBounds(u.preview.view.getBounds());
+      const contents = view.webContents;
+      await contents.loadURL(address);
+      await contents.executeJavaScript("document.fonts.ready.then(() => true)");
+      await new Promise((r) => setTimeout(r, 500));
+      contents.debugger.attach("1.3");
+      const { data } = await contents.debugger.sendCommand("Page.captureScreenshot", { format: "png" });
+      const exported = electron.nativeImage.createFromBuffer(Buffer.from(data, "base64"));
+      const served = {
+        url: contents.getURL(),
+        marked: await contents.executeJavaScript("document.querySelectorAll('[data-spaka-src]').length"),
+        sheets: await contents.executeJavaScript("[...document.styleSheets].map((s) => s.href)"),
+        loaded: await contents.executeJavaScript("performance.getEntriesByType('resource').map((e) => e.name)"),
+        links: await contents.executeJavaScript(
+          "[...document.querySelectorAll('a[href]')].map((a) => a.getAttribute('href'))",
+        ),
+      };
+      u.win.contentView.removeChildView(view);
+      contents.close();
+      const a = preview.toBitmap();
+      const b = exported.toBitmap();
+      const size = preview.getSize();
+      const servedSize = exported.getSize();
+      if (a.length !== b.length) return { size, servedSize, served, differing: 1, pngs: [] };
+      let differing = 0;
+      for (let i = 0; i < a.length; i += 4) {
+        const d = Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]);
+        if (d > 24) differing++;
+      }
+      return {
+        size,
+        servedSize,
+        served,
+        differing: differing / (a.length / 4),
+        pngs: [preview.toPNG().toString("base64"), exported.toPNG().toString("base64")],
+      };
+    }, address);
 
   beforeAll(async () => {
     rmSync(out, { recursive: true, force: true });
+    rmSync(outBase, { recursive: true, force: true });
     // A static file server as a host would run it: a folder's index.html answers for the folder.
     server = createServer((req, res) => {
-      const path = normalize(decodeURIComponent(new URL(req.url ?? "/", "http://x").pathname));
-      let file = join(out, path);
+      let path = decodeURIComponent(new URL(req.url ?? "/", "http://x").pathname);
+      // The export under a base path (Q586) is served at /margot/, as GitHub Pages serves a project site.
+      let root = out;
+      if (path.startsWith("/margot/")) [root, path] = [outBase, path.slice("/margot".length)];
+      let file = join(root, normalize(path));
       if (existsSync(file) && statSync(file).isDirectory()) file = join(file, "index.html");
-      if (!file.startsWith(out) || !existsSync(file)) {
+      if (!file.startsWith(root) || !existsSync(file)) {
         res.writeHead(404).end("not found");
         return;
       }
@@ -115,45 +165,7 @@ describe("exporting the website", () => {
     await main((u) => u.preview.navigate("/"));
     await until(() => inPreview("location.pathname === '/' && !!document.querySelector('h1')"));
     await new Promise((r) => setTimeout(r, 800));
-    const diff = await main(async (u, origin, electron) => {
-      // The served page goes into a view of its own, the preview's size, without
-      // the preview's script (which would put the preview's rendering back in).
-      const preview = electron.nativeImage.createFromBuffer(await u.preview.capture());
-      const view = new electron.WebContentsView({ webPreferences: { partition: "export-check" } });
-      u.win.contentView.addChildView(view);
-      view.setBounds(u.preview.view.getBounds());
-      const contents = view.webContents;
-      await contents.loadURL(`${origin}/`);
-      await contents.executeJavaScript("document.fonts.ready.then(() => true)");
-      await new Promise((r) => setTimeout(r, 500));
-      contents.debugger.attach("1.3");
-      const { data } = await contents.debugger.sendCommand("Page.captureScreenshot", { format: "png" });
-      const exported = electron.nativeImage.createFromBuffer(Buffer.from(data, "base64"));
-      const served = {
-        url: contents.getURL(),
-        marked: await contents.executeJavaScript("document.querySelectorAll('[data-spaka-src]').length"),
-        sheets: await contents.executeJavaScript("[...document.styleSheets].map((s) => s.href)"),
-      };
-      u.win.contentView.removeChildView(view);
-      contents.close();
-      const a = preview.toBitmap();
-      const b = exported.toBitmap();
-      const size = preview.getSize();
-      const servedSize = exported.getSize();
-      if (a.length !== b.length) return { size, servedSize, served, differing: 1, pngs: [] };
-      let differing = 0;
-      for (let i = 0; i < a.length; i += 4) {
-        const d = Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]);
-        if (d > 24) differing++;
-      }
-      return {
-        size,
-        servedSize,
-        served,
-        differing: differing / (a.length / 4),
-        pngs: [preview.toPNG().toString("base64"), exported.toPNG().toString("base64")],
-      };
-    }, siteOrigin);
+    const diff = await likePreview(`${siteOrigin}/`);
     mkdirSync(runsDir, { recursive: true });
     if (diff.pngs[0]) writeFileSync(join(runsDir, "export-preview.png"), Buffer.from(diff.pngs[0], "base64"));
     if (diff.pngs[1]) writeFileSync(join(runsDir, "export-served.png"), Buffer.from(diff.pngs[1], "base64"));
@@ -168,6 +180,41 @@ describe("exporting the website", () => {
     expect(diff.size.width).toBeGreaterThan(200);
     expect(diff.differing).toBeLessThan(0.01);
   });
+
+  test.runIf(ON_A_SCREEN)(
+    "under a base path set in the site's settings, the export served at /margot/ looks like the preview (Q586)",
+    async () => {
+      const w = launched.window;
+      await w.getByTestId("header-site-settings").click();
+      await w.getByTestId("site-base-path").fill("margot");
+      await w.getByTestId("site-base-path-save").click();
+      await expect.poll(() => w.getByTestId("site-base-path").inputValue()).toBe("/margot/");
+      expect(await w.getByTestId("site-base-path-note").textContent()).toContain("next time you publish");
+      await w.getByTestId("site-base-path").fill("https://example.com/");
+      await w.getByTestId("site-base-path-save").click();
+      await expect.poll(() => w.getByTestId("site-base-path-note").textContent()).toContain("A base path is a path");
+      await w.getByTestId("site-settings-done").click();
+      expect((await invoke("projects:current")).basePath).toBe("/margot/");
+      try {
+        await invoke("export:run", outBase, "static");
+        await main((u) => u.preview.navigate("/"));
+        await until(() => inPreview("location.pathname === '/' && !!document.querySelector('h1')"));
+        await new Promise((r) => setTimeout(r, 800));
+        const diff = await likePreview(`${siteOrigin}/margot/`);
+        if (diff.pngs[1]) writeFileSync(join(runsDir, "export-base-served.png"), Buffer.from(diff.pngs[1], "base64"));
+        process.stdout.write(
+          `[export under /margot/] ${diff.size.width}×${diff.size.height}, ${(diff.differing * 100).toFixed(2)}% differ\n`,
+        );
+        expect(diff.served.sheets).toContain(`${siteOrigin}/margot/assets/site.css`);
+        // Everything it loads and links to is under the base path.
+        expect(diff.served.loaded.filter((u: string) => !u.startsWith(`${siteOrigin}/margot/`))).toEqual([]);
+        expect(diff.served.links.filter((h: string) => h.startsWith("/") && !h.startsWith("/margot/"))).toEqual([]);
+        expect(diff.differing).toBeLessThan(0.01);
+      } finally {
+        await invoke("projects:set-base-path", "/");
+      }
+    },
+  );
 
   test("Publish on GitHub Pages (Q583): every step shown from the start, a folder proposed, the steps ticked as they are done; then an update's steps", async () => {
     const w = launched.window;

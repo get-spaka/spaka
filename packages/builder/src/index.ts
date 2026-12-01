@@ -7,6 +7,7 @@ import { nodeBuilder } from "./builders/node.ts";
 import { staticBuilder } from "./builders/static.ts";
 
 export { ASSETS, copyAddress, exportHead, imagesIn, withSrcset } from "@spaka/runtime";
+export { cssWithBasePath, htmlWithBasePath, normalBasePath } from "./base-path.ts";
 export type {
   Builder,
   BuildIO,

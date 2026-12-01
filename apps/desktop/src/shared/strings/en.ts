@@ -1196,6 +1196,16 @@ export const en = {
       newTokenTip: "Make a new token, for a site that needs a fresh one",
       newTokenConfirm: "Make a new token? Publish and deploy again so that the published site has it.",
     },
+    /** The site's advanced settings: its base path (Q586). */
+    advanced: {
+      title: "Advanced",
+      basePath: "Base path",
+      basePathDetail:
+        "Where the website starts in its address. Set by GitHub Pages when it publishes there. Change it only for a domain name of your own (then /) or a server that serves the website under a path.",
+      save: "Save",
+      saveTip: "Keep this base path for the next publishing",
+      saved: "Saved. It takes effect the next time you publish.",
+    },
   },
   /** A website's packages, from npm's registry (Q491-Q540). */
   packages: {

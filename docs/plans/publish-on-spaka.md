@@ -13,7 +13,7 @@
 | 6. Les écrans A et F : le dialogue, la mise en ligne, la réussite | ✅ (Q582, version A) | #42 |
 | 7. L'écran C : le bouton Publish qui dit l'état | — | |
 | 8. Les autres façons de publier, lisibles par un débutant | ✅ (Q583, version A) | #43 |
-| 9. GitHub Pages par son API | conçue (Q584-Q589), étapes 0 et 1 faites (app `spaka-publish`, essai réussi) | |
+| 9. GitHub Pages par son API | conçue (Q584-Q589), étapes 0 à 2 faites (app `spaka-publish`, essai réussi, chemin de base) | |
 | 10. La vérification en vrai et la documentation | — | |
 
 ## Contexte
@@ -317,6 +317,19 @@ Décidée le 2026-12-01 (Q584), Netlify en est sorti avec Q585. Conçue le même
 - Le réglage « Base path » rejoint la section avancée des réglages du site, gardé dans `project.json`. Il sert à tous les exports.
 - GitHub Pages le remplit avec `/<dépôt>/` à la première publication dans un dépôt. Ensuite, il garde la valeur du maker.
 - Tests : unitaires dans le builder, et un export servi sous un sous-chemin, comparé à l'aperçu (e2e `export`).
+
+**Fait le 2026-12-01**, tel que construit :
+- **La réécriture** : `packages/builder/src/base-path.ts` et `Output`, qui réécrit chaque `.html` et `.css` écrit. Elle couvre :
+  - les attributs `href`, `src`, `srcset`, `action`, `formaction`, `poster`, `hx-get` et les autres requêtes htmx ;
+  - le `data-modules` du script de démarrage et le `content` d'une meta qui est une adresse ;
+  - les `url()` et `@import` des styles en ligne, des blocs `<style>` et des feuilles ;
+  - l'import map.
+- **Ce qui reste tel quel** : le code des scripts du site, et les adresses qui ne partent pas de la racine.
+- **Pas de sitemap, de `robots.txt` ni de page 404** : l'export statique n'en écrit pas aujourd'hui, donc il n'y a rien à réécrire.
+- **Les exports avec un serveur** (Node, Cloudflare) sont servis à la racine de leur adresse. Avec un chemin de base, ils le disent dans un avertissement, sans rien réécrire.
+- **Le réglage** : `basePath` dans `project.json`, rendu normal (`/a/b/`, absent pour `/`), par `projects:set-base-path`. Il est dans la section « Advanced » des réglages du site.
+- **Les tests** : `base-path.test.ts`, `builders.test.ts`, `projects.test.ts`, et l'e2e `export` qui sert l'export sous `/margot/` (0,00 % de différence avec l'aperçu, tout ce qu'il charge sous le chemin de base).
+- Le remplissage par GitHub Pages viendra avec l'étape 4.
 
 **3. Le compte GitHub dans l'app** (Q587) :
 - `main/publish/github-account.ts`, sur le modèle de `spaka-account.ts` : la connexion par code (`login/device/code`, puis l'attente du jeton), le jeton et son renouvellement gardés par le Vault, le nom du compte (`GET /user`), l'installation de l'app lue par `GET /user/installations` (Q589), la déconnexion. Le jeton de renouvellement change à chaque renouvellement : le nouveau remplace l'ancien dans le Vault.

@@ -4,6 +4,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
+import { normalBasePath } from "@spaka/builder";
 import type { AgentMode, Effort, ListedProject, ProjectInfo } from "../shared/ipc";
 import { replaceFile } from "./replace-file";
 
@@ -23,6 +24,8 @@ export type ProjectFile = {
   template?: { id: string; version: string };
   /** The Build / Plan selector, kept for the website (Q296); Build when absent. */
   mode?: AgentMode;
+  /** Where the website starts in its address (Q586), as "/a/b/"; the root ("/") when absent. */
+  basePath?: string;
 };
 
 /** `createdAt` is missing from the entries kept before Q394: the folder's own creation stands for it. */
@@ -186,10 +189,17 @@ export function readProjectFile(folder: string): ProjectFile | undefined {
       ...(typeof raw.siteUrl === "string" && raw.siteUrl ? { siteUrl: raw.siteUrl } : {}),
       ...(formServices(raw.formServices) ? { formServices: formServices(raw.formServices) } : {}),
       ...(raw.mode === "plan" ? { mode: "plan" as const } : {}),
+      ...(basePath(raw.basePath) ? { basePath: basePath(raw.basePath) } : {}),
     };
   } catch {
     return undefined;
   }
+}
+
+/** A base path other than the root, made normal; none for "/" or what is not one. */
+function basePath(value: unknown): string | undefined {
+  const normal = typeof value === "string" ? normalBasePath(value) : undefined;
+  return normal && normal !== "/" ? normal : undefined;
 }
 
 function formServices(value: unknown): Record<string, string> | undefined {

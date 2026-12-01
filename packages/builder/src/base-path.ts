@@ -1,0 +1,87 @@
+// The base path (Q586): where a website starts in its address, "/" at the root
+// of a domain, "/<repository>/" for a project site on GitHub Pages. A static
+// export writes every address it makes from the root ("/assets/site.css",
+// "/about"), so under a base path each one is written again with it in front:
+// in the pages' attributes, their inline styles and import map, and in the
+// stylesheets. The site's own scripts are copied as they are.
+
+/**
+ * A base path as written by the maker, made into "/" or "/a/b/": a leading and
+ * a trailing slash, no empty part, nor a part that is "." or "..". Undefined
+ * for what cannot be one: a full address, spaces, a query.
+ */
+export function normalBasePath(value: string): string | undefined {
+  const parts = value.trim().split("/").filter(Boolean);
+  if (parts.some((p) => p === "." || p === ".." || !/^[\w.~@!$&'()*+,;=%-]+$/.test(p))) return undefined;
+  return parts.length ? `/${parts.join("/")}/` : "/";
+}
+
+/** The base path given, or "/" when it is none or not one. */
+const prefixOf = (base: string | undefined) => {
+  const normal = base === undefined ? "/" : normalBasePath(base);
+  return normal && normal !== "/" ? normal.slice(0, -1) : "";
+};
+
+/** An address from the root ("/x", not "//host/x") with the base path in front. */
+function rebase(url: string, prefix: string): string {
+  return url.startsWith("/") && !url.startsWith("//") ? `${prefix}${url}` : url;
+}
+
+/** The attributes whose value is one address. */
+const ONE =
+  "href|src|action|formaction|poster|data|hx-get|hx-post|hx-put|hx-patch|hx-delete|hx-push-url|hx-replace-url";
+const ATTR = new RegExp(
+  `(\\s(?:${ONE}|srcset|imagesrcset|data-modules|style|content)\\s*=\\s*)(?:"([^"]*)"|'([^']*)'|([^\\s"'>]+))`,
+  "gi",
+);
+
+function rebaseAttr(name: string, value: string, prefix: string): string {
+  const n = name.toLowerCase();
+  if (n === "srcset" || n === "imagesrcset")
+    return value.replace(/(^|,)(\s*)(\S+)/g, (_m, comma, space, url) => `${comma}${space}${rebase(url, prefix)}`);
+  if (n === "data-modules") return value.replace(/\S+/g, (url) => rebase(url, prefix));
+  if (n === "style") return cssUrls(value, prefix);
+  // content: only an address from the root (a meta's picture), never a sentence.
+  if (n === "content") return /^\/(?!\/)\S*$/.test(value) ? rebase(value, prefix) : value;
+  return rebase(value, prefix);
+}
+
+function cssUrls(css: string, prefix: string): string {
+  return css
+    .replace(/url\(\s*(["']?)(\/(?!\/)[^"')]*)\1\s*\)/gi, (_m, q, url) => `url(${q}${prefix}${url}${q})`)
+    .replace(/@import\s+(["'])(\/(?!\/)[^"']*)\1/gi, (_m, q, url) => `@import ${q}${prefix}${url}${q}`);
+}
+
+/** A stylesheet's addresses from the root, under the base path. */
+export function cssWithBasePath(css: string, base: string | undefined): string {
+  const prefix = prefixOf(base);
+  return prefix ? cssUrls(css, prefix) : css;
+}
+
+/** A page's or a fragment's addresses from the root, under the base path. */
+export function htmlWithBasePath(html: string, base: string | undefined): string {
+  const prefix = prefixOf(base);
+  if (!prefix) return html;
+  // The style blocks and the import map first, whole; then every other opening tag.
+  const chunks =
+    /<style\b[^>]*>[\s\S]*?<\/style>|<script\b[^>]*\btype=["']?importmap["']?[^>]*>[\s\S]*?<\/script>|<[a-z][^>]*>/gi;
+  return html.replace(chunks, (chunk) => {
+    if (/^<style\b[\s\S]*<\/style>$/i.test(chunk)) {
+      const open = chunk.indexOf(">") + 1;
+      const close = chunk.lastIndexOf("</");
+      return chunk.slice(0, open) + cssUrls(chunk.slice(open, close), prefix) + chunk.slice(close);
+    }
+    if (/^<script\b[^>]*\btype=["']?importmap[\s\S]*<\/script>$/i.test(chunk)) {
+      const open = chunk.indexOf(">") + 1;
+      const close = chunk.lastIndexOf("</");
+      const map = chunk.slice(open, close).replace(/"(\/(?!\/)[^"]*)"/g, (_m, url) => `"${prefix}${url}"`);
+      return chunk.slice(0, open) + map + chunk.slice(close);
+    }
+    return chunk.replace(ATTR, (_m, lead: string, dq?: string, sq?: string, bare?: string) => {
+      const name = lead.trim().replace(/\s*=\s*$/, "");
+      const value = dq ?? sq ?? bare ?? "";
+      const quote = dq !== undefined ? '"' : sq !== undefined ? "'" : "";
+      return `${lead}${quote}${rebaseAttr(name, value, prefix)}${quote}`;
+    });
+  });
+}

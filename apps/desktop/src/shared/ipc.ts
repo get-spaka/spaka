@@ -58,6 +58,8 @@ export type ProjectInfo = ProjectSummary & {
   template?: { id: string; version: string };
   /** The Build / Plan selector, kept for the website (Q296); Build when absent. */
   mode?: AgentMode;
+  /** Where the website starts in its address (Q586), as "/a/b/"; the root ("/") when absent. */
+  basePath?: string;
 };
 
 /**
@@ -871,6 +873,8 @@ export type Invokes = {
   /** Opens one of the hosting services the export guide names, or its help on domain names. */
   "export:open-host": (host: ExportLink) => void;
   "projects:set-site-url": (url: string) => ProjectInfo;
+  /** The website's base path (Q586): "/" or empty for the root; refused when it cannot be one. */
+  "projects:set-base-path": (path: string) => ProjectInfo;
   /** The open website's packages (Q520). */
   "packages:list": () => PackageInfo[];
   /** Takes one of the open website's packages out, then lists them again (Q520). */
@@ -1157,6 +1161,7 @@ export const channels = {
     "export:reveal",
     "export:open-host",
     "projects:set-site-url",
+    "projects:set-base-path",
     "packages:list",
     "packages:remove",
     "secrets:list",

@@ -30,6 +30,8 @@ export type PublishOptions = {
   /** Where the app keeps the servers it ships (server.mjs, worker.mjs). */
   hostsDir: string;
   formServices?: Record<string, string>;
+  /** Where the website starts in its address (Q586): the root when absent. */
+  basePath?: string;
   /** The website's management token, made when a builder first needs it (Q191). */
   managementToken: () => string;
   /** The modules of the packages the site's scripts import, made by Spaka's Rolldown (ADR 0013). */
@@ -87,6 +89,7 @@ export async function publishProject(
         images: webpCopies,
         ...(builder.server ? { serverBundle: readFileSync(join(options.hostsDir, builder.server), "utf8") } : {}),
         ...(options.formServices ? { formServices: options.formServices } : {}),
+        ...(options.basePath ? { basePath: options.basePath } : {}),
         ...(builder.needs.managementToken ? { managementToken: options.managementToken() } : {}),
         ...(earlier ? { earlier } : {}),
         ...(options.packageModules ? { packageModules: options.packageModules } : {}),

@@ -239,7 +239,7 @@ The maker's account at Spaka's hosting, which their websites at `<name>.spaka.ap
 _Avoid_: Login, user, profile
 
 **Base path**:
-Where a website starts in its address: `/` by default, `/<repository>/` on GitHub Pages. Every address an export writes starts with it. It is set among the website's advanced settings, and GitHub Pages fills it by itself (Q586).
+Where a website starts in its address: `/` by default, `/<repository>/` on GitHub Pages. Every address a static export writes starts with it; a website with a server is served from the root. It is set among the website's advanced settings, and GitHub Pages fills it by itself (Q586).
 _Avoid_: Base URL, prefix, subdirectory
 
 **Form service**:
