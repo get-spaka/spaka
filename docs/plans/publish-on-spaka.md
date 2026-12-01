@@ -13,7 +13,7 @@
 | 6. Les écrans A et F : le dialogue, la mise en ligne, la réussite | ✅ (Q582, version A) | #42 |
 | 7. L'écran C : le bouton Publish qui dit l'état | — | |
 | 8. Les autres façons de publier, lisibles par un débutant | ✅ (Q583, version A) | #43 |
-| 9. GitHub Pages par son API | conçue (Q584-Q589), étapes 0 à 5 faites (app `spaka-publish`, essai réussi, chemin de base, compte, service, écrans) | |
+| 9. GitHub Pages par son API | conçue (Q584-Q589), étapes 0 à 5 faites (app `spaka-publish`, essai réussi, chemin de base, compte, service, écrans), étape 6 : essai réel réussi sur macOS, Windows à faire | |
 | 10. La vérification en vrai et la documentation | — | |
 
 ## Contexte
@@ -403,6 +403,8 @@ Décidée le 2026-12-01 (Q584), Netlify en est sorti avec Q585. Conçue le même
 - le chemin de base servi ;
 - la feuille d'écrans ;
 - un vrai essai par Matt avec la GitHub App, sur macOS puis sur Windows.
+
+**Essai réel sur macOS, réussi le 2026-12-01** : Matt a connecté son compte `mattallty` par l'app de dev (code, puis l'installation déjà faite, cochée seule) et publié un site sur `mattallty.github.io/<dépôt>/`. Le message « Spaka's hosting does not answer » est venu de `api.spaka.app`, pas encore déployée (tranche 0) : GitHub Pages se prend dans la rangée des autres hébergeurs. **Reste** : le même essai sur Windows, et la liste des dépôts de Spaka dans les réglages.
 
 ## Tranche 10. La vérification en vrai et la documentation
 
