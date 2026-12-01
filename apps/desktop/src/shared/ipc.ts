@@ -491,6 +491,11 @@ export type SpakaAccountError =
   | "failed";
 /** A website of the account, online at spaka.app. */
 export type SpakaSite = { name: string; url: string };
+/** What Spaka's hosting says of a name: free, the maker's own already, taken (with names that are free), or not one. */
+export type SpakaNameCheck =
+  | { name: string; status: "free" | "invalid" | "reserved" }
+  | { name: string; status: "yours"; url: string }
+  | { name: string; status: "taken"; suggestions: string[] };
 
 /** A project's conversation, as shown. */
 export type ConversationState = { projectId: string; items: ConversationItem[] };
@@ -834,6 +839,10 @@ export type Invokes = {
   "spaka:sign-out": () => SpakaAccountState;
   /** The account's websites at spaka.app; null when they cannot be read. */
   "spaka:sites": () => SpakaSite[] | null;
+  /** Whether a name can be the open website's at spaka.app (Q571). */
+  "spaka:check-name": (name: string) => SpakaNameCheck;
+  /** Builds the open website as a Worker and puts it online at <name>.spaka.app (Q578). */
+  "spaka:publish": (name: string) => ExportResult & { url: string };
   /** Asks the maker for the folder to export into. Null when they cancel. */
   "export:choose-folder": () => string | null;
   /** Where the open project was last exported on this machine. */
@@ -1116,6 +1125,8 @@ export const channels = {
     "spaka:cancel-sign-in",
     "spaka:sign-out",
     "spaka:sites",
+    "spaka:check-name",
+    "spaka:publish",
     "export:choose-folder",
     "export:last",
     "export:choices",

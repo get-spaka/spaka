@@ -16,7 +16,7 @@ import { AGENT_ACCOUNTS } from "../shared/ipc";
 export const APTABASE_KEY = "A-EU-0260899559";
 
 /** The ways of publishing: the builders' ids. */
-export const PUBLISH_WAYS = ["static", "node", "cloudflare"] as const;
+export const PUBLISH_WAYS = ["static", "node", "cloudflare", "spaka"] as const;
 /** The kinds of error counted: the agent's turn that failed, by the reason it was told, and an export that failed. */
 export const ERROR_TYPES = ["sign_in", "agent_limit", "agent_stopped", "agent_other", "export"] as const;
 

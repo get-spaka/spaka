@@ -128,6 +128,8 @@ import {
 } from "./publish/management";
 import { publishChoices, publishProject } from "./publish/publish";
 import { folderPlace, folderService } from "./publish/services/folder";
+import type { HostingService, Place } from "./publish/services/service";
+import { spakaPlace, spakaService } from "./publish/services/spaka";
 import { deviceName, SpakaAccount } from "./publish/spaka-account";
 import { readPublishState, writePublishState } from "./publish/state";
 import { SECRET_NAME, SiteSecrets } from "./secrets/site-secrets";
@@ -1480,7 +1482,8 @@ async function main() {
     });
     return answer.canceled ? null : (answer.filePaths[0] ?? null);
   });
-  ipc.handle("export:run", async (folder, builder) => {
+  /** Builds the open website with a builder and puts it at a place of a hosting service (ADR 0018). */
+  const publishOpen = async (builder: string, service: HostingService, place: (project: ProjectInfo) => Place) => {
     if (!current) throw new Error("No project is open.");
     if (agent.isWorking(current.id)) throw new Error("The agent is working: export once it is done.");
     const formServices = readProjectFile(current.path)?.formServices;
@@ -1491,8 +1494,8 @@ async function main() {
     const dataDir = projects.dataFor(exported.id);
     const result = await publishProject(current.path, {
       builder,
-      service: folderService,
-      place: folderPlace(folder, current.path, current.name),
+      service,
+      place: place(exported),
       buildDir: join(dataDir, "build"),
       name: current.name,
       packageModules: async (imports) =>
@@ -1513,20 +1516,40 @@ async function main() {
         },
       },
       ...(formServices ? { formServices } : {}),
-      managementToken: () => tokens.ensure(current!.id),
+      managementToken: () => tokens.ensure(exported.id),
     }).catch((error) => {
       stats.track("error", { type: "export" });
       throw error;
     });
-    stats.track("published", { way: builder as (typeof PUBLISH_WAYS)[number] });
+    stats.track("published", { way: (service.id === "spaka" ? "spaka" : builder) as (typeof PUBLISH_WAYS)[number] });
     const { deployment, ...exportResult } = result;
     const state = readPublishState(dataDir);
     writePublishState(dataDir, {
       way: builder,
-      folders: { ...state.folders, [builder]: result.folder },
+      folders: service.id === "folder" ? { ...state.folders, [builder]: result.folder } : state.folders,
       deployment: { ...deployment, way: builder },
     });
-    return { ...exportResult, warnings: [...exportResult.warnings, ...flawWarnings] };
+    return { exported, deployment, result: { ...exportResult, warnings: [...exportResult.warnings, ...flawWarnings] } };
+  };
+  ipc.handle("export:run", async (folder, builder) => {
+    const { result } = await publishOpen(builder, folderService, (p) => folderPlace(folder, p.path, p.name));
+    return result;
+  });
+  // Spaka's own hosting, at <name>.spaka.app (Q571, Q578): its names, and the website put online there.
+  const spakaHosting = spakaService({
+    session: () => spakaAccount.session(),
+    ...(env.hostingApi ? { api: env.hostingApi } : {}),
+  });
+  ipc.handle("spaka:check-name", (name) => {
+    if (typeof name !== "string") throw new Error("No name.");
+    return spakaHosting.checkName(name);
+  });
+  ipc.handle("spaka:publish", async (name) => {
+    if (typeof name !== "string") throw new Error("No name.");
+    const { exported, deployment, result } = await publishOpen("cloudflare", spakaHosting, () => spakaPlace(name));
+    // The site's address, for the Content tab to read what visitors send with no setting (Q183).
+    if (deployment.place.url) changed(projects.update(exported.id, { siteUrl: deployment.place.url }));
+    return { ...result, url: deployment.place.url ?? "" };
   });
   // The open website's packages, in its settings (Q520), with what visitors download of those made.
   const packagesWithWeights = (path: string) => {

@@ -1,6 +1,6 @@
 # Spaka v2 : plan de construction de la publication sur spaka.app (Q571-Q580)
 
-## État (2026-11-30) : les tranches 1 à 4 faites ; rien n'est déployé, en attendant la tranche 0
+## État (2026-11-30) : les tranches 1 à 5 faites ; rien n'est déployé, en attendant la tranche 0
 
 | Tranche | Fait | Commits |
 |---|---|---|
@@ -9,7 +9,7 @@
 | 2. Les services d'hébergement dans l'app, le dossier d'abord | ✅ | #37 |
 | 3. get-spaka/hosting : les noms, les déploiements, le Worker de répartition | ✅, non déployé | get-spaka/hosting#1 |
 | 4. Les comptes Spaka : le lien par e-mail | ✅, non déployé | get-spaka/hosting#2, #40 |
-| 5. Le service Spaka dans l'app | — | |
+| 5. Le service Spaka dans l'app | ✅, sans écran (la tranche 6) | #41 |
 | 6. Les écrans A et F : le dialogue, la mise en ligne, la réussite | — | |
 | 7. L'écran C : le bouton Publish qui dit l'état | — | |
 | 8. La vérification en vrai et la documentation | — | |
@@ -152,6 +152,24 @@ Dans le dépôt privé (Q579), en TypeScript sur Workers, testé avec wrangler e
 - Après un déploiement, l'app enregistre l'adresse du site (le `siteUrl` de Q183) : l'onglet Content lit les envois sans réglage.
 - Un site publié ailleurs avant (Netlify, un dossier) passe sur Spaka sans rien perdre de son projet. L'ancien endroit n'est plus suivi (Q572).
 - Tests : un e2e publie Swash sur le faux serveur, vérifie que seuls les fichiers changés partent la deuxième fois, et que l'onglet Content lit les réservations.
+
+**Ce qui a été construit** (2026-11-30, #41), et ce qui a bougé :
+- `publish/services/spaka.ts` : le service `spaka` prend le paquet `worker` du builder Cloudflare.
+  - `checkName` demande `GET /names/:name` : libre, déjà au maker, pris (avec des noms libres), réservé ou invalide.
+  - `deploy` réserve le nom (`PUT /sites/:name`), envoie le manifeste, puis chaque groupe de fichiers manquants, avec la progression par fichier. Il finalise enfin avec `worker.mjs`, `modules.mjs`, `site.json`, les morceaux de `server/` faits par Rolldown et les migrations.
+  - Le README, `package.json`, `.env` et `wrangler.jsonc` ne partent jamais. La date de compatibilité et `run_worker_first` sont lus dans `wrangler.jsonc`, et les secrets (dont `SPAKA_TOKEN`) dans `.env` : c'est ce que `wrangler deploy --secrets-file .env` ferait.
+  - `earlier` ne rend rien : l'hébergement garde lui-même la base et les secrets.
+  - Les refus gardent leur code (`taken` avec ses suggestions, `signed-out`, `file-too-large`…). Un arrêt n'envoie plus rien.
+- L'adresse de l'API vient de `SPAKA_HOSTING_API`, et non de `SPAKA_HOSTING_URL` : c'est le nom pris à la tranche 4.
+- Dans `index.ts`, la publication est mise en commun (`publishOpen`) entre le dossier (`export:run`) et Spaka (`spaka:publish`). `spaka:check-name` vérifie un nom.
+  - Après une mise en ligne, le `siteUrl` du site devient `https://<nom>.spaka.app` : l'onglet Content lit les envois sans réglage. Le dossier choisi avant reste noté dans `publish.json`, et le déploiement dit son service (`place.service`).
+  - Les statistiques comptent `published` avec `way: "spaka"`.
+- Les pages d'un Worker sont dans `site.json`, et non dans `public/`. « Seuls les fichiers changés partent » vaut donc pour les styles et les images. Les pages repartent à chaque fois avec les modules, ce qui est peu de chose.
+- Vérifié :
+  - `spaka.test.ts` (4 tests) ;
+  - `e2e/spaka-hosting.e2e.ts`, contre `e2e/fake-hosting.ts` (un faux hébergement selon `openapi.yaml`, gardé pour la tranche 6). Le site d'une boulangerie, avec un module serveur, une migration et un secret, part une première fois, puis une seconde avec moins de fichiers, et son adresse est notée ;
+  - contre le vrai `wrangler dev` de get-spaka/hosting : la connexion et les noms. Le déploiement demande l'API de Cloudflare, donc la tranche 0.
+- **Pas vérifié** : la lecture des réservations dans l'onglet Content depuis un site en ligne. Elle demande un vrai déploiement, et passe à la tranche 8.
 
 ## Tranche 6. Les écrans A et F : le dialogue, la mise en ligne, la réussite
 
