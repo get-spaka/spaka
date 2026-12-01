@@ -1,5 +1,6 @@
 // A menu opened from a button (shadcn's dropdown-menu, on Radix): for now its
-// radio items only, the one choice of a list ticked (Q395).
+// radio items, the one choice of a list ticked (Q395), and plain items that
+// each do one thing (Q590).
 import { CheckIcon } from "lucide-react";
 import { DropdownMenu as Menu } from "radix-ui";
 import type * as React from "react";
@@ -32,6 +33,19 @@ export function DropdownMenuContent({
 
 export function DropdownMenuLabel({ className, ...props }: React.ComponentProps<typeof Menu.Label>) {
   return <Menu.Label className={cn("px-2 py-1.5 text-xs font-medium text-muted-foreground", className)} {...props} />;
+}
+
+export function DropdownMenuItem({ className, ...props }: React.ComponentProps<typeof Menu.Item>) {
+  return (
+    <Menu.Item
+      className={cn(
+        "relative flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-hidden select-none",
+        "focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+        className,
+      )}
+      {...props}
+    />
+  );
 }
 
 export function DropdownMenuRadioItem({ className, children, ...props }: React.ComponentProps<typeof Menu.RadioItem>) {

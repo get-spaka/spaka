@@ -139,12 +139,22 @@ describe("publishing on GitHub Pages", () => {
     await w.keyboard.press("Escape");
   });
 
-  test("the Spaka account's page shows GitHub under Connected for publishing; Disconnect forgets it", async () => {
+  test("the Spaka account's page shows GitHub and the websites Spaka put there (Q590, A2); Disconnect forgets it", async () => {
     await invoke("settings:open", "spaka");
     await w.getByTestId("github-connected").waitFor();
     expect(await w.getByTestId("github-login").textContent()).toBe("GitHub · camille-roux");
     expect(await w.getByTestId("github-install").textContent()).toContain("selected repositories");
+    // Only the repository Spaka made: the maker's "bakery" is not one.
+    await w.locator('[data-testid="github-sites"][data-state="listed"]').waitFor();
+    expect(
+      await w.getByTestId("github-site").evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.id)),
+    ).toEqual(["camille-roux/a-bakery-in-lyon"]);
+    expect(await w.getByTestId("github-site-url").textContent()).toBe("camille-roux.github.io/a-bakery-in-lyon");
+    expect(await w.getByTestId("github-site").textContent()).toContain("A bakery in Lyon · updated");
     await capture("settings");
+    await w.getByTestId("github-more").click();
+    await w.getByTestId("github-manage").waitFor();
+    await capture("settings-menu");
     await w.getByTestId("github-disconnect").click();
     await w.getByTestId("github-connected").waitFor({ state: "detached" });
     expect((await invoke("github:account")).status).toBe("signed-out");

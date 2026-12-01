@@ -164,6 +164,29 @@ describe("publishing on GitHub Pages", () => {
     expect((await repo.json()).topics).toEqual([SPAKA_TOPIC]);
   });
 
+  test("the account's websites: only the repositories Spaka marked, the one updated last first (Q590)", async () => {
+    const pages = await connected();
+    gh.addRepo("holidays");
+    await pages.deploy(bundle(SITE), githubPlace("camille-roux", "terra-lenta"));
+    await new Promise((r) => setTimeout(r, 5));
+    await pages.deploy(bundle(SITE, "b2"), githubPlace("camille-roux", "margot"));
+    expect(await pages.sites()).toEqual([
+      {
+        id: "camille-roux/margot",
+        url: "https://camille-roux.github.io/margot/",
+        repoUrl: `${gh.url}/camille-roux/margot`,
+        updatedAt: expect.any(String),
+      },
+      {
+        id: "camille-roux/terra-lenta",
+        url: "https://camille-roux.github.io/terra-lenta/",
+        repoUrl: `${gh.url}/camille-roux/terra-lenta`,
+        updatedAt: expect.any(String),
+      },
+    ]);
+    expect(gh.calls).toContain("GET /user/installations/42/repositories");
+  });
+
   test("Cancel stops it before anything more is sent", async () => {
     const pages = await connected();
     const stop = new AbortController();

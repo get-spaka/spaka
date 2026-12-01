@@ -15,6 +15,8 @@ type Repo = {
   branch: string;
   topics: string[];
   head: string;
+  /** When its branch last moved. */
+  pushed: string;
   pages?: { built?: string; builds: number };
 };
 
@@ -82,7 +84,13 @@ export function fakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
   };
   const makeRepo = (name: string, topics: string[] = []) => {
     const tree = putTree([{ path: "README.md", sha: putBlob(Buffer.from(`# ${name}\n`)) }]);
-    repos.set(name.toLowerCase(), { name, branch: "main", topics, head: putCommit(tree, []) });
+    repos.set(name.toLowerCase(), {
+      name,
+      branch: "main",
+      topics,
+      head: putCommit(tree, []),
+      pushed: new Date().toISOString(),
+    });
   };
   const files = (name: string) => {
     const repo = repos.get(name.toLowerCase());
@@ -156,6 +164,22 @@ export function fakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
           : { total_count: 0, installations: [] },
       );
     if (!installed) return json(403, { message: "Resource not accessible by integration" });
+    // The install's repositories, a page at a time; the maker's own ones too, as with "all".
+    if (method === "GET" && path === "/user/installations/42/repositories") {
+      const size = Number(url.searchParams.get("per_page") ?? 30);
+      const page = Number(url.searchParams.get("page") ?? 1);
+      const all = [...repos.values()];
+      return json(200, {
+        total_count: all.length,
+        repositories: all.slice((page - 1) * size, page * size).map((r) => ({
+          full_name: `${login}/${r.name}`,
+          default_branch: r.branch,
+          topics: r.topics,
+          html_url: `${origin}/${login}/${r.name}`,
+          pushed_at: r.pushed,
+        })),
+      });
+    }
     if (method === "POST" && path === "/user/repos") {
       const name = String(body?.name);
       if (repos.has(name.toLowerCase())) return json(422, { message: "Repository creation failed." });
@@ -211,6 +235,7 @@ export function fakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
     }
     if (method === "PATCH" && rest === `/git/refs/heads/${repo.branch}`) {
       repo.head = String(body?.sha);
+      repo.pushed = new Date().toISOString();
       writes.push("ref");
       if (repo.pages) repo.pages = { builds: 0 };
       return json(200, { object: { sha: repo.head } });

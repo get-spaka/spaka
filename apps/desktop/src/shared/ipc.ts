@@ -514,6 +514,12 @@ export type GitHubPlace = {
   login?: string;
   online?: { repo: string; url: string; at: string; repoUrl: string };
 };
+/**
+ * A website Spaka put on GitHub Pages (Q590): its repository ("login/name"),
+ * its address, when it was last updated, and the name of the website on this
+ * computer last published there, if one was.
+ */
+export type GitHubSite = { id: string; url: string; repoUrl: string; updatedAt?: string; website?: string };
 /** Why the last connection did not end connected, by the code the interface words. */
 export type GitHubAccountError = "code-over" | "denied" | "signed-out" | "unreachable" | "cancelled" | "failed";
 /** A website of the account, online at spaka.app. */
@@ -895,6 +901,8 @@ export type Invokes = {
   "github:publish": (name: string) => ExportResult & { url: string };
   "github:cancel-publish": () => void;
   "github:place": () => GitHubPlace;
+  /** The websites Spaka put on the connected account (Q590); null when GitHub does not answer. */
+  "github:sites": () => GitHubSite[] | null;
   /** Asks the maker for the folder to export into. Null when they cancel. */
   "export:choose-folder": () => string | null;
   /** Where the open project was last exported on this machine. */
@@ -1201,6 +1209,7 @@ export const channels = {
     "github:publish",
     "github:cancel-publish",
     "github:place",
+    "github:sites",
     "export:choose-folder",
     "export:last",
     "export:choices",

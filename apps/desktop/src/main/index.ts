@@ -52,6 +52,7 @@ import {
   type ContentRecordSummary,
   type ExportLink,
   type GitHubPublishStep,
+  type GitHubSite,
   type HistoryEntry,
   type MediaFound,
   type MediaItem,
@@ -1690,6 +1691,24 @@ async function main() {
     } finally {
       if (publishing === stop) publishing = undefined;
     }
+  });
+  ipc.handle("github:sites", async () => {
+    let sites: GitHubSite[];
+    try {
+      sites = await githubPages.sites();
+    } catch {
+      return null;
+    }
+    // The website on this computer last published to each repository, by its name.
+    const published = new Map<string, string>();
+    for (const project of projects.list()) {
+      const place = readPublishState(projects.dataFor(project.id)).deployment?.place;
+      if (place?.service === "github") published.set(place.id.toLowerCase(), project.name);
+    }
+    return sites.map((site) => {
+      const website = published.get(site.id.toLowerCase());
+      return website ? { ...site, website } : site;
+    });
   });
   ipc.handle("github:cancel-publish", () => publishing?.abort(new Error("Publishing was cancelled.")));
   ipc.handle("github:place", () => {

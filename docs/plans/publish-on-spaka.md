@@ -13,7 +13,7 @@
 | 6. Les écrans A et F : le dialogue, la mise en ligne, la réussite | ✅ (Q582, version A) | #42 |
 | 7. L'écran C : le bouton Publish qui dit l'état | — | |
 | 8. Les autres façons de publier, lisibles par un débutant | ✅ (Q583, version A) | #43 |
-| 9. GitHub Pages par son API | conçue (Q584-Q589), étapes 0 à 5 faites (app `spaka-publish`, essai réussi, chemin de base, compte, service, écrans), étape 6 : essai réel réussi sur macOS, Windows à faire | |
+| 9. GitHub Pages par son API | conçue (Q584-Q589), étapes 0 à 5 faites (app `spaka-publish`, essai réussi, chemin de base, compte, service, écrans), étape 6 : essai réel réussi sur macOS, Windows à faire ; liste des sites dans les réglages (Q590) faite | |
 | 10. La vérification en vrai et la documentation | — | |
 
 ## Contexte
@@ -404,7 +404,13 @@ Décidée le 2026-12-01 (Q584), Netlify en est sorti avec Q585. Conçue le même
 - la feuille d'écrans ;
 - un vrai essai par Matt avec la GitHub App, sur macOS puis sur Windows.
 
-**Essai réel sur macOS, réussi le 2026-12-01** : Matt a connecté son compte `mattallty` par l'app de dev (code, puis l'installation déjà faite, cochée seule) et publié un site sur `mattallty.github.io/<dépôt>/`. Le message « Spaka's hosting does not answer » est venu de `api.spaka.app`, pas encore déployée (tranche 0) : GitHub Pages se prend dans la rangée des autres hébergeurs. **Reste** : le même essai sur Windows, et la liste des dépôts de Spaka dans les réglages.
+**Essai réel sur macOS, réussi le 2026-12-01** : Matt a connecté son compte `mattallty` par l'app de dev (code, puis l'installation déjà faite, cochée seule) et publié un site sur `mattallty.github.io/<dépôt>/`. Le message « Spaka's hosting does not answer » est venu de `api.spaka.app`, pas encore déployée (tranche 0) : GitHub Pages se prend dans la rangée des autres hébergeurs. **Reste** : le même essai sur Windows.
+
+**La liste des sites sur GitHub Pages (Q590, version A2), faite le 2026-12-01** :
+- `services/github.ts` gagne `sites()` : les dépôts de l'installation (`GET /user/installations/{id}/repositories`, 10 pages de 100 au plus), gardés s'ils portent le topic `spaka-website`, le dernier mis à jour d'abord ; le compte donne `installId()`.
+- `github:sites` y ajoute le nom du site de cet ordinateur publié en dernier dans chaque dépôt ; null quand GitHub ne répond pas.
+- `SpakaPage.tsx` : la ligne du compte garde sa phrase sur toute la largeur, Manage on GitHub et Disconnect passent dans un menu ··· ; les sites suivent en retrait, avec l'adresse, le nom du site ou du dépôt, « updated … », l'icône du dépôt et Open ; les états lecture, aucun site, et GitHub qui ne répond pas avec Try again.
+- Vérifié par `services/github.test.ts` et `e2e/github-pages.e2e.ts` (captures `github-settings-*` et `github-settings-menu-*`).
 
 ## Tranche 10. La vérification en vrai et la documentation
 

@@ -111,6 +111,11 @@ export class GitHubAccount {
     return `${this.web}/apps/${this.app.slug}/installations/new`;
   }
 
+  /** The app's install on the account, once found: its repositories are read through it (Q590). */
+  installId(): number | undefined {
+    return this.read()?.install?.id;
+  }
+
   /** GitHub's page of the app's install, where the maker changes or removes it. */
   manageUrl(): string | undefined {
     const install = this.read()?.install;

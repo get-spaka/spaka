@@ -11,7 +11,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { extname, join } from "node:path";
 import type { SiteBundle } from "@spaka/builder";
-import type { GitHubNameCheck } from "../../../shared/ipc";
+import type { GitHubNameCheck, GitHubSite } from "../../../shared/ipc";
 import { type DeployIO, type HostingService, manifestPrint, type Place } from "./service";
 
 /** The topic that marks a repository as one Spaka made (Q587). */
@@ -30,6 +30,8 @@ export class GitHubPagesError extends Error {
 /** What the service needs of the maker's GitHub account (github-account.ts). */
 export type GitHubCaller = {
   login(): string | undefined;
+  /** The Spaka Publish app's install on the account, once found (Q589). */
+  installId?(): number | undefined;
   request(path: string, init?: { method?: string; body?: unknown }): Promise<Response>;
 };
 
@@ -80,11 +82,14 @@ const sleep = (ms: number, signal?: AbortSignal) =>
     });
   });
 
-type Repo = { full_name: string; default_branch: string; topics?: string[]; html_url: string };
+type Repo = { full_name: string; default_branch: string; topics?: string[]; html_url: string; pushed_at?: string };
+/** The most repositories read for the list of the account's websites: 10 pages of 100. */
+const LIST_PAGES = 10;
 type TreeEntry = { path: string; mode: string; type: string; sha?: string; content?: string };
 
 export function githubService(deps: GitHubServiceDeps): HostingService & {
   checkName(name: string): Promise<GitHubNameCheck>;
+  sites(): Promise<GitHubSite[]>;
 } {
   const wait = deps.wait ?? sleep;
 
@@ -131,6 +136,36 @@ export function githubService(deps: GitHubServiceDeps): HostingService & {
     return { name, status: "taken", suggestions };
   }
 
+  /**
+   * The websites Spaka put on the account (Q590): the repositories of the app's
+   * install marked with Spaka's topic, the one updated last first.
+   */
+  async function sites(): Promise<GitHubSite[]> {
+    const owner = login();
+    const id = deps.account.installId?.();
+    if (id === undefined) return [];
+    const repos: Repo[] = [];
+    for (let page = 1; page <= LIST_PAGES; page++) {
+      const answer = await call<{ total_count: number; repositories: Repo[] }>(
+        `/user/installations/${id}/repositories?per_page=100&page=${page}`,
+      );
+      repos.push(...answer.repositories);
+      if (answer.repositories.length < 100 || repos.length >= answer.total_count) break;
+    }
+    return repos
+      .filter((repo) => (repo.topics ?? []).includes(SPAKA_TOPIC))
+      .map((repo) => {
+        const name = repo.full_name.split("/")[1] ?? repo.full_name;
+        return {
+          id: repo.full_name,
+          url: pagesAddress(owner, name).url,
+          repoUrl: repo.html_url,
+          ...(repo.pushed_at ? { updatedAt: repo.pushed_at } : {}),
+        };
+      })
+      .sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""));
+  }
+
   /** A new public repository for the website, marked as Spaka's; its first commit waited for. */
   async function create(owner: string, name: string, url: string): Promise<Repo> {
     let repo: Repo;
@@ -162,6 +197,7 @@ export function githubService(deps: GitHubServiceDeps): HostingService & {
     id: "github",
     accepts: ["static"],
     checkName,
+    sites,
     // GitHub Pages keeps nothing for the next bundle: no database, no secrets.
     async earlier() {
       return {};
