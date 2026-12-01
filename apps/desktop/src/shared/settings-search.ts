@@ -12,6 +12,25 @@ export type SettingEntry = { page: SettingsPage; id: string; words: string[] };
 
 /** Every setting a search can find, with the words that find it. */
 export const SETTINGS: SettingEntry[] = [
+  {
+    page: "spaka",
+    id: "spaka-account",
+    words: [
+      t.spaka.title,
+      "Spaka",
+      "sign in",
+      "sign out",
+      "login",
+      "e-mail",
+      "email",
+      "publish",
+      "spaka.app",
+      "hosting",
+      "compte",
+      "connexion",
+      "publier",
+    ],
+  },
   { page: "general", id: "folder", words: [t.general.folder, t.general.websites, "Finder", "documents", "location"] },
   {
     page: "general",

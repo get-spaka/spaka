@@ -35,6 +35,8 @@ export type Environment = {
   imagesGenerated: boolean;
   /** Recorded answers of npm's registry, its download counts, OSV and deps.dev, by address, for the checks of packages. */
   packagesFixture: string | undefined;
+  /** Spaka's hosting API, when not api.spaka.app: a local wrangler dev, or a check's fake. */
+  hostingApi: string | undefined;
   /** Where to record the agent's stream, to play it back in later checks. */
   agentRecord: string | undefined;
   /** Recorded replies of a model of Spaka's own harness, played back instead of asking it (pi/replay.ts). */
@@ -75,6 +77,7 @@ export function readEnvironment(
     imagesFixture: env.SPAKA_IMAGES_FIXTURE || undefined,
     imagesGenerated: env.SPAKA_IMAGES_GENERATED === "1",
     packagesFixture: env.SPAKA_PACKAGES_FIXTURE || undefined,
+    hostingApi: env.SPAKA_HOSTING_API || undefined,
     statsLog: env.SPAKA_STATS_LOG || undefined,
     agentRecord: env.SPAKA_AGENT_RECORD || undefined,
     piReplay: env.SPAKA_PI_REPLAY || undefined,

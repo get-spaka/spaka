@@ -14,8 +14,8 @@ export const TILES = {
   about: "bg-[#737373] text-white",
 } as const;
 
-/** The account's round picture, in the agent tile's color. */
-export const ACCOUNT = "bg-[#d97757] text-white";
+/** The Spaka account's round picture, in the violet of Spaka's icon (Q341, Q581). */
+export const SPAKA_ACCOUNT = "bg-[#6e6cc0] text-white";
 
 /** macOS's red close button, and its cross shown on hover. */
 export const CLOSE_BUTTON = "bg-[#ff5f57] ring-black/10";

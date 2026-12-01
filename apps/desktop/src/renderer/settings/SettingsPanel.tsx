@@ -1,6 +1,6 @@
 // The settings (Q116–Q119), after macOS System Settings, in a panel over
 // Spaka's window (Q123): a sidebar with a close button, a search field, the
-// connected accounts (Q275) and a colored icon per category; on the right, the
+// maker's Spaka account (Q581) and a colored icon per category; on the right, the
 // category's page in grouped rows. Only what applies to every website is here;
 // a website's own settings open from the website (Q118). Escape, ⌘, or a click
 // outside closes it.
@@ -43,18 +43,20 @@ import {
   useConnectors,
   useProjects,
   useSkills,
+  useSpakaAccount,
   useUpdate,
 } from "../hooks/useMain";
 import { spaka } from "../lib/bridge";
-import { ACCOUNT, CLOSE_BUTTON, CLOSE_CROSS, TILES } from "../lib/colors";
+import { CLOSE_BUTTON, CLOSE_CROSS, TILES } from "../lib/colors";
 import { APP_ICON } from "../lib/icon";
 import { t } from "../lib/strings";
 import { cn } from "../lib/utils";
 import { ConnectorList, SkillList } from "./lists";
 import { ImageModelRow, ModelRows, NamingRow } from "./model";
+import { SpakaAccountButton, SpakaPage } from "./SpakaPage";
 import { Group, Highlighted, inputClass, Push, Row, Segmented, Switch } from "./ui";
 
-const ICONS: Record<SettingsPage, { icon: LucideIcon; color: string }> = {
+const ICONS: Record<Exclude<SettingsPage, "spaka">, { icon: LucideIcon; color: string }> = {
   general: { icon: SlidersHorizontal, color: TILES.general },
   agent: { icon: UserRound, color: TILES.agent },
   skills: { icon: BookOpen, color: TILES.skills },
@@ -85,7 +87,7 @@ export function SettingsPanel({
   const pages = found ? SETTINGS_PAGES.filter((p) => found.some((e) => e.page === p)) : [...SETTINGS_PAGES];
   const shown = found && !pages.includes(page) ? pages[0] : page;
   const highlighted = useMemo(() => new Set(found?.map((e) => e.id) ?? []), [found]);
-  const status = useAgentStatus();
+  const account = useSpakaAccount();
   const setPage = (next: SettingsPage) => onPage(next);
 
   return (
@@ -148,53 +150,37 @@ export function SettingsPanel({
               </Tip>
             )}
           </label>
-          <Tip text={t.settings.account.tip} side="right">
-            <button
-              type="button"
-              onClick={() => setPage("agent")}
-              className="flex items-center gap-2.5 rounded-lg p-2 text-left hover:bg-foreground/[0.06]"
-              data-testid="settings-account"
-            >
-              <span
-                aria-hidden="true"
-                className={cn("flex size-8 shrink-0 items-center justify-center rounded-full", ACCOUNT)}
-              >
-                <UserRound className="size-4" strokeWidth={2.25} />
-              </span>
-              <span className="flex min-w-0 flex-col leading-tight">
-                <span className="font-semibold">{t.settings.account.title}</span>
-                <span className="truncate text-[11px] text-muted-foreground">{accountLine(status)}</span>
-              </span>
-            </button>
-          </Tip>
+          <SpakaAccountButton state={account} current={shown === "spaka"} onClick={() => setPage("spaka")} />
           <div className="flex flex-col gap-0.5">
-            {pages.map((p) => {
-              const { icon: Icon, color } = ICONS[p];
-              return (
-                <Tip key={p} text={t.settings.pageTips[p]} side="right">
-                  <button
-                    type="button"
-                    data-testid={`settings-page-${p}`}
-                    aria-current={p === shown ? "page" : undefined}
-                    onClick={() => {
-                      setPage(p);
-                    }}
-                    className={cn(
-                      "flex items-center gap-2.5 rounded-[7px] px-2 py-[5px] text-left",
-                      p === shown ? "bg-primary text-primary-foreground" : "hover:bg-foreground/[0.06]",
-                    )}
-                  >
-                    <span
-                      aria-hidden="true"
-                      className={cn("flex size-[22px] shrink-0 items-center justify-center rounded-md", color)}
+            {pages
+              .filter((p) => p !== "spaka")
+              .map((p) => {
+                const { icon: Icon, color } = ICONS[p];
+                return (
+                  <Tip key={p} text={t.settings.pageTips[p]} side="right">
+                    <button
+                      type="button"
+                      data-testid={`settings-page-${p}`}
+                      aria-current={p === shown ? "page" : undefined}
+                      onClick={() => {
+                        setPage(p);
+                      }}
+                      className={cn(
+                        "flex items-center gap-2.5 rounded-[7px] px-2 py-[5px] text-left",
+                        p === shown ? "bg-primary text-primary-foreground" : "hover:bg-foreground/[0.06]",
+                      )}
                     >
-                      <Icon className="size-3.5" strokeWidth={2.2} />
-                    </span>
-                    {t.settings.pages[p]}
-                  </button>
-                </Tip>
-              );
-            })}
+                      <span
+                        aria-hidden="true"
+                        className={cn("flex size-[22px] shrink-0 items-center justify-center rounded-md", color)}
+                      >
+                        <Icon className="size-3.5" strokeWidth={2.2} />
+                      </span>
+                      {t.settings.pages[p]}
+                    </button>
+                  </Tip>
+                );
+              })}
             {found && pages.length === 0 && (
               <p className="px-2 py-1 text-[11px] text-muted-foreground" data-testid="settings-none">
                 {t.settings.noMatch(query.trim())}
@@ -212,6 +198,7 @@ export function SettingsPanel({
           <div className="flex-1 overflow-y-auto">
             <Highlighted.Provider value={highlighted}>
               <div className="mx-auto flex max-w-[720px] flex-col gap-5 px-7 py-5" data-testid={`settings-${shown}`}>
+                {shown === "spaka" && <SpakaPage state={account} />}
                 {shown === "general" && <GeneralPage />}
                 {shown === "agent" && <AgentPage />}
                 {shown === "skills" && <SkillsPage />}
@@ -227,7 +214,7 @@ export function SettingsPanel({
   );
 }
 
-/** The connected accounts, under the sidebar's account button. */
+/** The agent's connected accounts. */
 function accountLine(status: AgentStatus): string {
   if (status.auth === "unknown") return t.settings.account.checking;
   const names = [
@@ -240,7 +227,7 @@ function accountLine(status: AgentStatus): string {
 }
 
 /** A category's picture and a sentence, at the top of its page. */
-function Intro({ page, text }: { page: SettingsPage; text: string }) {
+function Intro({ page, text }: { page: Exclude<SettingsPage, "spaka">; text: string }) {
   const { icon: Icon, color } = ICONS[page];
   return (
     <section className="flex flex-col items-center gap-1.5 text-center">

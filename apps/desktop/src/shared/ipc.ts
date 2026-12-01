@@ -475,11 +475,31 @@ export type EditInfo = {
   image?: { field?: string; list?: { count?: number }; frame?: Frames };
 };
 
+/** The maker's Spaka account (Q576, Q581): signed out, waiting for the e-mail's link, or signed in. */
+export type SpakaAccountState =
+  | { status: "signed-out"; error?: SpakaAccountError }
+  | { status: "signing-in"; email: string; expires: string }
+  | { status: "signed-in"; email: string; expires: string };
+/** Why the last sign-in did not end signed in, by the code the interface words. */
+export type SpakaAccountError =
+  | "bad-email"
+  | "too-many-sign-ins"
+  | "sign-in-over"
+  | "signed-out"
+  | "unreachable"
+  | "cancelled"
+  | "failed";
+/** A website of the account, online at spaka.app. */
+export type SpakaSite = { name: string; url: string };
+
 /** A project's conversation, as shown. */
 export type ConversationState = { projectId: string; items: ConversationItem[] };
 
-/** The categories of the settings window (Q117), in the order of its sidebar. */
-export const SETTINGS_PAGES = ["general", "agent", "skills", "connectors", "privacy", "about"] as const;
+/**
+ * The pages of the settings window (Q117), in the order of its sidebar: the
+ * maker's Spaka account, from the button at its top (Q581), then the categories.
+ */
+export const SETTINGS_PAGES = ["spaka", "general", "agent", "skills", "connectors", "privacy", "about"] as const;
 export type SettingsPage = (typeof SETTINGS_PAGES)[number];
 
 /** The interface's appearance (Q330): macOS's, or always light or dark. */
@@ -807,6 +827,13 @@ export type Invokes = {
   "agent:chatgpt-sign-in": () => void;
   "agent:chatgpt-cancel": () => void;
   "agent:chatgpt-sign-out": () => AgentStatus;
+  "spaka:account": () => SpakaAccountState;
+  /** Sends the e-mail with the link; the account's event says when it is confirmed (Q576). */
+  "spaka:sign-in": (email: string) => SpakaAccountState;
+  "spaka:cancel-sign-in": () => SpakaAccountState;
+  "spaka:sign-out": () => SpakaAccountState;
+  /** The account's websites at spaka.app; null when they cannot be read. */
+  "spaka:sites": () => SpakaSite[] | null;
   /** Asks the maker for the folder to export into. Null when they cancel. */
   "export:choose-folder": () => string | null;
   /** Where the open project was last exported on this machine. */
@@ -1002,6 +1029,7 @@ export type Events = {
   /** The websites whose agent waits for the maker's answer changed (Q292). */
   "agent:waiting": (projectIds: string[]) => void;
   "agent:status": (status: AgentStatus) => void;
+  "spaka:account": (state: SpakaAccountState) => void;
   "history:changed": (message: { projectId: string; entries: HistoryEntry[] }) => void;
   /** The skills changed: added, removed, or written by the agent. */
   "skills:changed": (skills: SkillInfo[]) => void;
@@ -1083,6 +1111,11 @@ export const channels = {
     "agent:chatgpt-sign-in",
     "agent:chatgpt-cancel",
     "agent:chatgpt-sign-out",
+    "spaka:account",
+    "spaka:sign-in",
+    "spaka:cancel-sign-in",
+    "spaka:sign-out",
+    "spaka:sites",
     "export:choose-folder",
     "export:last",
     "export:choices",
@@ -1176,6 +1209,7 @@ export const channels = {
     "adaptation:changed",
     "agent:waiting",
     "agent:status",
+    "spaka:account",
     "history:changed",
     "skills:changed",
     "connectors:changed",
