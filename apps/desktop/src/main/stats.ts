@@ -15,8 +15,8 @@ import { AGENT_ACCOUNTS } from "../shared/ipc";
 /** The app's key at Aptabase (its EU region): public, it only lets events in (Q334). */
 export const APTABASE_KEY = "A-EU-0260899559";
 
-/** The ways of publishing: the builders' ids. */
-export const PUBLISH_WAYS = ["static", "node", "cloudflare", "spaka"] as const;
+/** The ways of publishing: the builders' ids into a folder, Spaka's hosting, and GitHub Pages by its API (Q584). */
+export const PUBLISH_WAYS = ["static", "node", "cloudflare", "spaka", "github"] as const;
 /** The kinds of error counted: the agent's turn that failed, by the reason it was told, and an export that failed. */
 export const ERROR_TYPES = ["sign_in", "agent_limit", "agent_stopped", "agent_other", "export"] as const;
 

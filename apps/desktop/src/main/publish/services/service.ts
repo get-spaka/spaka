@@ -22,6 +22,8 @@ export type Deployment = { place: Place; at: string; manifest: string };
 /** How putting a bundle online is followed and stopped. */
 export type DeployIO = {
   onProgress?: (done: number, total: number) => void;
+  /** A step of its own after the upload: GitHub building the website (Q584). */
+  onStep?: (step: "build") => void;
   signal?: AbortSignal;
 };
 

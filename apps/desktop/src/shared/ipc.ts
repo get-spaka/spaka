@@ -508,6 +508,15 @@ export type GitHubAccountState =
   | { status: "code"; code: string; expires: string }
   | { status: "install"; login: string; waiting: boolean }
   | { status: "connected"; login: string; installed: "all" | "selected" };
+/** What GitHub says of a repository's name for the website (Q588): free, Spaka's own already, or taken. */
+export type GitHubNameCheck =
+  | { name: string; status: "invalid" }
+  | { name: string; status: "free" | "yours"; url: string }
+  | { name: string; status: "taken"; suggestions: string[] };
+/** A step of publishing on GitHub Pages: the build's, the upload, then GitHub's own build (Q584). */
+export type GitHubPublishStep = "pages" | "images" | "modules" | "files" | "upload" | "build";
+/** The open website's place on GitHub Pages: the name proposed, the account, and where it is online. */
+export type GitHubPlace = { suggested: string; login?: string; online?: { repo: string; url: string; at: string } };
 /** Why the last connection did not end connected, by the code the interface words. */
 export type GitHubAccountError = "code-over" | "denied" | "signed-out" | "unreachable" | "cancelled" | "failed";
 /** A website of the account, online at spaka.app. */
@@ -883,6 +892,12 @@ export type Invokes = {
    * the app's install; the install's settings.
    */
   "github:open": (page: "code" | "install" | "manage") => void;
+  /** Whether a name can be the open website's repository on the connected account (Q588). */
+  "github:check-name": (name: string) => GitHubNameCheck;
+  /** Builds the open website as static files and puts it on GitHub Pages in that repository (Q584). */
+  "github:publish": (name: string) => ExportResult & { url: string };
+  "github:cancel-publish": () => void;
+  "github:place": () => GitHubPlace;
   /** Asks the maker for the folder to export into. Null when they cancel. */
   "export:choose-folder": () => string | null;
   /** Where the open project was last exported on this machine. */
@@ -1087,6 +1102,7 @@ export type Events = {
   "agent:status": (status: AgentStatus) => void;
   "spaka:account": (state: SpakaAccountState) => void;
   "github:account": (state: GitHubAccountState) => void;
+  "github:progress": (progress: { projectId: string; step: GitHubPublishStep; done: number; total: number }) => void;
   "spaka:progress": (progress: { projectId: string; step: SpakaPublishStep; done: number; total: number }) => void;
   "history:changed": (message: { projectId: string; entries: HistoryEntry[] }) => void;
   /** The skills changed: added, removed, or written by the agent. */
@@ -1184,6 +1200,10 @@ export const channels = {
     "github:disconnect",
     "github:check",
     "github:open",
+    "github:check-name",
+    "github:publish",
+    "github:cancel-publish",
+    "github:place",
     "export:choose-folder",
     "export:last",
     "export:choices",
@@ -1282,6 +1302,7 @@ export const channels = {
     "agent:status",
     "spaka:account",
     "github:account",
+    "github:progress",
     "spaka:progress",
     "history:changed",
     "skills:changed",

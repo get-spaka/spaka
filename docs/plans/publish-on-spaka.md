@@ -13,7 +13,7 @@
 | 6. Les écrans A et F : le dialogue, la mise en ligne, la réussite | ✅ (Q582, version A) | #42 |
 | 7. L'écran C : le bouton Publish qui dit l'état | — | |
 | 8. Les autres façons de publier, lisibles par un débutant | ✅ (Q583, version A) | #43 |
-| 9. GitHub Pages par son API | conçue (Q584-Q589), étapes 0 à 3 faites (app `spaka-publish`, essai réussi, chemin de base, compte GitHub) | |
+| 9. GitHub Pages par son API | conçue (Q584-Q589), étapes 0 à 4 faites (app `spaka-publish`, essai réussi, chemin de base, compte GitHub, service GitHub Pages) | |
 | 10. La vérification en vrai et la documentation | — | |
 
 ## Contexte
@@ -359,6 +359,20 @@ Décidée le 2026-12-01 (Q584), Netlify en est sorti avec Q585. Conçue le même
   - Pages est activé la première fois, et l'envoi attend la fin de la construction.
 - **Les étapes de l'écran F** : pages, images, envoi (n sur m fichiers), puis « GitHub builds the website ».
 - Après une publication, l'adresse du site (`siteUrl`) est gardée, comme pour Spaka.
+
+**Fait le 2026-12-01**, tel que construit :
+- **`main/publish/services/github.ts`** (`githubService`, `githubPlace`, `pagesAddress`, `gitBlobSha`).
+- **Les dépôts de Spaka** portent le topic `spaka-website`, qui distingue ceux que Spaka a créés. Un dépôt du maker sans ce topic n'est jamais écrit : `checkName` le dit « taken » et propose `-2` et `-3`. Le dépôt `<compte>.github.io` est servi à la racine.
+- **L'envoi** compare les empreintes Git avec l'arbre en ligne :
+  - les fichiers texte changés passent dans la requête de l'arbre ;
+  - les autres sont envoyés en blobs, à 800 ms d'écart ;
+  - un arbre complet retire ce qui a disparu, en gardant le `README.md` et un `CNAME` ;
+  - sans changement, il n'y a pas de commit.
+- **Un nom pris hors de portée** (un dépôt privé hors de l'installation) répond 422 à la création, et l'envoi s'arrête sur « taken ».
+- **Pages** est activé la première fois. L'étape « build » (`DeployIO.onStep`) attend que GitHub ait construit le commit publié, 10 min au plus.
+- **Les canaux** : `github:check-name`, `github:publish` (et `github:progress`), `github:cancel-publish`, `github:place`. Le chemin de base devient `/<dépôt>/` à la première publication dans un dépôt (Q586). La statistique `published` compte `github`.
+- **`e2e/fake-github.ts`** fait le faux GitHub de l'étape 6 : connexion par code, installation, dépôts, API Git, Pages et ses constructions, et le site servi sous `/<dépôt>/`. Les tests unitaires s'en servent déjà (`services/github.test.ts`).
+- **Reste** : la liste des dépôts de Spaka dans les réglages (`GET /user/installations/{id}/repositories`, filtrée par le topic), les mots des erreurs dans l'écran (étape 5), et le chemin de base rempli à la première publication, vérifié par l'e2e (étape 6).
 
 **5. Les écrans** (Q588 et Q589, versions A), dans l'écran GitHub Pages du dialogue :
 - pas encore connecté : une carte « Connect your GitHub account » qui annonce les deux étapes, « 1. Enter a code on GitHub » et « 2. Allow Spaka on your account », avec la phrase sur les droits ;

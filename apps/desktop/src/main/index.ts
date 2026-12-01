@@ -51,6 +51,7 @@ import {
   type ContentRecord,
   type ContentRecordSummary,
   type ExportLink,
+  type GitHubPublishStep,
   type HistoryEntry,
   type MediaFound,
   type MediaItem,
@@ -132,6 +133,7 @@ import {
 } from "./publish/management";
 import { publishChoices, publishProject } from "./publish/publish";
 import { folderPlace, folderService } from "./publish/services/folder";
+import { githubPlace, githubService, pagesAddress } from "./publish/services/github";
 import type { DeployIO, HostingService, Place } from "./publish/services/service";
 import { spakaPlace, spakaService } from "./publish/services/spaka";
 import { deviceName, SpakaAccount } from "./publish/spaka-account";
@@ -1565,7 +1567,9 @@ async function main() {
       stats.track("error", { type: "export" });
       throw error;
     });
-    stats.track("published", { way: (service.id === "spaka" ? "spaka" : builder) as (typeof PUBLISH_WAYS)[number] });
+    stats.track("published", {
+      way: (service.id === "spaka" || service.id === "github" ? service.id : builder) as (typeof PUBLISH_WAYS)[number],
+    });
     const { deployment, ...exportResult } = result;
     const state = readPublishState(dataDir);
     writePublishState(dataDir, {
@@ -1645,6 +1649,58 @@ async function main() {
       suggested: siteSlug(current.name, "my-website"),
       ...(deployment?.place.service === "spaka" && deployment.place.url
         ? { online: { name: deployment.place.id, url: deployment.place.url, at: deployment.at } }
+        : {}),
+    };
+  });
+  // GitHub Pages, published by Spaka through the Spaka Publish app (Q584, Q587).
+  const githubPages = githubService({ account: github });
+  ipc.handle("github:check-name", (name) => {
+    if (typeof name !== "string") throw new Error("No name.");
+    return githubPages.checkName(name);
+  });
+  ipc.handle("github:publish", async (name) => {
+    if (typeof name !== "string") throw new Error("No name.");
+    if (!current) throw new Error("No project is open.");
+    if (publishing) throw new Error("A website is being published already.");
+    const login = github.login();
+    if (!login) throw new Error("Connect your GitHub account.");
+    const projectId = current.id;
+    const place = githubPlace(login, name);
+    // The base path (Q586): filled by the first publishing to a repository, then the maker's to change.
+    const earlier = readPublishState(projects.dataFor(projectId)).deployment;
+    if (earlier?.place.service !== "github" || earlier.place.id !== place.id) {
+      const { basePath } = pagesAddress(login, name);
+      changed(projects.update(projectId, { basePath: basePath === "/" ? undefined : basePath }));
+    }
+    const stop = new AbortController();
+    publishing = stop;
+    const progress = (step: GitHubPublishStep, done: number, total: number) =>
+      ipc.emit("github:progress", { projectId, step, done, total });
+    try {
+      const { exported, deployment, result } = await publishOpen("static", githubPages, () => place, {
+        io: { signal: stop.signal, onProgress: progress },
+        deploy: {
+          signal: stop.signal,
+          onProgress: (done, total) => progress("upload", done, total),
+          onStep: () => progress("build", 0, 1),
+        },
+      });
+      if (deployment.place.url) changed(projects.update(exported.id, { siteUrl: deployment.place.url }));
+      return { ...result, url: deployment.place.url ?? "" };
+    } finally {
+      if (publishing === stop) publishing = undefined;
+    }
+  });
+  ipc.handle("github:cancel-publish", () => publishing?.abort(new Error("Publishing was cancelled.")));
+  ipc.handle("github:place", () => {
+    if (!current) throw new Error("No project is open.");
+    const { deployment } = publishState();
+    const login = github.login();
+    return {
+      suggested: siteSlug(current.name, "my-website"),
+      ...(login ? { login } : {}),
+      ...(deployment?.place.service === "github" && deployment.place.url
+        ? { online: { repo: deployment.place.id, url: deployment.place.url, at: deployment.at } }
         : {}),
     };
   });
