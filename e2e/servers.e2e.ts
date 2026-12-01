@@ -93,7 +93,7 @@ describe("the Node and Cloudflare exports, run", () => {
   });
 
   test("a static export is refused: a page shows what visitors send", async () => {
-    // Never published, and the simple way refused: none is chosen, and the advanced ones show (Q553).
+    // Netlify cannot take it: its screen says why, and offers Spaka's hosting instead of steps (Q553, Q583).
     const w = launched.window;
     // The native views are hidden before the dialog is drawn: the "All pages" live thumbnail stayed over it while it faded in.
     await launched.app.evaluate(() => {
@@ -109,20 +109,19 @@ describe("the Node and Cloudflare exports, run", () => {
     await w.evaluate(() => {
       const g = window as { dialogAt?: number };
       new MutationObserver(() => {
-        if (!g.dialogAt && document.querySelector('[data-testid="publish-choice"]')) g.dialogAt = Date.now();
+        if (!g.dialogAt && document.querySelector('[data-testid="export-dialog"]')) g.dialogAt = Date.now();
       }).observe(document.body, { subtree: true, childList: true });
     });
     await w.getByTestId("export-open").click();
-    await w.getByTestId("publish-elsewhere").click();
-    await until(async () => (await w.getByTestId("publish-choice").count()) === 3);
-    expect(await w.getByTestId("publish-advanced").getAttribute("aria-expanded")).toBe("true");
+    await w.locator('[data-testid="publish-host"][data-id="netlify"]').click();
+    const refused = w.getByTestId("publish-refused");
+    await refused.waitFor();
+    expect(await refused.textContent()).toContain("(guestbook)");
+    expect(await w.getByTestId("guide-step").count()).toBe(0);
     const hiddenAt = await launched.app.evaluate(() => (globalThis as { gridHiddenAt?: number }).gridHiddenAt);
     const dialogAt = await w.evaluate(() => (window as { dialogAt?: number }).dialogAt);
     expect(hiddenAt).toBeDefined();
     expect(hiddenAt!).toBeLessThanOrEqual(dialogAt!);
-    expect(
-      await w.getByTestId("publish-choice").evaluateAll((els) => els.map((e) => e.getAttribute("aria-pressed"))),
-    ).toEqual(["false", "false", "false"]);
     await launched.capture("publish-refused");
     await w.getByTestId("export-close").click();
     await expect(invoke("export:run", join(runsDir, "static-guestbook"), "static")).rejects.toThrow(
@@ -179,32 +178,27 @@ describe("the Node and Cloudflare exports, run", () => {
     60_000 * SLOW,
   );
 
-  test("Publish: the static way refused, saying why; the last way, Node, chosen again, with its guide", async () => {
+  test("Publish on a server (Q583): what it needs first, then its steps with their command", async () => {
     const w = launched.window;
     await w.getByTestId("export-open").click();
-    await w.getByTestId("publish-elsewhere").click();
-    await until(async () => (await w.getByTestId("publish-choice").count()) === 3);
-    const staticChoice = w.locator('[data-testid="publish-choice"][data-id="static"]');
-    expect(await staticChoice.isDisabled()).toBe(true);
-    expect(await staticChoice.getByTestId("publish-refused").textContent()).toContain("(guestbook)");
-    await until(
-      async () =>
-        (await w.locator('[data-testid="publish-choice"][data-id="node"]').getAttribute("aria-pressed")) === "true",
-    );
+    await w.locator('[data-testid="publish-host"][data-id="server"]').click();
+    await w.getByTestId("publish-host-steps").waitFor();
+    await until(async () => (await w.getByTestId("publish-guide").getAttribute("data-builder")) === "node");
     // The token is written into the export, not shown (Q191).
     expect(await w.getByTestId("publish-token").count()).toBe(0);
-    await w.getByTestId("export-again").click();
-    await w.getByTestId("publish-guide").waitFor();
+    expect(await w.getByTestId("elsewhere-line").textContent()).toContain("server of your own");
+    await w.getByTestId("export-save").click();
+    await w.getByTestId("export-result").waitFor({ timeout: 30_000 });
     expect(await w.getByTestId("guide-step").evaluateAll((els) => els.map((e) => e.getAttribute("data-id")))).toEqual([
+      "save",
       "docker",
       "server",
-      "address",
     ]);
     expect(await w.locator('[data-testid="guide-step"][data-id="docker"] code').textContent()).toBe(
       "docker compose up -d --build",
     );
-    expect(await w.getByTestId("publish-domain").getAttribute("data-builder")).toBe("node");
-    await w.getByTestId("publish-domain").locator("summary").click();
+    await w.getByTestId("publish-domain-toggle").click();
+    expect(await w.getByTestId("publish-domain").getAttribute("data-host")).toBe("server");
     expect(await w.getByTestId("domain-step").count()).toBe(4);
     await w.getByTestId("domain-step").last().scrollIntoViewIfNeeded();
     await launched.capture("publish-node");
@@ -269,9 +263,8 @@ describe("the Node and Cloudflare exports, run", () => {
 
     const w = launched.window;
     await w.getByTestId("export-open").click();
-    await w.getByTestId("publish-elsewhere").click();
-    // Published with Node last, so the advanced ways show: the simple one is picked instead.
-    await w.locator('[data-testid="publish-choice"][data-id="static"]').click();
+    // Netlify keeps nothing visitors send: its screen asks for the form's service first (Q583).
+    await w.locator('[data-testid="publish-host"][data-id="netlify"]').click();
     const service = w.locator('[data-testid="form-service"][data-name="contact"]');
     await service.locator("input").fill("https://formspree.io/f/abc");
     await service.getByTestId("form-service-save").click();

@@ -169,50 +169,49 @@ describe("exporting the website", () => {
     expect(diff.differing).toBeLessThan(0.01);
   });
 
-  test("Publish: the simple way, chosen again, and the advanced ones folded; it exports again into its last folder, then shows its steps and the domain name's", async () => {
+  test("Publish on Netlify (Q583): every step shown from the start, a folder proposed, the steps ticked as they are done; then an update's steps", async () => {
     const w = launched.window;
     await w.getByTestId("export-open").click();
     await w.getByTestId("export-dialog").waitFor();
     await until(async () => !(await main((u) => u.preview.view.getVisible())));
-    // The dialog opens on spaka.app (Q571); the other ways are behind the row of hosting services.
+    // The dialog opens on spaka.app (Q571); each hosting service of the row opens its own steps.
     await w.getByTestId("spaka-card").waitFor();
-    await w.getByTestId("publish-elsewhere").click();
-    const ways = () =>
+    await w.locator('[data-testid="publish-host"][data-id="netlify"]').click();
+    const screen = w.getByTestId("publish-host-steps");
+    await screen.waitFor();
+    expect(await screen.getAttribute("data-host")).toBe("netlify");
+    expect(await screen.getAttribute("data-mode")).toBe("first");
+    const steps = () =>
       w
-        .getByTestId("publish-choice")
-        .evaluateAll((els) => els.map((e) => [e.getAttribute("data-id"), e.getAttribute("aria-pressed")]));
-    // The simple way alone, the ones that need a terminal folded under the other ways, Cloudflare first (Q553).
-    await until(async () => (await w.getByTestId("publish-choice").count()) === 1);
-    expect(await ways()).toEqual([["static", "true"]]);
-    expect(await w.getByTestId("publish-advanced").getAttribute("aria-expanded")).toBe("false");
-    await w.getByTestId("publish-advanced").click();
-    expect(await ways()).toEqual([
-      ["static", "true"],
-      ["cloudflare", "false"],
-      ["node", "false"],
-    ]);
-    await w.getByTestId("publish-advanced").click();
-    expect(await w.getByTestId("publish-choice").count()).toBe(1);
-    // The way it was exported last time is chosen again.
-    expect(await w.getByTestId("export-choose").isDisabled()).toBe(false);
-    await w.locator('[data-testid="publish-choice"][data-id="static"]').click();
-    await w.getByTestId("export-again").click();
-    await expect(w.getByTestId("export-result").textContent()).resolves.toContain("Saved 2 pages");
-    expect(await w.getByTestId("guide-step").evaluateAll((els) => els.map((e) => e.getAttribute("data-id")))).toEqual([
-      "open",
-      "drop",
-      "keep",
-      "update",
-    ]);
-    // One hosting service's steps, the others folded; then a domain name of one's own (Q553, Q555).
-    expect(await w.getByTestId("open-host").count()).toBe(1);
-    expect(await w.getByTestId("other-hosts").getAttribute("open")).toBeNull();
-    expect(await w.getByTestId("publish-domain").getAttribute("data-builder")).toBe("static");
-    await w.getByTestId("publish-domain").locator("summary").click();
+        .getByTestId("guide-step")
+        .evaluateAll((els) => els.map((e) => `${e.getAttribute("data-id")}:${e.getAttribute("data-state")}`));
+    // Every step from the start, the save under way; a folder proposed without asking, beside the projects.
+    expect(await steps()).toEqual(["save:now", "open:later", "drop:later", "keep:later"]);
+    await until(async () => (await w.getByTestId("export-folder").textContent())?.includes("Exports"));
+    await launched.capture("publish-netlify-first");
+    await w.getByTestId("export-save").click();
+    await expect(w.getByTestId("export-result").textContent()).resolves.toContain("Exports");
+    expect(await steps()).toEqual(["save:done", "open:now", "drop:next", "keep:next"]);
+    expect(await w.locator('[data-testid="guide-step"][data-id="save"]').textContent()).toContain("Saved: 2 pages");
+    // Netlify Drop opened, the folder to drag from the dialog.
+    await w.getByTestId("open-host").click();
+    expect(await steps()).toEqual(["save:done", "open:done", "drop:now", "keep:next"]);
+    expect(await w.getByTestId("export-drag").textContent()).toContain("Drag this onto the page");
+    // A domain name of one's own, at Netlify (Q555).
+    await w.getByTestId("publish-domain-toggle").click();
+    expect(await w.getByTestId("publish-domain").getAttribute("data-host")).toBe("netlify");
     expect(await w.getByTestId("domain-step").count()).toBe(3);
     await launched.capture("export-dialog-steps");
-    await w.getByTestId("domain-step").last().scrollIntoViewIfNeeded();
+    // Opened again, Netlify's screen is the update's, from the same folder; the first steps are a click away.
+    await w.getByTestId("publish-back").click();
+    await w.getByTestId("spaka-card").waitFor();
+    await w.locator('[data-testid="publish-host"][data-id="netlify"]').click();
+    await until(async () => (await screen.getAttribute("data-mode")) === "update");
+    expect(await steps()).toEqual(["save:now", "open-deploys:later", "drop-deploys:later"]);
+    await w.getByTestId("publish-move").waitFor();
     await launched.capture("export-dialog");
+    await w.getByTestId("publish-first-steps").click();
+    expect(await screen.getAttribute("data-mode")).toBe("first");
     // The site's address is given in the website's settings now (Q183).
     expect(await w.getByTestId("export-site-url").count()).toBe(0);
     await w.getByTestId("export-close").click();

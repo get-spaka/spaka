@@ -1,6 +1,6 @@
 # Spaka v2 : plan de construction de la publication sur spaka.app (Q571-Q580)
 
-## État (2026-11-30) : les tranches 1 à 6 faites ; rien n'est déployé, en attendant la tranche 0
+## État (2026-12-01) : les tranches 1 à 6 et 8 faites ; rien n'est déployé, en attendant la tranche 0
 
 | Tranche | Fait | Commits |
 |---|---|---|
@@ -12,8 +12,9 @@
 | 5. Le service Spaka dans l'app | ✅, sans écran (la tranche 6) | #41 |
 | 6. Les écrans A et F : le dialogue, la mise en ligne, la réussite | ✅ (Q582, version A) | #42 |
 | 7. L'écran C : le bouton Publish qui dit l'état | — | |
-| 8. Les autres façons de publier, lisibles par un débutant | — | |
-| 9. La vérification en vrai et la documentation | — | |
+| 8. Les autres façons de publier, lisibles par un débutant | ✅ (Q583, version A) | #43 |
+| 9. Netlify et GitHub Pages par leur API | — (Q584, à concevoir) | |
+| 10. La vérification en vrai et la documentation | — | |
 
 ## Contexte
 
@@ -36,7 +37,7 @@ Décisions, dans `docs/v2.0-decisions.md` (section « Publishing ») :
 - L'API de gestion `/_spaka/` et le token de gestion (Q177, Q183, Q191). Pour un site sur spaka.app, l'app envoie elle-même le token comme secret du Worker et connaît l'adresse : l'onglet Content marche sans réglage, et le runtime n'a rien à apprendre.
 - Les façons actuelles (Netlify Drop, Cloudflare et le serveur par dossier, avec leurs guides) restent derrière les logos du dialogue A.
 - Le déploiement sur le compte Cloudflare du maker (ADR 0015, l'ancienne tranche 8 des paquets) n'est pas dans ce plan. Il deviendra un service de plus.
-- Hors du plan : les domaines personnels sur spaka.app (Q574), la vente de domaines (Q573), Netlify et les autres services tiers par leur API.
+- Hors du plan : les domaines personnels sur spaka.app (Q574), la vente de domaines (Q573). Netlify et GitHub Pages par leur API y sont entrés le 2026-12-01 (Q584, tranche 9) ; les autres services tiers restent dehors.
 
 ## Tranche 0. Les prérequis de Matt
 
@@ -170,7 +171,7 @@ Dans le dépôt privé (Q579), en TypeScript sur Workers, testé avec wrangler e
   - `spaka.test.ts` (4 tests) ;
   - `e2e/spaka-hosting.e2e.ts`, contre `e2e/fake-hosting.ts` (un faux hébergement selon `openapi.yaml`, gardé pour la tranche 6). Le site d'une boulangerie, avec un module serveur, une migration et un secret, part une première fois, puis une seconde avec moins de fichiers, et son adresse est notée ;
   - contre le vrai `wrangler dev` de get-spaka/hosting : la connexion et les noms. Le déploiement demande l'API de Cloudflare, donc la tranche 0.
-- **Pas vérifié** : la lecture des réservations dans l'onglet Content depuis un site en ligne. Elle demande un vrai déploiement, et passe à la tranche 9.
+- **Pas vérifié** : la lecture des réservations dans l'onglet Content depuis un site en ligne. Elle demande un vrai déploiement, et passe à la tranche 10.
 
 ## Tranche 6. Les écrans A et F : le dialogue, la mise en ligne, la réussite
 
@@ -235,7 +236,38 @@ La direction, à confirmer par les propositions :
 - **D'abord des propositions visuelles** (AGENTS.md) : deux à quatre versions dans l'app, en clair et en sombre, la recommandée en premier. Seule la version choisie est construite.
 - **Tests** : les e2e `export`, `servers` et `start` suivent les nouveaux écrans, et la feuille d'écrans les montre.
 
-## Tranche 9. La vérification en vrai et la documentation
+**Ce qui a été construit** (2026-12-01, #43) :
+- Les propositions sont dans l'artefact « Publish Elsewhere Screens ». Matt a choisi la version A (Q583).
+- Pour l'adresse, Matt a d'abord demandé si les hébergeurs permettent d'automatiser le déploiement et de récupérer l'URL :
+  - Netlify le permet (empreintes des fichiers puis envoi de ceux qui manquent, OAuth ou « deploy and claim ») ;
+  - GitHub Pages aussi (connexion par code, dépôt, Pages, tout par l'API) ;
+  - Cloudflare seulement avec un jeton collé par le maker.
+  
+  D'où Q584 et la tranche 9. En attendant, aucune étape ne demande l'adresse : elle n'apparaît que si elle est dans les réglages du site.
+- `PublishElsewhere.tsx` est réécrit : un écran par service, avec le logo, un titre au nom du service et une ligne qui dit ce qu'il coûte.
+  - La liste numérotée commence par « Save your website in a folder », puis les étapes propres au service. Netlify : Drop, glisser, compte. GitHub Pages : dépôt, envoi des fichiers, Pages. Cloudflare et le serveur : les commandes du guide du builder, avec Copy.
+  - Avant l'enregistrement, les étapes sont grisées. Ensuite, l'étape en cours est en violet, et un clic sur son bouton la coche avec celles d'avant.
+- Le dossier proposé est `<dossier des projets>/Exports/<nom du site>` (`export:default-folder`). « Change… » en choisit un autre. Un dossier qui n'est pas vide reçoit un sous-dossier, comme avant.
+- Le dossier se glisse depuis le dialogue (`export:drag`, `webContents.startDrag` avec l'icône du dossier). « Show the folder » reste à côté. Pour GitHub, seul « Show the folder » est proposé : un dossier glissé ajouterait son nom aux adresses.
+- `publish.json` garde le dossier de chaque service (`hosts`). Rouvert, l'écran passe aux étapes de mise à jour, avec « Move to Spaka's hosting » pour les services non techniques et « See all the steps ».
+- Les autres cas :
+  - un service qui ne peut pas prendre le site dit pourquoi et propose « Publish on Spaka » ;
+  - un formulaire sur Netlify ou GitHub Pages demande son service de formulaires en tête ;
+  - le domaine personnel s'ouvre au pied de l'écran.
+- « Publish somewhere else », depuis l'état en ligne, ouvre la rangée de logos.
+- Le choix entre façons, les façons avancées et les anciens textes de l'export sont retirés.
+- **Vérifié** : les e2e `export` (Netlify : la première fois, les étapes cochées, le domaine, puis la mise à jour), `servers` (le refus sur Netlify, le serveur avec sa commande, les formulaires sur Netlify), `start` et `publish-dialog`, ainsi que la feuille d'écrans.
+- **Pas vérifié à la main** : le glisser du dossier jusque sur Netlify Drop, sur macOS et sur Windows.
+
+## Tranche 9. Netlify et GitHub Pages par leur API
+
+Décidée le 2026-12-01 (Q584). Elle sera conçue avant d'être construite. Les questions à trancher :
+- **Netlify** : une app OAuth de Spaka, ou « deploy and claim » (le site créé dans l'équipe Netlify de Spaka puis réclamé par le maker), qui demande un jeton tenu par `api.spaka.app` ?
+- **GitHub Pages** : la connexion par code (« device flow ») et les droits demandés (un dépôt seul ou tous). Pages construit-il depuis une branche, ou par un workflow ?
+- **Le service** : chacun devient un `HostingService` (ADR 0018). Ses étapes remplacent celles de Q583, et le dialogue montre l'écran F puis la réussite, comme pour Spaka.
+- **Les comptes** : où sont-ils connectés (les réglages, ou le dialogue même), et où les jetons sont-ils gardés (le Vault) ?
+
+## Tranche 10. La vérification en vrai et la documentation
 
 - Swash publié pour de vrai sur `swash-surf.spaka.app` : les réservations gardées dans D1 et lues par l'onglet Content, une mise à jour qui n'envoie que ce qui change, un retour en arrière par l'API. À faire sur macOS et sur Windows.
 - La skill `spaka-help`, le README, `GLOSSARY.md` (Bundle, Builder, Hosting service sont déjà réécrits) et la ligne de ce plan dans `docs/plans/README.md`.

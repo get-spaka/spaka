@@ -18,7 +18,6 @@ import {
   Check,
   Copy,
   ExternalLink,
-  FolderOpen,
   Inbox,
   Loader2,
   Mail,
@@ -28,31 +27,28 @@ import {
 } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { renderSVG } from "uqr";
-import type { ProjectInfo, PublishInfo, SpakaNameCheck, SpakaPlace, SpakaPublishStep } from "../../shared/ipc";
+import type {
+  ElsewhereHost,
+  ProjectInfo,
+  PublishInfo,
+  SpakaNameCheck,
+  SpakaPlace,
+  SpakaPublishStep,
+} from "../../shared/ipc";
 import { runCommand } from "../hooks/useCommand";
 import { useSpakaAccount } from "../hooks/useMain";
 import { spaka } from "../lib/bridge";
 import { QR_GROUND } from "../lib/colors";
 import { messageOf } from "../lib/errors";
-import { HOST_LOGOS } from "../lib/host-logos";
 import { APP_ICON } from "../lib/icon";
 import { t } from "../lib/strings";
 import { cn } from "../lib/utils";
 import { stillToAdapt, useAdaptation } from "./AdaptationBar";
-import { PublishElsewhere } from "./PublishElsewhere";
+import { HostRow, PublishElsewhere } from "./PublishElsewhere";
 import { Button } from "./ui/button";
 import { Tip } from "./ui/tip";
 
 const s = t.export.spaka;
-
-/** The row of hosting services (Q571): each opens its way of publishing, with its steps. */
-const HOSTS = [
-  { id: "netlify", way: "static", logo: HOST_LOGOS.netlify },
-  { id: "cloudflare", way: "cloudflare", logo: HOST_LOGOS.cloudflare },
-  { id: "github", way: "static", logo: HOST_LOGOS.github },
-  { id: "server", way: "node", logo: HOST_LOGOS.docker },
-  { id: "folder", way: undefined, logo: undefined },
-] as const;
 
 type View = "spaka" | "elsewhere" | "publishing" | "done";
 type Progress = Partial<Record<SpakaPublishStep, { done: number; total: number }>>;
@@ -67,7 +63,7 @@ export function PublishDialog({
   onClose: () => void;
 }) {
   const [view, setView] = useState<View>("spaka");
-  const [elsewhereWay, setElsewhereWay] = useState<string | undefined>();
+  const [elsewhereHost, setElsewhereHost] = useState<ElsewhereHost | undefined>();
   const [place, setPlace] = useState<SpakaPlace | null>(null);
   const [info, setInfo] = useState<PublishInfo | null>(null);
   const [progress, setProgress] = useState<Progress>({});
@@ -142,11 +138,24 @@ export function PublishDialog({
           <Publishing address={address} progress={progress} />
         ) : view === "done" && published ? (
           <Success url={published} onDone={() => setView("spaka")} />
+        ) : view === "elsewhere" && elsewhereHost && !(toAdapt.length > 0 && !anyway) ? (
+          <PublishElsewhere
+            project={project}
+            working={working}
+            host={elsewhereHost}
+            onClose={onClose}
+            onSpaka={() => setView("spaka")}
+          />
         ) : (
           <>
             <div className="flex items-start gap-3">
               <div className="min-w-0 flex-1">
-                {place?.online && view === "spaka" ? (
+                {view === "elsewhere" ? (
+                  <>
+                    <h2 className="text-lg font-semibold">{t.export.elsewhere.chooseTitle}</h2>
+                    <p className="mt-1 text-sm text-muted-foreground">{t.export.elsewhere.chooseIntro}</p>
+                  </>
+                ) : place?.online ? (
                   <>
                     <h2 className="text-lg font-semibold">{project.name}</h2>
                     <p className="mt-1 text-sm text-muted-foreground">
@@ -157,9 +166,7 @@ export function PublishDialog({
                 ) : (
                   <>
                     <h2 className="text-lg font-semibold">{t.export.title}</h2>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      {view === "elsewhere" ? t.export.intro : s.intro(project.name)}
-                    </p>
+                    <p className="mt-1 text-sm text-muted-foreground">{s.intro(project.name)}</p>
                   </>
                 )}
               </div>
@@ -220,7 +227,7 @@ export function PublishDialog({
                   <ArrowLeft />
                   {s.back}
                 </Button>
-                <PublishElsewhere project={project} working={working} initialChoice={elsewhereWay} />
+                <HostRow refused={refused} onPick={setElsewhereHost} />
               </>
             ) : place?.online ? (
               <Online
@@ -233,7 +240,7 @@ export function PublishDialog({
                   runCommand("tab-content");
                 }}
                 onElsewhere={() => {
-                  setElsewhereWay(undefined);
+                  setElsewhereHost(undefined);
                   setView("elsewhere");
                 }}
               />
@@ -245,10 +252,10 @@ export function PublishDialog({
                   error={error}
                   onPublish={(name) => void publish(name)}
                 />
-                <Elsewhere
+                <HostRow
                   refused={refused}
-                  onPick={(way) => {
-                    setElsewhereWay(way);
+                  onPick={(host) => {
+                    setElsewhereHost(host);
                     setView("elsewhere");
                   }}
                 />
@@ -473,46 +480,6 @@ function NameLine({
       "bad",
     );
   return line(check.status === "reserved" ? s.reserved : s.invalid, "bad");
-}
-
-/** The row of the other hosting services, with their logos (Q571). */
-function Elsewhere({ refused, onPick }: { refused: string[]; onPick: (way: string | undefined) => void }) {
-  return (
-    <section className="flex flex-col gap-2.5">
-      <div className="flex items-center gap-3 text-xs text-muted-foreground">
-        <span className="h-px flex-1 bg-border" />
-        {s.elsewhere}
-        <span className="h-px flex-1 bg-border" />
-      </div>
-      <div className="flex flex-wrap gap-1.5" data-testid="publish-hosts">
-        {HOSTS.map((host) => {
-          const marked = host.way === "static" && refused.length > 0;
-          return (
-            <Tip key={host.id} text={s.elsewhereTip(s.hosts[host.id])}>
-              <button
-                type="button"
-                data-testid={host.id === "folder" ? "publish-elsewhere" : "publish-host"}
-                data-id={host.id}
-                className="flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs hover:bg-accent"
-                onClick={() => onPick(host.way)}
-              >
-                {host.logo ? (
-                  <svg viewBox="0 0 24 24" className="size-3.5 fill-current" aria-hidden="true">
-                    <path d={host.logo} />
-                  </svg>
-                ) : (
-                  <FolderOpen className="size-3.5" />
-                )}
-                {s.hosts[host.id]}
-                {marked && <span className="size-1.5 rounded-full bg-warning" aria-hidden="true" />}
-              </button>
-            </Tip>
-          );
-        })}
-      </div>
-      {refused.length > 0 && <p className="text-xs text-muted-foreground">{s.pagesOnly(refused.join(", "))}</p>}
-    </section>
-  );
 }
 
 /** Screen F: the build's and the upload's real steps, and Cancel. */

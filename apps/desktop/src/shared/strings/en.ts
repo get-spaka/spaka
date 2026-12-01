@@ -1367,6 +1367,132 @@ export const en = {
     },
   },
   export: {
+    // The other hosting services (Q583, version A): one screen for each, all its steps shown from the start.
+    elsewhere: {
+      chooseTitle: "Publish somewhere else",
+      chooseIntro: "Each hosting service has its own steps. Spaka shows them to you.",
+      names: {
+        netlify: "Netlify",
+        cloudflare: "Cloudflare",
+        github: "GitHub Pages",
+        server: "a server",
+        folder: "a folder",
+      } as Record<string, string>,
+      title: (host: string) => `Publish on ${host}`,
+      folderTitle: "Save your website as files",
+      updateTitle: (host: string) => `Update on ${host}`,
+      onlineAt: (host: string) => `Online at ${host}`,
+      lines: {
+        netlify: "Free, and no terminal. About 5 minutes.",
+        github: "Free, with a GitHub account. About 10 minutes.",
+        cloudflare: "Keeps what visitors send. Free for a small website.",
+        server: "Keeps what visitors send, on a server of your own.",
+        folder: "Your website's files, for any web host.",
+      } as Record<string, string>,
+      technical: "Technical",
+      need: "You need",
+      needs: {
+        cloudflare: ["A Cloudflare account", "Node.js", "A terminal"],
+        server: ["A server you can connect to", "Docker or Node.js", "A terminal"],
+      } as Record<string, string[]>,
+      save: {
+        title: "Save your website in a folder",
+        update: "Save your changes into the folder",
+        button: "Save the website",
+        buttonTip: "Write the website's files into this folder",
+        again: "Save again",
+        againTip: "Write the website again into the same folder",
+        in: (where: string) => `In ${where}.`,
+        change: "Change…",
+        changeTip: "Choose another folder",
+        saving: "Saving…",
+        saved: (pages: number) => `Saved: ${pages} ${pages === 1 ? "page" : "pages"}`,
+        show: "Show",
+      },
+      drag: "Drag this onto the page",
+      dragTip: "Drag the folder onto the hosting service's page, as from the Finder",
+      showFolder: "Show the folder",
+      steps: {
+        netlify: {
+          open: { title: "Open Netlify Drop in your browser", button: "Open Netlify Drop" },
+          drop: { title: "Drag the folder onto that page" },
+          keep: {
+            title: "Create a free Netlify account, to keep it online",
+            detail: "Netlify offers it once the website is up. Without one, it takes the website down soon after.",
+          },
+          "open-deploys": { title: "Open your website's Deploys page on Netlify", button: "Open Netlify" },
+          "drop-deploys": { title: "Drag the folder to the bottom of that page" },
+        },
+        github: {
+          repo: {
+            title: "Create a public repository on GitHub",
+            detail: "Its name becomes part of the address.",
+            button: "Open GitHub",
+          },
+          upload: {
+            title: "Upload what the folder holds",
+            detail: "On the repository's page: Add file › Upload files, then drag in everything inside the folder.",
+          },
+          pages: {
+            title: "Turn on GitHub Pages",
+            detail:
+              "In the repository's Settings › Pages, choose “Deploy from a branch”, then main. The address ends in .github.io.",
+          },
+          "open-repo": { title: "Open your repository on GitHub", button: "Open GitHub" },
+          "upload-again": {
+            title: "Upload what the folder holds again",
+            detail: "Add file › Upload files: the new files replace the old ones.",
+          },
+        },
+        cloudflare: {
+          install: { title: "In a terminal, in that folder, install what it needs" },
+          login: { title: "Sign in to Cloudflare" },
+          deploy: {
+            title: "Deploy",
+            detail: "The first deploy creates the database: save into this same folder next time.",
+          },
+          migrate: { title: "Create the database's table" },
+        },
+        server: {
+          docker: {
+            title: "With Docker: copy the folder to your server, then run there",
+            detail: "Write your domain name into the folder's .env first, as SPAKA_DOMAIN=example.com.",
+          },
+          server: {
+            title: "Without Docker: run server.mjs with Node.js",
+            detail:
+              "Behind a reverse proxy such as Caddy, for HTTPS. Keep the data folder: it holds what visitors sent.",
+          },
+        },
+      } as Record<string, Record<string, { title: string; detail?: string; button?: string }>>,
+      copy: "Copy",
+      copyTip: "Copy the command, to paste it in a terminal",
+      copied: "Copied",
+      readme: "README.md, in the folder, has these steps and more.",
+      anyHost: "Any web host takes these files: upload what the folder holds with the tool it gives you.",
+      firstSteps: "See all the steps",
+      firstStepsTip: "The steps of a first time, with a new folder",
+      move: "Updating takes these steps each time. On Spaka, it's one button, and what visitors send is kept.",
+      moveButton: "Move to Spaka's hosting",
+      moveTip: "Publish this website at spaka.app instead",
+      back: "Spaka's hosting",
+      backTechnical: "Easier: Spaka's hosting",
+      backTip: "Publish at spaka.app instead",
+      domain: "Your own domain name",
+      domainTip: "How to give the website a domain name of your own",
+      refused: {
+        title: (host: string) => `${host} can't take this website`,
+        body: (host: string, names: string) =>
+          `A page keeps what visitors send (${names}), and ${host} can't keep it. Spaka's hosting can, with nothing to set up.`,
+        spaka: "Publish on Spaka",
+        others: "Cloudflare or a server can too, with a terminal.",
+      },
+      forms: {
+        title: (host: string) => `${host} won't keep what visitors send`,
+        body: "Give each form a form service, such as Formspree or Basin, which e-mails you what is sent.",
+        spaka: "Or publish on Spaka: it keeps them",
+      },
+    },
     // The Publish dialog's screens A and F (Q571, Q582): the address at spaka.app first, the steps, the success.
     spaka: {
       intro: (name: string) => `${name} goes online in a moment.`,
@@ -1440,101 +1566,18 @@ export const en = {
       somewhereElseTip: "Put the website online with another hosting service, or in a folder",
     },
     title: "Publish your website",
-    intro: "Spaka prepares your website; a hosting service puts it online. Spaka shows you the steps.",
     closeTip: "Close and go back to the preview",
-    step1: "1. Choose how",
-    pickTip: "Publish the website this way",
-    refusedTip: "This way cannot publish this website",
     recommended: "Recommended",
-    advanced: "Other ways to publish (advanced)",
-    advancedShowTip: "Show the ways that keep what visitors send. They need a terminal",
-    advancedHideTip: "Hide the other ways",
-    builders: {
-      static: {
-        name: "With a hosting service",
-        line: "No technical knowledge needed: you drag a folder onto a web page. Free for a small website.",
-      },
-      node: {
-        name: "On a server (Docker or Node.js)",
-        line: "For a server of your own, or a hosting service that runs Docker. Keeps what visitors send, and lets you read it here. Needs a server you can connect to, and a terminal.",
-      },
-      cloudflare: {
-        name: "On Cloudflare",
-        line: "Free for a small website. Keeps what visitors send, and lets you read it here. Needs a Cloudflare account, Node.js and a terminal.",
-      },
-    } as Record<string, { name: string; line: string }>,
-    refused: (names: string) =>
-      `Not for this website: a page shows what visitors send (${names}). That needs a server, which takes some technical knowledge: see the other ways below, or ask someone at ease with a terminal.`,
     forms: {
-      title: "Where the forms send",
-      intro:
-        "A website published this way cannot keep what visitors send: give each form the address of a form service (Formspree, Basin, Getform…), which e-mails or lists what is sent.",
       label: (name: string) => `The ${name} form`,
       save: "Save",
       saveTip: "Save this form's address",
       saved: "Saved",
     },
-    step2: "2. Save the website into a folder",
-    choose: "Choose a folder…",
-    chooseTip: "Choose the folder to write the website into",
-    again: "Save again",
-    againTip: "Write the website again into the same folder",
-    running: "Saving…",
     agentWorking: "The agent is working. You can publish once it is done.",
-    done: (pages: number) => `Saved ${pages} ${pages === 1 ? "page" : "pages"} into:`,
     reveal: `Show in ${FILE_MANAGER}`,
-    step3: "3. Put it online",
-    inFolder: "In a terminal, in the folder:",
-    guideFile: "README.md, in the folder, has these steps and more.",
-    copy: "Copy",
-    copyTip: "Copy the command, to paste it in a terminal",
-    copied: "Copied",
     hostTip: "Open its page in your browser",
-    openNetlify: "Open Netlify Drop",
-    showFolder: "Show the folder",
-    guides: {
-      static: {
-        open: "Open Netlify Drop, a free hosting service's page, in your browser.",
-        drop: "Drag the folder Spaka just wrote onto that page. A moment later, your website is online.",
-        keep: "Create a free Netlify account when the page offers it: without one, the website is taken down shortly after. Netlify gives it an address ending in .netlify.app.",
-        update:
-          "To change the website later: publish it again here, into the same folder, then drag the folder onto the bottom of your website's Deploys page in Netlify.",
-        forms: "The forms send to the form services' addresses given above. Save again after changing one.",
-      },
-      node: {
-        docker:
-          "With Docker, on your server. Write your domain name into the folder's .env (SPAKA_DOMAIN=example.com), copy the folder to the server, then run this there. It starts the website and Caddy, which sets HTTPS up by itself:",
-        server:
-          "Without Docker: copy the folder to the server, .env included (it holds the website's management token), and run server.mjs with Node.js as a service, behind a reverse proxy such as Caddy for HTTPS. Keep the data folder: it holds what visitors sent. A hosting service that runs Docker takes the folder's Dockerfile.",
-        address:
-          "Once it is online, give its address in the website's settings: the Content tab then lists what visitors send.",
-      },
-      cloudflare: {
-        install: "Install wrangler, Cloudflare's tool:",
-        login: "Sign in to Cloudflare:",
-        deploy:
-          "Deploy. It also gives the Worker the website's management token, from the folder's .env. The first deploy creates the database: publish into this same folder next time.",
-        migrate: "Create the database's table:",
-        address:
-          "Once it is online, give its address in the website's settings: the Content tab then lists what visitors send.",
-      },
-    } as Record<string, Record<string, string>>,
-    others: {
-      title: "Other hosting services",
-      any: "Any other web host works too: upload what the folder contains with the tool it gives you.",
-    },
-    hosts: {
-      cloudflare: {
-        name: "Cloudflare Pages",
-        how: "Create a project with “Upload assets”, then drop the folder.",
-      },
-      github: {
-        name: "GitHub Pages",
-        how: "Put the folder's files in a repository and turn on Pages in its settings.",
-      },
-    },
     domain: {
-      title: "4. Use your own domain name (optional)",
       intro:
         "A domain name, such as example.com, is bought from a registrar (OVH, Gandi, Namecheap…). Its DNS settings, on the registrar's website, say where the name leads. A change there takes from a few minutes to a few hours to show.",
       steps: {
@@ -1559,7 +1602,6 @@ export const en = {
         static: "Netlify's help on domain names",
         cloudflare: "Cloudflare's help on domain names",
       } as Record<string, string>,
-      others: "With another hosting service:",
       otherHelp: {
         cloudflare: "Cloudflare Pages' help",
         github: "GitHub Pages' help",

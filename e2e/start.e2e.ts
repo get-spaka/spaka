@@ -400,12 +400,12 @@ describe("the start screen", () => {
     const warning = w.getByTestId("publish-adaptation");
     await warning.waitFor();
     await expect(warning.textContent()).resolves.toMatch(/Work and Contact still show the template's contents/);
-    await expect(w.getByTestId("publish-choice").count()).resolves.toBe(0);
+    await expect(w.getByTestId("spaka-card").count()).resolves.toBe(0);
     await launched.capture("start-publish-warning");
     await w.getByTestId("publish-anyway").click();
     await w.getByTestId("spaka-card").waitFor();
     await w.getByTestId("publish-elsewhere").click();
-    await w.getByTestId("publish-choice").first().waitFor();
+    await w.getByTestId("publish-host-steps").waitFor();
     await w.getByTestId("export-close").click();
   });
 });

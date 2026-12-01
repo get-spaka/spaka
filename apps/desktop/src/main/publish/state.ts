@@ -10,6 +10,8 @@ export type PublishState = {
   way?: string;
   /** Each way's folder, for the folder service. */
   folders: Record<string, string>;
+  /** The folder of each hosting service the maker followed the steps of, for its update (Q583). */
+  hosts?: Record<string, string>;
   /** The last bundle put online, with the way it was built. */
   deployment?: Deployment & { way: string };
 };
@@ -30,6 +32,7 @@ export function readPublishState(dataDir: string): PublishState {
     return {
       ...(typeof raw.way === "string" ? { way: raw.way } : {}),
       folders: raw.folders && typeof raw.folders === "object" ? raw.folders : {},
+      ...(raw.hosts && typeof raw.hosts === "object" ? { hosts: raw.hosts } : {}),
       ...(raw.deployment && typeof raw.deployment === "object" ? { deployment: raw.deployment } : {}),
     };
   // export.json: { builder, folders }, and before that { folder } for the static export alone.
