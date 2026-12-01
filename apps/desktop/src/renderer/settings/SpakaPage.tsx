@@ -7,8 +7,10 @@ import { Loader2, Mail, UserRound } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { SpakaAccountState, SpakaSite } from "../../shared/ipc";
 import { Tip } from "../components/ui/tip";
+import { useGitHubAccount } from "../hooks/useMain";
 import { spaka } from "../lib/bridge";
 import { SPAKA_ACCOUNT } from "../lib/colors";
+import { HOST_LOGOS } from "../lib/host-logos";
 import { APP_ICON } from "../lib/icon";
 import { t } from "../lib/strings";
 import { cn } from "../lib/utils";
@@ -78,9 +80,71 @@ export function SpakaAccountButton({
 
 /** The account's page. */
 export function SpakaPage({ state }: { state: SpakaAccountState | undefined }) {
-  if (state?.status === "signed-in") return <SignedIn email={state.email} />;
-  if (state?.status === "signing-in") return <Waiting email={state.email} />;
-  return <SignIn error={state?.status === "signed-out" ? state.error : undefined} />;
+  return (
+    <>
+      {state?.status === "signed-in" ? (
+        <SignedIn email={state.email} />
+      ) : state?.status === "signing-in" ? (
+        <Waiting email={state.email} />
+      ) : (
+        <SignIn error={state?.status === "signed-out" ? state.error : undefined} />
+      )}
+      <ConnectedForPublishing />
+    </>
+  );
+}
+
+/**
+ * The other accounts Spaka publishes with (Q587): GitHub, once connected from
+ * the GitHub Pages screen, where the Spaka Publish app is installed, and how to
+ * change that on GitHub or forget the account here.
+ */
+function ConnectedForPublishing() {
+  const github = useGitHubAccount();
+  const g = s.github;
+  // The install may have changed on GitHub since: read again when the page opens.
+  useEffect(() => {
+    void spaka.invoke("github:check");
+  }, []);
+  if (github?.status !== "connected" && github?.status !== "install") return null;
+  return (
+    <Group title={s.connected} testid="github-connected">
+      <Row
+        label={
+          <span className="flex items-center gap-2">
+            <svg viewBox="0 0 24 24" className="size-4 shrink-0 fill-current" aria-hidden="true">
+              <path d={HOST_LOGOS.github} />
+            </svg>
+            <span data-testid="github-login">{g.name(github.login)}</span>
+          </span>
+        }
+        detail={
+          <span data-testid="github-install">
+            {github.status === "install" ? g.notInstalled : github.installed === "all" ? g.all : g.selected}
+          </span>
+        }
+      >
+        <span className="flex items-center gap-2">
+          {github.status === "connected" ? (
+            <Push tip={g.manageTip} testid="github-manage" onClick={() => void spaka.invoke("github:open", "manage")}>
+              {g.manage}
+            </Push>
+          ) : (
+            <Push
+              tip={g.installTip}
+              testid="github-install-open"
+              onClick={() => void spaka.invoke("github:open", "install")}
+            >
+              {g.install}
+            </Push>
+          )}
+          <Push tip={g.disconnectTip} testid="github-disconnect" onClick={() => void spaka.invoke("github:disconnect")}>
+            {g.disconnect}
+          </Push>
+        </span>
+      </Row>
+    </Group>
+  );
 }
 
 function Intro({ picture, title, text }: { picture: React.ReactNode; title: string; text: string }) {

@@ -960,6 +960,20 @@ export const en = {
       signOutDetail: "Your websites stay online.",
       signOut: "Sign out",
       signOutTip: "Sign this computer out of your Spaka account",
+      // The accounts Spaka publishes with, beside Spaka's own (Q587): GitHub, for GitHub Pages.
+      connected: "Connected for publishing",
+      github: {
+        name: (login: string) => `GitHub · ${login}`,
+        all: "Spaka Publish is installed on all your repositories. Spaka only changes the ones it creates.",
+        selected: "Spaka Publish is installed on selected repositories. Spaka only changes the ones it creates.",
+        notInstalled: "Spaka Publish is not installed on your account: publishing on GitHub Pages needs it.",
+        manage: "Manage on GitHub",
+        manageTip: "Open the install's settings on GitHub, to change its repositories or remove it",
+        install: "Install on GitHub",
+        installTip: "Open GitHub's page that installs Spaka Publish on your account",
+        disconnect: "Disconnect",
+        disconnectTip: "Forget your GitHub account on this computer. Your websites stay online.",
+      },
       errors: {
         "bad-email": "This is not an e-mail address.",
         "too-many-sign-ins": "Too many links were asked for: try again in an hour.",

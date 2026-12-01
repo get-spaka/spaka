@@ -31,6 +31,7 @@ import { diskSource } from "@spaka/runtime/node";
 import {
   app,
   BrowserWindow,
+  clipboard,
   dialog,
   screen as displays,
   Menu,
@@ -120,6 +121,7 @@ import { Preview } from "./preview/preview";
 import { ServerProcess } from "./preview/server-process";
 import { testRecordFile } from "./preview/test-records";
 import { isEffort, Projects, readProjectFile } from "./projects";
+import { GitHubAccount } from "./publish/github-account";
 import {
   type CsvRecord,
   callSite,
@@ -564,6 +566,38 @@ async function main() {
     } catch {
       return null;
     }
+  });
+  // The maker's GitHub account, for GitHub Pages (Q587, Q589).
+  const github = new GitHubAccount({
+    userData,
+    vault,
+    ...(env.github ? { web: env.github, api: env.github } : {}),
+    onChange: (state) => ipc.emit("github:account", state),
+  });
+  ipc.handle("github:account", () => github.state());
+  ipc.handle("github:connect", () => {
+    // The account's event says how it ends: connected, or why not.
+    void github.connect().catch(() => undefined);
+    return github.state();
+  });
+  ipc.handle("github:cancel", () => {
+    github.cancel();
+    return github.state();
+  });
+  ipc.handle("github:disconnect", () => {
+    github.disconnect();
+    return github.state();
+  });
+  ipc.handle("github:check", async () => {
+    if (github.login()) await github.findInstall().catch(() => undefined);
+    return github.state();
+  });
+  ipc.handle("github:open", (page) => {
+    const code = github.codePage();
+    // In the background, the checks leave the clipboard of the person working on the same machine alone.
+    if (page === "code" && code && !env.background) clipboard.writeText(code.code);
+    const url = page === "code" ? code?.url : page === "install" ? github.installUrl() : github.manageUrl();
+    if (url && !env.background) void shell.openExternal(url);
   });
   // Each website's secrets, for its server modules and its exports (Q501, Q558).
   const siteSecrets = new SiteSecrets(userData, vault);

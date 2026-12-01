@@ -496,6 +496,20 @@ export type SpakaAccountError =
   | "unreachable"
   | "cancelled"
   | "failed";
+/**
+ * The maker's GitHub account, for GitHub Pages (Q587, Q589): not connected;
+ * step 1, the code shown until entered on github.com; step 2, connected but
+ * the Spaka Publish app not yet installed on the account (`waiting` while
+ * Spaka looks for it); connected, the app installed on all or selected
+ * repositories.
+ */
+export type GitHubAccountState =
+  | { status: "signed-out"; error?: GitHubAccountError }
+  | { status: "code"; code: string; expires: string }
+  | { status: "install"; login: string; waiting: boolean }
+  | { status: "connected"; login: string; installed: "all" | "selected" };
+/** Why the last connection did not end connected, by the code the interface words. */
+export type GitHubAccountError = "code-over" | "denied" | "signed-out" | "unreachable" | "cancelled" | "failed";
 /** A website of the account, online at spaka.app. */
 export type SpakaSite = { name: string; url: string };
 /** A step of putting a website online at spaka.app (Q582): the build's, then the upload and the switch. */
@@ -857,6 +871,18 @@ export type Invokes = {
   "spaka:cancel-publish": () => void;
   /** The open website's place at spaka.app: the address proposed from its name, and where it is online. */
   "spaka:place": () => SpakaPlace;
+  "github:account": () => GitHubAccountState;
+  /** Connects GitHub, the code then the app's install (Q589); the account's event says how it ends. */
+  "github:connect": () => GitHubAccountState;
+  "github:cancel": () => GitHubAccountState;
+  "github:disconnect": () => GitHubAccountState;
+  /** Reads the app's install again (the settings page, before publishing): the account's event says what changed. */
+  "github:check": () => GitHubAccountState;
+  /**
+   * Opens a page of GitHub's: where the code is entered, the code copied first;
+   * the app's install; the install's settings.
+   */
+  "github:open": (page: "code" | "install" | "manage") => void;
   /** Asks the maker for the folder to export into. Null when they cancel. */
   "export:choose-folder": () => string | null;
   /** Where the open project was last exported on this machine. */
@@ -1060,6 +1086,7 @@ export type Events = {
   "agent:waiting": (projectIds: string[]) => void;
   "agent:status": (status: AgentStatus) => void;
   "spaka:account": (state: SpakaAccountState) => void;
+  "github:account": (state: GitHubAccountState) => void;
   "spaka:progress": (progress: { projectId: string; step: SpakaPublishStep; done: number; total: number }) => void;
   "history:changed": (message: { projectId: string; entries: HistoryEntry[] }) => void;
   /** The skills changed: added, removed, or written by the agent. */
@@ -1151,6 +1178,12 @@ export const channels = {
     "spaka:publish",
     "spaka:cancel-publish",
     "spaka:place",
+    "github:account",
+    "github:connect",
+    "github:cancel",
+    "github:disconnect",
+    "github:check",
+    "github:open",
     "export:choose-folder",
     "export:last",
     "export:choices",
@@ -1248,6 +1281,7 @@ export const channels = {
     "agent:waiting",
     "agent:status",
     "spaka:account",
+    "github:account",
     "spaka:progress",
     "history:changed",
     "skills:changed",

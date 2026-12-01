@@ -13,7 +13,7 @@
 | 6. Les écrans A et F : le dialogue, la mise en ligne, la réussite | ✅ (Q582, version A) | #42 |
 | 7. L'écran C : le bouton Publish qui dit l'état | — | |
 | 8. Les autres façons de publier, lisibles par un débutant | ✅ (Q583, version A) | #43 |
-| 9. GitHub Pages par son API | conçue (Q584-Q589), étapes 0 à 2 faites (app `spaka-publish`, essai réussi, chemin de base) | |
+| 9. GitHub Pages par son API | conçue (Q584-Q589), étapes 0 à 3 faites (app `spaka-publish`, essai réussi, chemin de base, compte GitHub) | |
 | 10. La vérification en vrai et la documentation | — | |
 
 ## Contexte
@@ -335,6 +335,18 @@ Décidée le 2026-12-01 (Q584), Netlify en est sorti avec Q585. Conçue le même
 - `main/publish/github-account.ts`, sur le modèle de `spaka-account.ts` : la connexion par code (`login/device/code`, puis l'attente du jeton), le jeton et son renouvellement gardés par le Vault, le nom du compte (`GET /user`), l'installation de l'app lue par `GET /user/installations` (Q589), la déconnexion. Le jeton de renouvellement change à chaque renouvellement : le nouveau remplace l'ancien dans le Vault.
 - Les canaux IPC suivent ceux de Spaka.
 - La page du compte Spaka, dans les réglages, gagne « Connected for publishing » : GitHub, le compte, où l'app est installée avec « Manage on GitHub », les dépôts créés par Spaka, et « Disconnect ».
+
+**Fait le 2026-12-01**, tel que construit :
+- **`main/publish/github-account.ts`** :
+  - la connexion par code, puis l'installation cherchée toutes les 3 s jusqu'à ce qu'elle soit trouvée ; elle est cochée seule si l'app est déjà installée ;
+  - le jeton renouvelé 5 min avant sa fin, le nouveau jeton de renouvellement gardé ;
+  - un renouvellement refusé oublie le compte ;
+  - `request()` renvoie une fois un appel refusé en 401 avec un jeton renouvelé ;
+  - la déconnexion oublie le compte sur l'ordinateur. Sans secret, l'app ne peut pas révoquer le jeton chez GitHub : il finit en 8 heures, et l'installation se retire depuis « Manage on GitHub ».
+- **Les canaux** : `github:account` (et son événement), `github:connect`, `github:cancel`, `github:disconnect`, `github:check` et `github:open` (`code` copie le code puis ouvre la page, `install`, `manage`). `SPAKA_GITHUB` fait passer github.com et son API par un faux GitHub.
+- **La page du compte Spaka** gagne « Connected for publishing », affiché une fois GitHub connecté : le compte, où l'app est installée, « Manage on GitHub » ou « Install on GitHub », et « Disconnect ».
+- **Reste pour l'étape 4** : la liste des dépôts créés par Spaka, qui viendra de l'état de publication.
+- **Les tests** : `github-account.test.ts`, contre un faux GitHub qui répond comme dans l'essai 5. L'e2e de la page viendra avec le faux GitHub de l'étape 6.
 
 **4. Le service GitHub Pages** (ADR 0018) :
 - `main/publish/services/github.ts`, un `HostingService` dont la place est `{service: "github", id: "<compte>/<dépôt>", url}`.
