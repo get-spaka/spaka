@@ -4,7 +4,7 @@
 
 | Tranche | Fait | Commits |
 |---|---|---|
-| 0. Les prérequis de Matt : le dépôt, Workers for Platforms, la zone, l'e-mail | le dépôt seul, créé par l'agent avec l'accord de Matt (2026-11-30) | |
+| 0. Les prérequis de Matt : le dépôt, Workers for Platforms, la zone, l'e-mail | le dépôt, créé par l'agent avec l'accord de Matt (2026-11-30) ; Workers for Platforms acheté par Matt, le namespace `spaka-sites` et la base D1 `spaka-hosting` créés par l'agent à sa demande (2026-12-01) | hosting b03d7d4, 16240f5 |
 | 1. Le paquet : manifeste, besoins du site, progression | ✅ | #36 |
 | 2. Les services d'hébergement dans l'app, le dossier d'abord | ✅ | #37 |
 | 3. get-spaka/hosting : les noms, les déploiements, le Worker de répartition | ✅, non déployé | get-spaka/hosting#1 |
@@ -45,7 +45,7 @@ Matt les fait lui-même : l'agent ne touche à aucun compte ni à aucun jeton.
 1. Le dépôt privé `get-spaka/hosting`.
 2. Workers for Platforms sur le compte Cloudflare de Spaka (il demande le plan Workers payant), et un dispatch namespace, par exemple `spaka-sites`.
 3. Dans la zone `spaka.app` : un enregistrement générique `*.spaka.app` vers le Worker de répartition. Les noms déjà pris (`templates`, `www`, la racine) gardent leurs propres enregistrements, qui passent avant le générique.
-4. L'Email Service de Cloudflare (en bêta publique au 2026-11-30, avec le plan Workers payant) : `spaka.app` ajouté comme domaine d'envoi (Compute & AI › Email Service › Onboard Domain), avec les enregistrements DNS qu'il pose (le MX de rebond sur `cf-bounce.spaka.app`, SPF, DKIM, et une politique DMARC). L'API envoie de `hello@spaka.app`. Vérifier qu'un e-mail de connexion arrive dans une vraie boîte, hors des spams.
+4. L'Email Service de Cloudflare (en bêta publique au 2026-11-30, avec le plan Workers payant) : `mail.spaka.app` ajouté comme domaine d'envoi (Compute & AI › Email Service › Onboard Domain), avec les enregistrements DNS qu'il pose sous ce nom (le MX de rebond, SPF, DKIM) et une politique DMARC sur `_dmarc.mail.spaka.app`. Un sous-domaine à part (Q592) : sa réputation d'envoi ne se mêle pas au domaine des sites. L'API envoie de `hello@mail.spaka.app`. Vérifier qu'un e-mail de connexion arrive dans une vraie boîte, hors des spams.
 5. Le jeton de la CI de get-spaka/hosting, limité aux Workers, à D1 et au namespace, dans un environnement GitHub ouvert à `main` seule.
 6. La demande d'inscription de `spaka.app` dans la Public Suffix List, à faire tôt : la revue prend des semaines. Elle isole les cookies d'un site à l'autre, et un site d'un maker ne pourra pas poser de cookie pour tous les autres.
 
