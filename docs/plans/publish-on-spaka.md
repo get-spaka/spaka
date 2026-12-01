@@ -280,19 +280,33 @@ Décidée le 2026-12-01 (Q584), Netlify en est sorti avec Q585. Conçue le même
 
   Il faut donc n'envoyer que les fichiers changés, et y aller au pas.
 
-**0. Les prérequis de Matt.** Enregistrer la GitHub App « Spaka » :
-- les permissions : création de dépôts, Contents et Pages en écriture, Metadata en lecture ;
-- la connexion par code activée ;
-- des jetons qui expirent (8 heures, renouvelés pendant 6 mois).
+**0. Les prérequis de Matt : enregistrer la GitHub App.** Pas à pas, d'après la documentation de GitHub (« Registering a GitHub App ») :
 
-Son Client ID va dans l'app, comme `HOSTING_API`. Aucun secret n'est dans l'app.
+1. Ouvrir le formulaire au nom de l'organisation get-spaka, pour que l'app s'affiche « by get-spaka » : github.com → photo de profil → Your organizations → Settings de get-spaka → Developer settings → GitHub Apps → **New GitHub App**.
+2. **GitHub App name** : `Spaka` (34 caractères au plus, unique sur tout GitHub ; s'il est pris, `Spaka Publish`). C'est le nom que le maker lit quand il donne son accord.
+3. **Description** : « Publishes the websites you make with Spaka on GitHub Pages. »
+4. **Homepage URL** : `https://spaka.app`.
+5. **Callback URL** : vide. La connexion par code n'en a pas besoin.
+6. **Expire user authorization tokens** : laisser coché. Le jeton dure 8 heures et se renouvelle pendant 6 mois.
+7. **Request user authorization (OAuth) during installation** : décoché. **Enable Device Flow** : **coché**. **Setup URL** et **Redirect on update** : vides.
+8. **Webhook** : décocher **Active**. Spaka n'écoute aucun événement.
+9. **Repository permissions** :
+   - **Administration** : Read and write. C'est la permission que demande la création d'un dépôt (`POST /user/repos`) ;
+   - **Contents** : Read and write (fichiers, arbres, commits, refs) ;
+   - **Pages** : Read and write ;
+   - **Metadata** : Read-only (imposée par GitHub).
+
+   Tout le reste à No access, Workflows compris. Aucune permission d'organisation ni de compte.
+10. **Where can this GitHub App be installed?** : **Any account**. Puis **Create GitHub App**.
+11. Sur la page de l'app créée, copier le **Client ID** (il commence par `Iv`) et le donner à l'agent. Il n'est pas secret et va dans l'app, comme `HOSTING_API`. Ne générer **ni client secret ni clé privée** : la connexion par code n'en demande pas, et aucun secret n'est dans l'app.
+12. Ne pas encore installer l'app sur un compte. L'essai (étape 1) dira si l'accord donné par la connexion par code suffit, ou si le maker doit aussi installer l'app sur son compte. Un jeton d'utilisateur de GitHub App ne touche en effet que ce que l'app et l'utilisateur peuvent tous deux atteindre.
 
 **1. Un essai d'abord** (`docs/spikes/`). Avec un jeton obtenu par la connexion par code, il s'agit de :
 - créer un dépôt public (`POST /user/repos`, `auto_init`) ;
 - y écrire par l'API Git (blobs, arbre, commit, ref) ;
 - activer Pages, puis lire la fin de la construction.
 
-La documentation ne dit pas clairement si un jeton d'utilisateur de GitHub App peut créer un dépôt. S'il ne le peut pas, la question revient à Matt avant d'aller plus loin : une app OAuth avec `public_repo` et `repo`, ou un dépôt que le maker crée lui-même.
+La documentation ne dit pas clairement si un jeton d'utilisateur de GitHub App peut créer un dépôt. Elle ne dit pas non plus si le maker doit installer l'app sur son compte en plus de la connexion par code, ni si un dépôt créé par l'app lui devient accessible quand l'installation ne vise que certains dépôts. Si l'installation est nécessaire, elle devient une étape de l'écran de connexion (Q588). Si le jeton ne peut pas créer de dépôt, la question revient à Matt avant d'aller plus loin : une app OAuth avec `public_repo` et `repo`, ou un dépôt que le maker crée lui-même.
 
 **2. Le chemin de base** (Q586) :
 - `BuildOptions.basePath` dans `@spaka/builder`. L'export statique réécrit toutes les adresses internes qu'il écrit : `href`, `src`, `srcset`, `url()` des styles, les attributs htmx, le sitemap, `robots.txt` et la page 404.
