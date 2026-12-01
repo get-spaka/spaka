@@ -13,7 +13,7 @@
 | 6. Les écrans A et F : le dialogue, la mise en ligne, la réussite | ✅ (Q582, version A) | #42 |
 | 7. L'écran C : le bouton Publish qui dit l'état | — | |
 | 8. Les autres façons de publier, lisibles par un débutant | ✅ (Q583, version A) | #43 |
-| 9. GitHub Pages par son API | conçue (Q584-Q588) | |
+| 9. GitHub Pages par son API | conçue (Q584-Q588), étapes 0 et 1 faites (app `spaka-publish`, essai réussi) | |
 | 10. La vérification en vrai et la documentation | — | |
 
 ## Contexte
@@ -306,7 +306,11 @@ Décidée le 2026-12-01 (Q584), Netlify en est sorti avec Q585. Conçue le même
 - y écrire par l'API Git (blobs, arbre, commit, ref) ;
 - activer Pages, puis lire la fin de la construction.
 
-La documentation ne dit pas clairement si un jeton d'utilisateur de GitHub App peut créer un dépôt. Elle ne dit pas non plus si le maker doit installer l'app sur son compte en plus de la connexion par code, ni si un dépôt créé par l'app lui devient accessible quand l'installation ne vise que certains dépôts. Si l'installation est nécessaire, elle devient une étape de l'écran de connexion (Q588). Si le jeton ne peut pas créer de dépôt, la question revient à Matt avant d'aller plus loin : une app OAuth avec `public_repo` et `repo`, ou un dépôt que le maker crée lui-même.
+**Fait le 2026-12-01** ([rapport](../spikes/github-pages.md)), avec l'app `spaka-publish` sur le compte de Matt :
+- La connexion par code et le renouvellement du jeton marchent avec le seul Client ID.
+- Le dépôt est créé, écrit par l'API Git, Pages activé, et le site est construit en 27 à 33 s.
+- **Mais l'accord donné par le code ne suffit pas** : sans installation de l'app sur son compte, GitHub refuse tout (403). Le maker doit aussi installer l'app. Une installation sur certains dépôts suffit, et les dépôts que l'app crée la rejoignent d'eux-mêmes.
+- La connexion de l'écran GitHub Pages gagne donc une étape, l'installation. Ses propositions visuelles sont à faire avant l'étape 5.
 
 **2. Le chemin de base** (Q586) :
 - `BuildOptions.basePath` dans `@spaka/builder`. L'export statique réécrit toutes les adresses internes qu'il écrit : `href`, `src`, `srcset`, `url()` des styles, les attributs htmx, le sitemap, `robots.txt` et la page 404.
