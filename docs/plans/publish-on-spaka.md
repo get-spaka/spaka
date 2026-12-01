@@ -11,7 +11,7 @@
 | 4. Les comptes Spaka : le lien par e-mail | ✅, non déployé | get-spaka/hosting#2, #40 |
 | 5. Le service Spaka dans l'app | ✅, sans écran (la tranche 6) | #41 |
 | 6. Les écrans A et F : le dialogue, la mise en ligne, la réussite | ✅ (Q582, version A) | #42 |
-| 7. L'écran C : le bouton Publish qui dit l'état | ✅ (Q591, version A allégée) | #44 |
+| 7. L'écran C : le bouton Publish qui dit l'état | ✅ (Q591, version A allégée) | #45 |
 | 8. Les autres façons de publier, lisibles par un débutant | ✅ (Q583, version A) | #43 |
 | 9. GitHub Pages par son API | conçue (Q584-Q589), étapes 0 à 5 faites (app `spaka-publish`, essai réussi, chemin de base, compte, service, écrans), étape 6 : essai réel réussi sur macOS, Windows à faire ; liste des sites dans les réglages (Q590) faite | |
 | 10. La vérification en vrai et la documentation | — | |
