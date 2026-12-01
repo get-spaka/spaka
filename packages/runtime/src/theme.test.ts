@@ -1,5 +1,14 @@
 import { expect, test } from "vitest";
-import { BRIDGE_CSS, lightnessOf, repairCss, TAILWIND_THEME, THEME_VARIABLES, themeStyle } from "./theme.ts";
+import {
+  BRIDGE_CSS,
+  darkBlock,
+  hasLightAndDark,
+  lightnessOf,
+  repairCss,
+  TAILWIND_THEME,
+  THEME_VARIABLES,
+  themeStyle,
+} from "./theme.ts";
 
 test("repairs a stylesheet that is still being written", () => {
   expect(repairCss(":root {\n  --a: #fff;\n  --b: #1a")).toBe(":root {\n  --a: #fff;}");
@@ -49,4 +58,47 @@ test("a page shows the theme with the color scheme its background calls for, lig
   expect(themeStyle(":root { --theme-color-surface: var(--brand); }")).toMatch(/color-scheme: light;/);
   expect(themeStyle("")).toMatch(/color-scheme: light;/);
   expect(themeStyle(":root { --a: 1; }")).toMatch(/^:root \{ --a: 1; \}\n/);
+});
+
+const LIGHT_AND_DARK = `:root {
+  --theme-color-surface: #fffbeb;
+  --theme-color-text: #292524;
+  --theme-radius: 0.5rem;
+}
+:root[data-spaka-mode="dark"] {
+  --theme-color-surface: #1c1410;
+  --theme-color-text: #f5ede4
+}`;
+
+test("a site with Light & dark has a dark block in theme.css, its colors only (Q569)", () => {
+  expect(darkBlock(LIGHT_AND_DARK)).toContain("--theme-color-surface: #1c1410;");
+  expect(darkBlock(LIGHT_AND_DARK)).not.toContain("--theme-radius");
+  expect(darkBlock(":root[data-spaka-mode=dark] { --a: 1; }")).toBe(" --a: 1; ");
+  expect(hasLightAndDark(LIGHT_AND_DARK)).toBe(true);
+  expect(hasLightAndDark(":root { --theme-color-surface: #000; }")).toBe(false);
+  expect(hasLightAndDark('/* :root[data-spaka-mode="dark"] { } */ :root {}')).toBe(false);
+  expect(hasLightAndDark(undefined)).toBe(false);
+});
+
+test("a site with one mode is shown as before", () => {
+  const css = ":root { --theme-color-surface: #ffffff; }";
+  expect(themeStyle(css)).toBe(`${css}\n:root { color-scheme: light; }\n`);
+});
+
+test("the dark block is the device's dark mode too, unless the visitor chose light (ADR 0017)", () => {
+  const shown = themeStyle(LIGHT_AND_DARK);
+  expect(shown.startsWith(LIGHT_AND_DARK)).toBe(true);
+  // The light scheme from :root, not from the dark block that follows it.
+  expect(shown).toContain(":root { color-scheme: light; }");
+  expect(shown).toContain(':root[data-spaka-mode="dark"] { color-scheme: dark; }');
+  expect(shown).toContain(
+    '@media (prefers-color-scheme: dark) {\n  :root:not([data-spaka-mode="light"]) { --theme-color-surface: #1c1410;\n  --theme-color-text: #f5ede4; color-scheme: dark; }\n}',
+  );
+  expect(shown).toContain(":root { --spaka-modes: 2; }");
+});
+
+test("Tailwind's dark: variant follows the mode shown, never the device alone", () => {
+  expect(TAILWIND_THEME).toContain(
+    '@custom-variant dark (&:where([data-spaka-mode-shown="dark"], [data-spaka-mode-shown="dark"] *));',
+  );
 });

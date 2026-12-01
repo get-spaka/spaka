@@ -14,6 +14,7 @@ import { fileURLToPath } from "node:url";
 import { query } from "@anthropic-ai/claude-agent-sdk";
 import {
   Datasources,
+  lightnessOf,
   mediaInfo,
   readRecordFile,
   recordFile,
@@ -143,7 +144,9 @@ import { pagePicture, shownPages } from "./templates/large";
 import { TEMPLATES_URL, TemplateLibrary } from "./templates/library";
 import { pagesAnswered, readPagesCard } from "./templates/pages-card";
 import { Fonts } from "./theme/fonts";
-import { readTheme, type ThemeValues, themeColors, writeTheme } from "./theme/theme-file";
+import { PaletteLibrary } from "./theme/palette-library";
+import { savePalette } from "./theme/save-palette";
+import { hasDarkMode, readTheme, type ThemeMode, type ThemeValues, themeColors, writeTheme } from "./theme/theme-file";
 import { TipOverlay } from "./tip-overlay";
 import { opensTour, type TourMoment } from "./tour";
 import { Updates, updatedSince } from "./update";
@@ -187,6 +190,7 @@ async function main() {
   if (!app.isPackaged && !env.background) app.dock?.setIcon(join(here, "../../build/icon.png"));
 
   const settings = new AppSettingsStore(join(app.getPath("userData"), "settings.json"));
+
   // The interface's appearance (Q330): nativeTheme turns it into prefers-color-scheme for
   // the interface, and the window's background follows, so that it never shows the other.
   nativeTheme.themeSource = settings.get().appearance;
@@ -562,6 +566,16 @@ async function main() {
         return generateImage(credentials, id, request, signal);
       });
     };
+  // This website's palettes (Q566): the agent's, kept for each website in Spaka's data, beside Site's own.
+  const paletteLibraries = new Map<string, PaletteLibrary>();
+  const paletteLibraryFor = (projectId: string) => {
+    let library = paletteLibraries.get(projectId);
+    if (!library) {
+      library = new PaletteLibrary(join(projects.dataFor(projectId), "palettes.json"));
+      paletteLibraries.set(projectId, library);
+    }
+    return library;
+  };
   // What Spaka gives a project's agent, whichever layer runs it (ADR 0012): its tools and its checks.
   const kitFor = (project: { id: string; path: string; model?: string }): AgentKit => {
     const checks = new TurnChecks(project.path, () => packages.putBackAfterAgent(project.path));
@@ -595,6 +609,8 @@ async function main() {
             return `The maker gave ${name}: the website's server modules read it as env.${name}. You do not see its value; never ask for it in the conversation.`;
           return `The maker did not give ${name}${got ? " for now" : ""}. Leave the module able to run without it (it says what is missing), and tell the maker they can give it later in the website's settings, in Secrets.`;
         },
+        // A palette the agent made: into theme.css and this website's palettes (Q566, ADR 0017).
+        savePalette: async (palette) => savePalette(project.path, paletteLibraryFor(project.id), palette),
         removePackage: async (name, signal) => {
           const { text } = await packages.remove(project.path, name, signal);
           ipc.emit("packages:changed", project.id);
@@ -1621,8 +1637,8 @@ async function main() {
     return thumbnails.get(id, await blockShown(block), theme);
   });
   // The Theme tab (Q93): values shown while a gesture lasts, written at its end.
-  const themed = (values: Record<string, string>, base?: string) => {
-    const css = writeTheme(preview.runtime?.theme() ?? "", values);
+  const themed = (values: Record<string, string>, base?: string, mode: ThemeMode = "light") => {
+    const css = writeTheme(preview.runtime?.theme() ?? "", values, mode);
     const all = readTheme(css);
     const ids = [all["--theme-font-heading"], all["--theme-font-body"]]
       .map((v) => fonts.usedBy(v)?.id)
@@ -1630,31 +1646,48 @@ async function main() {
     return { css: fonts.withFaces(css, [...new Set(ids)], base), ids: [...new Set(ids)] };
   };
   // The "Site's own" palette: the agent's first colours (Q113), then as the maker edits it (Q114), kept on this machine.
-  const ownFile = () => current && join(projects.dataFor(current.id), "own-palette.json");
-  const ownPalette = (): ThemeValues | undefined => {
-    const file = ownFile();
+  // A site with Light & dark has one for each mode: the dark one from the agent's first dark block (Q566).
+  const ownFile = (mode: ThemeMode = "light") =>
+    current && join(projects.dataFor(current.id), mode === "dark" ? "own-palette-dark.json" : "own-palette.json");
+  const ownPalette = (mode: ThemeMode = "light"): ThemeValues | undefined => {
+    const file = ownFile(mode);
     try {
       if (file && existsSync(file)) return JSON.parse(readFileSync(file, "utf8"));
     } catch {}
+    if (mode === "dark") return themeColors(history?.store.firstByAgent("theme.css", hasDarkMode), "dark");
     return themeColors(history?.store.firstByAgent("theme.css"));
   };
-  ipc.handle("theme:get", () => ({
-    values: readTheme(preview.runtime?.theme() ?? "") as Record<string, string>,
-    fonts: fonts.list(),
-    own: ownPalette() as Record<string, string> | undefined,
-  }));
-  ipc.handle("theme:show", (values) => preview.showTheme(themed(values, "/__spaka/fonts").css));
-  ipc.handle("theme:apply", (values, own) => {
-    const { css, ids } = themed(values);
+  ipc.handle("palettes:list", () => (current ? paletteLibraryFor(current.id).list() : []));
+  ipc.handle("palettes:save", (colors, name) => {
+    if (!current) throw new Error("No project is open.");
+    const surface = lightnessOf(colors["--theme-color-surface"] ?? "");
+    return paletteLibraryFor(current.id).save({ name, dark: surface !== undefined && surface < 0.5, colors });
+  });
+  ipc.handle("palettes:update", (id, colors) =>
+    current ? paletteLibraryFor(current.id).update(id, colors) : undefined,
+  );
+  ipc.handle("theme:get", (mode) => {
+    const theme = preview.runtime?.theme() ?? "";
+    return {
+      values: readTheme(theme, mode) as Record<string, string>,
+      fonts: fonts.list(),
+      own: ownPalette(mode) as Record<string, string> | undefined,
+      lightAndDark: hasDarkMode(theme),
+    };
+  });
+  ipc.handle("theme:show", (values, mode) => preview.showTheme(themed(values, "/__spaka/fonts", mode).css));
+  ipc.handle("theme:apply", (values, own, mode) => {
+    const { css, ids } = themed(values, undefined, mode);
     const change = editor.writeTheme(css, fonts.files(ids));
-    const file = ownFile();
-    const colors = themeColors(css);
+    const file = ownFile(mode);
+    const colors = themeColors(css, mode);
     if (own && file && colors) {
       mkdirSync(join(file, ".."), { recursive: true });
-      writeFileSync(file, JSON.stringify({ ...ownPalette(), ...colors }));
+      writeFileSync(file, JSON.stringify({ ...ownPalette(mode), ...colors }));
     }
     return change;
   });
+  ipc.handle("theme:show-mode", (mode) => preview.showMode(mode));
   // The Content tab (Q148, Q162-Q166): datasources read from the disk, records written by the editor.
   const contentSource = () => {
     if (!current) throw new Error("No project is open.");

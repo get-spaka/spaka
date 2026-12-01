@@ -16,6 +16,7 @@ import type { GenerateInput } from "../images/into-media";
 import { MINIMUM_AGE_DAYS } from "../packages/rules";
 import { type LookOptions, lookText, MAX_STEPS, readSteps, type Seen, STEP_ACTIONS } from "../preview/look-steps";
 import { PAGES_DESCRIPTION, PAGES_SHAPE, PAGES_TOOL_NAME } from "../templates/pages-card";
+import { PALETTE_COLORS } from "../theme/palette-library";
 
 export const SPAKA_SERVER = "spaka";
 /** The names the app knows these tools by, whichever agent calls them: the Agent SDK's. */
@@ -30,6 +31,7 @@ export const GENERATE_IMAGE_TOOL = spakaToolName("generate_image");
 export const ADD_PACKAGE_TOOL = spakaToolName("add_package");
 export const REMOVE_PACKAGE_TOOL = spakaToolName("remove_package");
 export const ASK_SECRET_TOOL = spakaToolName("ask_secret");
+export const SAVE_PALETTE_TOOL = spakaToolName("save_palette");
 
 export type Look = (route?: string, options?: LookOptions) => Promise<Seen>;
 export type FindBlocks = (query: string, kind: string | undefined, limit: number) => Block[];
@@ -54,6 +56,13 @@ export type AskSecret = (
   secret: { name: string; purpose: string; where?: string },
   signal?: AbortSignal,
 ) => Promise<string>;
+/** A palette the agent made, into theme.css and this website's palettes (Q566). */
+export type SavePalette = (palette: {
+  name: string;
+  /** root: the site's palette, or its light one with Light & dark; dark: its dark block (ADR 0017). */
+  place: "root" | "dark";
+  colors: Record<string, string>;
+}) => Promise<string>;
 export type SpakaTools = {
   look: Look;
   findBlocks: FindBlocks;
@@ -66,6 +75,7 @@ export type SpakaTools = {
   addPackage: AddPackage;
   removePackage: RemovePackage;
   askSecret: AskSecret;
+  savePalette: SavePalette;
 };
 
 /** What a tool answers: text, and images the model looks at. */
@@ -156,6 +166,7 @@ export function spakaTools({
   addPackage,
   removePackage,
   askSecret,
+  savePalette,
 }: SpakaTools): SpakaToolDef[] {
   return [
     {
@@ -293,6 +304,24 @@ export function spakaTools({
       description: "Takes a package out of the website: out of package.json and its node_modules.",
       shape: { name: z.string().describe("The package's name, as package.json lists it") },
       run: async ({ name }: { name: string }, signal?: AbortSignal) => text(await removePackage(name.trim(), signal)),
+    },
+    {
+      name: "save_palette",
+      description: `Writes a palette you made into theme.css and keeps it among this website's palettes, which the maker finds in the Theme tab. place "root" is the site's palette, written in its :root block: the only one of a site with one mode, the light one of a site with Light & dark. place "dark" is the dark palette of a site with Light & dark, written in its block :root[data-spaka-mode="dark"]; writing it gives a site with one mode Light & dark. Give all twelve colors, each readable on its own: text on its surface and each -content on its color at 4.5:1 or more. Use it whenever you make a palette, never writing these colors in theme.css yourself; fonts, roundness and the style values stay in :root, shared by both modes.`,
+      shape: {
+        name: z
+          .string()
+          .describe(
+            'A short name the maker will recognize among their palettes, e.g. "Chez Margot dark" or "Lyon dawn"',
+          ),
+        place: z
+          .enum(["root", "dark"])
+          .describe("root: the site's palette (its light one with Light & dark); dark: its dark mode's"),
+        colors: z
+          .object(Object.fromEntries(PALETTE_COLORS.map((c) => [c, z.string()])))
+          .describe("The twelve colors, as CSS writes them (#9a3412, oklch(…))"),
+      },
+      run: async (input: Parameters<SavePalette>[0]) => text(await savePalette(input)),
     },
     {
       name: "ask_secret",

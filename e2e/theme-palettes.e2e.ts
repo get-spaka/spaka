@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { PALETTES } from "../apps/desktop/src/shared/palettes.ts";
@@ -11,6 +11,13 @@ import { previewDriver } from "./preview-driver.ts";
 // edited while it is the one shown (Q114).
 const IMPORT =
   "@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Fraunces:wght@500;700&display=swap');";
+
+const MARGOT_DARK = {
+  "--theme-color-primary": "#fb923c",
+  "--theme-color-secondary": "#fbbf24",
+  "--theme-color-surface": "#1c1410",
+  "--theme-color-text": "#f5ede4",
+};
 
 describe("the palettes", () => {
   let launched: LaunchedApp;
@@ -34,6 +41,24 @@ describe("the palettes", () => {
     writeFileSync(
       join(path, "theme.css"),
       `${IMPORT}\n\n${theme().replace(/--theme-font-body:[^;]*;/, "--theme-font-body: 'Inter', system-ui, sans-serif;")}`,
+    );
+    // A palette the agent made for this website, kept in Spaka's data for it (Q566), and one made for
+    // another website, which this one never offers.
+    const id = (await invoke("projects:current")).id as string;
+    const palettesOf = (project: string) => {
+      const dir = join(launched.dataDir, "projects", project);
+      mkdirSync(dir, { recursive: true });
+      return join(dir, "palettes.json");
+    };
+    writeFileSync(
+      palettesOf(id),
+      JSON.stringify([{ id: "margot-dark", name: "Chez Margot dark", dark: true, colors: MARGOT_DARK }]),
+    );
+    writeFileSync(
+      palettesOf("another-website"),
+      JSON.stringify([
+        { id: "elsewhere", name: "Elsewhere", dark: false, colors: { "--theme-color-primary": "#00ff00" } },
+      ]),
     );
     await invoke("preview:navigate", "/");
     await until(() => page("location.pathname === '/'"));
@@ -87,5 +112,78 @@ describe("the palettes", () => {
     expect((await invoke("theme:get")).own["--theme-color-primary"]).toBe("#123456");
     await tile("own").click();
     await until(async () => (await primary()) === "#123456");
+  });
+
+  test("this website's palettes: Site's own, then the agent's, a moon on the dark ones; never another website's (Q566)", async () => {
+    const group = launched.window.getByTestId("site-palettes");
+    const saved = group.getByTestId("palette-saved-margot-dark");
+    expect(await group.getByTestId("palette-own").count()).toBe(1);
+    expect(await launched.window.getByTestId("palette-saved-elsewhere").count()).toBe(0);
+    await saved.waitFor();
+    expect(await saved.getByLabel("Dark palette").count()).toBe(1);
+    await saved.click();
+    await until(async () => (await primary()) === "#fb923c" && theme().includes("--theme-color-surface: #1c1410"));
+    expect(await saved.getAttribute("aria-pressed")).toBe("true");
+    // Spaka's light palettes have no moon.
+    expect(await tile("forest").getByLabel("Dark palette").count()).toBe(0);
+  });
+
+  test("a site with one mode: one list, light and dark mixed, two palettes to ask for and the button to give it light & dark (Q565)", async () => {
+    const w = launched.window;
+    expect(await w.getByTestId("modes-back").count()).toBe(0);
+    expect(await w.getByTestId("mode").count()).toBe(0);
+    expect(await tile("forest").count()).toBe(1);
+    expect(await tile("midnight").count()).toBe(1);
+    for (const id of ["ask-light", "ask-dark", "ask-both"]) expect(await w.getByTestId(id).count()).toBe(1);
+    expect(await w.getByTestId("ask-both").textContent()).toContain("Give the website light & dark");
+    expect(await w.getByTestId("one-mode").textContent()).toBe("This website has one mode.");
+    expect(await w.getByText("asks you how they choose").count()).toBe(1);
+    // In its own section, Modes, at the head of the tab, above the palettes.
+    expect((await w.getByTestId("ask-both").boundingBox())!.y).toBeLessThan((await tile("own").boundingBox())!.y);
+    expect(await w.getByTestId("both-modes").count()).toBe(0);
+    await launched.capture("theme-one-mode");
+  });
+
+  test("an edited palette of Spaka's is kept as one of the website's, then edited in place (Q570)", async () => {
+    const w = launched.window;
+    const forest = PALETTES.find((p) => p.id === "forest")!.colors;
+    await tile("forest").click();
+    await until(async () => (await primary()) === forest["--theme-color-primary"]);
+    expect(await w.getByTestId("save-palette").count()).toBe(0);
+    await setPrimary("#2f7d5b");
+    await w.getByTestId("save-palette").waitFor();
+
+    // Another palette replaces the edited colours, and the note brings them back.
+    await tile("paper").click();
+    await w.getByTestId("colors-replaced").waitFor();
+    expect(await w.getByTestId("colors-replaced").textContent()).toContain("Your changes to Forest were replaced");
+    await w.getByTestId("colors-replaced-undo").click();
+    await until(async () => (await primary()) === "#2f7d5b");
+    await w.getByTestId("save-palette").waitFor();
+
+    // Saved: "Forest, edited", among the website's palettes, shown as chosen; the button goes.
+    await w.getByTestId("save-palette").click();
+    const edited = w.getByTestId("site-palettes").getByTestId("palette-saved-forest-edited");
+    await edited.waitFor();
+    expect(await edited.textContent()).toContain("Forest, edited");
+    await until(async () => (await edited.getAttribute("aria-pressed")) === "true");
+    expect(await w.getByTestId("save-palette").count()).toBe(0);
+    await launched.capture("theme-palette-saved");
+
+    // Paper, then back to "Forest, edited": the edited colour is there.
+    await tile("paper").click();
+    expect(await w.getByTestId("colors-replaced").count()).toBe(0);
+    await edited.click();
+    await until(async () => (await primary()) === "#2f7d5b");
+
+    // Edited while shown, it changes in place: no new tile, no button.
+    const before = await w.getByTestId("site-palettes").getByRole("button").count();
+    await setPrimary("#1f5d43");
+    expect(await w.getByTestId("site-palettes").getByRole("button").count()).toBe(before);
+    expect(await w.getByTestId("save-palette").count()).toBe(0);
+    const id = (await invoke("projects:current")).id as string;
+    await until(async () =>
+      readFileSync(join(launched.dataDir, "projects", id, "palettes.json"), "utf8").includes("#1f5d43"),
+    );
   });
 });

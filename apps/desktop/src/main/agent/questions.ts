@@ -12,6 +12,7 @@ import {
   LOOK_TOOL,
   PAGES_TOOL,
   REMOVE_PACKAGE_TOOL,
+  SAVE_PALETTE_TOOL,
   SPAKA_SERVER,
   USE_BLOCK_TOOL,
   USE_IMAGE_TOOL,
@@ -217,6 +218,7 @@ export const PLAN_WRITERS = new Set([
   ADD_PACKAGE_TOOL,
   REMOVE_PACKAGE_TOOL,
   ASK_SECRET_TOOL,
+  SAVE_PALETTE_TOOL,
 ]);
 
 /** What the agent of the Pi harness reads with the maker's message in plan mode. */

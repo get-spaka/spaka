@@ -15,6 +15,7 @@ import {
   LOOK_TOOL,
   PAGES_TOOL,
   REMOVE_PACKAGE_TOOL,
+  SAVE_PALETTE_TOOL,
   SPAKA_SERVER,
 } from "./spaka-tools";
 
@@ -135,7 +136,9 @@ export function replayQuery(file: string, speed = 1) {
           }
           yield answered(m, looked);
           // A package added or removed runs for real too, after the call is shown: it may ask the maker (Q536).
-          const packaged = toolCall(m, ADD_PACKAGE_TOOL) ?? toolCall(m, REMOVE_PACKAGE_TOOL);
+          // So does a palette saved, which writes theme.css and the website's palettes (Q566).
+          const packaged =
+            toolCall(m, ADD_PACKAGE_TOOL) ?? toolCall(m, REMOVE_PACKAGE_TOOL) ?? toolCall(m, SAVE_PALETTE_TOOL);
           if (packaged && runTool) {
             const controller = new AbortController();
             stopAsking = () => controller.abort();

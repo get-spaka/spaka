@@ -1,73 +1,132 @@
 // The Theme tab's reading and writing of theme.css (Q93): only the core
 // values (THEME_VARIABLES), changed where they are written, the rest of the
-// file left as the agent or the maker wrote it.
-import { THEME_VARIABLES } from "@spaka/runtime";
+// file left as the agent or the maker wrote it. A site with Light & dark has a
+// second block, `:root[data-spaka-mode="dark"]`, holding its dark colors only;
+// everything else stays in `:root`, shared by both modes (ADR 0017, Q567).
+import { DARK_SELECTOR, THEME_VARIABLES } from "@spaka/runtime";
 
 export type ThemeVariable = (typeof THEME_VARIABLES)[number];
 export type ThemeValues = Partial<Record<ThemeVariable, string>>;
+/** The mode the Theme tab sets: light is `:root`, as on a site with one mode. */
+export type ThemeMode = "light" | "dark";
 
 const CORE = new Set<string>(THEME_VARIABLES);
+const isColor = (name: string) => name.startsWith("--theme-color-");
 
 type Declaration = { name: string; value: string; start: number; end: number };
+type Block = { start: number; open: number; close: number; declarations: Declaration[] };
+
+const mask = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, (c) => " ".repeat(c.length));
+
+function declarationsOf(css: string, masked: string, open: number, close: number): Declaration[] {
+  const declarations: Declaration[] = [];
+  const decl = /(--[\w-]+)\s*:\s*([^;}]*?)\s*(;|$)/g;
+  const body = masked.slice(open, close);
+  for (let d = decl.exec(body); d; d = decl.exec(body)) {
+    const valueStart = open + d.index + d[0].indexOf(":") + 1;
+    const raw = css.slice(valueStart, open + d.index + d[0].length - d[3]!.length);
+    const lead = raw.length - raw.trimStart().length;
+    declarations.push({
+      name: d[1]!,
+      value: raw.trim(),
+      start: valueStart + lead,
+      end: valueStart + lead + raw.trim().length,
+    });
+  }
+  return declarations;
+}
 
 /** The :root block holding the theme, with its declarations; comments are skipped. */
-function rootBlock(css: string): { open: number; close: number; declarations: Declaration[] } | undefined {
-  const masked = css.replace(/\/\*[\s\S]*?\*\//g, (c) => " ".repeat(c.length));
+function rootBlock(css: string): Block | undefined {
+  const masked = mask(css);
   const re = /(^|[}\s;])(:root)\s*\{/g;
-  let found: { open: number; close: number; declarations: Declaration[] } | undefined;
+  let found: Block | undefined;
   for (let m = re.exec(masked); m; m = re.exec(masked)) {
     const open = m.index + m[0].length;
     const close = masked.indexOf("}", open);
     if (close < 0) break;
-    const declarations: Declaration[] = [];
-    const decl = /(--[\w-]+)\s*:\s*([^;}]*?)\s*(;|$)/g;
-    const body = masked.slice(open, close);
-    for (let d = decl.exec(body); d; d = decl.exec(body)) {
-      const valueStart = open + d.index + d[0].indexOf(":") + 1;
-      const raw = css.slice(valueStart, open + d.index + d[0].length - d[3]!.length);
-      const lead = raw.length - raw.trimStart().length;
-      declarations.push({
-        name: d[1]!,
-        value: raw.trim(),
-        start: valueStart + lead,
-        end: valueStart + lead + raw.trim().length,
-      });
-    }
-    const block = { open, close, declarations };
+    const block = {
+      start: m.index + m[1]!.length,
+      open,
+      close,
+      declarations: declarationsOf(css, masked, open, close),
+    };
     found ??= block;
     // The block that defines the theme wins over an earlier, unrelated :root.
-    if (declarations.some((x) => CORE.has(x.name))) return block;
+    if (block.declarations.some((x) => CORE.has(x.name))) return block;
   }
   return found;
 }
 
-/** The theme's core values as theme.css sets them; the last declaration of a name wins. */
-/** The colours of a theme (its fonts and roundness aside), for the "Site's own" palette (Q113). */
-export function themeColors(css: string | undefined): ThemeValues | undefined {
+/** The dark block of a site with Light & dark; none on a site with one mode. */
+function darkBlockOf(css: string): Block | undefined {
+  const masked = mask(css);
+  const m = /:root\[data-spaka-mode=(["']?)dark\1\]\s*\{/.exec(masked);
+  if (!m) return undefined;
+  const open = m.index + m[0].length;
+  const close = masked.indexOf("}", open);
+  if (close < 0) return undefined;
+  return { start: m.index, open, close, declarations: declarationsOf(css, masked, open, close) };
+}
+
+/** Whether the site has Light & dark: its theme.css has a dark block (Q564). */
+export function hasDarkMode(css: string | undefined): boolean {
+  return !!css && darkBlockOf(css) !== undefined;
+}
+
+/**
+ * The theme's core values as theme.css sets them; the last declaration of a
+ * name wins. In the dark mode, the dark block's colors over the shared values.
+ */
+export function readTheme(css: string, mode: ThemeMode = "light"): ThemeValues {
+  const out: ThemeValues = {};
+  for (const d of rootBlock(css)?.declarations ?? []) if (CORE.has(d.name)) out[d.name as ThemeVariable] = d.value;
+  if (mode === "dark")
+    for (const d of darkBlockOf(css)?.declarations ?? [])
+      if (CORE.has(d.name) && isColor(d.name)) out[d.name as ThemeVariable] = d.value;
+  return out;
+}
+
+/** The colours of a theme in a mode (its fonts and roundness aside), for the "Site's own" palette (Q113). */
+export function themeColors(css: string | undefined, mode: ThemeMode = "light"): ThemeValues | undefined {
   if (!css) return undefined;
   const colors = Object.fromEntries(
-    Object.entries(readTheme(css)).filter(([name]) => name.startsWith("--theme-color-")),
+    Object.entries(readTheme(css, mode)).filter(([name]) => isColor(name)),
   ) as ThemeValues;
   return Object.keys(colors).length ? colors : undefined;
 }
 
-export function readTheme(css: string): ThemeValues {
-  const out: ThemeValues = {};
-  for (const d of rootBlock(css)?.declarations ?? []) if (CORE.has(d.name)) out[d.name as ThemeVariable] = d.value;
-  return out;
-}
-
-/** theme.css with these values set: changed in place, missing ones added at the end of the block. */
-export function writeTheme(css: string, values: ThemeValues): string {
+/**
+ * theme.css with these values set: changed in place, missing ones added at
+ * the end of their block. In the dark mode the colors go to the dark block,
+ * written at the end of the file if there is none yet, and the rest to `:root`.
+ */
+export function writeTheme(css: string, values: ThemeValues, mode: ThemeMode = "light"): string {
   const entries = Object.entries(values).filter(([name, v]) => CORE.has(name) && v !== undefined) as [
     ThemeVariable,
     string,
   ][];
-  const block = rootBlock(css);
+  if (mode === "light") return writeBlock(css, entries, rootBlock(css), ":root");
+  const shared = writeBlock(
+    css,
+    entries.filter(([n]) => !isColor(n)),
+    rootBlock(css),
+    ":root",
+  );
+  return writeBlock(
+    shared,
+    entries.filter(([n]) => isColor(n)),
+    darkBlockOf(shared),
+    DARK_SELECTOR,
+  );
+}
+
+function writeBlock(css: string, entries: [string, string][], block: Block | undefined, selector: string): string {
+  if (!entries.length) return css;
   if (!block) {
     const lines = entries.map(([n, v]) => `  ${n}: ${v};`).join("\n");
     const sep = css && !css.endsWith("\n") ? "\n" : "";
-    return `${css}${sep}${css ? "\n" : ""}:root {\n${lines}\n}\n`;
+    return `${css}${sep}${css ? "\n" : ""}${selector} {\n${lines}\n}\n`;
   }
   const edits: { start: number; end: number; text: string }[] = [];
   const missing: [string, string][] = [];

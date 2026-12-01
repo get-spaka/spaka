@@ -92,4 +92,7 @@ test("a file as the agent first wrote it, whatever came after", () => {
   write("theme.css", ":root{--a:3}");
   history.snapshot("turn", "Darker");
   expect(history.firstByAgent("theme.css")).toBe(":root{--a:1}");
+  // The first the agent wrote that matches: a dark block, for the dark "Site's own" (Q566); one by hand does not count.
+  expect(history.firstByAgent("theme.css", (css) => css.includes("--a:3"))).toBe(":root{--a:3}");
+  expect(history.firstByAgent("theme.css", (css) => css.includes("--a:2"))).toBeUndefined();
 });

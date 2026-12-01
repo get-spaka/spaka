@@ -397,6 +397,7 @@ export const en = {
     addImages: (n: number) => `Adding ${n} images`,
     addPackage: (name?: string) => (name ? `Adding the package ${name}` : "Adding a package…"),
     removePackage: (name?: string) => (name ? `Removing the package ${name}` : "Removing a package…"),
+    savePalette: (name?: string) => (name ? `Saving the palette ${name}` : "Saving a palette…"),
     skill: (name?: string) => (name ? `Following the skill ${name}` : "Following a skill…"),
     run: (what?: string) => (what ? `Running ${what}` : "Running a command…"),
     searchWeb: "Searching the web",
@@ -764,6 +765,17 @@ export const en = {
     own: "Site's own",
     ownTip: "Go back to the colors the agent first chose for this website",
     paletteTip: "Use this palette's colors",
+    // This website's palettes (Q566): Site's own, then the agent's for this website.
+    sitePalettes: "This website's",
+    // Edited colours kept as a palette of the website (Q570), and the note when they are replaced.
+    savePalette: "Save as a palette",
+    savePaletteTip: "Keep these colors as one of this website's palettes",
+    editedName: (from?: string) => (from ? `${from}, edited` : "My palette"),
+    changesReplaced: (from?: string) =>
+      from ? `Your changes to ${from} were replaced` : "Your changed colors were replaced",
+    undoReplacedTip: "Bring back the colors you changed",
+    spakas: "Spaka's",
+    darkPalette: "Dark palette",
     colors: "Colors",
     shape: "Shape",
     fonts: "Fonts",
@@ -810,10 +822,31 @@ export const en = {
       "--theme-color-text": "Text",
     } as Record<string, string>,
     hardToRead: (ratio: string) => `Hard to read on its background (${ratio}:1)`,
+    // One mode or Light & dark (Q564), the mode being set (Q567) and the requests to the agent (Q565).
+    modesBack: "Light & dark. To go back to one mode, ask in the conversation.",
+    modes: "Modes",
+    modeShown: "Mode being set",
+    modeLight: "Light",
+    modeDark: "Dark",
+    modeTip: (mode: "light" | "dark") => `Set the ${mode} mode's palette; the preview shows it`,
+    bothModes: "Both modes",
+    askLight: "Ask for a light palette",
+    askLightTip: "Ask the agent to make a light palette for this website",
+    askLightMessage:
+      "Please make a light palette for this website: keep its character and its colors' roles, and make every text easy to read on its background.",
     askDark: "Ask for a dark palette",
     askDarkTip: "Ask the agent to make a dark palette for this website",
     askDarkMessage:
-      "Please make a dark palette for this website: keep its character and its colours' roles, and make every text easy to read on its background.",
+      "Please make a dark palette for this website: keep its character and its colors' roles, and make every text easy to read on its background.",
+    askBoth: "Give the website light & dark",
+    oneMode: "This website has one mode.",
+    askBothText:
+      "Visitors will see it light or dark, as their device is set or as they choose. The agent adds the other palette and asks you how they choose.",
+    askBothTip: "Ask the agent to give this website a light and a dark mode",
+    askBothMessage:
+      "Please give this website a light and a dark mode: keep its palette for its own mode, make the other mode's palette with the same character and colors' roles, and make every text easy to read on its background. Then ask me how visitors should get one mode or the other.",
+    askModeMessage: (mode: "light" | "dark") =>
+      `Please make a new palette for this website's ${mode} mode: keep its character and its colors' roles, make every text easy to read on its background, and leave the other mode as it is.`,
     busy: "The agent is working: the theme can be changed once it is done.",
     noProject: "The theme appears once the agent has written it.",
   },

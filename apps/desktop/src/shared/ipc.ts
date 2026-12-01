@@ -128,6 +128,17 @@ export type GalleryBlock = {
 
 /** Values of the theme's core variables, by name ("--theme-color-primary" → "#9a3412"). */
 export type ThemeValues = Record<string, string>;
+/** The mode the Theme tab sets on a site with Light & dark (ADR 0017). */
+export type ThemeMode = "light" | "dark";
+/** One of this website's palettes (Q566): made by the agent for it, kept in Spaka's data for that website. */
+export type SavedPalette = {
+  id: string;
+  name: string;
+  dark: boolean;
+  /** Its `--theme-color-*` values. */
+  colors: ThemeValues;
+  saved?: string;
+};
 /** A font the Theme tab offers (Q93): the system's own, or one shipped with Spaka and copied into the project. */
 export type FontChoice = { id: string; name: string; category: string; stack: string; shipped: boolean };
 
@@ -859,13 +870,31 @@ export type Invokes = {
   "gallery:thumbnail": (id: string) => string;
   /** Puts a block into the page shown, where a block of its kind usually goes. */
   "gallery:add": (id: string) => { label: string; files: string[] };
-  /** The theme's core values as theme.css sets them, and the fonts the Theme tab offers. */
-  "theme:get": () => { values: ThemeValues; fonts: FontChoice[]; own?: ThemeValues };
-  /** Shows these values in the preview, during a gesture, without writing them. */
-  "theme:show": (values: ThemeValues) => void;
+  /**
+   * The theme's core values as theme.css sets them in a mode (light unless
+   * said), the fonts the Theme tab offers, Site's own palette of that mode,
+   * and whether the site has Light & dark (ADR 0017).
+   */
+  "theme:get": (mode?: ThemeMode) => {
+    values: ThemeValues;
+    fonts: FontChoice[];
+    own?: ThemeValues;
+    lightAndDark: boolean;
+  };
+  /** Shows these values in the preview, during a gesture, without writing them; a mode's colors in that mode. */
+  "theme:show": (values: ThemeValues, mode?: ThemeMode) => void;
   /** Writes these values into theme.css, at the end of a gesture: one version (Q93). */
-  /** `own`: the colours also become the project's "Site's own" palette (Q114). */
-  "theme:apply": (values: ThemeValues, own?: boolean) => { label: string; files: string[] };
+  /** `own`: the colours also become the project's "Site's own" palette of that mode (Q114). */
+  /** `mode`: on a site with Light & dark, the dark mode's colors go to its dark block (Q567). */
+  "theme:apply": (values: ThemeValues, own?: boolean, mode?: ThemeMode) => { label: string; files: string[] };
+  /** The mode the Theme tab sets, shown in the preview without being kept; null gives the page its own (Q567). */
+  "theme:show-mode": (mode: ThemeMode | null) => void;
+  /** The open website's palettes, the latest saved first (Q566). */
+  "palettes:list": () => SavedPalette[];
+  /** Colors the maker edited, kept as one of the website's palettes, first in the list (Q570). */
+  "palettes:save": (colors: ThemeValues, name: string) => SavedPalette;
+  /** One of the website's palettes edited in place, while it is the one shown (Q570). */
+  "palettes:update": (id: string, colors: ThemeValues) => SavedPalette | undefined;
   /** The Content tab (Q148): the project's datasources and their records. */
   "content:list": () => ContentDatasource[];
   /** Deletes a section list no page shows any more (Q211): one version, which the history can undo. */
@@ -1094,6 +1123,10 @@ export const channels = {
     "theme:get",
     "theme:show",
     "theme:apply",
+    "theme:show-mode",
+    "palettes:list",
+    "palettes:save",
+    "palettes:update",
     "content:list",
     "content:record",
     "content:set-value",
@@ -1183,6 +1216,8 @@ export type ToPreview =
   | { type: "render"; html: string; final: boolean }
   /** The theme or the site's stylesheets changed: replace them in place (styles: what Tailwind compiles). */
   | { type: "theme"; css: string; styles?: string }
+  /** The mode the Theme tab is setting, shown without being kept; none gives the page back its own (ADR 0017). */
+  | { type: "mode"; mode: "light" | "dark" | null }
   /** How the page answers the pointer (Q99), and whether editing waits for the agent (Q91). */
   /** `sideways`: the page is on a phone or a tablet turned on its side, as wide as a larger screen (Q547). */
   | { type: "editor"; mode: PreviewMode; paused: boolean; sideways?: boolean }

@@ -85,7 +85,7 @@ export async function buildStatic(options: {
   const all = [...pages, ...fragments];
   const html = all.map((p) => p.html).join("\n");
   const copies = await writeImageCopies(html, project, options.readFile && options.images, out, warnings);
-  const head = exportHead(project.source.read("theme.css") !== undefined, siteAssets(project.source).assets);
+  const head = exportHead(project.source.read("theme.css"), siteAssets(project.source).assets);
   for (const page of pages)
     out.write(
       page.rel,
