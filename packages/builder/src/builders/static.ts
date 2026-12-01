@@ -2,34 +2,29 @@
 // each fragment rendered once into an HTML file, served by any static file
 // host. It cannot keep what visitors send: a form sends to a form service's
 // address instead (Q178), and a page showing what visitors sent refuses it.
-import {
-  exportHead,
-  injectHead,
-  type ProjectSource,
-  type ServerHost,
-  siteAssets,
-  TRAP_FIELD,
-  withSrcset,
-} from "@spaka/runtime";
-import type { Builder, BuildOptions, BuildProject, BuildResult, ImageCopies } from "../builder.ts";
-import { Output, renderSite, serverOf, shownCollected, writeAssets, writeImageCopies } from "../shared.ts";
+import { exportHead, injectHead, type ProjectSource, siteAssets, TRAP_FIELD, withSrcset } from "@spaka/runtime";
+import type {
+  Builder,
+  BuildIO,
+  BuildOptions,
+  BuildProject,
+  ImageCopies,
+  SiteBundle,
+  SiteNeeds,
+  Support,
+} from "../builder.ts";
+import { analyse, Output, reasonLine, renderSite, writeAssets, writeImageCopies } from "../shared.ts";
 
 /**
- * A static site's server modules (Q503): their loads ran at export, but what
- * answers visitors' forms or other services has no server to run on.
+ * What a static site cannot do (Q503, Q178): show what visitors send, which
+ * refuses it; answer forms or other services' calls with a server module,
+ * whose loads still run at export.
  */
-async function staticServerWarnings(project: BuildProject, host: ServerHost | undefined): Promise<string[]> {
-  const { modules } = serverOf(project);
-  const warnings: string[] = [];
-  for (const [name, file] of Object.entries(modules)) {
-    const kinds = (await host?.kinds(name).catch(() => undefined)) ?? [];
-    const answers = kinds.filter((k) => k === "action" || k === "route");
-    if (answers.length)
-      warnings.push(
-        `${file} answers ${answers.map((k) => (k === "action" ? "forms" : "other services' calls")).join(" and ")} at /_server/${name}, which a static site cannot: publish it on a server or on Cloudflare for that.`,
-      );
-  }
-  return warnings;
+function staticSupport(needs: SiteNeeds): Support {
+  return {
+    refused: needs.showsCollected.length ? [{ kind: "shows-collected", datasources: needs.showsCollected }] : [],
+    limits: needs.serverAnswers.map((a) => ({ kind: "server-answers", ...a })),
+  };
 }
 
 /**
@@ -70,7 +65,9 @@ export async function buildStatic(options: {
   formServices?: Record<string, string>;
   packageModules?: BuildOptions["packageModules"];
   server?: BuildOptions["server"];
-}): Promise<BuildResult> {
+  needs?: SiteNeeds;
+  io?: BuildIO;
+}): Promise<SiteBundle> {
   const project: BuildProject = {
     name: "",
     source: options.source,
@@ -78,13 +75,15 @@ export async function buildStatic(options: {
     readFile: options.readFile ?? (() => Buffer.alloc(0)),
   };
   const out = new Output(options.outDir);
-  const { pages, fragments, warnings } = await renderSite(project.source, options.server?.host);
-  warnings.push(...(await staticServerWarnings(project, options.server?.host)));
+  const io = options.io;
+  const needs = options.needs ?? (await analyse(project, options.server?.host));
+  const { pages, fragments, warnings } = await renderSite(project.source, options.server?.host, io);
+  warnings.push(...staticSupport(needs).limits.map(reasonLine));
   for (const f of fragments)
     if (f.params) warnings.push(`${f.file} reads its parameters: a static site serves it once, without them.`);
   const all = [...pages, ...fragments];
   const html = all.map((p) => p.html).join("\n");
-  const copies = await writeImageCopies(html, project, options.readFile && options.images, out, warnings);
+  const copies = await writeImageCopies(html, project, options.readFile && options.images, out, warnings, io);
   const head = exportHead(project.source.read("theme.css"), siteAssets(project.source).assets);
   for (const page of pages)
     out.write(
@@ -93,9 +92,12 @@ export async function buildStatic(options: {
     );
   for (const f of fragments)
     out.write(f.rel, formsToServices(withSrcset(f.html, copies), options.formServices ?? {}, f.file, warnings));
-  await writeAssets(project, out, [html], options, warnings);
+  await writeAssets(project, out, [html], options, warnings, io);
   return {
+    kind: "static",
+    dir: options.outDir,
     files: out.files,
+    manifest: out.manifest,
     pages: pages.map((p) => p.route),
     fragments: fragments.map((f) => `/fragments/${f.name}`),
     warnings,
@@ -104,18 +106,14 @@ export async function buildStatic(options: {
 
 export const staticBuilder: Builder = {
   id: "static",
+  kind: "static",
   needs: { managementToken: false, formServices: true },
-  async check(project) {
-    const datasources = await shownCollected(project);
-    return datasources.length ? { ok: false, refusal: { reason: "shows-collected", datasources } } : { ok: true };
-  },
-  async build(project: BuildProject, options: BuildOptions) {
-    const checked = await this.check(project);
-    if (!checked.ok)
-      throw new Error(
-        `A static site cannot show what visitors send (${checked.refusal.datasources.join(", ")}): publish it on a server or on Cloudflare instead.`,
-      );
-    return buildStatic({ ...project, ...options });
+  supports: staticSupport,
+  async build(project: BuildProject, options: BuildOptions, io?: BuildIO) {
+    const needs = options.needs ?? (await analyse(project, options.server?.host));
+    const refused = staticSupport(needs).refused[0];
+    if (refused) throw new Error(reasonLine(refused));
+    return buildStatic({ ...project, ...options, needs, ...(io ? { io } : {}) });
   },
   // Put online at a hosting service by dragging the folder onto its page (Q553).
   guide: () => [{ id: "open" }, { id: "drop" }, { id: "keep" }, { id: "update" }, { id: "forms" }],

@@ -1,14 +1,17 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { memorySource } from "@spaka/runtime";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import {
+  analyse,
   BUILDERS,
   type BuildProject,
   builderById,
   compatibilityDate,
+  contentType,
   formsToServices,
   NEWEST_COMPAT_DATE,
   NODE_COMPAT_DATE,
@@ -47,10 +50,12 @@ const contact = () =>
 describe("every builder", () => {
   test.each(BUILDERS.map((b) => [b.id, b] as const))("%s keeps the contract", async (id, builder) => {
     expect(builderById(id)).toBe(builder);
-    expect(await builder.check(contact())).toEqual({ ok: true });
+    expect(builder.supports(await analyse(contact()))).toEqual({ refused: [], limits: [] });
     const result = await builder.build(contact(), { outDir: out, serverBundle: "// server", formServices: {} });
     expect(result.pages).toEqual(["/"]);
     for (const file of result.files) expect(existsSync(join(out, file))).toBe(true);
+    expect(result.dir).toBe(out);
+    expect(Object.keys(result.manifest).sort()).toEqual([...result.files].sort());
     expect(builder.guide(result).length).toBeGreaterThan(0);
   });
 
@@ -82,12 +87,14 @@ describe("the static site", () => {
       "data/contact/_datasource.yaml": CONTACT,
     });
     const builder = builderById("static")!;
-    expect(await builder.check(shows)).toEqual({
-      ok: false,
-      refusal: { reason: "shows-collected", datasources: ["guestbook"] },
+    const needs = await analyse(shows);
+    expect(needs).toMatchObject({ showsCollected: ["guestbook"], forms: ["contact", "guestbook"] });
+    expect(builder.supports(needs)).toEqual({
+      refused: [{ kind: "shows-collected", datasources: ["guestbook"] }],
+      limits: [],
     });
     await expect(builder.build(shows, { outDir: out })).rejects.toThrow(/cannot show what visitors send/);
-    expect(await builderById("node")!.check(shows)).toEqual({ ok: true });
+    expect(builderById("node")!.supports(needs)).toEqual({ refused: [], limits: [] });
   });
 
   test("writes the form service's address into the page", async () => {
@@ -145,8 +152,13 @@ describe("the Node export", () => {
 
 describe("the export's .env", () => {
   const env = () => readFileSync(join(out, ".env"), "utf8");
-  const build = (managementToken: string, earlierEnv?: string) =>
-    builderById("node")!.build(contact(), { outDir: out, serverBundle: "// the server", managementToken, earlierEnv });
+  const build = (managementToken: string, env?: string) =>
+    builderById("node")!.build(contact(), {
+      outDir: out,
+      serverBundle: "// the server",
+      managementToken,
+      earlier: { env },
+    });
 
   test("keeps what the maker wrote into the earlier one, with the token of today (Q556)", async () => {
     await build("first-token");
@@ -203,8 +215,11 @@ describe("the Cloudflare export", () => {
     const kept = '{\n  "d1_databases": [{ "binding": "DB", "database_id": "0f2c-11ab" }]\n}';
     await builderById("cloudflare")!.build(contact(), { outDir: out, serverBundle: "//" });
     expect(read("wrangler.jsonc")).not.toContain("database_id");
-    writeFileSync(join(out, "wrangler.jsonc"), kept);
-    await builderById("cloudflare")!.build(contact(), { outDir: out, serverBundle: "//" });
+    await builderById("cloudflare")!.build(contact(), {
+      outDir: out,
+      serverBundle: "//",
+      earlier: { wranglerConfig: kept },
+    });
     expect(JSON.parse(read("wrangler.jsonc").replace(/^\s*\/\/.*$/gm, "")).d1_databases[0].database_id).toBe(
       "0f2c-11ab",
     );
@@ -389,7 +404,7 @@ describe("a site's server modules (ADR 0014)", () => {
       outDir: out,
       serverBundle: "// the server",
       managementToken: "t",
-      earlierEnv,
+      earlier: { env: earlierEnv },
       server: { bundle, secrets: again },
     });
     expect(read(".env").match(/^(PAYMENT_KEY|MAILER_KEY)=.*$/gm)).toEqual(["MAILER_KEY=mk_1", "PAYMENT_KEY=sk_2"]);
@@ -399,7 +414,7 @@ describe("a site's server modules (ADR 0014)", () => {
       outDir: out,
       serverBundle: "// the server",
       managementToken: "t",
-      earlierEnv: twice,
+      earlier: { env: twice },
       server: { bundle, secrets: again },
     });
     expect(read(".env")).toBe(twice);
@@ -461,5 +476,99 @@ describe("a site's server modules (ADR 0014)", () => {
     expect(result.warnings).toEqual([
       "server/book.ts answers forms and other services' calls at /_server/book, which a static site cannot: publish it on a server or on Cloudflare for that.",
     ]);
+  });
+
+  test("what a website needs is worked out once, and each builder says what of it it cannot do (ADR 0018)", async () => {
+    const host = {
+      kinds: async (name: string) => (name === "book" ? ["action" as const] : ["load" as const]),
+      load: async () => ({ temperature: 23 }),
+      action: async () => ({ value: "ok" }),
+      route: async () => new Response("ok"),
+    };
+    const site = withModules({
+      "server/book.ts": "export function action() {}",
+      "server/upload.ts": "export async function load(args, { files }) { return files.read('a'); }",
+    });
+    const needs = await analyse(site, host);
+    expect(needs).toEqual({
+      showsCollected: [],
+      forms: [],
+      serverAnswers: [{ name: "book", file: "server/book.ts", kinds: ["action"] }],
+      writesFiles: ["server/upload.ts"],
+    });
+    expect(builderById("static")!.supports(needs)).toEqual({
+      refused: [],
+      limits: [{ kind: "server-answers", name: "book", file: "server/book.ts", kinds: ["action"] }],
+    });
+    expect(builderById("cloudflare")!.supports(needs)).toEqual({
+      refused: [],
+      limits: [{ kind: "writes-files", file: "server/upload.ts" }],
+    });
+    expect(builderById("node")!.supports(needs)).toEqual({ refused: [], limits: [] });
+    // Without the preview's server, no module is known to answer anything.
+    expect((await analyse(site)).serverAnswers).toEqual([]);
+  });
+});
+
+describe("the bundle (ADR 0018)", () => {
+  test("each file with its fingerprint, its size and its type", async () => {
+    const result = await builderById("node")!.build(contact(), {
+      outDir: out,
+      serverBundle: "// the server",
+      managementToken: "t",
+    });
+    expect(result.kind).toBe("node");
+    for (const file of result.files) {
+      const bytes = readFileSync(join(out, file));
+      expect(result.manifest[file]).toMatchObject({
+        sha256: createHash("sha256").update(bytes).digest("hex"),
+        size: bytes.length,
+      });
+    }
+    expect(result.manifest["public/assets/site.css"]!.type).toBe("text/css; charset=utf-8");
+    expect(result.manifest["public/media/logo.svg"]!.type).toBe("image/svg+xml");
+    expect(result.manifest.Dockerfile!.type).toBe("text/plain; charset=utf-8");
+    expect(contentType("a/b.WEBP")).toBe("image/webp");
+    expect(contentType("a.unknown")).toBe("application/octet-stream");
+    // Built again from the same files, the same fingerprints, the token's .env aside.
+    const again = await builderById("node")!.build(contact(), {
+      outDir: out,
+      serverBundle: "// the server",
+      managementToken: "t",
+    });
+    expect(again.manifest).toEqual(result.manifest);
+  });
+
+  test("its steps are reported as they go, and a build stopped throws", async () => {
+    const steps: string[] = [];
+    const site = project({
+      "pages/index.liquid": '<html><head><title>Home</title></head><body><img src="/media/a.png"></body></html>',
+      "pages/about.liquid": "<html><head><title>About</title></head><body>About</body></html>",
+      "fragments/card.liquid": "<p>card</p>",
+      "media/a.png": "png",
+      "media/logo.svg": "<svg/>",
+    });
+    const images = async () => [{ width: 480, data: Buffer.from("webp") }];
+    await builderById("static")!.build(
+      site,
+      { outDir: out, images },
+      { onProgress: (step, done, total) => steps.push(`${step} ${done}/${total}`) },
+    );
+    expect(steps).toEqual([
+      "pages 0/3",
+      "pages 1/3",
+      "pages 2/3",
+      "pages 3/3",
+      "images 0/1",
+      "images 1/1",
+      "files 0/2",
+      "files 1/2",
+      "files 2/2",
+    ]);
+    const stop = new AbortController();
+    stop.abort(new Error("Stopped by the maker."));
+    await expect(builderById("static")!.build(site, { outDir: out }, { signal: stop.signal })).rejects.toThrow(
+      "Stopped by the maker.",
+    );
   });
 });
