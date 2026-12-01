@@ -491,6 +491,9 @@ export type SpakaAccountError =
   | "failed";
 /** A website of the account, online at spaka.app. */
 export type SpakaSite = { name: string; url: string };
+/** A step of putting a website online at spaka.app (Q582): the build's, then the upload and the switch. */
+export type SpakaPublishStep = "pages" | "images" | "modules" | "files" | "upload" | "switch";
+export type SpakaPlace = { suggested: string; online?: { name: string; url: string; at: string } };
 /** What Spaka's hosting says of a name: free, the maker's own already, taken (with names that are free), or not one. */
 export type SpakaNameCheck =
   | { name: string; status: "free" | "invalid" | "reserved" }
@@ -843,6 +846,10 @@ export type Invokes = {
   "spaka:check-name": (name: string) => SpakaNameCheck;
   /** Builds the open website as a Worker and puts it online at <name>.spaka.app (Q578). */
   "spaka:publish": (name: string) => ExportResult & { url: string };
+  /** Stops the website being put online; what was online stays (Q582). */
+  "spaka:cancel-publish": () => void;
+  /** The open website's place at spaka.app: the address proposed from its name, and where it is online. */
+  "spaka:place": () => SpakaPlace;
   /** Asks the maker for the folder to export into. Null when they cancel. */
   "export:choose-folder": () => string | null;
   /** Where the open project was last exported on this machine. */
@@ -1039,6 +1046,7 @@ export type Events = {
   "agent:waiting": (projectIds: string[]) => void;
   "agent:status": (status: AgentStatus) => void;
   "spaka:account": (state: SpakaAccountState) => void;
+  "spaka:progress": (progress: { projectId: string; step: SpakaPublishStep; done: number; total: number }) => void;
   "history:changed": (message: { projectId: string; entries: HistoryEntry[] }) => void;
   /** The skills changed: added, removed, or written by the agent. */
   "skills:changed": (skills: SkillInfo[]) => void;
@@ -1127,6 +1135,8 @@ export const channels = {
     "spaka:sites",
     "spaka:check-name",
     "spaka:publish",
+    "spaka:cancel-publish",
+    "spaka:place",
     "export:choose-folder",
     "export:last",
     "export:choices",
@@ -1221,6 +1231,7 @@ export const channels = {
     "agent:waiting",
     "agent:status",
     "spaka:account",
+    "spaka:progress",
     "history:changed",
     "skills:changed",
     "connectors:changed",

@@ -13,6 +13,7 @@ import { hostname } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { query } from "@anthropic-ai/claude-agent-sdk";
+import { type BuildIO, slug as siteSlug } from "@spaka/builder";
 import {
   Datasources,
   lightnessOf,
@@ -59,6 +60,7 @@ import {
   type Rect,
   SETTINGS_PAGES,
   type SettingsPage,
+  type SpakaPublishStep,
   TEXT_SIZES,
 } from "../shared/ipc";
 import { acceleratorOf, type Command } from "../shared/shortcuts";
@@ -128,10 +130,10 @@ import {
 } from "./publish/management";
 import { publishChoices, publishProject } from "./publish/publish";
 import { folderPlace, folderService } from "./publish/services/folder";
-import type { HostingService, Place } from "./publish/services/service";
+import type { DeployIO, HostingService, Place } from "./publish/services/service";
 import { spakaPlace, spakaService } from "./publish/services/spaka";
 import { deviceName, SpakaAccount } from "./publish/spaka-account";
-import { readPublishState, writePublishState } from "./publish/state";
+import { type PublishState, readPublishState, writePublishState } from "./publish/state";
 import { SECRET_NAME, SiteSecrets } from "./secrets/site-secrets";
 import { Skills } from "./skills/skills";
 import { APTABASE_KEY, errorType, type PUBLISH_WAYS, Stats } from "./stats";
@@ -1458,7 +1460,7 @@ async function main() {
     return thumbnails.page(shown).catch(() => null);
   });
   // How the website was last published on this machine (publish.json): the way chosen, each way's folder.
-  const publishState = () => (current ? readPublishState(projects.dataFor(current.id)) : { folders: {} });
+  const publishState = (): PublishState => (current ? readPublishState(projects.dataFor(current.id)) : { folders: {} });
   ipc.handle("export:last", (builder) => publishState().folders[builder] ?? null);
   ipc.handle("export:choices", async () => {
     if (!current) throw new Error("No project is open.");
@@ -1483,7 +1485,12 @@ async function main() {
     return answer.canceled ? null : (answer.filePaths[0] ?? null);
   });
   /** Builds the open website with a builder and puts it at a place of a hosting service (ADR 0018). */
-  const publishOpen = async (builder: string, service: HostingService, place: (project: ProjectInfo) => Place) => {
+  const publishOpen = async (
+    builder: string,
+    service: HostingService,
+    place: (project: ProjectInfo) => Place,
+    follow?: { io?: BuildIO; deploy?: DeployIO },
+  ) => {
     if (!current) throw new Error("No project is open.");
     if (agent.isWorking(current.id)) throw new Error("The agent is working: export once it is done.");
     const formServices = readProjectFile(current.path)?.formServices;
@@ -1517,6 +1524,8 @@ async function main() {
       },
       ...(formServices ? { formServices } : {}),
       managementToken: () => tokens.ensure(exported.id),
+      ...(follow?.io ? { io: follow.io } : {}),
+      ...(follow?.deploy ? { deploy: follow.deploy } : {}),
     }).catch((error) => {
       stats.track("error", { type: "export" });
       throw error;
@@ -1544,12 +1553,42 @@ async function main() {
     if (typeof name !== "string") throw new Error("No name.");
     return spakaHosting.checkName(name);
   });
+  // The website being put online at spaka.app, which Cancel stops (Q582).
+  let publishing: AbortController | undefined;
   ipc.handle("spaka:publish", async (name) => {
     if (typeof name !== "string") throw new Error("No name.");
-    const { exported, deployment, result } = await publishOpen("cloudflare", spakaHosting, () => spakaPlace(name));
-    // The site's address, for the Content tab to read what visitors send with no setting (Q183).
-    if (deployment.place.url) changed(projects.update(exported.id, { siteUrl: deployment.place.url }));
-    return { ...result, url: deployment.place.url ?? "" };
+    if (publishing) throw new Error("A website is being published already.");
+    const projectId = current?.id ?? "";
+    const stop = new AbortController();
+    publishing = stop;
+    const progress = (step: SpakaPublishStep, done: number, total: number) =>
+      ipc.emit("spaka:progress", { projectId, step, done, total });
+    try {
+      const { exported, deployment, result } = await publishOpen("cloudflare", spakaHosting, () => spakaPlace(name), {
+        io: { signal: stop.signal, onProgress: progress },
+        deploy: {
+          signal: stop.signal,
+          onProgress: (done, total) => progress(done === total ? "switch" : "upload", done, total),
+        },
+      });
+      // The site's address, for the Content tab to read what visitors send with no setting (Q183).
+      if (deployment.place.url) changed(projects.update(exported.id, { siteUrl: deployment.place.url }));
+      return { ...result, url: deployment.place.url ?? "" };
+    } finally {
+      if (publishing === stop) publishing = undefined;
+    }
+  });
+  ipc.handle("spaka:cancel-publish", () => publishing?.abort(new Error("Publishing was cancelled.")));
+  /** The open website's place at spaka.app: the address proposed from its name, and where it is online. */
+  ipc.handle("spaka:place", () => {
+    if (!current) throw new Error("No project is open.");
+    const { deployment } = publishState();
+    return {
+      suggested: siteSlug(current.name, "my-website"),
+      ...(deployment?.place.service === "spaka" && deployment.place.url
+        ? { online: { name: deployment.place.id, url: deployment.place.url, at: deployment.at } }
+        : {}),
+    };
   });
   // The open website's packages, in its settings (Q520), with what visitors download of those made.
   const packagesWithWeights = (path: string) => {

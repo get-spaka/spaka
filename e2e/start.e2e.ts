@@ -403,6 +403,8 @@ describe("the start screen", () => {
     await expect(w.getByTestId("publish-choice").count()).resolves.toBe(0);
     await launched.capture("start-publish-warning");
     await w.getByTestId("publish-anyway").click();
+    await w.getByTestId("spaka-card").waitFor();
+    await w.getByTestId("publish-elsewhere").click();
     await w.getByTestId("publish-choice").first().waitFor();
     await w.getByTestId("export-close").click();
   });

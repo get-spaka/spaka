@@ -174,6 +174,9 @@ describe("exporting the website", () => {
     await w.getByTestId("export-open").click();
     await w.getByTestId("export-dialog").waitFor();
     await until(async () => !(await main((u) => u.preview.view.getVisible())));
+    // The dialog opens on spaka.app (Q571); the other ways are behind the row of hosting services.
+    await w.getByTestId("spaka-card").waitFor();
+    await w.getByTestId("publish-elsewhere").click();
     const ways = () =>
       w
         .getByTestId("publish-choice")

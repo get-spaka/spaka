@@ -26,7 +26,7 @@ export type FakeHosting = {
 const SESSION = "fake-session";
 const sha = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
 
-export async function fakeHosting(): Promise<FakeHosting> {
+export async function fakeHosting({ slow = 0 }: { slow?: number } = {}): Promise<FakeHosting> {
   let confirmed = false;
   const calls: string[] = [];
   const uploaded: string[][] = [];
@@ -86,12 +86,14 @@ export async function fakeHosting(): Promise<FakeHosting> {
       const { manifest } = JSON.parse(raw.toString("utf8"));
       const assets = Object.keys(manifest).filter((p) => p.startsWith("public/") && !known.has(manifest[p].sha256));
       const missing: string[][] = [];
-      for (let i = 0; i < assets.length; i += 20) missing.push(assets.slice(i, i + 20));
+      for (let i = 0; i < assets.length; i += 2) missing.push(assets.slice(i, i + 2));
       const id = `d${deployments.size + 1}`;
       deployments.set(id, { manifest, missing });
       uploaded.push([]);
       return answer(201, { id, uploads: missing });
     }
+    // Uploads and the switch take a moment, for the checks that look at the steps.
+    if (slow && /^\/deployments\//.test(path)) await new Promise((r) => setTimeout(r, slow));
     const upload = /^\/deployments\/(d\d+)\/uploads\/(\d+)$/.exec(path);
     if (method === "POST" && upload) {
       const deployment = deployments.get(upload[1]!)!;

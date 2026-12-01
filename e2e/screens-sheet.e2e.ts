@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { type LaunchedApp, launchApp, runsDir, SLOW } from "./app.ts";
+import { fakeHosting } from "./fake-hosting.ts";
 import { writeAdaptationRecording } from "./fixtures/adaptation-recording.ts";
 import { writePlanRecording, writeQuestionsRecording } from "./fixtures/questions-recording.ts";
 
@@ -135,19 +136,22 @@ body{margin:0;background:#808080;display:flex;gap:16px;padding:16px;width:max-co
     async () => {
       rmSync(outDir, { recursive: true, force: true });
       mkdirSync(outDir, { recursive: true });
+      const hosting = await fakeHosting();
       const launched = await launchApp({
         followAppearance: true,
         tour: true,
-        env: { SPAKA_AGENT_REPLAY: recording(writeAdaptationRecording) },
+        env: { SPAKA_AGENT_REPLAY: recording(writeAdaptationRecording), SPAKA_HOSTING_API: hosting.url },
       });
       const w = launched.window;
       try {
         await w.getByTestId("start").waitFor();
         await until(() => w.getByTestId("template-card").count());
         await step(launched, "start", async () => {});
-        await step(launched, "start-template-chosen", () =>
-          w.locator('[data-testid="template-card"][data-template="reel"] button[aria-pressed]').click(),
-        );
+        // From scratch at first: the templates unfold.
+        await step(launched, "start-template-chosen", async () => {
+          await w.getByTestId("start-way-template").click();
+          await w.locator('[data-testid="template-card"][data-template="reel"] button[aria-pressed]').click();
+        });
         await w
           .getByTestId("message-input")
           .fill("A website for Terra Lenta, a ceramics studio in Lisbon, with a shop.");
@@ -252,7 +256,20 @@ body{margin:0;background:#808080;display:flex;gap:16px;padding:16px;width:max-co
         await step(launched, "publish", async () => {
           await w.getByTestId("export-open").click();
           await w.getByTestId("export-dialog").waitFor();
-          await until(() => w.getByTestId("publish-choice").count());
+          await w.getByTestId("spaka-card").waitFor();
+          await until(async () => (await w.getByTestId("spaka-name-check").textContent()) === "This address is free");
+        });
+        // Signed in to the fake hosting, then put online at spaka.app: the success, then the state (Q582).
+        await invoke(launched, "spaka:sign-in", "maker@example.com");
+        hosting.confirm();
+        await until(async () => (await invoke<{ status: string }>(launched, "spaka:account")).status === "signed-in");
+        await step(launched, "publish-spaka-success", async () => {
+          await w.getByTestId("spaka-publish").click();
+          await w.getByTestId("spaka-success").waitFor({ timeout: 60_000 });
+        });
+        await step(launched, "publish-spaka-online", async () => {
+          await w.getByTestId("spaka-done").click();
+          await w.getByTestId("spaka-online").waitFor();
         });
         await w.keyboard.press("Escape");
         await w.getByTestId("export-dialog").waitFor({ state: "detached" });
@@ -260,6 +277,7 @@ body{margin:0;background:#808080;display:flex;gap:16px;padding:16px;width:max-co
         await invoke(launched, "export:run", mkdtempSync(join(tmpdir(), "spaka-screens-export-")), "static");
         await step(launched, "publish-done", async () => {
           await w.getByTestId("export-open").click();
+          await w.getByTestId("publish-elsewhere").click();
           await w.locator('[data-testid="publish-choice"][data-id="static"]').click();
           await w.getByTestId("export-again").click();
           await w.getByTestId("export-result").waitFor({ timeout: 30_000 });
@@ -298,6 +316,7 @@ body{margin:0;background:#808080;display:flex;gap:16px;padding:16px;width:max-co
         });
       } finally {
         await launched.close();
+        await hosting.close();
       }
     },
     900_000 * SLOW,
