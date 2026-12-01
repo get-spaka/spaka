@@ -273,14 +273,14 @@ body{margin:0;background:#808080;display:flex;gap:16px;padding:16px;width:max-co
         });
         await w.keyboard.press("Escape");
         await w.getByTestId("export-dialog").waitFor({ state: "detached" });
-        // A first export into a folder, as the folder's dialog would give it; then Publish exports again there.
-        await invoke(launched, "export:run", mkdtempSync(join(tmpdir(), "spaka-screens-export-")), "static");
-        await step(launched, "publish-done", async () => {
+        // GitHub Pages' steps (Q583), from the website's state: Publish somewhere else, then its logo.
+        await step(launched, "publish-github", async () => {
           await w.getByTestId("export-open").click();
           await w.getByTestId("publish-elsewhere").click();
-          await w.locator('[data-testid="publish-choice"][data-id="static"]').click();
-          await w.getByTestId("export-again").click();
+          await w.locator('[data-testid="publish-host"][data-id="github"]').click();
+          await w.getByTestId("export-save").click();
           await w.getByTestId("export-result").waitFor({ timeout: 30_000 });
+          await w.getByTestId("open-host").click();
         });
         await w.keyboard.press("Escape");
         await w

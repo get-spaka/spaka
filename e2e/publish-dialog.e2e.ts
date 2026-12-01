@@ -53,7 +53,7 @@ describe("the Publish dialog at spaka.app", () => {
         .getByTestId("publish-hosts")
         .locator("button")
         .evaluateAll((els) => els.map((e) => e.textContent)),
-    ).toEqual(["Netlify", "Cloudflare", "GitHub Pages", "A server", "A folder"]);
+    ).toEqual(["Cloudflare", "GitHub Pages", "A server", "A folder"]);
     await until(async () => !(await w.getByTestId("spaka-publish").isDisabled()));
     await launched.capture("publish-spaka-first");
   });

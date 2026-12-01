@@ -1534,15 +1534,38 @@ async function main() {
     const { deployment, ...exportResult } = result;
     const state = readPublishState(dataDir);
     writePublishState(dataDir, {
+      ...state,
       way: builder,
       folders: service.id === "folder" ? { ...state.folders, [builder]: result.folder } : state.folders,
       deployment: { ...deployment, way: builder },
     });
     return { exported, deployment, result: { ...exportResult, warnings: [...exportResult.warnings, ...flawWarnings] } };
   };
-  ipc.handle("export:run", async (folder, builder) => {
-    const { result } = await publishOpen(builder, folderService, (p) => folderPlace(folder, p.path, p.name));
+  ipc.handle("export:run", async (folder, builder, host) => {
+    const { exported, result } = await publishOpen(builder, folderService, (p) => folderPlace(folder, p.path, p.name));
+    // The folder of the hosting service whose steps the maker follows: its update starts from it (Q583).
+    if (host) {
+      const dataDir = projects.dataFor(exported.id);
+      const state = readPublishState(dataDir);
+      writePublishState(dataDir, { ...state, hosts: { ...state.hosts, [host]: result.folder } });
+    }
     return result;
+  });
+  ipc.handle("export:host-folder", (host) => {
+    const folder = publishState().hosts?.[host];
+    return folder && existsSync(folder) ? folder : null;
+  });
+  // A first export's folder, proposed without asking (Q583): beside the projects, named after the website.
+  ipc.handle("export:default-folder", () => {
+    if (!current) throw new Error("No project is open.");
+    // What a file name cannot hold on macOS or Windows, and the control characters, become spaces.
+    const name = [...current.name]
+      .map((c) => (c < " " || '\\/:*?"<>|'.includes(c) ? " " : c))
+      .join("")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 80);
+    return join(env.projectsDir, "Exports", name || "Website");
   });
   // Spaka's own hosting, at <name>.spaka.app (Q571, Q578): its names, and the website put online there.
   const spakaHosting = spakaService({
@@ -1640,10 +1663,10 @@ async function main() {
     if (!env.background && existsSync(folder)) shell.showItemInFolder(folder);
   });
   const hosts = {
-    netlify: "https://app.netlify.com/drop",
+    "github-new": "https://github.com/new",
+    "github-home": "https://github.com/",
     cloudflare: "https://developers.cloudflare.com/pages/get-started/direct-upload/",
     github: "https://docs.github.com/en/pages/getting-started-with-github-pages/creating-a-github-pages-site",
-    "netlify-domain": "https://docs.netlify.com/manage/domains/configure-domains/configure-external-dns/",
     "cloudflare-domain": "https://developers.cloudflare.com/pages/configuration/custom-domains/",
     "github-domain": "https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site",
     "worker-domain": "https://developers.cloudflare.com/workers/configuration/routing/custom-domains/",

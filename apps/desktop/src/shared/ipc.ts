@@ -191,14 +191,19 @@ export type PublishInfo = {
   /** The way this website was last published on this machine, chosen again when the dialog opens. */
   last?: string;
 };
+/**
+ * A hosting service of the Publish dialog's row (Q571), whose own steps the
+ * dialog shows (Q583): the way its logo publishes, and how.
+ */
+export type ElsewhereHost = "cloudflare" | "github" | "server" | "folder";
 /** One step of putting an export online, worded by the app under its builder's id and its own. */
 export type GuideStep = { id: string; command?: string };
 /** A page the Publish dialog opens: a hosting service's, or its help on domain names. */
 export type ExportLink =
-  | "netlify"
   | "cloudflare"
   | "github"
-  | "netlify-domain"
+  | "github-new"
+  | "github-home"
   | "cloudflare-domain"
   | "github-domain"
   | "worker-domain";
@@ -855,7 +860,12 @@ export type Invokes = {
   /** Where the open project was last exported on this machine. */
   "export:last": (builder: string) => string | null;
   "export:choices": () => PublishInfo;
-  "export:run": (folder: string, builder: string) => ExportResult;
+  /** `host`: the hosting service whose steps the export is for, which keeps the folder for its next update (Q583). */
+  "export:run": (folder: string, builder: string, host?: ElsewhereHost) => ExportResult;
+  /** The folder a hosting service's last export went into, for its update's steps (Q583). */
+  "export:host-folder": (host: ElsewhereHost) => string | null;
+  /** The folder proposed for a first export, without asking: Documents › Spaka › Exports › the website's name (Q583). */
+  "export:default-folder": () => string;
   "projects:set-form-service": (datasource: string, url: string) => ProjectInfo;
   "export:reveal": (folder: string) => void;
   /** Opens one of the hosting services the export guide names, or its help on domain names. */
@@ -1142,6 +1152,8 @@ export const channels = {
     "export:choices",
     "projects:set-form-service",
     "export:run",
+    "export:host-folder",
+    "export:default-folder",
     "export:reveal",
     "export:open-host",
     "projects:set-site-url",

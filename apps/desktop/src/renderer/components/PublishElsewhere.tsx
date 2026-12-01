@@ -1,362 +1,553 @@
-import { Check, ChevronDown, ChevronRight, Copy, FolderOpen } from "lucide-react";
-import { useEffect, useState } from "react";
-import type { ExportLink, ExportResult, ProjectInfo, PublishChoice, PublishInfo } from "../../shared/ipc";
+// Putting the website online elsewhere than at Spaka (Q187, Q552-Q555), one
+// screen for each hosting service of the Publish dialog's row (Q571; Q583,
+// version A): titled by the service, with every step shown from the start,
+// numbered, each with its button, the one under way marked and those done
+// ticked. Spaka does what it can: it proposes a folder without asking (it can
+// be changed) and opens the service's pages. Netlify left the row (Q585): its
+// Drop page only takes a folder dragged by hand, which Spaka already knows.
+// Once the maker has followed a service's steps,
+// it opens on the steps of an update, from the same folder. A service that
+// cannot take the website says so, and why, rather than show steps; one that
+// would lose what visitors send asks for the forms' services first. The
+// technical ones (Cloudflare, a server) say what they need before anything.
+import { ArrowLeft, Check, Copy, FolderOpen, TriangleAlert, X } from "lucide-react";
+import { type ReactNode, useEffect, useState } from "react";
+import type {
+  ElsewhereHost,
+  ExportLink,
+  ExportResult,
+  ProjectInfo,
+  PublishChoice,
+  PublishInfo,
+} from "../../shared/ipc";
 import { spaka } from "../lib/bridge";
 import { messageOf } from "../lib/errors";
+import { HOST_LOGOS } from "../lib/host-logos";
 import { t } from "../lib/strings";
 import { cn } from "../lib/utils";
 import { Button } from "./ui/button";
 import { Tip } from "./ui/tip";
 
-/** The simple way (Q553): the one a maker needs no technical knowledge for. The others are the advanced ones. */
-const SIMPLE = "static";
-/**
- * The other ways, in the order shown: Cloudflare first, free for a small
- * website and with no server to rent or look after (Q553).
- */
-const ADVANCED = ["cloudflare", "node"];
-/** The hosting services the simple way names besides the one its steps follow. */
-const OTHER_HOSTS = ["cloudflare", "github"] as const;
-/** Each way's help on domain names, at its hosting service. */
-const DOMAIN_HELP: Record<string, ExportLink> = { static: "netlify-domain", cloudflare: "worker-domain" };
+const e = t.export.elsewhere;
+const s = t.export.spaka;
 
-/** A text to copy, with a button that says it was. */
-function CopyButton({ text, label, testid }: { text: string; label: string; testid?: string }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <Button
-      variant="ghost"
-      size="sm"
-      className="h-7 shrink-0"
-      tip={t.export.copyTip}
-      data-testid={testid}
-      onClick={() =>
-        void navigator.clipboard.writeText(text).then(() => {
-          setCopied(true);
-          setTimeout(() => setCopied(false), 1500);
-        })
-      }
-    >
-      {copied ? <Check /> : <Copy />}
-      {copied ? t.export.copied : label}
-    </Button>
-  );
+/** The row of hosting services, in its order (Q571). */
+export const HOSTS: { id: ElsewhereHost; logo?: string }[] = [
+  { id: "cloudflare", logo: HOST_LOGOS.cloudflare },
+  { id: "github", logo: HOST_LOGOS.github },
+  { id: "server", logo: HOST_LOGOS.docker },
+  { id: "folder" },
+];
+
+/** The hosting services that take pages alone: what visitors send is not kept there (Q553). */
+const STATIC_HOSTS = new Set<ElsewhereHost>(["github"]);
+/** Those that need a terminal. */
+const TECHNICAL = new Set<ElsewhereHost>(["cloudflare", "server"]);
+
+/** The builder of a hosting service: a folder takes the server's export when a page keeps what visitors send. */
+export function builderOf(host: ElsewhereHost, choices: PublishChoice[]): string {
+  if (host === "cloudflare") return "cloudflare";
+  if (host === "server") return "node";
+  if (host === "folder") return choices.find((c) => c.id === "static")?.refused?.length ? "node" : "static";
+  return "static";
 }
 
-/**
- * Putting the website online elsewhere than at Spaka (Q187, Q552 to Q555),
- * reached from the Publish dialog's row of hosting services (Q571): the
- * simple way first, which is the static export put online by dragging its
- * folder onto a page; the ways that keep what visitors send folded under the
- * other ways, open when one was used last or when the simple way is refused,
- * which it is, saying why, when a page shows what visitors send. The way of
- * the logo clicked is chosen, else the last one. Then the form services'
- * addresses for the simple way; the export into a folder, the management
- * token written into it (Q191); the steps that put it online; and how to use
- * a domain name of one's own.
- */
+/** The steps after the save, the first time and for an update. */
+const FIRST: Record<ElsewhereHost, string[]> = {
+  github: ["repo", "upload", "pages"],
+  cloudflare: ["install", "login", "deploy", "migrate"],
+  server: ["docker", "server"],
+  folder: [],
+};
+const UPDATE: Record<ElsewhereHost, string[]> = {
+  github: ["open-repo", "upload-again"],
+  cloudflare: ["deploy", "migrate"],
+  server: ["docker"],
+  folder: [],
+};
+/** The page a step's button opens. */
+const OPENS: Record<string, ExportLink> = {
+  repo: "github-new",
+  "open-repo": "github-home",
+};
+/** Those that upload what the folder holds, which GitHub takes from the Finder (a folder dragged would add its name to the addresses). */
+const SHOWS = new Set(["upload", "upload-again"]);
+/** Each service's steps for a domain name of one's own, by builder, and its help. */
+const DOMAIN: Record<ElsewhereHost, { steps?: string; help?: ExportLink; helpText?: string }> = {
+  github: { help: "github-domain", helpText: t.export.domain.otherHelp.github },
+  cloudflare: { steps: "cloudflare", help: "worker-domain", helpText: t.export.domain.help.cloudflare },
+  server: { steps: "node" },
+  folder: {},
+};
+
+/** A folder shown by its last three names: Documents › Spaka › Exports › Camille Roux. */
+const shownFolder = (path: string) => path.split(/[\\/]/).filter(Boolean).slice(-4).join(" › ");
+
+type StepState = "later" | "now" | "next" | "done";
+
 export function PublishElsewhere({
   project,
   working,
-  initialChoice,
+  host,
+  onClose,
+  onSpaka,
 }: {
   project: ProjectInfo;
   working: boolean;
-  /** The way of the hosting service's logo clicked, if one was. */
-  initialChoice?: string;
+  host: ElsewhereHost;
+  onClose: () => void;
+  /** Back to publishing at spaka.app. */
+  onSpaka: () => void;
 }) {
   const [info, setInfo] = useState<PublishInfo | null>(null);
-  const [choice, setChoice] = useState<string | null>(null);
-  const [advanced, setAdvanced] = useState(false);
   const [folder, setFolder] = useState<string | null>(null);
+  const [update, setUpdate] = useState(false);
   const [result, setResult] = useState<ExportResult | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [reached, setReached] = useState(-1);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [domain, setDomain] = useState(false);
 
   useEffect(() => {
+    setResult(null);
+    setReached(-1);
+    setError(null);
     void spaka
       .invoke("export:choices")
-      .then((loaded) => {
-        setInfo(loaded);
-        const usable = (c: PublishChoice) => !c.refused?.length;
-        const simple = loaded.choices.find((c) => c.id === SIMPLE);
-        // How it was published last time is chosen again, and the simple way the first time; another can be picked.
-        const first =
-          loaded.choices.find((c) => c.id === initialChoice && usable(c)) ??
-          loaded.choices.find((c) => c.id === loaded.last && usable(c)) ??
-          (simple && usable(simple) ? simple : undefined);
-        if (first) {
-          setChoice(first.id);
-          void spaka.invoke("export:last", first.id).then(setFolder);
-        }
-        // The advanced ways show when one is chosen, or when they are all there is.
-        setAdvanced(first ? first.id !== SIMPLE : true);
-      })
-      .catch((e) => setError(messageOf(e)));
-  }, [initialChoice]);
+      .then(setInfo)
+      .catch((error) => setError(messageOf(error)));
+    void spaka.invoke("export:host-folder", host).then(async (known) => {
+      setUpdate(!!known);
+      setFolder(known ?? (await spaka.invoke("export:default-folder")));
+    });
+  }, [host]);
 
-  const chosen = info?.choices.find((c) => c.id === choice);
-  const simple = info?.choices.filter((c) => c.id === SIMPLE) ?? [];
-  const rank = (c: PublishChoice) => (ADVANCED.includes(c.id) ? ADVANCED.indexOf(c.id) : ADVANCED.length);
-  const others = (info?.choices.filter((c) => c.id !== SIMPLE) ?? []).sort((a, b) => rank(a) - rank(b));
-  const way = (c: PublishChoice) => {
-    const words = t.export.builders[c.id];
-    const refused = !!c.refused?.length;
-    return (
-      <Tip key={c.id} text={refused ? t.export.refusedTip : t.export.pickTip}>
-        <button
-          type="button"
-          aria-pressed={choice === c.id}
-          disabled={refused}
-          onClick={() => pick(c.id)}
-          data-testid="publish-choice"
-          data-id={c.id}
-          data-refused={refused || undefined}
-          className={cn(
-            "rounded-lg border p-3 text-left text-sm transition-colors",
-            choice === c.id ? "border-primary bg-primary/5 ring-1 ring-primary" : "hover:bg-accent",
-            refused && "cursor-not-allowed hover:bg-transparent",
-          )}
-        >
-          <span className={cn("flex items-center gap-2", refused && "opacity-60")}>
-            <span className="font-medium">{words?.name ?? c.id}</span>
-            {c.id === SIMPLE && !refused && (
-              <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
-                {t.export.recommended}
-              </span>
-            )}
-          </span>
-          <p className={cn("mt-1 text-muted-foreground", refused && "opacity-60")}>{words?.line}</p>
-          {refused && (
-            <p className="mt-1 text-warning" data-testid="publish-refused">
-              {t.export.refused(c.refused!.join(", "))}
-            </p>
-          )}
-        </button>
-      </Tip>
-    );
-  };
-  const pick = (id: string) => {
-    setChoice(id);
-    setResult(null);
-    setError(null);
-    setFolder(null);
-    void spaka.invoke("export:last", id).then(setFolder);
-  };
+  const builder = info ? builderOf(host, info.choices) : undefined;
+  const choice = info?.choices.find((c) => c.id === builder);
+  const refused = STATIC_HOSTS.has(host) ? (choice?.refused ?? []) : [];
+  const forms = choice?.needs.formServices && (info?.forms.length ?? 0) > 0 ? info!.forms : [];
+  const name = e.names[host] ?? host;
+  const technical = TECHNICAL.has(host);
+  const steps = (update ? UPDATE : FIRST)[host];
+  const commands = new Map(result?.guide.map((step) => [step.id, step.command]) ?? []);
 
-  const run = async (target: string) => {
-    if (!choice) return;
+  const save = async (target: string) => {
+    if (!builder) return;
     setBusy(true);
     setError(null);
     try {
-      setResult(await spaka.invoke("export:run", target, choice));
-      setFolder(target);
-    } catch (e) {
-      setError(messageOf(e));
+      const saved = await spaka.invoke("export:run", target, builder, host);
+      setResult(saved);
+      setFolder(saved.folder);
+      setReached(-1);
+    } catch (error) {
+      setError(messageOf(error));
     } finally {
       setBusy(false);
     }
   };
-  const choose = async () => {
+  const change = async () => {
     const picked = await spaka.invoke("export:choose-folder");
-    if (picked) await run(picked);
+    if (!picked) return;
+    setFolder(picked);
+    setResult(null);
+    setUpdate(false);
+  };
+  // A step done marks those before it done too: those that are only read are done once a later one is.
+  const reach = (index: number) => setReached((was) => Math.max(was, index));
+  const stateOf = (index: number): StepState => {
+    if (!result) return "later";
+    if (index <= reached) return "done";
+    return index === reached + 1 ? "now" : "next";
   };
 
-  return (
-    <>
-      <section className="flex flex-col gap-3">
-        <h3 className="text-sm font-medium">{t.export.step1}</h3>
-        <div className="flex flex-col gap-2">
-          {simple.map(way)}
-          {others.length > 0 && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="self-start"
-              aria-expanded={advanced}
-              tip={advanced ? t.export.advancedHideTip : t.export.advancedShowTip}
-              data-testid="publish-advanced"
-              onClick={() => setAdvanced(!advanced)}
-            >
-              {advanced ? <ChevronDown /> : <ChevronRight />}
-              {t.export.advanced}
-            </Button>
+  const header = (
+    <div className="flex items-start gap-3">
+      <HostLogo host={host} />
+      <div className="min-w-0 flex-1">
+        <h2 className="flex flex-wrap items-center gap-2 text-lg font-semibold">
+          {host === "folder" ? e.folderTitle : update ? e.updateTitle(name) : e.title(name)}
+          {technical && (
+            <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+              {e.technical}
+            </span>
           )}
-          {advanced && others.map(way)}
-        </div>
-
-        {chosen?.needs.formServices && (info?.forms.length ?? 0) > 0 && (
-          <div className="flex flex-col gap-2 rounded-lg border bg-muted/40 p-3" data-testid="form-services">
-            <h4 className="text-sm font-medium">{t.export.forms.title}</h4>
-            <p className="text-xs text-muted-foreground">{t.export.forms.intro}</p>
-            {info!.forms.map((name) => (
-              <FormService key={name} name={name} initial={project.formServices?.[name] ?? ""} />
-            ))}
-          </div>
-        )}
-      </section>
-
-      <section className={cn("flex flex-col gap-3", !choice && "opacity-50")}>
-        <h3 className="text-sm font-medium">{t.export.step2}</h3>
-        {working && <p className="text-sm text-muted-foreground">{t.export.agentWorking}</p>}
-        <div className="flex flex-wrap gap-2">
-          <Button
-            onClick={() => void choose()}
-            disabled={!choice || busy || working}
-            tip={t.export.chooseTip}
-            data-testid="export-choose"
-          >
-            <FolderOpen />
-            {t.export.choose}
-          </Button>
-          {choice && folder && (
-            <Button
-              variant="outline"
-              onClick={() => void run(folder)}
-              disabled={busy || working}
-              tip={t.export.againTip}
-              data-testid="export-again"
-            >
-              {t.export.again}
-            </Button>
-          )}
-        </div>
-        {busy && <p className="text-sm text-muted-foreground">{t.export.running}</p>}
-        {error && (
-          <p className="text-sm text-destructive" data-testid="export-error">
-            {error}
-          </p>
-        )}
-        {result && (
-          <div data-testid="export-result" className="rounded-lg border bg-muted/40 p-3 text-sm">
-            <p>{t.export.done(result.pages.length)}</p>
-            <Tip text={t.export.reveal}>
-              <button
-                type="button"
-                className="mt-1 max-w-full truncate text-left font-mono text-xs text-muted-foreground underline-offset-2 hover:underline"
-                onClick={() => void spaka.invoke("export:reveal", result.folder)}
-              >
-                {result.folder}
-              </button>
-            </Tip>
-            {result.warnings.length > 0 && (
-              <ul className="mt-2 list-disc pl-5 text-xs text-muted-foreground" data-testid="export-warnings">
-                {result.warnings.map((w) => (
-                  <li key={w}>{w}</li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
-      </section>
-
-      {result && (
-        <section className="flex flex-col gap-3" data-testid="publish-guide" data-builder={result.builder}>
-          <h3 className="text-sm font-medium">{t.export.step3}</h3>
-          {result.guide.some((s) => s.command) && <p className="text-xs text-muted-foreground">{t.export.inFolder}</p>}
-          <ol className={cn("flex flex-col gap-3", result.builder === SIMPLE && "list-decimal pl-5")}>
-            {result.guide
-              .filter((step) => step.id !== "forms" || (info?.forms.length ?? 0) > 0)
-              .map((step) => (
-                <li key={step.id} data-testid="guide-step" data-id={step.id} className="text-sm">
-                  <p>{t.export.guides[result.builder]?.[step.id] ?? step.id}</p>
-                  {step.command && (
-                    <div className="mt-1 flex items-center gap-1 rounded-md border bg-muted/40 px-2 py-1">
-                      <code className="min-w-0 flex-1 break-all font-mono text-xs">{step.command}</code>
-                      <CopyButton text={step.command} label={t.export.copy} />
-                    </div>
-                  )}
-                  {result.builder === SIMPLE && step.id === "open" && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="mt-2"
-                      tip={t.export.hostTip}
-                      data-testid="open-host"
-                      onClick={() => void spaka.invoke("export:open-host", "netlify")}
-                    >
-                      {t.export.openNetlify}
-                    </Button>
-                  )}
-                  {result.builder === SIMPLE && step.id === "drop" && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="mt-2"
-                      tip={t.export.reveal}
-                      data-testid="show-folder"
-                      onClick={() => void spaka.invoke("export:reveal", result.folder)}
-                    >
-                      <FolderOpen />
-                      {t.export.showFolder}
-                    </Button>
-                  )}
-                </li>
-              ))}
-          </ol>
-          {result.builder === SIMPLE ? (
-            <details data-testid="other-hosts" className="text-sm">
-              <summary className="cursor-pointer font-medium">{t.export.others.title}</summary>
-              <ul className="mt-2 flex flex-col gap-2">
-                {OTHER_HOSTS.map((host) => (
-                  <li key={host} className="rounded-lg border p-3">
-                    <LinkButton to={host}>{t.export.hosts[host].name}</LinkButton>
-                    <p className="mt-1 text-muted-foreground">{t.export.hosts[host].how}</p>
-                  </li>
-                ))}
-                <li className="text-muted-foreground">{t.export.others.any}</li>
-              </ul>
-            </details>
+        </h2>
+        <p className="mt-1 text-sm text-muted-foreground" data-testid="elsewhere-line">
+          {update && project.siteUrl ? (
+            <>
+              <span className="font-medium text-success">●</span> {e.onlineAt(hostOf(project.siteUrl))}
+            </>
           ) : (
-            <p className="text-xs text-muted-foreground">{t.export.guideFile}</p>
+            e.lines[host]
           )}
-        </section>
+        </p>
+      </div>
+      <Button variant="ghost" size="icon-sm" onClick={onClose} tip={t.export.closeTip} data-testid="export-close">
+        <X />
+      </Button>
+    </div>
+  );
+
+  const footer = (
+    <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-4">
+      <Button variant="ghost" size="sm" tip={e.backTip} data-testid="publish-back" onClick={onSpaka}>
+        <ArrowLeft />
+        {technical ? e.backTechnical : e.back}
+      </Button>
+      {(DOMAIN[host].steps || DOMAIN[host].help) && (
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-expanded={domain}
+          tip={e.domainTip}
+          data-testid="publish-domain-toggle"
+          onClick={() => setDomain(!domain)}
+        >
+          {e.domain}
+        </Button>
+      )}
+    </div>
+  );
+
+  if (refused.length > 0)
+    return (
+      <section className="flex flex-col gap-5" data-testid="publish-host-steps" data-host={host} data-refused>
+        {header}
+        <div
+          className="flex flex-col gap-3 rounded-lg border border-warning/40 bg-warning-muted p-4 text-sm"
+          data-testid="publish-refused"
+        >
+          <p className="flex items-center gap-2 font-medium">
+            <TriangleAlert className="size-4 text-warning" />
+            {e.refused.title(name)}
+          </p>
+          <p className="text-muted-foreground">{e.refused.body(name, refused.join(", "))}</p>
+          <Button className="self-start" tip={e.backTip} data-testid="publish-refused-spaka" onClick={onSpaka}>
+            {e.refused.spaka}
+          </Button>
+          <p className="text-xs text-muted-foreground">{e.refused.others}</p>
+        </div>
+        {footer}
+      </section>
+    );
+
+  return (
+    <section
+      className="flex flex-col gap-5"
+      data-testid="publish-host-steps"
+      data-host={host}
+      data-mode={update ? "update" : "first"}
+    >
+      {header}
+
+      {forms.length > 0 && (
+        <div
+          className="flex flex-col gap-2 rounded-lg border border-warning/40 bg-warning-muted p-3"
+          data-testid="form-services"
+        >
+          <p className="flex items-center gap-2 text-sm font-medium">
+            <TriangleAlert className="size-4 text-warning" />
+            {e.forms.title(name)}
+          </p>
+          <p className="text-xs text-muted-foreground">{e.forms.body}</p>
+          {forms.map((form) => (
+            <FormService key={form} name={form} initial={project.formServices?.[form] ?? ""} />
+          ))}
+          <TextButton tip={e.backTip} testid="form-services-spaka" onClick={onSpaka}>
+            <span className="text-xs">{e.forms.spaka}</span>
+          </TextButton>
+        </div>
       )}
 
-      {result && t.export.domain.steps[result.builder] && (
-        <details data-testid="publish-domain" data-builder={result.builder} className="text-sm">
-          <summary className="cursor-pointer font-medium">{t.export.domain.title}</summary>
-          <p className="mt-2 text-muted-foreground">{t.export.domain.intro}</p>
-          <ol className="mt-2 flex list-decimal flex-col gap-2 pl-5">
-            {t.export.domain.steps[result.builder]!.map((step) => (
-              <li key={step} data-testid="domain-step">
-                {step}
-              </li>
+      {technical && (
+        <div className="flex flex-col gap-1.5">
+          <p className="text-xs font-medium">{e.need}</p>
+          <div className="flex flex-wrap gap-1.5">
+            {e.needs[host]?.map((need) => (
+              <span key={need} className="rounded-md border px-2 py-0.5 text-xs">
+                {need}
+              </span>
             ))}
-          </ol>
-          {DOMAIN_HELP[result.builder] && (
-            <p className="mt-2">
-              <LinkButton to={DOMAIN_HELP[result.builder]!}>{t.export.domain.help[result.builder]}</LinkButton>
-            </p>
-          )}
-          {result.builder === SIMPLE && (
-            <p className="mt-2 flex flex-wrap gap-x-2 text-muted-foreground">
-              {t.export.domain.others}
-              {OTHER_HOSTS.map((host) => (
-                <LinkButton key={host} to={`${host}-domain`}>
-                  {t.export.domain.otherHelp[host]}
-                </LinkButton>
-              ))}
-            </p>
-          )}
-        </details>
+          </div>
+        </div>
       )}
-    </>
+
+      <ol className="flex flex-col" data-testid="publish-guide" data-builder={builder}>
+        <Step
+          id="save"
+          n={1}
+          state={result ? "done" : "now"}
+          last={steps.length === 0}
+          title={result ? e.save.saved(result.pages.length) : update ? e.save.update : e.save.title}
+        >
+          {result ? (
+            <p
+              className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground"
+              data-testid="export-result"
+            >
+              <span className="truncate">{shownFolder(result.folder)}</span>·
+              <TextButton tip={t.export.reveal} onClick={() => void spaka.invoke("export:reveal", result.folder)}>
+                {e.save.show}
+              </TextButton>
+              ·
+              <TextButton tip={e.save.againTip} testid="export-again" onClick={() => void save(result.folder)}>
+                {e.save.again}
+              </TextButton>
+            </p>
+          ) : (
+            <>
+              {folder && (
+                <p className="text-xs text-muted-foreground" data-testid="export-folder">
+                  {e.save.in(shownFolder(folder))}{" "}
+                  <TextButton tip={e.save.changeTip} testid="export-choose" onClick={() => void change()}>
+                    {e.save.change}
+                  </TextButton>
+                </p>
+              )}
+              <Button
+                className="self-start"
+                disabled={!folder || !builder || busy || working}
+                tip={update ? e.save.againTip : e.save.buttonTip}
+                data-testid="export-save"
+                onClick={() => folder && void save(folder)}
+              >
+                <FolderOpen />
+                {busy ? e.save.saving : update ? e.save.again : e.save.button}
+              </Button>
+              {working && <p className="text-xs text-muted-foreground">{t.export.agentWorking}</p>}
+            </>
+          )}
+          {error && (
+            <p className="text-sm text-destructive" data-testid="export-error">
+              {error}
+            </p>
+          )}
+          {result && result.warnings.length > 0 && (
+            <ul className="list-disc pl-5 text-xs text-muted-foreground" data-testid="export-warnings">
+              {result.warnings.map((warning) => (
+                <li key={warning}>{warning}</li>
+              ))}
+            </ul>
+          )}
+        </Step>
+        {steps.map((id, index) => {
+          const words = e.steps[host]?.[id];
+          const state = stateOf(index);
+          const command = commands.get(id);
+          const opens = OPENS[id];
+          return (
+            <Step
+              key={id}
+              id={id}
+              n={index + 2}
+              state={state}
+              last={index === steps.length - 1}
+              title={words?.title ?? id}
+            >
+              {words?.detail && state !== "later" && <p className="text-xs text-muted-foreground">{words.detail}</p>}
+              {result && opens && (
+                <Button
+                  variant={state === "now" ? "default" : "outline"}
+                  size="sm"
+                  className="self-start"
+                  tip={t.export.hostTip}
+                  data-testid="open-host"
+                  onClick={() => {
+                    reach(index);
+                    void spaka.invoke("export:open-host", opens);
+                  }}
+                >
+                  {words?.button}
+                </Button>
+              )}
+              {result && SHOWS.has(id) && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="self-start"
+                  tip={t.export.reveal}
+                  data-testid="show-folder"
+                  onClick={() => {
+                    reach(index);
+                    void spaka.invoke("export:reveal", result.folder);
+                  }}
+                >
+                  <FolderOpen />
+                  {e.showFolder}
+                </Button>
+              )}
+              {command && <Command command={command} onCopy={() => reach(index)} />}
+            </Step>
+          );
+        })}
+      </ol>
+
+      {result && host === "folder" && (
+        <p className="text-sm text-muted-foreground">{result.builder === "static" ? e.anyHost : e.readme}</p>
+      )}
+      {result && technical && <p className="text-xs text-muted-foreground">{e.readme}</p>}
+
+      {update && !technical && host !== "folder" && (
+        <div className="flex flex-col gap-2 rounded-lg border p-3" data-testid="publish-move">
+          <p className="text-sm text-muted-foreground">{e.move}</p>
+          <Button variant="outline" tip={e.moveTip} data-testid="publish-move-spaka" onClick={onSpaka}>
+            {e.moveButton}
+          </Button>
+        </div>
+      )}
+      {update && (
+        <TextButton tip={e.firstStepsTip} testid="publish-first-steps" onClick={() => setUpdate(false)}>
+          {e.firstSteps}
+        </TextButton>
+      )}
+
+      {domain && <DomainHelp host={host} />}
+      {footer}
+    </section>
   );
 }
 
-/** A page of a hosting service's, opened in the maker's browser. */
-function LinkButton({ to, children }: { to: ExportLink; children: React.ReactNode }) {
+/** The hosting service's logo, in a small tile. */
+function HostLogo({ host }: { host: ElsewhereHost }) {
+  const logo = HOSTS.find((h) => h.id === host)?.logo;
   return (
-    <Tip text={t.export.hostTip}>
+    <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg border bg-card">
+      {logo ? (
+        <svg viewBox="0 0 24 24" className="size-4 fill-current" aria-hidden="true">
+          <path d={logo} />
+        </svg>
+      ) : (
+        <FolderOpen className="size-4" />
+      )}
+    </span>
+  );
+}
+
+/** One step of the list: its number (or a tick), its title, and what it needs. */
+function Step({
+  id,
+  n,
+  state,
+  last,
+  title,
+  children,
+}: {
+  id: string;
+  n: number;
+  state: StepState;
+  last: boolean;
+  title: string;
+  children?: ReactNode;
+}) {
+  return (
+    <li
+      data-testid="guide-step"
+      data-id={id}
+      data-state={state}
+      className="relative grid grid-cols-[1.25rem_1fr] gap-x-3"
+    >
+      {!last && <span className="absolute top-6 bottom-1 left-2.5 w-px bg-border" aria-hidden="true" />}
+      <span
+        className={cn(
+          "relative flex size-5 items-center justify-center rounded-full border bg-background text-[11px] font-semibold text-muted-foreground",
+          state === "now" && "border-primary bg-primary text-primary-foreground",
+          state === "done" && "border-success bg-success text-primary-foreground",
+        )}
+      >
+        {state === "done" ? <Check className="size-3" strokeWidth={3} /> : n}
+      </span>
+      <div className={cn("flex min-w-0 flex-col gap-2 pb-5", last && "pb-0")}>
+        <p
+          className={cn(
+            "text-sm",
+            state === "now" && "font-medium",
+            (state === "later" || state === "done") && "text-muted-foreground",
+          )}
+        >
+          {title}
+        </p>
+        {children}
+      </div>
+    </li>
+  );
+}
+
+/** A command to run in a terminal, with a button that copies it. */
+function Command({ command, onCopy }: { command: string; onCopy: () => void }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="flex items-center gap-1 rounded-md border bg-muted/40 px-2 py-1" data-testid="guide-command">
+      <code className="min-w-0 flex-1 break-all font-mono text-xs">{command}</code>
+      <Button
+        variant="ghost"
+        size="sm"
+        className="h-7 shrink-0"
+        tip={e.copyTip}
+        onClick={() =>
+          void navigator.clipboard.writeText(command).then(() => {
+            onCopy();
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1500);
+          })
+        }
+      >
+        {copied ? <Check /> : <Copy />}
+        {copied ? e.copied : e.copy}
+      </Button>
+    </div>
+  );
+}
+
+/** A link-like button, inside a line of text. */
+function TextButton({
+  tip,
+  testid,
+  onClick,
+  children,
+}: {
+  tip: string;
+  testid?: string;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <Tip text={tip}>
       <button
         type="button"
-        className="font-medium underline underline-offset-2"
-        onClick={() => void spaka.invoke("export:open-host", to)}
+        data-testid={testid}
+        className="self-start font-medium text-primary underline-offset-2 hover:underline"
+        onClick={onClick}
       >
         {children}
       </button>
     </Tip>
+  );
+}
+
+/** How to give the website a domain name of one's own, at this hosting service. */
+function DomainHelp({ host }: { host: ElsewhereHost }) {
+  const { steps, help, helpText } = DOMAIN[host];
+  const list = steps ? t.export.domain.steps[steps] : undefined;
+  return (
+    <div className="flex flex-col gap-2 rounded-lg border p-3 text-sm" data-testid="publish-domain" data-host={host}>
+      <p className="font-medium">{e.domain}</p>
+      <p className="text-muted-foreground">{t.export.domain.intro}</p>
+      {list && (
+        <ol className="flex list-decimal flex-col gap-2 pl-5">
+          {list.map((step) => (
+            <li key={step} data-testid="domain-step">
+              {step}
+            </li>
+          ))}
+        </ol>
+      )}
+      {help && helpText && (
+        <TextButton tip={t.export.hostTip} onClick={() => void spaka.invoke("export:open-host", help)}>
+          {helpText}
+        </TextButton>
+      )}
+    </div>
   );
 }
 
@@ -379,7 +570,7 @@ function FormService({ name, initial }: { name: string; initial: string }) {
             setSaved(true);
             setTimeout(() => setSaved(false), 1500);
           })
-          .catch((e) => setError(messageOf(e)));
+          .catch((error) => setError(messageOf(error)));
       }}
     >
       <span className="text-xs font-medium">{t.export.forms.label(name)}</span>
@@ -405,5 +596,54 @@ function FormService({ name, initial }: { name: string; initial: string }) {
       </div>
       {error && <p className="text-xs text-destructive">{error}</p>}
     </form>
+  );
+}
+
+/** A website's address shown by its host name alone. */
+function hostOf(url: string) {
+  try {
+    return new URL(url).host;
+  } catch {
+    return url;
+  }
+}
+
+/** The row of the other hosting services, with their logos (Q571): each opens its own steps (Q583). */
+export function HostRow({ refused, onPick }: { refused: string[]; onPick: (host: ElsewhereHost) => void }) {
+  return (
+    <section className="flex flex-col gap-2.5">
+      <div className="flex items-center gap-3 text-xs text-muted-foreground">
+        <span className="h-px flex-1 bg-border" />
+        {s.elsewhere}
+        <span className="h-px flex-1 bg-border" />
+      </div>
+      <div className="flex flex-wrap gap-1.5" data-testid="publish-hosts">
+        {HOSTS.map((host) => {
+          const marked = STATIC_HOSTS.has(host.id) && refused.length > 0;
+          return (
+            <Tip key={host.id} text={s.elsewhereTip(s.hosts[host.id])}>
+              <button
+                type="button"
+                data-testid={host.id === "folder" ? "publish-elsewhere" : "publish-host"}
+                data-id={host.id}
+                className="flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs hover:bg-accent"
+                onClick={() => onPick(host.id)}
+              >
+                {host.logo ? (
+                  <svg viewBox="0 0 24 24" className="size-3.5 fill-current" aria-hidden="true">
+                    <path d={host.logo} />
+                  </svg>
+                ) : (
+                  <FolderOpen className="size-3.5" />
+                )}
+                {s.hosts[host.id]}
+                {marked && <span className="size-1.5 rounded-full bg-warning" aria-hidden="true" />}
+              </button>
+            </Tip>
+          );
+        })}
+      </div>
+      {refused.length > 0 && <p className="text-xs text-muted-foreground">{s.pagesOnly(refused.join(", "))}</p>}
+    </section>
   );
 }
