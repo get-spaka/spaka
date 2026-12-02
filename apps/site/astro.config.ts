@@ -44,6 +44,8 @@ export default defineConfig({
     }),
     frenchNotFound,
   ],
+  // The templates' covers, from their catalogue, sized when the site is built (src/lib/covers.ts).
+  image: { domains: ["templates.spaka.app"] },
   vite: {
     plugins: [tailwindcss()],
     // The templates' pictures come from their submodule, beside the site (src/lib/pictures.ts).

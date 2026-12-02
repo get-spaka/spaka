@@ -1,7 +1,8 @@
 ---
 // Asking the agent, then editing by hand (Q605), in two short videos of the
 // real app (the plan's slice 4, e2e/site-captures.e2e.ts): they play while
-// in view, and wait for a click with motion reduced.
+// in view, and wait for a click with motion reduced. Their first pictures are
+// fetched as the section nears the screen, not with the first screen.
 import { type Lang, words } from "../../i18n";
 
 interface Props {
@@ -45,7 +46,7 @@ const points = [w["home.hand.edit"], w["home.hand.comments"], w["home.hand.theme
             loop
             playsinline
             preload="none"
-            poster={`/videos/${v.id}.webp`}
+            data-poster={`/videos/${v.id}.webp`}
             title={v.title}
             hidden={i !== 0}
             data-video={v.id}
@@ -80,6 +81,14 @@ const points = [w["home.hand.edit"], w["home.hand.comments"], w["home.hand.theme
       if (v && inView && !still) void v.play().catch(() => {});
     };
     if (still) for (const v of videos) v.controls = true;
+    new IntersectionObserver(
+      ([entry], observer) => {
+        if (!entry?.isIntersecting) return;
+        for (const v of videos) v.poster = v.dataset.poster ?? "";
+        observer.disconnect();
+      },
+      { rootMargin: "100% 0px" },
+    ).observe(section);
     new IntersectionObserver(([entry]) => {
       inView = Boolean(entry?.isIntersecting);
       update();

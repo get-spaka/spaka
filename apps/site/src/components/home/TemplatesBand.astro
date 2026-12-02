@@ -2,6 +2,7 @@
 // The templates (Q605): two bands of covers passing in opposite directions,
 // read from the catalogue when the site is built.
 import { fill, type Lang, pathIn, words } from "../../i18n";
+import { sized } from "../../lib/covers";
 import { templates } from "../../lib/templates";
 
 interface Props {
@@ -13,6 +14,8 @@ const w = words(lang);
 const all = await templates();
 const half = Math.ceil(all.length / 2);
 const rows = [all.slice(0, half), all.slice(half)];
+// The covers are 300 px wide on a phone, 360 px from 640 px.
+const covers = new Map(await Promise.all(all.map(async (t) => [t.id, await sized(t.cover, [360, 720])] as const)));
 ---
 
 <section class="sp-in py-24">
@@ -34,7 +37,9 @@ const rows = [all.slice(0, half), all.slice(half)];
               aria-hidden={i >= row.length ? "true" : undefined}
             >
               <img
-                src={t.cover}
+                src={covers.get(t.id)!.src}
+                srcset={covers.get(t.id)!.srcset}
+                sizes="(min-width: 640px) 360px, 300px"
                 alt={t.name}
                 width="360"
                 height="225"

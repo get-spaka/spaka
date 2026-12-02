@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./fonts.css";
 
 /* Spotlight's values (Q605): the night, its text, the action violet and the
    light it gives off. The home page stays dark (Q601). */
@@ -7,7 +8,7 @@
   --color-panel: #0e0d12;
   --color-snow: #f4f3f8;
   --color-mist: #a6a4b3;
-  --color-dusk: #7a7889;
+  --color-dusk: #807e8f;
   --color-rule: #16151b;
   --color-edge: #2a2838;
   --color-violet: #6e6cc0;
@@ -17,7 +18,7 @@
   --color-online: #4ade80;
   /* What is still to be completed, on the legal notice. */
   --color-caution: #fbbf24;
-  --font-sans: "Inter Variable", system-ui, sans-serif;
+  --font-sans: "Inter Variable", "Inter Fallback", system-ui, sans-serif;
   --font-mono: "Geist Mono Variable", ui-monospace, monospace;
 }
 
@@ -30,7 +31,7 @@
     --color-panel: #f4f3f8;
     --color-snow: #121117;
     --color-mist: #4f4d5c;
-    --color-dusk: #7a7889;
+    --color-dusk: #6b6979;
     --color-rule: #ebe9f2;
     --color-edge: #d8d6e2;
     --color-glow: #5b58c9;

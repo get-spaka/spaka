@@ -1,6 +1,10 @@
 ---
-// Your AI (Q605): the five ways to connect one, a halo following the pointer
-// over their grid.
+// Your AI (Q605): the five ways to connect one, each with its service's mark
+// (src/assets/ai), a halo following the pointer over their grid.
+import claude from "../../assets/ai/claude.svg";
+import gemini from "../../assets/ai/gemini.svg";
+import openai from "../../assets/ai/openai.svg";
+import vertexAI from "../../assets/ai/vertex-ai.svg";
 import { type Lang, words } from "../../i18n";
 
 interface Props {
@@ -9,11 +13,11 @@ interface Props {
 
 const w = words(Astro.props.lang);
 const ais = [
-  { name: "Claude", color: "#D97757", how: w["home.ai.claude"] },
-  { name: "ChatGPT", color: "#10A37F", how: w["home.ai.chatgpt"] },
-  { name: "OpenAI", color: "#FFFFFF", how: w["home.ai.openai"] },
-  { name: "Gemini", color: "#4F8CFF", how: w["home.ai.gemini"] },
-  { name: "Vertex AI", color: "#34A853", how: w["home.ai.vertex"] },
+  { name: "Claude", logo: claude, how: w["home.ai.claude"] },
+  { name: "ChatGPT", logo: openai, how: w["home.ai.chatgpt"] },
+  { name: "OpenAI", logo: openai, how: w["home.ai.openai"] },
+  { name: "Gemini", logo: gemini, how: w["home.ai.gemini"] },
+  { name: "Vertex AI", logo: vertexAI, how: w["home.ai.vertex"] },
 ];
 ---
 
@@ -26,7 +30,7 @@ const ais = [
     {
       ais.map((ai) => (
         <div class="relative flex flex-col gap-2.5 bg-[#08080b]/92 p-6">
-          <span class="size-2.5 rounded-full" style={`background:${ai.color};box-shadow:0 0 12px ${ai.color}`} />
+          <img src={ai.logo.src} alt="" width="24" height="24" />
           <strong class="text-[17px]">{ai.name}</strong>
           <span class="font-mono text-xs text-[#8e8b9c]">{ai.how}</span>
         </div>
