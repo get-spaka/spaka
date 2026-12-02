@@ -113,14 +113,17 @@
   }
 }
 
+/* The sheen is two fifths of the button wide: it waits wholly outside, on the
+   left at -150% and on the right at 300% (its left edge a fifth of the button
+   past the end, its slant included), so its pause and its jump back are never seen. */
 @keyframes sp-sheen {
   0%,
-  60% {
-    transform: translateX(-120%) skewX(-20deg);
+  55% {
+    transform: translateX(-150%) skewX(-20deg);
   }
-  85%,
+  88%,
   100% {
-    transform: translateX(220%) skewX(-20deg);
+    transform: translateX(300%) skewX(-20deg);
   }
 }
 
