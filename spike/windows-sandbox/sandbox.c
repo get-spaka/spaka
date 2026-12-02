@@ -8,9 +8,8 @@
 // The standard handles and the C runtime's handle block (lpReserved2, which
 // carries Node's IPC channel) are passed on, so that Node's spawn with 'ipc'
 // works through it. The child runs in a job that dies with this process.
-#define UNICODE
-#define _UNICODE
 #include <windows.h>
+#include <winternl.h>
 #include <aclapi.h>
 #include <sddl.h>
 #include <userenv.h>
@@ -25,7 +24,7 @@ static void fail(const char *what) {
 }
 
 // Grants `sid` the access `mask` on `path`, inherited by everything below.
-static DWORD grant(const wchar_t *path, PSID sid, DWORD mask) {
+static DWORD grant(const wchar_t *path, PSID sid, DWORD mask, BOOL inherit) {
   PACL old = NULL, acl = NULL;
   PSECURITY_DESCRIPTOR sd = NULL;
   DWORD err = GetNamedSecurityInfoW(path, SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, NULL, NULL, &old, NULL, &sd);
@@ -33,7 +32,7 @@ static DWORD grant(const wchar_t *path, PSID sid, DWORD mask) {
   EXPLICIT_ACCESSW ea = {0};
   ea.grfAccessPermissions = mask;
   ea.grfAccessMode = GRANT_ACCESS;
-  ea.grfInheritance = SUB_CONTAINERS_AND_OBJECTS_INHERIT;
+  ea.grfInheritance = inherit ? SUB_CONTAINERS_AND_OBJECTS_INHERIT : NO_INHERITANCE;
   ea.Trustee.TrusteeForm = TRUSTEE_IS_SID;
   ea.Trustee.TrusteeType = TRUSTEE_IS_UNKNOWN;
   ea.Trustee.ptstrName = (LPWSTR)sid;
@@ -48,7 +47,7 @@ static DWORD grant(const wchar_t *path, PSID sid, DWORD mask) {
 static PSID container_sid(const wchar_t *name, BOOL create, SID_AND_ATTRIBUTES *caps, DWORD ncaps) {
   PSID sid = NULL;
   if (create) {
-    HRESULT hr = CreateAppContainerProfile(name, name, L"Spaka's sandbox", caps, ncaps, &sid);
+    HRESULT hr = CreateAppContainerProfile(name, name, L"Spaka's sandbox", ncaps ? caps : NULL, ncaps, &sid);
     if (SUCCEEDED(hr)) return sid;
     if (hr != HRESULT_FROM_WIN32(ERROR_ALREADY_EXISTS)) {
       fprintf(stderr, "sandbox: CreateAppContainerProfile failed (0x%08lx)\n", (unsigned long)hr);
@@ -58,6 +57,10 @@ static PSID container_sid(const wchar_t *name, BOOL create, SID_AND_ATTRIBUTES *
   if (FAILED(DeriveAppContainerSidFromAppContainerName(name, &sid))) fail("DeriveAppContainerSidFromAppContainerName");
   return sid;
 }
+
+static PSID sid_of(const wchar_t *text);
+// The SID the restricted token's folders are granted to: of Spaka's own, not a container's.
+static PSID custom_sid(void) { return sid_of(L"S-1-5-21-3141592653-589793238-462643383-2797"); }
 
 static PSID sid_of(const wchar_t *text) {
   PSID sid = NULL;
@@ -103,8 +106,14 @@ static HANDLE restricted_token(PSID custom, BOOL write_only) {
   for (DWORD i = 0; i < n; i++) restrict_[i].Attributes = 0;
   HANDLE out;
   if (!CreateRestrictedToken(token, DISABLE_MAX_PRIVILEGE | (write_only ? WRITE_RESTRICTED : 0), 1, disable, 0, NULL,
-                             n, restrict_, &out))
-    fail("CreateRestrictedToken");
+                             n, restrict_, &out)) {
+    fprintf(stderr, "sandbox: CreateRestrictedToken failed (%lu); without disabling Administrators: ", GetLastError());
+    if (CreateRestrictedToken(token, DISABLE_MAX_PRIVILEGE | (write_only ? WRITE_RESTRICTED : 0), 0, NULL, 0, NULL, n,
+                              restrict_, &out))
+      fputs("works\n", stderr);
+    else
+      fail("CreateRestrictedToken again");
+  }
   // The default DACL: the user, SYSTEM, the logon session, RESTRICTED and the custom SID.
   PSID owners[5] = {user, sid_of(L"S-1-5-18"), sid_of(L"S-1-5-12"), custom, logon};
   DWORD count = logon ? 5 : 4;
@@ -118,17 +127,44 @@ static HANDLE restricted_token(PSID custom, BOOL write_only) {
   return out;
 }
 
+typedef NTSTATUS(NTAPI *NtCreateDirectoryObject_t)(PHANDLE, ACCESS_MASK, POBJECT_ATTRIBUTES);
+
+// Creates (or opens) an object directory, such as MSYS2's in \BaseNamedObjects,
+// open to every container, at low integrity; the handle keeps it alive.
+static HANDLE object_dir(const wchar_t *path, PSID sid) {
+  NtCreateDirectoryObject_t create =
+      (NtCreateDirectoryObject_t)GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "NtCreateDirectoryObject");
+  wchar_t *text = NULL;
+  ConvertSidToStringSidW(sid, &text);
+  wchar_t sddl[512];
+  swprintf(sddl, 512, L"D:(A;;GA;;;WD)(A;;GA;;;AC)(A;;GA;;;RC)(A;;GA;;;%ls)S:(ML;;NW;;;LW)", text);
+  PSECURITY_DESCRIPTOR sd = NULL;
+  if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl, SDDL_REVISION_1, &sd, NULL)) fail("SDDL");
+  UNICODE_STRING name;
+  RtlInitUnicodeString(&name, path);
+  OBJECT_ATTRIBUTES oa;
+  InitializeObjectAttributes(&oa, &name, OBJ_OPENIF | OBJ_CASE_INSENSITIVE, NULL, sd);
+  HANDLE dir = NULL;
+  NTSTATUS st = create(&dir, 0x000F000F, &oa);
+  if (st < 0) fprintf(stderr, "sandbox: NtCreateDirectoryObject failed (0x%08lx)\n", (unsigned long)st);
+  else if (st == 0x40000000) fprintf(stderr, "sandbox: the object directory already existed\n");
+  return dir;
+}
+
 int wmain(int argc, wchar_t **argv) {
   const wchar_t *mode = L"appcontainer", *name = L"Spaka.Sandbox.Spike";
-  const wchar_t *reads[MAX_DIRS], *writes[MAX_DIRS];
-  int nreads = 0, nwrites = 0;
+  const wchar_t *reads[MAX_DIRS], *writes[MAX_DIRS], *metas[MAX_DIRS];
+  int nreads = 0, nwrites = 0, nmetas = 0;
   BOOL net = FALSE, grant_only = FALSE;
+  const wchar_t *objdir = NULL;
   for (int i = 1; i < argc; i++) {
     if (!wcscmp(argv[i], L"--")) break;
     if (!wcscmp(argv[i], L"--mode") && i + 1 < argc) mode = argv[++i];
     else if (!wcscmp(argv[i], L"--name") && i + 1 < argc) name = argv[++i];
     else if (!wcscmp(argv[i], L"--read") && i + 1 < argc && nreads < MAX_DIRS) reads[nreads++] = argv[++i];
     else if (!wcscmp(argv[i], L"--write") && i + 1 < argc && nwrites < MAX_DIRS) writes[nwrites++] = argv[++i];
+    else if (!wcscmp(argv[i], L"--meta") && i + 1 < argc && nmetas < MAX_DIRS) metas[nmetas++] = argv[++i];
+    else if (!wcscmp(argv[i], L"--objdir") && i + 1 < argc) objdir = argv[++i];
     else if (!wcscmp(argv[i], L"--net")) net = TRUE;
     else if (!wcscmp(argv[i], L"--grant-only")) grant_only = TRUE;
     else {
@@ -154,19 +190,29 @@ int wmain(int argc, wchar_t **argv) {
   LARGE_INTEGER t0, t1, freq;
   QueryPerformanceFrequency(&freq);
   QueryPerformanceCounter(&t0);
-  for (int i = 0; i < nreads; i++) {
-    DWORD err = grant(reads[i], sid, FILE_GENERIC_READ | FILE_GENERIC_EXECUTE);
-    if (err) fwprintf(stderr, L"sandbox: granting read on %ls failed (%lu)\n", reads[i], err);
-  }
-  for (int i = 0; i < nwrites; i++) {
-    DWORD err = grant(writes[i], sid, FILE_GENERIC_READ | FILE_GENERIC_WRITE | FILE_GENERIC_EXECUTE | DELETE);
-    if (err) fwprintf(stderr, L"sandbox: granting write on %ls failed (%lu)\n", writes[i], err);
+  PSID both[2] = {sid, custom_sid()};
+  for (int k = 0; k < 2; k++) {
+    for (int i = 0; i < nreads; i++) {
+      DWORD err = grant(reads[i], both[k], FILE_GENERIC_READ | FILE_GENERIC_EXECUTE, TRUE);
+      if (err) fwprintf(stderr, L"sandbox: granting read on %ls failed (%lu)\n", reads[i], err);
+    }
+    for (int i = 0; i < nwrites; i++) {
+      DWORD err = grant(writes[i], both[k], FILE_GENERIC_READ | FILE_GENERIC_WRITE | FILE_GENERIC_EXECUTE | DELETE, TRUE);
+      if (err) fwprintf(stderr, L"sandbox: granting write on %ls failed (%lu)\n", writes[i], err);
+    }
+    // Their attributes only, on this folder alone: Node's realpath reads each folder above a file.
+    for (int i = 0; i < nmetas; i++) {
+      DWORD err = grant(metas[i], both[k], FILE_READ_ATTRIBUTES | SYNCHRONIZE, FALSE);
+      if (err) fwprintf(stderr, L"sandbox: granting attributes on %ls failed (%lu)\n", metas[i], err);
+    }
   }
   QueryPerformanceCounter(&t1);
   if (grant_only) {
     printf("granted in %.1f ms\n", (t1.QuadPart - t0.QuadPart) * 1000.0 / freq.QuadPart);
     return 0;
   }
+
+  if (objdir) object_dir(objdir, sid);
 
   STARTUPINFOW own;
   GetStartupInfoW(&own);
@@ -204,7 +250,7 @@ int wmain(int argc, wchar_t **argv) {
   PROCESS_INFORMATION pi;
   BOOL ok;
   if (restricted) {
-    HANDLE token = restricted_token(sid, !wcscmp(mode, L"writerestricted"));
+    HANDLE token = restricted_token(custom_sid(), !wcscmp(mode, L"writerestricted"));
     ok = CreateProcessAsUserW(token, NULL, command, NULL, NULL, TRUE, flags, NULL, NULL, &si.StartupInfo, &pi);
   } else {
     ok = CreateProcessW(NULL, command, NULL, NULL, TRUE, flags, NULL, NULL, &si.StartupInfo, &pi);

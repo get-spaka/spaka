@@ -40,6 +40,16 @@ const run = (args) => spawnSync(sandbox, args, { encoding: "utf8" });
 let t = Date.now();
 let r = run(["--grant-only", "--read", app, "--write", project, "--write", agentTmp]);
 say(`grant app+project+tmp: ${r.stdout.trim()} ${r.stderr.trim()} (wall ${Date.now() - t} ms)`);
+const metas = [
+  home,
+  join(home, "Documents"),
+  join(home, "Documents", "Spaka"),
+  join(home, "AppData"),
+  join(home, "AppData", "Local"),
+  join(home, "AppData", "Local", "Programs"),
+  tmpdir(),
+];
+const metaArgs = () => metas.flatMap((d) => ["--meta", d]);
 t = Date.now();
 r = run(["--grant-only", "--write", big]);
 say(`grant big project (5000 files): ${r.stdout.trim()} ${r.stderr.trim()} (wall ${Date.now() - t} ms)`);
@@ -92,8 +102,8 @@ const shells = {
   busybox: [busybox, ["sh", "probe.sh"]],
 };
 
-function inSandbox(mode, file, args, stdio = ["ignore", "pipe", "pipe"]) {
-  const pre = mode === "none" ? [] : ["--mode", mode, "--net", "--"];
+function inSandbox(mode, file, args, stdio = ["ignore", "pipe", "pipe"], extra = []) {
+  const pre = mode === "none" ? [] : ["--mode", mode, "--net", ...extra, "--"];
   return mode === "none"
     ? spawn(file, args, { cwd: project, env, stdio, windowsHide: true })
     : spawn(sandbox, [...pre, file, ...args], { cwd: project, env, stdio, windowsHide: true });
@@ -109,6 +119,22 @@ function collect(child) {
   });
 }
 
+// Node in the container before the folders above get their attributes granted.
+{
+  writeFileSync(join(project, "hello.cjs"), "console.log('hello ' + require('fs').readFileSync(__filename).length)");
+  const { code, out } = await collect(inSandbox("appcontainer", node, ["hello.cjs"]));
+  say(`appcontainer node, no attributes on the folders above: exit ${code}: ${out.trim().slice(0, 600)}`);
+  const ev = await collect(
+    inSandbox("appcontainer", node, ["-e", "console.log(require('fs').readFileSync('index.html','utf8').trim())"]),
+  );
+  say(`appcontainer node -e, no attributes above: exit ${ev.code}: ${ev.out.trim().slice(0, 600)}`);
+  t = Date.now();
+  r = run(["--grant-only", ...metaArgs()]);
+  say(
+    `grant attributes on ${metas.length} folders above: ${r.stdout.trim()} ${r.stderr.trim()} (wall ${Date.now() - t} ms)`,
+  );
+}
+
 const modes = ["none", "appcontainer", "restricted", "writerestricted"];
 const table = {};
 for (const mode of modes) {
@@ -119,6 +145,14 @@ for (const mode of modes) {
     const results = Object.fromEntries([...out.matchAll(/^(\w+)=(yes|no)\s*$/gm)].map((m) => [m[1], m[2]]));
     table[`${mode} ${shell}`] = { ...results, ms, code };
     if (!Object.keys(results).length) say(`${mode} ${shell}: exit ${code}, no results:\n${out.slice(0, 1500)}`);
+    // MSYS2's object directory, made by the launcher and open to the container.
+    const dir = /NtCreateDirectoryObject\((\\BaseNamedObjects\\[^)]+)\)/.exec(out)?.[1];
+    if (dir) {
+      const again = await collect(inSandbox(mode, file, args, undefined, ["--objdir", dir]));
+      const res = Object.fromEntries([...again.out.matchAll(/^(\w+)=(yes|no)\s*$/gm)].map((m) => [m[1], m[2]]));
+      table[`${mode}+objdir ${shell}`] = { ...res, code: again.code };
+      say(`${mode}+objdir ${shell}: exit ${again.code}:\n${again.out.slice(0, 1500)}`);
+    }
     // One empty command, for the cost of starting the shell in the sandbox.
     const t0 = Date.now();
     await collect(inSandbox(mode, file, shell === "busybox" ? ["sh", "-c", "true"] : ["-c", "true"]));
