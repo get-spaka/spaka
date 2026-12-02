@@ -40,6 +40,9 @@ jobs:
       - name: Fetch Electron
         shell: bash
         run: npm install --no-save --prefix electron-dl electron@45.2.3 && node electron-dl/node_modules/electron/install.js && ls electron-dl/node_modules/electron/dist | head
+      - name: Fetch Claude's binary
+        shell: bash
+        run: npm install --no-save --prefix sdk @anthropic-ai/claude-agent-sdk@0.3.321 && ls sdk/node_modules/@anthropic-ai/
       - name: Who runs
         shell: pwsh
         run: |
@@ -48,3 +51,5 @@ jobs:
           (Get-Acl "C:\Program Files\Git").Access | Format-Table IdentityReference, FileSystemRights -AutoSize
       - name: Probe
         run: node spike/windows-sandbox/probe.mjs "${{ github.workspace }}\sandbox.exe" "${{ github.workspace }}\busybox.exe" "${{ github.workspace }}\electron-dl\node_modules\electron\dist"
+      - name: Probe Claude's binary
+        run: node spike/windows-sandbox/probe-claude.mjs "${{ github.workspace }}\sandbox.exe" "${{ github.workspace }}\sdk\node_modules\@anthropic-ai\claude-agent-sdk-win32-x64\claude.exe" "${{ github.workspace }}\busybox.exe"

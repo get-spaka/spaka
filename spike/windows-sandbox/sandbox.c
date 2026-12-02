@@ -14,6 +14,7 @@
 #include <sddl.h>
 #include <userenv.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <wchar.h>
 
 #define MAX_DIRS 32
@@ -178,8 +179,48 @@ static HANDLE object_dir(const wchar_t *path, PSID sid) {
   return dir;
 }
 
+// As a stand-in for a shell (bash.exe, powershell.exe): SPAKA_SANDBOX_FOR_<NAME>
+// holds the real program and its first arguments, "path|args". The command
+// line after this program's own name is passed on as it is. Inside the
+// sandbox already (a nested call), the real program runs as it is.
+static wchar_t *stand_in(const wchar_t **mode) {
+  wchar_t self[MAX_PATH];
+  GetModuleFileNameW(NULL, self, MAX_PATH);
+  wchar_t *base = wcsrchr(self, L'\\');
+  base = base ? base + 1 : self;
+  wchar_t *dot = wcsrchr(base, L'.');
+  if (dot) *dot = 0;
+  wchar_t var[128];
+  swprintf(var, 128, L"SPAKA_SANDBOX_FOR_%ls", base);
+  _wcsupr(var);
+  const wchar_t *target = _wgetenv(var);
+  if (!target) return NULL;
+  wchar_t *copy = _wcsdup(target), *bar = wcschr(copy, L'|');
+  const wchar_t *first = L"";
+  if (bar) {
+    *bar = 0;
+    first = bar + 1;
+  }
+  wchar_t *raw = GetCommandLineW();
+  if (*raw == L'"') {
+    raw = wcschr(raw + 1, L'"');
+    raw = raw ? raw + 1 : L"";
+  } else
+    while (*raw && *raw != L' ' && *raw != L'\t') raw++;
+  while (*raw == L' ' || *raw == L'\t') raw++;
+  size_t size = wcslen(copy) + wcslen(first) + wcslen(raw) + 8;
+  wchar_t *command = malloc(size * sizeof(wchar_t));
+  swprintf(command, size, L"\"%ls\" %ls%ls%ls", copy, first, *first ? L" " : L"", raw);
+  const wchar_t *m = _wgetenv(L"SPAKA_SANDBOX_MODE");
+  *mode = _wgetenv(L"SPAKA_SANDBOX_INSIDE") ? L"none" : (m ? m : L"restricted");
+  SetEnvironmentVariableW(L"SPAKA_SANDBOX_INSIDE", L"1");
+  return command;
+}
+
 int wmain(int argc, wchar_t **argv) {
   const wchar_t *mode = L"appcontainer", *name = L"Spaka.Sandbox.Spike";
+  wchar_t *standin = stand_in(&mode);
+  if (standin) argc = 1;
   const wchar_t *reads[MAX_DIRS], *writes[MAX_DIRS], *metas[MAX_DIRS];
   int nreads = 0, nwrites = 0, nmetas = 0;
   BOOL net = FALSE, grant_only = FALSE;
@@ -199,12 +240,13 @@ int wmain(int argc, wchar_t **argv) {
       return 125;
     }
   }
-  wchar_t *command = wcsstr(GetCommandLineW(), L" -- ");
-  if (!command && !grant_only) {
+  wchar_t *command = standin ? NULL : wcsstr(GetCommandLineW(), L" -- ");
+  if (!command && !grant_only && !standin) {
     fputs("sandbox: no command after --\n", stderr);
     return 125;
   }
   if (command) command = _wcsdup(command + 4);
+  if (standin) command = standin;
 
   BOOL container = !wcscmp(mode, L"appcontainer");
   BOOL restricted = !wcscmp(mode, L"restricted") || !wcscmp(mode, L"writerestricted") || !wcscmp(mode, L"restricteduser");
@@ -212,13 +254,14 @@ int wmain(int argc, wchar_t **argv) {
   DWORD ncaps = 0;
   if (net) caps[ncaps++] = (SID_AND_ATTRIBUTES){sid_of(L"S-1-15-3-1"), SE_GROUP_ENABLED}; // internetClient
   // The same SID for both kinds: the container's, granted on the folders.
-  PSID sid = container_sid(name, TRUE, caps, ncaps);
+  BOOL none = !container && !restricted && !grant_only && !nreads && !nwrites && !nmetas;
+  PSID sid = none ? NULL : container_sid(name, TRUE, caps, ncaps);
 
   LARGE_INTEGER t0, t1, freq;
   QueryPerformanceFrequency(&freq);
   QueryPerformanceCounter(&t0);
-  PSID both[2] = {sid, custom_sid()};
-  for (int k = 0; k < 2; k++) {
+  PSID both[2] = {sid, none ? NULL : custom_sid()};
+  for (int k = 0; k < (none ? 0 : 2); k++) {
     for (int i = 0; i < nreads; i++) {
       DWORD err = grant(reads[i], both[k], FILE_GENERIC_READ | FILE_GENERIC_EXECUTE, TRUE);
       if (err) fwprintf(stderr, L"sandbox: granting read on %ls failed (%lu)\n", reads[i], err);

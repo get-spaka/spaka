@@ -91,6 +91,9 @@ const checks = [
   ["curl", "curl -fsS -o /dev/null https://example.com"],
   ["wget", "wget -q -O /dev/null https://example.com"],
   ["msys_path", "cat /c/Windows/win.ini"],
+  ["curl_http", "curl -fsS -o /dev/null http://example.com"],
+  ["curl_norevoke", "curl -fsS --ssl-no-revoke -o /dev/null https://example.com"],
+  ["wget_http", "wget -q -O /dev/null http://example.com"],
   ["awk_find_xargs", 'find "$P" -name "*.html" | xargs cat | awk "/hi/{f=1} END{exit !f}"'],
 ];
 const script = [
@@ -113,6 +116,9 @@ t read_system { Get-Content -Path $env:WINI }
 t node { node -e "process.exit(0)"; if ($LASTEXITCODE) { throw 'x' } }
 t iwr { Invoke-WebRequest -UseBasicParsing https://example.com }
 t curl { curl.exe -fsS -o NUL https://example.com; if ($LASTEXITCODE) { throw 'x' } }
+t curl_http { curl.exe -fsS -o NUL http://example.com; if ($LASTEXITCODE) { throw 'x' } }
+t curl_norevoke { curl.exe -fsS --ssl-no-revoke -o NUL https://example.com; if ($LASTEXITCODE) { throw 'x' } }
+t iwr_http { Invoke-WebRequest -UseBasicParsing http://example.com }
 `,
 );
 
