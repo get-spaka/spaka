@@ -1,7 +1,7 @@
 ---
-// A template's page (the plan's slice 5, Q603): its pages large, what it is
-// made for, its movement level, its fonts and version, then "Download Spaka
-// to use it". The catalogue's words, its description and tags, are English,
+// A template's page (the plan's slice 5, Q603): what it is made for, its
+// movement level, its fonts and version, its home page on a phone beside them
+// (Q616), its pages large on a computer below, then "Download Spaka to use it". The catalogue's words, its description and tags, are English,
 // and say so.
 import { fill, type Lang, pathIn, words } from "../i18n";
 import { pagePictures } from "../lib/pictures";
@@ -25,51 +25,66 @@ const title = (page: string) => page.charAt(0).toUpperCase() + page.slice(1).rep
   <div class="sp-grid pointer-events-none absolute inset-x-0 -top-24 h-[600px]" aria-hidden="true"></div>
   <div class="relative mx-auto max-w-[1200px]">
     <a href={pathIn(lang, "/templates/")} class="text-sm text-mist hover:text-snow">← {w["templates.back"]}</a>
-    <div class="mt-6 grid gap-10 lg:grid-cols-[1.3fr_1fr] lg:items-end">
-      <div>
+    <div class="mt-6 grid gap-10 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start lg:gap-[72px]">
+      <div class="min-w-0">
         <p class="font-mono text-[13px] tracking-wide text-glow uppercase">{w[`templates.${t.category}`]}</p>
         <h1 class="mt-2 text-[clamp(44px,6vw,80px)] leading-none font-semibold tracking-[-0.04em]">{t.name}</h1>
         <p class="mt-5 max-w-[640px] text-[17px] leading-relaxed text-mist" lang="en">{t.description}</p>
+        <dl class="mt-9 grid max-w-[640px] grid-cols-2 gap-x-6 gap-y-4 text-sm">
+          {
+            t.tags.length > 0 && (
+              <div class="col-span-2">
+                <dt class="text-dusk">{w["templates.madeFor"]}</dt>
+                <dd class="mt-1.5 flex flex-wrap gap-1.5" lang="en">
+                  {t.tags.map((tag) => (
+                    <span class="rounded-full border border-edge px-2.5 py-0.5 text-[13px] text-mist">{tag}</span>
+                  ))}
+                </dd>
+              </div>
+            )
+          }
+          {
+            level && (
+              <div class="col-span-2">
+                <dt class="text-dusk">{w["templates.movement"]}</dt>
+                <dd class="mt-1 text-mist">
+                  <span class="text-snow">{w[`templates.level.${level}`]}</span> · {w[`templates.level.${level}Note`]}
+                </dd>
+              </div>
+            )
+          }
+          {
+            fonts.length > 0 && (
+              <div>
+                <dt class="text-dusk">{w["templates.fonts"]}</dt>
+                <dd class="mt-1 text-mist">{fonts.join(", ")}</dd>
+              </div>
+            )
+          }
+          <div>
+            <dt class="text-dusk">{w["templates.version"]}</dt>
+            <dd class="mt-1 font-mono text-mist">{t.version}</dd>
+          </div>
+        </dl>
+        <p class="mt-4 text-sm text-dusk">{w["templates.license"]}</p>
       </div>
-      <div>
-      <dl class="grid grid-cols-2 gap-x-6 gap-y-4 text-sm">
-        {
-          t.tags.length > 0 && (
-            <div class="col-span-2">
-              <dt class="text-dusk">{w["templates.madeFor"]}</dt>
-              <dd class="mt-1.5 flex flex-wrap gap-1.5" lang="en">
-                {t.tags.map((tag) => (
-                  <span class="rounded-full border border-edge px-2.5 py-0.5 text-[13px] text-mist">{tag}</span>
-                ))}
-              </dd>
+      {
+        pages[0]?.phone && (
+          <figure class="mx-auto flex w-[260px] flex-col items-center gap-3 lg:w-full">
+            <div class="max-h-[520px] w-full overflow-y-auto rounded-[36px] border-[6px] border-[#26242e] bg-[#141318] shadow-[0_30px_80px_-30px_rgb(0_0_0/0.9)] lg:max-h-[600px]">
+              <img
+                src={pages[0].phone.url}
+                alt={fill(w["templates.page"], { page: title(pages[0].page) })}
+                width={pages[0].phone.width}
+                height={pages[0].phone.height}
+                decoding="async"
+                class="block h-auto w-full"
+              />
             </div>
-          )
-        }
-        {
-          level && (
-            <div class="col-span-2">
-              <dt class="text-dusk">{w["templates.movement"]}</dt>
-              <dd class="mt-1 text-mist">
-                <span class="text-snow">{w[`templates.level.${level}`]}</span> · {w[`templates.level.${level}Note`]}
-              </dd>
-            </div>
-          )
-        }
-        {
-          fonts.length > 0 && (
-            <div>
-              <dt class="text-dusk">{w["templates.fonts"]}</dt>
-              <dd class="mt-1 text-mist">{fonts.join(", ")}</dd>
-            </div>
-          )
-        }
-        <div>
-          <dt class="text-dusk">{w["templates.version"]}</dt>
-          <dd class="mt-1 font-mono text-mist">{t.version}</dd>
-        </div>
-      </dl>
-      <p class="mt-4 text-sm text-dusk">{w["templates.license"]}</p>
-      </div>
+            <figcaption class="text-sm text-dusk">{w["templates.phone"]}</figcaption>
+          </figure>
+        )
+      }
     </div>
   </div>
 </section>
@@ -118,24 +133,6 @@ const title = (page: string) => page.charAt(0).toUpperCase() + page.slice(1).rep
       }
     </div>
   </div>
-  {
-    pages[0]?.phone && (
-      <div class="mt-14 flex flex-col items-center gap-4">
-        <p class="text-sm text-dusk">{w["templates.phone"]}</p>
-        <div class="max-h-[640px] w-[300px] overflow-y-auto rounded-[36px] border-[6px] border-[#26242e] bg-[#141318] shadow-[0_30px_80px_-30px_rgb(0_0_0/0.9)]">
-          <img
-            src={pages[0].phone.url}
-            alt={fill(w["templates.page"], { page: title(pages[0].page) })}
-            width={pages[0].phone.width}
-            height={pages[0].phone.height}
-            loading="lazy"
-            decoding="async"
-            class="block h-auto w-full"
-          />
-        </div>
-      </div>
-    )
-  }
 </section>
 
 <section class="mx-auto mt-24 max-w-[1200px] px-4 pb-28 sm:px-8">

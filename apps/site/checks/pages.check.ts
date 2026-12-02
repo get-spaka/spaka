@@ -8,7 +8,8 @@
 //   their visitor has picked the light theme (Q615);
 // - the header drawn at the same place on every page, the help's included, so
 //   nothing in it moves from one page to another, and the lit titles' letters
-//   whole, their tails ("g", "p") included (Q615).
+//   whole, their tails ("g", "p") included (Q615);
+// - a template's phone picture beside its details on a computer (Q616).
 // The site's own files only: an address elsewhere is answered with an empty
 // picture, never asked for.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -297,6 +298,27 @@ describe.concurrent("each page", () => {
       expect(await background()).toBe(NIGHT);
     } finally {
       await context.close();
+    }
+  });
+
+  // Q616: the phone's picture beside the details on a computer, between them and the computer's on a phone.
+  test.for([COMPUTER, PHONE])("a template's page puts its phone beside its details at $width px", async (look) => {
+    const page = await (await contextFor(look)).newPage();
+    try {
+      await page.goto(`${site.url}/templates/spindle/`);
+      const box = (selector: string) => page.locator(selector).first().boundingBox();
+      const [details, phone, computer] = await Promise.all([box("dl"), box("figure"), box("[data-viewer]")]);
+      expect(details && phone && computer).toBeTruthy();
+      if (!details || !phone || !computer) return;
+      expect(phone.y + phone.height, "the phone ends above the computer").toBeLessThanOrEqual(computer.y);
+      if (look.width >= 1024) {
+        expect(phone.x, "the phone stands right of the details").toBeGreaterThanOrEqual(details.x + details.width);
+        expect(phone.y, "the phone starts above the details").toBeLessThan(details.y);
+      } else {
+        expect(phone.y, "the phone comes after the details").toBeGreaterThanOrEqual(details.y + details.height);
+      }
+    } finally {
+      await page.close();
     }
   });
 
