@@ -1,0 +1,236 @@
+// Spaka's sandbox on Windows (ADR 0019): the launcher's arguments everywhere,
+// and on Windows the confinement itself, PowerShell and Electron run as Node
+// under the launcher: writing only where granted, reading neither the
+// maker's files, nor their folder, nor their registry; the network and Node's
+// IPC working.
+import { execFileSync, spawn } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { homedir, tmpdir } from "node:os";
+import { dirname, join, win32 } from "node:path";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import {
+  confined,
+  foldersAbove,
+  grant,
+  grantArgs,
+  standInEnv,
+  type WindowsSandbox,
+  windowsPowerShell,
+  windowsSandbox,
+} from "./windows-sandbox";
+
+describe("the launcher's arguments", () => {
+  test("a confined command comes after --, as it is", () => {
+    const sandbox = windowsSandbox("C:\\Spaka\\resources\\sandbox");
+    expect(confined(sandbox, "C:\\Windows\\powershell.exe", ["-Command", "ls"])).toEqual([
+      "C:\\Spaka\\resources\\sandbox\\spaka-sandbox.exe",
+      ["--", "C:\\Windows\\powershell.exe", "-Command", "ls"],
+    ]);
+  });
+
+  test("grants, by kind", () => {
+    expect(grantArgs({ write: ["A"], read: ["B", "C"], attributes: ["D"] })).toEqual([
+      "--grant",
+      "A",
+      "--grant-read",
+      "B",
+      "--grant-read",
+      "C",
+      "--attributes",
+      "D",
+    ]);
+  });
+
+  test("the stand-ins run Windows PowerShell under both names", () => {
+    const ps = windowsPowerShell({ SystemRoot: "C:\\Windows" });
+    expect(standInEnv(ps)).toEqual({ SPAKA_SANDBOX_FOR_POWERSHELL: `${ps}|`, SPAKA_SANDBOX_FOR_PWSH: `${ps}|` });
+  });
+
+  test("the folders above a folder, inside the maker's folder only", () => {
+    const home = "C:\\Users\\maker";
+    expect(foldersAbove("C:\\Users\\maker\\Documents\\Spaka", home, win32)).toEqual([
+      "C:\\Users\\maker",
+      "C:\\Users\\maker\\Documents",
+    ]);
+    expect(foldersAbove("c:\\users\\MAKER\\AppData\\Local\\Temp\\spaka", home, win32)).toEqual([
+      "c:\\users\\MAKER",
+      "c:\\users\\MAKER\\AppData",
+      "c:\\users\\MAKER\\AppData\\Local",
+      "c:\\users\\MAKER\\AppData\\Local\\Temp",
+    ]);
+    expect(foldersAbove("C:\\Users\\maker", home, win32)).toEqual([]);
+    expect(foldersAbove("D:\\Sites\\x", home, win32)).toEqual([]);
+  });
+});
+
+type Probe = Record<string, string>;
+
+/** Its `name=yes` and `name=no` lines. */
+const results = (out: string): Probe =>
+  Object.fromEntries([...out.matchAll(/^(\w+)=(yes|no)\s*$/gm)].map((m) => [m[1]!, m[2]!]));
+
+function run(file: string, args: string[], options: { env?: NodeJS.ProcessEnv; ipc?: boolean; cwd?: string } = {}) {
+  return new Promise<{ code: number | null; out: string; message?: Probe }>((done) => {
+    const child = spawn(file, args, {
+      cwd: options.cwd,
+      env: options.env,
+      stdio: options.ipc ? ["ignore", "pipe", "pipe", "ipc"] : ["ignore", "pipe", "pipe"],
+      windowsHide: true,
+    });
+    let out = "";
+    let message: Probe | undefined;
+    child.stdout?.on("data", (c: Buffer) => (out += c));
+    child.stderr?.on("data", (c: Buffer) => (out += c));
+    child.on("message", (m: Probe) => (message = m));
+    child.on("close", (code) => done({ code, out, message }));
+  });
+}
+
+describe.skipIf(process.platform !== "win32")("the confinement, on Windows", () => {
+  let sandbox: WindowsSandbox;
+  let base: string;
+  let granted: string;
+  let electron: string;
+  let env: NodeJS.ProcessEnv;
+
+  beforeAll(async () => {
+    const desktop = join(import.meta.dirname, "../../..");
+    execFileSync(process.execPath, [join(desktop, "scripts/build-sandbox.mjs"), "--required"], { stdio: "inherit" });
+    sandbox = windowsSandbox(join(desktop, "out/sandbox"));
+    electron = createRequire(import.meta.url)("electron") as unknown as string;
+    // The run's own temporary folder (Q563): inside the maker's folder, like
+    // the projects. Only `granted` is granted; `secret.txt` beside it is not.
+    base = mkdtempSync(join(tmpdir(), "sandbox-"));
+    granted = join(base, "granted");
+    mkdirSync(granted);
+    writeFileSync(join(base, "secret.txt"), "secret\n");
+    const home = homedir();
+    await grant(sandbox, {
+      write: [granted],
+      read: [dirname(electron), sandbox.shellDir],
+      attributes: [...foldersAbove(granted, home), ...foldersAbove(dirname(electron), home)],
+    });
+    env = {
+      ...process.env,
+      ...standInEnv(),
+      GRANTED: granted,
+      OUTSIDE: base,
+      SECRET: join(base, "secret.txt"),
+      HOME_DIR: home,
+      TEMP: granted,
+      TMP: granted,
+    };
+  }, 120_000);
+
+  afterAll(() => {
+    if (base) rmSync(base, { recursive: true, force: true });
+  });
+
+  const powershellProbe = [
+    "$ErrorActionPreference = 'Stop'",
+    'function t($n, [scriptblock]$b) { try { $null = & $b; "$n=yes" } catch { "$n=no" } }',
+    't write_granted { Set-Content -Path "$env:GRANTED\\w.txt" -Value a }',
+    't write_outside { Set-Content -Path "$env:OUTSIDE\\w.txt" -Value a }',
+    "t read_secret { Get-Content -Path $env:SECRET }",
+    "t list_home { Get-ChildItem -Path $env:HOME_DIR }",
+    't read_system { Get-Content -Path "$env:SystemRoot\\win.ini" }',
+    "t read_registry { Get-ItemProperty -Path HKCU:\\Environment }",
+    "t http { Invoke-WebRequest -UseBasicParsing http://example.com }",
+  ].join("\n");
+
+  test("PowerShell writes only where granted, and reads none of the maker's files", async () => {
+    writeFileSync(join(granted, "probe.ps1"), powershellProbe);
+    const [file, args] = confined(sandbox, windowsPowerShell(), [
+      "-NoProfile",
+      "-NonInteractive",
+      "-ExecutionPolicy",
+      "Bypass",
+      "-File",
+      join(granted, "probe.ps1"),
+    ]);
+    const { code, out } = await run(file, args, { env, cwd: granted });
+    expect(results(out), out).toEqual({
+      write_granted: "yes",
+      write_outside: "no",
+      read_secret: "no",
+      list_home: "no",
+      read_system: "yes",
+      read_registry: "no",
+      http: "yes",
+    });
+    expect(code).toBe(0);
+  }, 60_000);
+
+  test("PowerShell started from inside, through a stand-in, stays confined", async () => {
+    const inner = "try { Set-Content -Path \"$env:OUTSIDE\\inner.txt\" -Value a; 'inner=yes' } catch { 'inner=no' }";
+    const withShell = Object.fromEntries(Object.entries(env).filter(([k]) => k.toUpperCase() !== "PATH"));
+    withShell.Path = `${sandbox.shellDir};${process.env.Path ?? process.env.PATH}`;
+    const [file, args] = confined(sandbox, windowsPowerShell(), [
+      "-NoProfile",
+      "-NonInteractive",
+      "-Command",
+      `powershell -NoProfile -NonInteractive -Command '${inner.replaceAll("'", "''")}'`,
+    ]);
+    const { out } = await run(file, args, { env: withShell, cwd: granted });
+    expect(results(out), out).toEqual({ inner: "no" });
+    expect(existsSync(join(base, "inner.txt"))).toBe(false);
+  }, 60_000);
+
+  test("Electron run as Node: confined, with the network and Node's IPC", async () => {
+    writeFileSync(
+      join(granted, "probe.cjs"),
+      `const fs = require("fs");
+const r = {};
+const t = (name, f) => { try { f(); r[name] = "yes"; } catch { r[name] = "no"; } };
+t("write_granted", () => fs.writeFileSync(process.env.GRANTED + "/n.txt", "a"));
+t("write_outside", () => fs.writeFileSync(process.env.OUTSIDE + "/n.txt", "a"));
+t("read_secret", () => fs.readFileSync(process.env.SECRET));
+t("list_home", () => fs.readdirSync(process.env.HOME_DIR));
+t("read_system", () => fs.readFileSync(process.env.SystemRoot + "/win.ini"));
+fetch("https://example.com").then((res) => { r.https = res.ok ? "yes" : "no"; }, () => { r.https = "no"; })
+  .finally(() => process.send(r, () => process.exit(0)));
+`,
+    );
+    const [file, args] = confined(sandbox, electron, [join(granted, "probe.cjs")]);
+    const { code, out, message } = await run(file, args, {
+      env: { ...env, ELECTRON_RUN_AS_NODE: "1" },
+      ipc: true,
+      cwd: granted,
+    });
+    expect(message, out).toEqual({
+      write_granted: "yes",
+      write_outside: "no",
+      read_secret: "no",
+      list_home: "no",
+      read_system: "yes",
+      https: "yes",
+    });
+    expect(code).toBe(0);
+  }, 60_000);
+
+  test("stopping the launcher stops what it started", async () => {
+    const marker = join(granted, "late.txt");
+    const [file, args] = confined(sandbox, windowsPowerShell(), [
+      "-NoProfile",
+      "-NonInteractive",
+      "-Command",
+      `Start-Sleep -Seconds 5; Set-Content -Path '${marker}' -Value late`,
+    ]);
+    const child = spawn(file, args, { env, cwd: granted, stdio: "ignore", windowsHide: true });
+    await new Promise((r) => setTimeout(r, 1500));
+    child.kill();
+    await new Promise((r) => setTimeout(r, 6000));
+    expect(existsSync(marker)).toBe(false);
+  }, 30_000);
+
+  test("granting a folder twice leaves it as it is", async () => {
+    await grant(sandbox, { write: [granted] });
+    const listed = execFileSync("icacls", [granted], { encoding: "utf8" });
+    const entries = listed.split(/\r?\n/).filter((l) => l.includes("S-1-5-21-3141592653-589793238-462643383-2797"));
+    expect(
+      entries.filter((l) => !l.includes("(I)")),
+      listed,
+    ).toHaveLength(1);
+  }, 60_000);
+});

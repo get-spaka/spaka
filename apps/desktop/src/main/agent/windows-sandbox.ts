@@ -1,0 +1,94 @@
+// Spaka's sandbox on Windows (ADR 0019, Q606, Q610): the launcher
+// spaka-sandbox.exe (native/windows-sandbox/sandbox.c) runs a program under
+// a restricted token that lets it write only in the folders granted to
+// Spaka's SID, and read neither the maker's files nor their folder. Spaka
+// grants the SID its folders, then starts each confined program through it.
+import { execFile } from "node:child_process";
+import nodePath, { win32 } from "node:path";
+
+type PlatformPath = typeof nodePath;
+
+/** Spaka's SID, as in sandbox.c (Q609: one for all of Spaka). */
+export const SANDBOX_SID = "S-1-5-21-3141592653-589793238-462643383-2797";
+
+export type WindowsSandbox = {
+  /** The launcher, spaka-sandbox.exe. */
+  launcher: string;
+  /** The folder of its copies that stand in for powershell.exe and pwsh.exe, to put first on a PATH. */
+  shellDir: string;
+};
+
+/** The launcher and its stand-ins in a folder: the app's resources/sandbox, or out/sandbox in a checkout. */
+export function windowsSandbox(dir: string): WindowsSandbox {
+  return { launcher: win32.join(dir, "spaka-sandbox.exe"), shellDir: win32.join(dir, "shell") };
+}
+
+/** Windows PowerShell, the one every Windows has, which the agent's shell is (Q606). */
+export function windowsPowerShell(env: Record<string, string | undefined> = process.env): string {
+  const root = env.SystemRoot ?? env.SYSTEMROOT ?? env.windir ?? "C:\\Windows";
+  return win32.join(root, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+}
+
+/** The program and arguments that run `file` confined: the launcher, then the command after `--`. */
+export function confined(sandbox: WindowsSandbox, file: string, args: string[]): [string, string[]] {
+  return [sandbox.launcher, ["--", file, ...args]];
+}
+
+/**
+ * The variables that make the stand-ins in `shellDir` run the real
+ * PowerShell confined, whichever of the two names a program looks for.
+ */
+export function standInEnv(powershell = windowsPowerShell()): Record<string, string> {
+  return { SPAKA_SANDBOX_FOR_POWERSHELL: `${powershell}|`, SPAKA_SANDBOX_FOR_PWSH: `${powershell}|` };
+}
+
+export type Grants = {
+  /** Folders the confined programs may change, and all they hold. */
+  write?: string[];
+  /** Folders they may read and run. */
+  read?: string[];
+  /** Folders whose attributes alone they may read: those above the others, which Node reads each of. */
+  attributes?: string[];
+};
+
+/** The launcher's arguments for some grants. */
+export function grantArgs({ write = [], read = [], attributes = [] }: Grants): string[] {
+  return [
+    ...write.flatMap((dir) => ["--grant", dir]),
+    ...read.flatMap((dir) => ["--grant-read", dir]),
+    ...attributes.flatMap((dir) => ["--attributes", dir]),
+  ];
+}
+
+/**
+ * Grants Spaka's SID these folders. A folder that has its entry already is left
+ * as it is; a new one is written down to each file it holds, once (about 1.4 s
+ * for 5,000 files). Rejects with what the launcher said when one failed.
+ */
+export function grant(sandbox: WindowsSandbox, grants: Grants): Promise<void> {
+  const args = grantArgs(grants);
+  if (!args.length) return Promise.resolve();
+  return new Promise((done, failed) =>
+    execFile(sandbox.launcher, args, { windowsHide: true, timeout: 120_000 }, (error, _out, err) =>
+      error ? failed(new Error(String(err).trim() || error.message)) : done(),
+    ),
+  );
+}
+
+/**
+ * The folders above `dir` inside `home`, `home` itself included, nearest
+ * last: the ones whose attributes Node reads to find a file in `dir`. None
+ * when `dir` is not inside `home`, where the maker's own rights do not reach.
+ */
+export function foldersAbove(dir: string, home: string, path: PlatformPath = nodePath): string[] {
+  const top = path.resolve(home);
+  const at = path.resolve(dir);
+  const rel = path.relative(top, at);
+  if (!rel || rel.startsWith("..") || path.isAbsolute(rel)) return [];
+  const folders: string[] = [];
+  for (let up = path.dirname(at); up.length >= top.length; up = path.dirname(up)) {
+    folders.unshift(up);
+    if (up === top || path.dirname(up) === up) break;
+  }
+  return folders;
+}

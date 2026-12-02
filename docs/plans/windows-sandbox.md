@@ -5,7 +5,7 @@
 | Tranche | Fait | Commits |
 |---|---|---|
 | 0. Le spike sur le runner Windows | ✅ | branche `spike/windows-sandbox` (non fusionnée), [rapport](../spikes/windows-sandbox.md) |
-| 1. Le lanceur `spaka-sandbox.exe` | | |
+| 1. Le lanceur `spaka-sandbox.exe` | en cours : construit, vérifié sur macOS ; Windows sur le CI | |
 | 2. Les droits accordés, et les modules serveur confinés | | |
 | 3. Le harnais Pi sous Windows : un outil PowerShell, plus de porte | | |
 | 4. Claude sous Windows : son outil PowerShell confiné, sans auto mode | | |
