@@ -5,7 +5,11 @@
 # - when a version of Spaka is published: its download buttons.
 # A pull request that changes it gets a preview address of its own, written in
 # the run's summary. Until the repository has its Cloudflare secrets (the
-# plan's slice 0), the site is built and checked, not put online.
+# plan's slice 0), the site is built and checked, not put online. It goes to its
+# workers.dev address until the repository's variable SPAKA_SITE_DOMAIN names
+# its domain (spaka.app, the plan's slice 9): from then on it is deployed there
+# too, once checks/online.check.ts finds the legal notice and the visits'
+# counter complete.
 name: Site
 on:
   push:
@@ -48,14 +52,20 @@ jobs:
       - run: pnpm --filter @spaka/site build
         env:
           GH_TOKEN: ${{ github.token }}
-      # Every page in Chromium, its links, and the download buttons with and
-      # without a published version (apps/site/checks), before it goes online.
+      # Before it goes online (apps/site/checks): every page in Chromium and its
+      # links, the download buttons with and without a published version, the
+      # first screens' budget on a slow 4G and Lighthouse's scores.
       - run: pnpm --filter @spaka/site exec playwright install --with-deps chromium-headless-shell
       - run: pnpm --filter @spaka/site check
+        env:
+          SPAKA_SITE_ONLINE: ${{ vars.SPAKA_SITE_DOMAIN != '' && '1' || '' }}
       - name: Put the site online
         if: env.CLOUDFLARE_API_TOKEN != '' && github.event_name != 'pull_request'
         working-directory: apps/site
-        run: pnpm exec wrangler deploy
+        shell: bash
+        env:
+          SPAKA_SITE_DOMAIN: ${{ vars.SPAKA_SITE_DOMAIN }}
+        run: pnpm exec wrangler deploy ${SPAKA_SITE_DOMAIN:+--domain "$SPAKA_SITE_DOMAIN"}
       # Only for a branch of this repository: a fork's pull request has no secrets.
       - name: Give the pull request its preview address
         if: env.CLOUDFLARE_API_TOKEN != '' && github.event_name == 'pull_request'

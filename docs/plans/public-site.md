@@ -1,6 +1,6 @@
 # Spaka v2 : plan de construction du site public spaka.app (Q593-Q605)
 
-## État (2026-12-02) : les tranches 1 à 9 construites, pas encore en ligne
+## État (2026-12-02) : les tranches 1 à 9 construites, la mise en ligne prête, pas encore en ligne
 
 Matt a demandé toutes les tranches d'un coup, avec sa relecture après (2026-12-02) : les propositions visuelles des tranches 3 et 5 n'ont pas été faites, la version recommandée a été construite. La mise en ligne attend la tranche 0.
 
@@ -17,6 +17,7 @@ Matt a demandé toutes les tranches d'un coup, avec sa relecture après (2026-12
 | 8. Le français partout | Fait (2026-12-02) ; des termes français nouveaux attendent l'accord de Matt | #54 (cce99ca) |
 | 9. Confidentialité, mentions légales, référencement, mise en ligne | Fait (2026-12-02), sauf la mise en ligne ; les mentions légales attendent l'éditeur | #55 (8facc0a) |
 | Vérifier | Fait (2026-12-02) : chaque page dans Chromium, les liens, le bouton Télécharger | #56 (2a6bbd8) |
+| Ce qui restait des tranches 2, 5 et 9 : les logos des IA, le budget et Lighthouse, le niveau de mouvement, la mise en ligne préparée | Fait (2026-12-02) | |
 
 ## Contexte
 
@@ -66,6 +67,7 @@ La CI Linux vérifie le site (Biome, `astro check`, ses tests). Les e2e de l'app
 - Un site Cloudflare Web Analytics pour `spaka.app` ; son jeton (public) va dans la configuration du site.
 - Qui édite le site, pour les mentions légales : nom ou raison sociale, adresse, contact. L'hébergeur est Cloudflare.
 - Le jour où le site est en ligne : la demande à la Public Suffix List, mise de côté jusque-là (voir publish-on-spaka, tranche 0).
+- La mise en ligne elle-même : la variable de dépôt `SPAKA_SITE_DOMAIN=spaka.app`. Le workflow déploie alors aussi au domaine (`wrangler deploy --domain`), et `checks/online.check.ts` refuse tant que les mentions légales ont du « à compléter » ou que le jeton de Web Analytics manque. Un enregistrement DNS déjà posé sur `spaka.app` empêche Wrangler d'y attacher le Worker : l'enlever avant.
 
 ## Tranche 1. Le squelette
 
@@ -179,10 +181,17 @@ D'abord la page complète de la planche A, ajustée, à l'adresse d'aperçu. Mat
 
 ## Tel que construit, tranches 2 à 9
 
-- **Tranche 2.** La page d'accueil est dans `src/components/Home.astro` et `src/components/home/`, ses animations dans `src/styles/home.css`, en CSS seulement : Motion n'a pas servi et quitte les dépendances. La fenêtre rejoue en 12 s la conversation d'un vrai site (Halina's, depuis Spindle) : l'agent lit et écrit, une ligne balaie l'aperçu, le bouton passe à Publishing… puis Online. Le liseré de lumière tourne autour d'elle (`@property`), elle se redresse au scroll (`animation-timeline: view()`) et se replie sur un écran étroit (container queries). Les tuiles des IA portent un point de couleur au lieu des logos : Simple Icons n'a pas celui d'OpenAI. Le budget (1,5 s en 4G, Lighthouse 90) n'est pas encore mesuré.
+- **Tranche 2.** La page d'accueil est dans `src/components/Home.astro` et `src/components/home/`, ses animations dans `src/styles/home.css`, en CSS seulement : Motion n'a pas servi et quitte les dépendances. La fenêtre rejoue en 12 s la conversation d'un vrai site (Halina's, depuis Spindle) : l'agent lit et écrit, une ligne balaie l'aperçu, le bouton passe à Publishing… puis Online. Le liseré de lumière tourne autour d'elle (`@property`), elle se redresse au scroll (`animation-timeline: view()`) et se replie sur un écran étroit (container queries). Les tuiles des IA et la section « votre IA » portent les marques des services (`src/assets/ai/`, prises aux icônes de LobeHub, MIT ; Simple Icons n'a pas celle d'OpenAI). ChatGPT et OpenAI partagent la marque d'OpenAI.
+  - **Le budget**, mesuré par `checks/budget.check.ts` en 4G lente simulée (150 ms, 1,6 Mbit/s), à 1440 et 390 px. Avant : l'accueil affichait son titre à 1,8 s, la galerie téléchargeait 4,7 Mo. Après : l'accueil à 1,0 s pour 295 Ko, la galerie à 1,1 s pour 347 Ko, aucune page d'arrivée au-delà de 1,1 s. Ce qui a changé :
+    - le titre monte depuis 1 % d'opacité, si bien que le navigateur le compte affiché dès qu'il commence à monter ;
+    - les images des vidéos arrivent quand leur section approche ;
+    - les couvertures des templates sont mises aux tailles affichées au build, et l'image de survol n'est chargée qu'au survol ;
+    - une police de secours taillée comme Inter, sans décalage quand Inter arrive ;
+    - le gris secondaire passe à `#807e8f` (`#6b6979` en clair), pour un contraste de 4,5.
+    Lighthouse donne 96 à 100 dans ses quatre catégories, sur dix pages d'arrivée. Précharger Inter a été essayé et écarté : la police prenait la bande passante des styles, et le premier affichage reculait.
 - **Tranche 3.** `src/lib/release.ts` lit la dernière version au build ; dans la CI, une erreur de GitHub fait échouer le build, pour que le site en ligne garde ses boutons. `SPAKA_SITE_RELEASE` nomme un fichier à lire à la place, pour les vérifications. `src/lib/platform.ts` reconnaît le système, avec l'architecture des client hints de Chromium.
 - **Tranche 4.** `e2e/site-captures.e2e.ts` (`SPAKA_SITE_CAPTURES=1`) prend huit vues de l'app empaquetée, en clair et en sombre, à 2880 × 1800, et deux vidéos, l'agent qui construit et une modification à la main, en WebM et MP4.
-- **Tranche 5.** Le catalogue de `templates.spaka.app` ne porte que la couverture : les images des pages viennent du sous-module des templates, toutes les pages sur ordinateur et l'accueil sur téléphone. Les descriptions du catalogue sont en anglais, marquées comme telles sur les pages françaises.
+- **Tranche 5.** Le catalogue de `templates.spaka.app` ne porte que la couverture : les images des pages viennent du sous-module des templates, toutes les pages sur ordinateur et l'accueil sur téléphone. Les descriptions du catalogue sont en anglais, marquées comme telles sur les pages françaises. Le niveau de mouvement (Q603) et les polices viennent du tableau de `docs/template-briefs/inventory.md` : les noms de polices tirés des fichiers de licence sortaient mal (« Leaguegothic »).
 - **Tranche 6.** Starlight à `/docs`, ses couleurs prises à Spotlight, sa recherche par Pagefind. Dix guides et leur index ; les captures de la tranche 4 suivent le mode de l'appareil (`AppPicture`).
 - **Tranche 7.** Les billets dans `src/content/blog/<langue>/`, un flux RSS par langue ; un billet pas encore traduit apparaît dans l'autre langue, avec une note. Le changelog lit `docs/releases/`.
 - **Tranche 8.** Les guides et les billets en français. Les libellés de l'app restent en anglais, comme l'app les montre. L'outil est « un outil de création de sites » : « créateur » est le mot du maker.
@@ -191,10 +200,13 @@ D'abord la page complète de la planche A, ajustée, à l'adresse d'aperçu. Mat
   - Une image de partage par page, l'aide comprise, dessinée au build par satori avec Inter puis mise en JPEG par sharp (`src/pages/og/[card].jpg.ts`) ; celle d'un template montre son accueil.
   - `robots.txt`, `SoftwareApplication` sur l'accueil et le téléchargement. Le plan du site vient de Starlight (`sitemap-index.xml`, avec les `hreflang`).
   - Le compteur de Web Analytics attend son jeton, dans `src/site.ts`.
+  - La mise en ligne à `spaka.app` est prête : elle attend la variable `SPAKA_SITE_DOMAIN` (tranche 0), et `checks/online.check.ts` la retient tant que les mentions légales et le jeton manquent. `www` reste une règle de redirection à poser dans Cloudflare, puis vient la demande à la Public Suffix List.
 - **Vérifier.** `apps/site/checks/` (`pnpm --filter @spaka/site check`), lancé par le workflow du site après son build et avant de déployer :
   - chaque adresse de chaque page, ancres et plan du site compris ;
   - chaque page à 1280 et 390 px, et en clair pour celles qui suivent l'appareil ;
-  - le bouton Télécharger avec et sans version publiée, sur un Mac Apple silicon, un Mac Intel, Windows et Linux.
+  - le bouton Télécharger avec et sans version publiée, sur un Mac Apple silicon, un Mac Intel, Windows et Linux ;
+  - le budget en 4G lente et Lighthouse à 90 au moins (`budget.check.ts`) ;
+  - ce que demande la mise en ligne à `spaka.app` (`online.check.ts`, seulement une fois `SPAKA_SITE_DOMAIN` posée).
 
 ## Vérifier
 
