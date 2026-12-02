@@ -9,7 +9,8 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "typecheck": "astro check"
+    "typecheck": "astro check",
+    "check": "vitest run --config vitest.checks.ts"
   },
   "dependencies": {
     "@astrojs/rss": "4.0.20",
@@ -17,17 +18,18 @@
     "@astrojs/starlight": "0.43.2",
     "@fontsource-variable/geist-mono": "5.3.0",
     "@fontsource-variable/inter": "5.3.0",
-    "astro": "7.4.14",
-    "motion": "14.14.0"
+    "astro": "7.4.14"
   },
   "devDependencies": {
     "@astrojs/check": "0.9.12",
     "@fontsource/inter": "5.3.0",
     "@tailwindcss/vite": "4.3.5",
+    "playwright": "1.65.0",
     "satori": "0.64.3",
     "sharp": "0.35.5",
     "tailwindcss": "4.3.5",
     "typescript": "6.0.3",
+    "vitest": "5.1.0",
     "wrangler": "4.160.1"
   }
 }
