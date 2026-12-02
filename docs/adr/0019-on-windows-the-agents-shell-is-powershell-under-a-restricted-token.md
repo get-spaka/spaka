@@ -1,5 +1,5 @@
 ---
-status: accepted (2026-12-02, Q606-Q609; Q610-Q611 proposed with the plan); amends ADR 0007 and ADR 0014 on Windows
+status: accepted (2026-12-02, Q606-Q611); amends ADR 0007 and ADR 0014 on Windows
 ---
 
 # On Windows, the agent's shell is PowerShell under a restricted token of Spaka's own

@@ -1,6 +1,6 @@
 # Spaka v2 : plan de construction du bac à sable sous Windows (ADR 0019, Q606-Q611)
 
-## État (2026-12-02) : le spike est fait ; le plan attend ton accord
+## État (2026-12-02) : le spike est fait, le plan approuvé (avec Q610-Q611) ; la tranche 1 commence
 
 | Tranche | Fait | Commits |
 |---|---|---|
@@ -30,7 +30,7 @@ Tes choix (2026-12-02), dans `docs/v2.0-decisions.md` (section « The sandbox on
 - **Q608** : plus de Git for Windows au premier lancement.
 - **Q609** : un seul SID pour tout Spaka. L'agent d'un site pourrait lire les autres projets.
 
-Ce plan te propose deux décisions de plus, que ton accord sur le plan fixera :
+Avec le plan, tu as approuvé deux décisions de plus :
 
 - **Q610** : les modules serveur tournent sous le même token, en plus des permissions de Node.
 - **Q611** : sous Windows, les instructions de l'agent lui disent de télécharger avec node. Le TLS de Windows (Schannel) refuse les restricted tokens : `Invoke-WebRequest` et `curl.exe` échouent en https, alors que le `fetch` de Node marche.
