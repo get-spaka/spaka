@@ -1,6 +1,7 @@
 ---
 // A template's page (the plan's slice 5, Q603): its pages large, what it is
-// made for, its fonts and version, then "Download Spaka to use it".
+// made for, its fonts and version, then "Download Spaka to use it". The
+// catalogue's words, its description and tags, are English, and say so.
 import { fill, type Lang, pathIn, words } from "../i18n";
 import { pagePictures } from "../lib/pictures";
 import { fontsOf, type Template } from "../lib/templates";
@@ -26,14 +27,14 @@ const title = (page: string) => page.charAt(0).toUpperCase() + page.slice(1).rep
       <div>
         <p class="font-mono text-[13px] tracking-wide text-glow uppercase">{w[`templates.${t.category}`]}</p>
         <h1 class="mt-2 text-[clamp(44px,6vw,80px)] leading-none font-semibold tracking-[-0.04em]">{t.name}</h1>
-        <p class="mt-5 max-w-[640px] text-[17px] leading-relaxed text-mist">{t.description}</p>
+        <p class="mt-5 max-w-[640px] text-[17px] leading-relaxed text-mist" lang="en">{t.description}</p>
       </div>
       <dl class="grid grid-cols-2 gap-x-6 gap-y-4 text-sm">
         {
           t.tags.length > 0 && (
             <div class="col-span-2">
               <dt class="text-dusk">{w["templates.madeFor"]}</dt>
-              <dd class="mt-1.5 flex flex-wrap gap-1.5">
+              <dd class="mt-1.5 flex flex-wrap gap-1.5" lang="en">
                 {t.tags.map((tag) => (
                   <span class="rounded-full border border-edge px-2.5 py-0.5 text-[13px] text-mist">{tag}</span>
                 ))}

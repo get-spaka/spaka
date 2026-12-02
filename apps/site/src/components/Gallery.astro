@@ -1,7 +1,7 @@
 ---
 // The templates' gallery (the plan's slice 5): every template at its latest
 // version, filtered by kind as on the app's start screen. Without script, all
-// of them show.
+// of them show. The catalogue's descriptions are English, and say so.
 import { fill, type Lang, pathIn, words } from "../i18n";
 import { CATEGORIES, templates } from "../lib/templates";
 
@@ -57,7 +57,7 @@ const firstSentence = (text: string) => text.split(/(?<=[.:;])\s/)[0]!.replace(/
           <strong class="text-[17px] text-snow">{t.name}</strong>
           <span class="text-[13px] text-dusk">{w[`templates.${t.category}`]}</span>
         </span>
-        <span class="line-clamp-2 text-[14px] leading-relaxed text-mist">{firstSentence(t.description)}</span>
+        <span class="line-clamp-2 text-[14px] leading-relaxed text-mist" lang="en">{firstSentence(t.description)}</span>
       </a>
     ))
   }

@@ -1,0 +1,74 @@
+---
+title: Décrire un site à partir de zéro
+description: Décrivez votre site avec vos mots, regardez l'agent le construire, et répondez à ses questions ou approuvez son plan.
+sidebar:
+  order: 4
+---
+
+import AppPicture from "../../../../components/AppPicture.astro";
+
+Sans template, l'agent conçoit un nouveau site à partir de ce que vous écrivez. Vous le décrivez une fois, il le construit aussitôt, et vous regardez la page prendre forme.
+
+## Écrire votre premier message
+
+1. Cliquez sur **New website** en haut de la barre latérale (⌘N sur Mac, Ctrl+N sur Windows).
+2. Choisissez **Start from scratch**. La zone de message se place au milieu de la fenêtre.
+3. Décrivez le site, puis appuyez sur Entrée ou cliquez sur le bouton d'envoi. Maj+Entrée passe à la ligne.
+
+Ce qui aide le plus l'agent :
+
+- **À qui le site s'adresse et ce que les visiteurs doivent y faire** : réserver une table, découvrir votre travail, s'inscrire, trouver vos horaires.
+- **Les informations qu'il ne peut pas deviner** : vos prix, vos horaires, votre adresse, votre numéro de téléphone, le nom de vos prestations.
+- **Les pages que vous voulez**, et une ambiance si vous en avez une en tête.
+- **Une adresse sur le web**, comme votre site actuel ou une carte en ligne. L'agent peut lire une page que vous lui indiquez et en tirer des informations.
+
+Écrivez dans la langue que le site doit avoir : l'agent rédige le site dans la langue de votre message, sauf si vous en demandez une autre.
+
+> Un site pour Field & Fern, fleuriste à Burlington. Bouquets sur commande, à retirer en boutique, mariages sur demande. Ouvert du mardi au samedi, de 9 h à 18 h. Chaleureux et simple, avec une page pour les mariages.
+
+Le premier message crée le site, dans un dossier à lui dans **Documents › Spaka**. Un petit modèle d'IA le nomme d'après votre description ; double-cliquez sur son nom dans la barre latérale pour le renommer.
+
+## Suivre la construction
+
+En quelques secondes, l'aperçu montre une page vide aux couleurs du site, puis ses textes et ses sections à mesure que l'agent les écrit. L'agent écrit d'abord le thème, puis la page d'accueil, puis les autres pages. Quand il commence une deuxième page, l'aperçu montre toutes les pages côte à côte.
+
+<AppPicture view="conversation" alt="La conversation avec l'agent, à côté de l'aperçu de la page qu'il a écrite" />
+
+- La conversation montre l'étape en cours, puis une ligne comme « 5 steps » qui les déplie toutes. **Settings › General › Agent's steps** règle ce que vous en voyez : **Discreet**, **Normal** ou **Detailed**.
+- Le bouton d'arrêt de la zone de message arrête l'agent. Ce qu'il a déjà écrit reste.
+- Pour savoir quand il a fini pendant que vous travaillez ailleurs, activez **Notify when the agent is done** dans **Settings › General**.
+
+Pour les images, l'agent choisit des photos sous licence libre et garde leurs crédits. Quand un compte Gemini, Vertex AI ou OpenAI est connecté, il peut aussi générer des images là où elles conviennent au style ; il ne génère jamais de personnes réelles, de logo ni de texte dans une image.
+
+Là où vous n'avez pas donné de détails, l'agent écrit des exemples plausibles, comme des prix, des noms ou des témoignages, que vous remplacerez. À la fin de son premier tour, il peut vous interroger sur ce qu'il a deviné et qui compte, comme vos vrais prix ou des photos du lieu. Répondez, passez, ou écrivez simplement autre chose.
+
+## Répondre aux questions de l'agent
+
+Une question est une carte dans la conversation. Chaque choix est un bouton ; celui que l'agent recommande vient en premier, marqué **Recommended**.
+
+1. Cliquez sur un choix pour le sélectionner. Rien n'est encore envoyé.
+2. Cliquez sur **Continue** pour passer à la question suivante, ou sur **Send** à la dernière. **Back** revient à la précédente.
+3. **Skip** passe une question : l'agent retient le choix qu'il recommande.
+4. **Another answer…**, sous les choix, permet de répondre avec vos mots. Vous pouvez aussi répondre à toute la carte dans la zone de message.
+
+Tant qu'une question attend, l'agent n'écrit rien, et vous pouvez [modifier la page à la main](/fr/docs/edit-by-hand/). La barre latérale signale un site dont l'agent attend votre réponse, et si **Notify when the agent is done** est activé, une notification vous prévient quand Spaka n'est pas au premier plan.
+
+## Planifier, puis construire
+
+Dans la zone de message, à côté du modèle d'IA et de l'effort, un sélecteur indique **Build** ou **Plan**. **Build** est le mode habituel : l'agent construit à partir de votre message.
+
+Avec **Plan**, l'agent ne change rien. Il lit votre message, pose ses questions, puis remet un plan : les pages et leurs sections, le style (couleurs, polices, ambiance), et ce qu'il va inventer.
+
+1. Lisez le plan dans sa carte.
+2. Pour le modifier, dites ce qu'il faut changer dans la zone de message ; l'agent remet un nouveau plan.
+3. Cliquez sur **Build** pour l'approuver. L'agent le construit dans le même tour, et le sélecteur revient sur **Build**.
+
+Le mode Plan convient aussi à un grand changement par la suite, comme « mettre le site en trois langues ». Chaque site garde son sélecteur tel que vous l'avez laissé.
+
+## Après le premier site
+
+Une fois que l'agent a terminé votre premier site, une courte visite guidée en cinq bulles montre comment le modifier : par message, dans la page, avec les blocs, avec le thème, et comment le publier. Sur Mac, le menu **Help** la relance avec **Tour of Spaka**.
+
+Dès lors, demandez n'importe quel changement dans la zone de message, qui indique maintenant **Ask for a change…**. Le bouton gomme, en haut de la conversation, repart de zéro : l'agent oublie la conversation jusque-là, qui reste à l'écran.
+
+Ensuite : [Modifier à la main et commenter](/fr/docs/edit-by-hand/), [Changer le thème](/fr/docs/theme/), [Publier votre site](/fr/docs/publish/).
