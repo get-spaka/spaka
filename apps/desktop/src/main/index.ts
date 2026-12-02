@@ -9,7 +9,7 @@ import {
   watch,
   writeFileSync,
 } from "node:fs";
-import { hostname } from "node:os";
+import { homedir, hostname } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { query } from "@anthropic-ai/claude-agent-sdk";
@@ -85,6 +85,7 @@ import { NOT_ANSWERED } from "./agent/questions";
 import { Recorder, replayed, replayQuery } from "./agent/replay";
 import type { AgentKit } from "./agent/runner";
 import { TurnChecks } from "./agent/turn-checks";
+import { windowsConfine, windowsSandbox } from "./agent/windows-sandbox";
 import { AppSettingsStore, zoomFor } from "./app-settings";
 import { Connectors, type Vault } from "./connectors/connectors";
 import { Comments, commentsMessage } from "./editing/comments";
@@ -394,6 +395,7 @@ async function main() {
         dbFile: join(app.getPath("userData"), "server-db", project.id, "data.sqlite"),
         hostFile: join(app.isPackaged ? join(process.resourcesPath, "hosts") : join(here, "../hosts"), "modules.mjs"),
         readable: [appBundle()],
+        ...(sandbox ? { confine: sandbox.confine } : {}),
         data,
         // The website's secrets alone, read at each start of the process (Q501).
         secrets: () => siteSecrets.values(project.id),
@@ -485,6 +487,29 @@ async function main() {
   const userData = app.getPath("userData");
   const binary = agentBinary();
   const launcher = nodeLauncher(userData);
+  // On Windows, Spaka's sandbox (ADR 0019): its SID granted the projects, the
+  // agent's temporary folder and the app's own, at once and in the background.
+  const sandbox =
+    process.platform === "win32"
+      ? (() => {
+          const tools = windowsSandbox(
+            app.isPackaged ? join(process.resourcesPath, "sandbox") : join(here, "../sandbox"),
+          );
+          // The agent's own temporary folder: the maker's is not granted.
+          const agentTmp = join(app.getPath("temp"), "Spaka", "agent");
+          mkdirSync(agentTmp, { recursive: true });
+          mkdirSync(env.projectsDir, { recursive: true });
+          const confine = windowsConfine(tools, homedir(), {
+            write: [env.projectsDir, agentTmp],
+            read: [
+              ...launcher.readable,
+              app.isPackaged ? join(process.resourcesPath, "hosts") : join(here, "../hosts"),
+            ],
+          });
+          confine.ready.catch((error: Error) => console.error(`Spaka's sandbox: ${error.message}`));
+          return { tools, confine, agentTmp };
+        })()
+      : undefined;
   // A website's packages (ADR 0013): Spaka's own pnpm, and its rules on public signals (Q500).
   const packages = new Packages({
     folders: pnpmFolders(userData),

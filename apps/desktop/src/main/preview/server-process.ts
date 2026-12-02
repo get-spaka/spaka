@@ -19,6 +19,7 @@ import {
   wireRequest,
 } from "@spaka/runtime/node";
 import { confinedProfile, sandboxAvailable } from "../agent/pi/shell";
+import type { Confine } from "../agent/windows-sandbox";
 
 /** Something the process said: an error, or what a module printed. */
 export type ServerSaid = { kind: "error" | "console"; source: string; message: string; at: number };
@@ -40,6 +41,8 @@ export type ServerProcessOptions = {
   executable?: string;
   /** Folders the sandbox lets Electron read besides the project: the app bundle. */
   readable?: string[];
+  /** On Windows, Spaka's sandbox (ADR 0019, Q610), which runs the process under a restricted token. */
+  confine?: Confine;
   platform?: NodeJS.Platform;
   /** How long a call may take before the process is stopped and started again. */
   timeoutMs?: number;
@@ -172,7 +175,7 @@ export class ServerProcess implements ServerHost {
     return this.started;
   }
 
-  private spawn(): Promise<ChildProcess> {
+  private async spawn(): Promise<ChildProcess> {
     const platform = this.o.platform ?? process.platform;
     const executable = real(this.o.executable ?? process.execPath);
     mkdirSync(this.o.filesDir, { recursive: true });
@@ -211,7 +214,12 @@ export class ServerProcess implements ServerHost {
               ...node,
             ],
           ]
-        : [executable, node];
+        : this.o.confine && platform === "win32"
+          ? await this.confined(executable, node, {
+              write: [files, db],
+              read: [root, hostDir, ...(this.o.readable ?? [])],
+            })
+          : [executable, node];
     const secrets = this.o.secrets?.() ?? {};
     const env: NodeJS.ProcessEnv = {
       ...(platform === "win32"
@@ -249,6 +257,14 @@ export class ServerProcess implements ServerHost {
         this.exited(child, message);
       });
     });
+  }
+
+  /** The command under Windows's sandbox, its folders granted; refused if the process was stopped meanwhile. */
+  private async confined(...[file, args, needs]: Parameters<Confine>): Promise<[string, string[]]> {
+    const restarts = this.restarts;
+    const command = await this.o.confine!(file, args, needs);
+    if (this.stopped || this.restarts !== restarts) throw new Error("the server process was stopped before it started");
+    return command;
   }
 
   private received(message: HostMessage) {

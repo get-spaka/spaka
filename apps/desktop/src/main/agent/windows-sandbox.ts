@@ -92,3 +92,55 @@ export function foldersAbove(dir: string, home: string, path: PlatformPath = nod
   }
   return folders;
 }
+
+/**
+ * Runs `file` confined, once the folders it needs are granted: those given,
+ * besides the ones granted to every confined program. Rejects, rather than
+ * run it unconfined, when a grant failed.
+ */
+export type Confine = (file: string, args: string[], needs?: Grants) => Promise<[string, string[]]>;
+
+/**
+ * The confinement for this app: `always` granted at once (the projects, the
+ * agent's temporary folder, the app), and each folder a program needs granted
+ * the first time, with the attributes of the folders above it inside `home`.
+ */
+export function windowsConfine(
+  sandbox: WindowsSandbox,
+  home: string,
+  always: Grants,
+): Confine & { ready: Promise<void> } {
+  const granted = new Set<string>();
+  let queue = Promise.resolve();
+  const ensure = (grants: Grants) => {
+    const fresh = (kind: string, dirs: string[] = []) =>
+      [...new Set(dirs)].filter((dir) => !granted.has(`${kind}:${dir.toLowerCase()}`));
+    const write = fresh("write", grants.write);
+    const read = fresh("read", grants.read);
+    const attributes = fresh("attributes", [
+      ...(grants.attributes ?? []),
+      ...[...write, ...read].flatMap((dir) => foldersAbove(dir, home)),
+    ]);
+    const keys = [
+      ...write.map((d) => `write:${d.toLowerCase()}`),
+      ...read.map((d) => `read:${d.toLowerCase()}`),
+      ...attributes.map((d) => `attributes:${d.toLowerCase()}`),
+    ];
+    if (!keys.length) return queue;
+    for (const key of keys) granted.add(key);
+    queue = queue
+      .catch(() => {})
+      .then(() => grant(sandbox, { write, read, attributes }))
+      .catch((error: unknown) => {
+        for (const key of keys) granted.delete(key);
+        throw error;
+      });
+    return queue;
+  };
+  const ready = ensure(always);
+  const confine = async (file: string, args: string[], needs: Grants = {}) => {
+    await ensure(needs);
+    return confined(sandbox, file, args);
+  };
+  return Object.assign(confine, { ready });
+}
