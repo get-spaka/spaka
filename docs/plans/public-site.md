@@ -20,7 +20,7 @@ Matt a demandé toutes les tranches d'un coup, avec sa relecture après (2026-12
 | Ce qui restait des tranches 2, 5 et 9 : les logos des IA, le budget et Lighthouse, le niveau de mouvement, la mise en ligne préparée | Fait (2026-12-02) | #58 (76c5ade, 72cebdc, e19f2d4) |
 | Première relecture de Matt : le reflet des boutons qui restait visible à la fin de son passage, le faisceau qui suit la souris (Q613), la page de la fenêtre de l'app dévoilée en même temps que son liseret | Fait (2026-12-02) | #58 (40a08a5, 87f23ec, 8401ac9, d14f62e) |
 | Deuxième relecture de Matt : l'aide et le blog dans l'allure du site, sombres par défaut avec un bouton pour passer en clair (Q615) | Fait (2026-12-02) | #58 (deb678b) |
-| Troisième relecture de Matt : les titres éclairés entiers (le « g » de « Blog »), l'en-tête de l'aide dessiné comme celui du site, à la même place sur chaque page (Q615) | Fait (2026-12-02) | #58 |
+| Troisième relecture de Matt : les titres éclairés entiers (le « g » de « Blog »), l'en-tête de l'aide dessiné comme celui du site, à la même place sur chaque page (Q615) | Fait (2026-12-02) | #58 (fdd921b) |
 
 ## Contexte
 
