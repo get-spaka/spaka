@@ -1,11 +1,11 @@
-import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
 import { nodeLauncher, withPathFirst } from "../confinement";
-import { windowsConfine, windowsPowerShell, windowsSandbox } from "../windows-sandbox";
+import { builtSandbox } from "../sandbox-for-tests";
+import { windowsConfine, windowsPowerShell } from "../windows-sandbox";
 import { runShell, sandboxAvailable, sandboxProfile, type WindowsShell } from "./shell";
 
 let dir: string | undefined;
@@ -92,12 +92,10 @@ describe.runIf(process.platform === "win32")("on Windows, PowerShell under Spaka
   let windows: WindowsShell;
   let base: string;
   beforeAll(async () => {
-    const desktop = resolve(__dirname, "../../../..");
-    execFileSync(process.execPath, [join(desktop, "scripts/build-sandbox.mjs"), "--required"], { stdio: "inherit" });
     base = mkdtempSync(join(tmpdir(), "spaka-shell-win-"));
     const tmp = join(base, "agent-tmp");
     mkdirSync(tmp);
-    const confine = windowsConfine(windowsSandbox(join(desktop, "out/sandbox")), homedir(), { write: [tmp] });
+    const confine = windowsConfine(builtSandbox(), homedir(), { write: [tmp] });
     await confine.ready;
     windows = { confine, powershell: windowsPowerShell(), tmp };
   }, 120_000);
