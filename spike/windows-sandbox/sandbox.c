@@ -1,0 +1,220 @@
+// Spike: runs one program confined on Windows, without administrator rights.
+//
+//   sandbox.exe --mode appcontainer|restricted|writerestricted|none
+//               [--name NAME] [--net] [--read DIR]... [--write DIR]... [--grant-only]
+//               -- COMMAND LINE
+//
+// The command line after " -- " is passed to CreateProcess as it was written.
+// The standard handles and the C runtime's handle block (lpReserved2, which
+// carries Node's IPC channel) are passed on, so that Node's spawn with 'ipc'
+// works through it. The child runs in a job that dies with this process.
+#define UNICODE
+#define _UNICODE
+#include <windows.h>
+#include <aclapi.h>
+#include <sddl.h>
+#include <userenv.h>
+#include <stdio.h>
+#include <wchar.h>
+
+#define MAX_DIRS 32
+
+static void fail(const char *what) {
+  fprintf(stderr, "sandbox: %s failed (%lu)\n", what, GetLastError());
+  ExitProcess(125);
+}
+
+// Grants `sid` the access `mask` on `path`, inherited by everything below.
+static DWORD grant(const wchar_t *path, PSID sid, DWORD mask) {
+  PACL old = NULL, acl = NULL;
+  PSECURITY_DESCRIPTOR sd = NULL;
+  DWORD err = GetNamedSecurityInfoW(path, SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, NULL, NULL, &old, NULL, &sd);
+  if (err) return err;
+  EXPLICIT_ACCESSW ea = {0};
+  ea.grfAccessPermissions = mask;
+  ea.grfAccessMode = GRANT_ACCESS;
+  ea.grfInheritance = SUB_CONTAINERS_AND_OBJECTS_INHERIT;
+  ea.Trustee.TrusteeForm = TRUSTEE_IS_SID;
+  ea.Trustee.TrusteeType = TRUSTEE_IS_UNKNOWN;
+  ea.Trustee.ptstrName = (LPWSTR)sid;
+  err = SetEntriesInAclW(1, &ea, old, &acl);
+  if (!err)
+    err = SetNamedSecurityInfoW((LPWSTR)path, SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, NULL, NULL, acl, NULL);
+  LocalFree(acl);
+  LocalFree(sd);
+  return err;
+}
+
+static PSID container_sid(const wchar_t *name, BOOL create, SID_AND_ATTRIBUTES *caps, DWORD ncaps) {
+  PSID sid = NULL;
+  if (create) {
+    HRESULT hr = CreateAppContainerProfile(name, name, L"Spaka's sandbox", caps, ncaps, &sid);
+    if (SUCCEEDED(hr)) return sid;
+    if (hr != HRESULT_FROM_WIN32(ERROR_ALREADY_EXISTS)) {
+      fprintf(stderr, "sandbox: CreateAppContainerProfile failed (0x%08lx)\n", (unsigned long)hr);
+      ExitProcess(125);
+    }
+  }
+  if (FAILED(DeriveAppContainerSidFromAppContainerName(name, &sid))) fail("DeriveAppContainerSidFromAppContainerName");
+  return sid;
+}
+
+static PSID sid_of(const wchar_t *text) {
+  PSID sid = NULL;
+  if (!ConvertStringSidToSidW(text, &sid)) fail("ConvertStringSidToSid");
+  return sid;
+}
+
+// The token's logon session SID, which the session's named objects let in.
+static PSID logon_sid(HANDLE token) {
+  DWORD size = 0;
+  GetTokenInformation(token, TokenGroups, NULL, 0, &size);
+  TOKEN_GROUPS *groups = (TOKEN_GROUPS *)LocalAlloc(LPTR, size);
+  if (!GetTokenInformation(token, TokenGroups, groups, size, &size)) fail("GetTokenInformation(groups)");
+  for (DWORD i = 0; i < groups->GroupCount; i++)
+    if ((groups->Groups[i].Attributes & SE_GROUP_LOGON_ID) == SE_GROUP_LOGON_ID) return groups->Groups[i].Sid;
+  return NULL;
+}
+
+static PSID user_sid(HANDLE token) {
+  DWORD size = 0;
+  GetTokenInformation(token, TokenUser, NULL, 0, &size);
+  TOKEN_USER *user = (TOKEN_USER *)LocalAlloc(LPTR, size);
+  if (!GetTokenInformation(token, TokenUser, user, size, &size)) fail("GetTokenInformation(user)");
+  return user->User.Sid;
+}
+
+// A restricted version of this process's token: Administrators deny-only, no
+// privilege but traverse, and every access checked a second time against
+// `restricting` (or only writes, with WRITE_RESTRICTED). Its default DACL
+// lets the restricting SIDs open what the process itself creates.
+static HANDLE restricted_token(PSID custom, BOOL write_only) {
+  HANDLE token;
+  if (!OpenProcessToken(GetCurrentProcess(), TOKEN_ALL_ACCESS, &token)) fail("OpenProcessToken");
+  PSID logon = logon_sid(token), user = user_sid(token);
+  SID_AND_ATTRIBUTES disable[1] = {{sid_of(L"S-1-5-32-544"), 0}};
+  SID_AND_ATTRIBUTES restrict_[6];
+  DWORD n = 0;
+  restrict_[n++].Sid = custom;
+  restrict_[n++].Sid = sid_of(L"S-1-1-0");  // Everyone
+  restrict_[n++].Sid = sid_of(L"S-1-5-12"); // RESTRICTED
+  if (!write_only) restrict_[n++].Sid = sid_of(L"S-1-5-32-545"); // Users: the system's files
+  if (logon) restrict_[n++].Sid = logon;
+  for (DWORD i = 0; i < n; i++) restrict_[i].Attributes = 0;
+  HANDLE out;
+  if (!CreateRestrictedToken(token, DISABLE_MAX_PRIVILEGE | (write_only ? WRITE_RESTRICTED : 0), 1, disable, 0, NULL,
+                             n, restrict_, &out))
+    fail("CreateRestrictedToken");
+  // The default DACL: the user, SYSTEM, the logon session, RESTRICTED and the custom SID.
+  PSID owners[5] = {user, sid_of(L"S-1-5-18"), sid_of(L"S-1-5-12"), custom, logon};
+  DWORD count = logon ? 5 : 4;
+  DWORD size = sizeof(ACL);
+  for (DWORD i = 0; i < count; i++) size += sizeof(ACCESS_ALLOWED_ACE) + GetLengthSid(owners[i]);
+  PACL dacl = (PACL)LocalAlloc(LPTR, size);
+  InitializeAcl(dacl, size, ACL_REVISION);
+  for (DWORD i = 0; i < count; i++) AddAccessAllowedAce(dacl, ACL_REVISION, GENERIC_ALL, owners[i]);
+  TOKEN_DEFAULT_DACL dd = {dacl};
+  if (!SetTokenInformation(out, TokenDefaultDacl, &dd, sizeof dd)) fail("SetTokenInformation(default DACL)");
+  return out;
+}
+
+int wmain(int argc, wchar_t **argv) {
+  const wchar_t *mode = L"appcontainer", *name = L"Spaka.Sandbox.Spike";
+  const wchar_t *reads[MAX_DIRS], *writes[MAX_DIRS];
+  int nreads = 0, nwrites = 0;
+  BOOL net = FALSE, grant_only = FALSE;
+  for (int i = 1; i < argc; i++) {
+    if (!wcscmp(argv[i], L"--")) break;
+    if (!wcscmp(argv[i], L"--mode") && i + 1 < argc) mode = argv[++i];
+    else if (!wcscmp(argv[i], L"--name") && i + 1 < argc) name = argv[++i];
+    else if (!wcscmp(argv[i], L"--read") && i + 1 < argc && nreads < MAX_DIRS) reads[nreads++] = argv[++i];
+    else if (!wcscmp(argv[i], L"--write") && i + 1 < argc && nwrites < MAX_DIRS) writes[nwrites++] = argv[++i];
+    else if (!wcscmp(argv[i], L"--net")) net = TRUE;
+    else if (!wcscmp(argv[i], L"--grant-only")) grant_only = TRUE;
+    else {
+      fwprintf(stderr, L"sandbox: unknown option %ls\n", argv[i]);
+      return 125;
+    }
+  }
+  wchar_t *command = wcsstr(GetCommandLineW(), L" -- ");
+  if (!command && !grant_only) {
+    fputs("sandbox: no command after --\n", stderr);
+    return 125;
+  }
+  if (command) command = _wcsdup(command + 4);
+
+  BOOL container = !wcscmp(mode, L"appcontainer");
+  BOOL restricted = !wcscmp(mode, L"restricted") || !wcscmp(mode, L"writerestricted");
+  SID_AND_ATTRIBUTES caps[1];
+  DWORD ncaps = 0;
+  if (net) caps[ncaps++] = (SID_AND_ATTRIBUTES){sid_of(L"S-1-15-3-1"), SE_GROUP_ENABLED}; // internetClient
+  // The same SID for both kinds: the container's, granted on the folders.
+  PSID sid = container_sid(name, TRUE, caps, ncaps);
+
+  LARGE_INTEGER t0, t1, freq;
+  QueryPerformanceFrequency(&freq);
+  QueryPerformanceCounter(&t0);
+  for (int i = 0; i < nreads; i++) {
+    DWORD err = grant(reads[i], sid, FILE_GENERIC_READ | FILE_GENERIC_EXECUTE);
+    if (err) fwprintf(stderr, L"sandbox: granting read on %ls failed (%lu)\n", reads[i], err);
+  }
+  for (int i = 0; i < nwrites; i++) {
+    DWORD err = grant(writes[i], sid, FILE_GENERIC_READ | FILE_GENERIC_WRITE | FILE_GENERIC_EXECUTE | DELETE);
+    if (err) fwprintf(stderr, L"sandbox: granting write on %ls failed (%lu)\n", writes[i], err);
+  }
+  QueryPerformanceCounter(&t1);
+  if (grant_only) {
+    printf("granted in %.1f ms\n", (t1.QuadPart - t0.QuadPart) * 1000.0 / freq.QuadPart);
+    return 0;
+  }
+
+  STARTUPINFOW own;
+  GetStartupInfoW(&own);
+  STARTUPINFOEXW si;
+  ZeroMemory(&si, sizeof si);
+  si.StartupInfo.cb = sizeof si;
+  si.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
+  si.StartupInfo.hStdInput = GetStdHandle(STD_INPUT_HANDLE);
+  si.StartupInfo.hStdOutput = GetStdHandle(STD_OUTPUT_HANDLE);
+  si.StartupInfo.hStdError = GetStdHandle(STD_ERROR_HANDLE);
+  si.StartupInfo.cbReserved2 = own.cbReserved2;
+  si.StartupInfo.lpReserved2 = own.lpReserved2;
+
+  SECURITY_CAPABILITIES sc = {0};
+  DWORD flags = CREATE_SUSPENDED | CREATE_UNICODE_ENVIRONMENT;
+  if (container) {
+    sc.AppContainerSid = sid;
+    sc.Capabilities = ncaps ? caps : NULL;
+    sc.CapabilityCount = ncaps;
+    SIZE_T size = 0;
+    InitializeProcThreadAttributeList(NULL, 1, 0, &size);
+    si.lpAttributeList = (LPPROC_THREAD_ATTRIBUTE_LIST)HeapAlloc(GetProcessHeap(), 0, size);
+    if (!InitializeProcThreadAttributeList(si.lpAttributeList, 1, 0, &size)) fail("InitializeProcThreadAttributeList");
+    if (!UpdateProcThreadAttribute(si.lpAttributeList, 0, PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES, &sc, sizeof sc,
+                                   NULL, NULL))
+      fail("UpdateProcThreadAttribute");
+    flags |= EXTENDED_STARTUPINFO_PRESENT;
+  }
+
+  HANDLE job = CreateJobObjectW(NULL, NULL);
+  JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits = {0};
+  limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+  SetInformationJobObject(job, JobObjectExtendedLimitInformation, &limits, sizeof limits);
+
+  PROCESS_INFORMATION pi;
+  BOOL ok;
+  if (restricted) {
+    HANDLE token = restricted_token(sid, !wcscmp(mode, L"writerestricted"));
+    ok = CreateProcessAsUserW(token, NULL, command, NULL, NULL, TRUE, flags, NULL, NULL, &si.StartupInfo, &pi);
+  } else {
+    ok = CreateProcessW(NULL, command, NULL, NULL, TRUE, flags, NULL, NULL, &si.StartupInfo, &pi);
+  }
+  if (!ok) fail("CreateProcess");
+  if (!AssignProcessToJobObject(job, pi.hProcess)) fprintf(stderr, "sandbox: no job (%lu)\n", GetLastError());
+  ResumeThread(pi.hThread);
+  CloseHandle(pi.hThread);
+  WaitForSingleObject(pi.hProcess, INFINITE);
+  DWORD code = 1;
+  GetExitCodeProcess(pi.hProcess, &code);
+  return (int)code;
+}

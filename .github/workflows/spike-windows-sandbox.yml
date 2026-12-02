@@ -1,0 +1,33 @@
+# Spike, not for main: what AppContainer and restricted tokens hold on Windows.
+name: Spike Windows sandbox
+on:
+  push:
+    branches: [spike/windows-sandbox]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.0
+      - name: Build the launcher
+        shell: bash
+        run: zig cc -target x86_64-windows-gnu -municode -O2 -o sandbox.exe spike/windows-sandbox/sandbox.c -luserenv -ladvapi32
+      - name: Fetch busybox-w32
+        shell: bash
+        run: curl -fsSL -o busybox.exe https://frippery.org/files/busybox/busybox64.exe
+      - name: Who runs
+        shell: pwsh
+        run: |
+          whoami /groups /fo list | Select-String -Pattern "Mandatory|Administrators"
+          (Get-Acl $env:USERPROFILE).Access | Format-Table IdentityReference, FileSystemRights -AutoSize
+          (Get-Acl "C:\Program Files\Git").Access | Format-Table IdentityReference, FileSystemRights -AutoSize
+      - name: Probe
+        run: node spike/windows-sandbox/probe.mjs "${{ github.workspace }}\sandbox.exe" "${{ github.workspace }}\busybox.exe"
