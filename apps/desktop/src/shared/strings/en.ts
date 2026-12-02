@@ -1148,17 +1148,6 @@ export const en = {
         `Electron ${electron} · Chromium ${chromium} · Node ${node}`,
     },
   },
-  gitForWindows: {
-    title: "Spaka needs Git for Windows",
-    why: "The agent runs its commands in Git Bash, which comes with Git for Windows. It is free, and installs in a minute.",
-    step1: "Download Git for Windows and run its installer; its default choices are fine.",
-    step2: "Come back here and choose Check again.",
-    download: "Download Git for Windows",
-    downloadTip: "Open Git for Windows' download page in your browser",
-    check: "Check again",
-    checkTip: "Look for Git for Windows again, once it is installed",
-    stillMissing: "Git for Windows is not found yet. Once its installer has finished, check again.",
-  },
   notify: {
     done: "The agent is done. Have a look at the preview.",
     stopped: "The agent stopped.",
