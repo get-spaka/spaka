@@ -19,6 +19,23 @@
   --font-mono: "Geist Mono Variable", ui-monospace, monospace;
 }
 
+/* The blog and the changelog follow the device's mode (Q601): in light mode,
+   the same names hold the light's values. */
+@media (prefers-color-scheme: light) {
+  :root[data-mode="device"] {
+    color-scheme: light;
+    --color-night: #ffffff;
+    --color-panel: #f4f3f8;
+    --color-snow: #121117;
+    --color-mist: #4f4d5c;
+    --color-dusk: #7a7889;
+    --color-rule: #ebe9f2;
+    --color-edge: #d8d6e2;
+    --color-glow: #5b58c9;
+    --color-glow-soft: #4a47b3;
+  }
+}
+
 @layer base {
   :root {
     color-scheme: dark;

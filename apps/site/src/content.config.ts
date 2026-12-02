@@ -21,5 +21,12 @@ export const collections = {
     }),
   }),
   // The notes of each version, kept with the code (docs/releases/<version>.md).
-  releases: defineCollection({ loader: glob({ pattern: "*.md", base: "../../docs/releases" }) }),
+  // Each named by its version, dots kept ("0.2.0", where the loader would make "020").
+  releases: defineCollection({
+    loader: glob({
+      pattern: "*.md",
+      base: "../../docs/releases",
+      generateId: ({ entry }) => entry.replace(/\.md$/, ""),
+    }),
+  }),
 };

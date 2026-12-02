@@ -1,0 +1,45 @@
+---
+// The changelog (the plan's slice 7): the notes of each version, kept with the
+// code in docs/releases/, newest first. A version newer than the latest
+// published one is marked Coming soon.
+import "../styles/reading.css";
+import { getCollection, render } from "astro:content";
+import { day, type Lang, words } from "../i18n";
+import { latestRelease } from "../lib/release";
+import { compareVersions } from "../lib/templates";
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const w = words(lang);
+const release = await latestRelease();
+const versions = (await getCollection("releases")).sort((a, b) => compareVersions(b.id, a.id));
+const rendered = await Promise.all(versions.map(async (v) => ({ version: v.id, ...(await render(v)) })));
+---
+
+<section class="mx-auto max-w-[760px] px-4 pt-16 pb-28 sm:px-8">
+  <h1 class="text-[clamp(40px,5vw,60px)] leading-none font-semibold tracking-[-0.035em]">{w["changelog.title"]}</h1>
+  <p class="mt-4 text-lg text-mist">{w["changelog.lead"]}</p>
+  {lang !== "en" && <p class="mt-4 text-sm text-dusk">{w["changelog.english"]}</p>}
+  {
+    rendered.map(({ version, Content }) => (
+      <article class="mt-12 border-t border-rule pt-10" id={`v${version}`}>
+        <header class="flex flex-wrap items-baseline gap-3">
+          <h2 class="font-mono text-2xl font-medium text-snow">{version}</h2>
+          {release && compareVersions(version, release.version) === 0 ? (
+            <time class="text-sm text-dusk" datetime={release.date}>
+              {day(lang, release.date)}
+            </time>
+          ) : !release || compareVersions(version, release.version) > 0 ? (
+            <span class="rounded-full border border-edge px-2.5 py-0.5 text-xs text-glow-soft">{w["changelog.coming"]}</span>
+          ) : null}
+        </header>
+        <div class="prose mt-6" lang="en">
+          <Content />
+        </div>
+      </article>
+    ))
+  }
+</section>

@@ -1,0 +1,15 @@
+---
+import BlogPost from "../../../components/BlogPost.astro";
+import Page from "../../../layouts/Page.astro";
+import { type Post, posts } from "../../../lib/blog";
+
+export async function getStaticPaths() {
+  return (await posts("fr")).map((post) => ({ params: { slug: post.slug }, props: { post } }));
+}
+
+const { post } = Astro.props as { post: Post };
+---
+
+<Page lang="fr" title={`${post.data.title} · Spaka`} description={post.data.description} mode="device">
+  <BlogPost lang="fr" post={post} />
+</Page>

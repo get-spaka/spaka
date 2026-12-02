@@ -1,0 +1,11 @@
+---
+import BlogIndex from "../../components/BlogIndex.astro";
+import { words } from "../../i18n";
+import Page from "../../layouts/Page.astro";
+
+const w = words("en");
+---
+
+<Page lang="en" title={w["blog.meta"]} description={w["blog.lead"]} mode="device">
+  <BlogIndex lang="en" />
+</Page>

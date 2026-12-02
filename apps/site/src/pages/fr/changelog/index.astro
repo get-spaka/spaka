@@ -1,0 +1,11 @@
+---
+import Changelog from "../../../components/Changelog.astro";
+import { words } from "../../../i18n";
+import Page from "../../../layouts/Page.astro";
+
+const w = words("fr");
+---
+
+<Page lang="fr" title={w["changelog.meta"]} description={w["changelog.lead"]} mode="device">
+  <Changelog lang="fr" />
+</Page>

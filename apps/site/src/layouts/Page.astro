@@ -15,22 +15,33 @@ interface Props {
   description?: string;
   /** False for a page search engines leave out, the 404 among them. */
   indexed?: boolean;
+  /** "device" for the pages that follow the device's light or dark mode, the blog and the changelog (Q601). */
+  mode?: "dark" | "device";
 }
 
-const { lang, title, description, indexed = true } = Astro.props;
+const { lang, title, description, indexed = true, mode = "dark" } = Astro.props;
 const w = words(lang);
 const path = Astro.url.pathname;
 const address = (l: Lang) => new URL(pathIn(l, path), Astro.site).href;
 ---
 
 <!doctype html>
-<html lang={lang}>
+<html lang={lang} data-mode={mode}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title ?? w["meta.title"]}</title>
     <meta name="description" content={description ?? w["meta.description"]} />
-    <meta name="theme-color" content="#050507" />
+    {
+      mode === "device" ? (
+        <>
+          <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+          <meta name="theme-color" content="#050507" media="(prefers-color-scheme: dark)" />
+        </>
+      ) : (
+        <meta name="theme-color" content="#050507" />
+      )
+    }
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     {
       indexed ? (
