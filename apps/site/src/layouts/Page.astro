@@ -1,7 +1,8 @@
 ---
 // Every page of the site: its head (title, description, the same page in the
-// other language, its sharing picture, the visits' counter), the header, the
-// footer, and the other language's offer.
+// other language, its sharing picture), the header, the footer, and the other
+// language's offer. Visits are counted by Cloudflare Web Analytics, whose
+// automatic setup adds its script to the pages served at spaka.app (Q604).
 import "@fontsource-variable/inter";
 import "@fontsource-variable/geist-mono";
 import "../styles/global.css";
@@ -10,7 +11,6 @@ import Header from "../components/Header.astro";
 import LanguageBanner from "../components/LanguageBanner.astro";
 import { LANGS, type Lang, pathIn, words } from "../i18n";
 import { SHARE_HEIGHT, SHARE_WIDTH, shareImage } from "../lib/share";
-import { WEB_ANALYTICS_TOKEN } from "../site";
 
 interface Props {
   lang: Lang;
@@ -74,16 +74,6 @@ const address = (l: Lang) => new URL(pathIn(l, path), Astro.site).href;
       )
     }
     <slot name="head" />
-    {
-      WEB_ANALYTICS_TOKEN && (
-        <script
-          is:inline
-          defer
-          src="https://static.cloudflareinsights.com/beacon.min.js"
-          data-cf-beacon={JSON.stringify({ token: WEB_ANALYTICS_TOKEN })}
-        ></script>
-      )
-    }
   </head>
   <body class="min-h-dvh">
     <a

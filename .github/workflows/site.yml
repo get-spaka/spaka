@@ -8,8 +8,7 @@
 # plan's slice 0), the site is built and checked, not put online. It goes to its
 # workers.dev address until the repository's variable SPAKA_SITE_DOMAIN names
 # its domain (spaka.app, the plan's slice 9): from then on it is deployed there
-# too, once checks/online.check.ts finds the legal notice and the visits'
-# counter complete.
+# too, once checks/online.check.ts finds the legal notice complete.
 name: Site
 on:
   push:
