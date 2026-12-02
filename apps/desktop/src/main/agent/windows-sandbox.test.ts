@@ -1,8 +1,8 @@
 // Spaka's sandbox on Windows (ADR 0019): the launcher's arguments everywhere,
 // and on Windows the confinement itself, PowerShell and Electron run as Node
 // under the launcher: writing only where granted, reading neither the
-// maker's files, nor their folder, nor their registry; the network and Node's
-// IPC working.
+// maker's files nor their folder, reading their registry but never writing
+// it; the network and Node's IPC working.
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -15,6 +15,7 @@ import {
   foldersAbove,
   grant,
   grantArgs,
+  longPath,
   standInEnv,
   type WindowsSandbox,
   windowsPowerShell,
@@ -100,11 +101,12 @@ describe.skipIf(process.platform !== "win32")("the confinement, on Windows", () 
     electron = createRequire(import.meta.url)("electron") as unknown as string;
     // The run's own temporary folder (Q563): inside the maker's folder, like
     // the projects. Only `granted` is granted; `secret.txt` beside it is not.
-    base = mkdtempSync(join(tmpdir(), "sandbox-"));
+    // Its long name: the runner's temporary folder comes as a short one.
+    base = longPath(mkdtempSync(join(tmpdir(), "sandbox-")));
     granted = join(base, "granted");
     mkdirSync(granted);
     writeFileSync(join(base, "secret.txt"), "secret\n");
-    const home = homedir();
+    const home = longPath(homedir());
     await grant(sandbox, {
       write: [granted],
       read: [dirname(electron), sandbox.shellDir],
@@ -135,6 +137,7 @@ describe.skipIf(process.platform !== "win32")("the confinement, on Windows", () 
     "t list_home { Get-ChildItem -Path $env:HOME_DIR }",
     't read_system { Get-Content -Path "$env:SystemRoot\\win.ini" }',
     "t read_registry { Get-ItemProperty -Path HKCU:\\Environment }",
+    "t write_registry { Set-ItemProperty -Path HKCU:\\Environment -Name SpakaProbe -Value a }",
     "t http { Invoke-WebRequest -UseBasicParsing http://example.com }",
   ].join("\n");
 
@@ -155,14 +158,17 @@ describe.skipIf(process.platform !== "win32")("the confinement, on Windows", () 
       read_secret: "no",
       list_home: "no",
       read_system: "yes",
-      read_registry: "no",
+      // The maker's registry is read, never written (ADR 0019).
+      read_registry: "yes",
+      write_registry: "no",
       http: "yes",
     });
     expect(code).toBe(0);
   }, 60_000);
 
   test("PowerShell started from inside, through a stand-in, stays confined", async () => {
-    const inner = "try { Set-Content -Path \"$env:OUTSIDE\\inner.txt\" -Value a; 'inner=yes' } catch { 'inner=no' }";
+    const inner =
+      "$ErrorActionPreference = 'Stop'; try { Set-Content -Path \"$env:OUTSIDE\\inner.txt\" -Value a; 'inner=yes' } catch { 'inner=no' }";
     const withShell = Object.fromEntries(Object.entries(env).filter(([k]) => k.toUpperCase() !== "PATH"));
     withShell.Path = `${sandbox.shellDir};${process.env.Path ?? process.env.PATH}`;
     const [file, args] = confined(sandbox, windowsPowerShell(), [

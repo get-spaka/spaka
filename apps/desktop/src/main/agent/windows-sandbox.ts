@@ -4,6 +4,7 @@
 // Spaka's SID, and read neither the maker's files nor their folder. Spaka
 // grants the SID its folders, then starts each confined program through it.
 import { execFile } from "node:child_process";
+import { realpathSync } from "node:fs";
 import nodePath, { win32 } from "node:path";
 
 type PlatformPath = typeof nodePath;
@@ -76,6 +77,20 @@ export function grant(sandbox: WindowsSandbox, grants: Grants): Promise<void> {
 }
 
 /**
+ * A folder's long name, as Windows writes it in full: the temporary folder
+ * often comes as a short one (`C:\\Users\\RUNNER~1\\AppData\\…`), which a
+ * comparison with the maker's folder would not find inside it. The path as it
+ * is when it does not exist.
+ */
+export function longPath(dir: string): string {
+  try {
+    return realpathSync.native(dir);
+  } catch {
+    return dir;
+  }
+}
+
+/**
  * The folders above `dir` inside `home`, `home` itself included, nearest
  * last: the ones whose attributes Node reads to find a file in `dir`. None
  * when `dir` is not inside `home`, where the maker's own rights do not reach.
@@ -112,14 +127,15 @@ export function windowsConfine(
 ): Confine & { ready: Promise<void>; grant: (grants: Grants) => Promise<void> } {
   const granted = new Set<string>();
   let queue = Promise.resolve();
+  const top = longPath(home);
   const ensure = (grants: Grants) => {
     const fresh = (kind: string, dirs: string[] = []) =>
-      [...new Set(dirs)].filter((dir) => !granted.has(`${kind}:${dir.toLowerCase()}`));
+      [...new Set(dirs.map(longPath))].filter((dir) => !granted.has(`${kind}:${dir.toLowerCase()}`));
     const write = fresh("write", grants.write);
     const read = fresh("read", grants.read);
     const attributes = fresh("attributes", [
       ...(grants.attributes ?? []),
-      ...[...write, ...read].flatMap((dir) => foldersAbove(dir, home)),
+      ...[...write, ...read].flatMap((dir) => foldersAbove(dir, top)),
     ]);
     const keys = [
       ...write.map((d) => `write:${d.toLowerCase()}`),

@@ -251,7 +251,10 @@ export class ServerProcess implements ServerHost {
         this.exited(child, error.message);
       });
       child.on("exit", (code, signal) => {
-        const why = this.stderr.trim().split("\n").filter(Boolean).slice(-3).join(" ");
+        // Node's own error line, as `Error: …` or `TypeError [CODE]: …`, else the last lines it printed.
+        const lines = this.stderr.trim().split(/\r?\n/).filter(Boolean);
+        const error = lines.find((l) => /^\w*Error\b.*:/.test(l.trim()));
+        const why = error?.trim() ?? lines.slice(-3).join(" ");
         const message = `the server process stopped (${code ?? signal})${why ? `: ${why}` : ""}`;
         reject(new Error(message));
         this.exited(child, message);

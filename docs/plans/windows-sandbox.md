@@ -1,16 +1,16 @@
-# Spaka v2 : plan de construction du bac à sable sous Windows (ADR 0019, Q606-Q611)
+# Spaka v2 : plan de construction du bac à sable sous Windows (ADR 0019, Q606-Q611, Q614)
 
-## État (2026-12-02) : le spike est fait, le plan approuvé (avec Q610-Q611) ; la tranche 1 commence
+## État (2026-12-02) : construit ; le confinement tient sur le CI Windows ; la pile de PR attend ta relecture
 
 | Tranche | Fait | Commits |
 |---|---|---|
 | 0. Le spike sur le runner Windows | ✅ | branche `spike/windows-sandbox` (non fusionnée), [rapport](../spikes/windows-sandbox.md) |
-| 1. Le lanceur `spaka-sandbox.exe` | en cours : construit, vérifié sur macOS ; Windows sur le CI | |
-| 2. Les droits accordés, et les modules serveur confinés | | |
-| 3. Le harnais Pi sous Windows : un outil PowerShell, plus de porte | | |
-| 4. Claude sous Windows : son outil PowerShell confiné, sans auto mode | | |
-| 5. Plus de Git for Windows au premier lancement | | |
-| 6. La vérification sur le CI Windows, et la documentation | | |
+| 1. Le lanceur `spaka-sandbox.exe` | ✅ | 001227f, 0163009 (PR #60) |
+| 2. Les droits accordés, et les modules serveur confinés | ✅ | 9de4617, 8366e66, ed558b9 (PR #62) |
+| 3. Le harnais Pi sous Windows : un outil PowerShell, plus de porte | ✅ | 89e9bc3, 37ea6cf (PR #63) |
+| 4. Claude sous Windows : son outil PowerShell confiné, sans auto mode | ✅ | 8a7b182, 243c0e1, 63afb14 (PR #64) |
+| 5. Plus de Git for Windows au premier lancement | ✅ | 9260e9e (PR #65) |
+| 6. La vérification sur le CI Windows, et la documentation | ✅ | 18bb2bd, 6c99176 (PR #66) ; [run Windows complet](https://github.com/get-spaka/spaka/actions/runs/46878770994) |
 
 ## Contexte
 
@@ -93,7 +93,7 @@ Sous Windows, `server-process.ts` lance Electron en Node à travers le lanceur, 
 - l'écriture hors de ce dossier : refusée ;
 - la lecture d'un fichier du dossier de l'utilisateur : refusée ;
 - la liste de ce dossier : refusée ;
-- une valeur de HKCU : refusée si RESTRICTED part ;
+- une valeur de HKCU : lue, jamais écrite (Q614) ;
 - le `fetch` https de Node : réussi ;
 - l'IPC : réussi ;
 - une commande imbriquée : réussie.
@@ -122,6 +122,14 @@ Le premier lancement sous Windows ne montre plus cet écran : rien de nouveau n'
 - la ligne de ce plan dans `docs/plans/README.md`.
 
 Ton essai sur un vrai PC reste à faire quand tu en auras un.
+
+Ce que le CI Windows a trouvé, corrigé dans la tranche 6 :
+- PowerShell ne démarre pas sans lire HKCU : RESTRICTED revient dans le token, le registre est lu, jamais écrit (Q614).
+- Le dossier temporaire arrive souvent sous un nom court (`C:\Users\RUNNER~1\…`) : les dossiers au-dessus n'étaient pas reconnus dans celui de l'utilisateur, et PowerShell développe un nom court en listant chaque dossier parent, ce que le bac à sable refuse. Les dossiers accordés et donnés aux programmes confinés le sont sous leur nom long.
+- Un lanceur imbriqué ne peut pas mettre son programme dans un job à lui sous celui du premier : il le lance simplement, et le job du premier le garde.
+- Avec `-EncodedCommand`, PowerShell écrit ses erreurs en CLIXML même avec `-OutputFormat Text` : la commande du Pi passe par un script temporaire (`-File`), effacé ensuite.
+- Les e2e rejouent un enregistrement fait sur macOS, dont l'`init` annonce `Bash` : sous Windows, la vérification d'isolement (ADR 0010) l'arrêtait à bon droit. Le rejeu donne à l'`init` l'outil de shell que l'agent a reçu.
+- `Set-Content` écrit dans la page de code du système : le prélude du Pi met les fichiers en UTF-8, et les instructions de l'agent lui disent de changer le texte d'un fichier avec ses outils de fichiers.
 
 ## Ce qui n'est pas couvert
 

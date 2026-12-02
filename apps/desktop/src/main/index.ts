@@ -84,7 +84,14 @@ import { NOT_ANSWERED } from "./agent/questions";
 import { Recorder, replayed, replayQuery } from "./agent/replay";
 import type { AgentKit } from "./agent/runner";
 import { TurnChecks } from "./agent/turn-checks";
-import { type Grants, standInEnv, windowsConfine, windowsPowerShell, windowsSandbox } from "./agent/windows-sandbox";
+import {
+  type Grants,
+  longPath,
+  standInEnv,
+  windowsConfine,
+  windowsPowerShell,
+  windowsSandbox,
+} from "./agent/windows-sandbox";
 import { AppSettingsStore, zoomFor } from "./app-settings";
 import { Connectors, type Vault } from "./connectors/connectors";
 import { Comments, commentsMessage } from "./editing/comments";
@@ -484,8 +491,10 @@ async function main() {
             app.isPackaged ? join(process.resourcesPath, "sandbox") : join(here, "../sandbox"),
           );
           // The agent's own temporary folder: the maker's is not granted.
-          const agentTmp = join(app.getPath("temp"), "Spaka", "agent");
-          mkdirSync(agentTmp, { recursive: true });
+          // By its long name: the system's temporary folder often comes as a short one.
+          const made = join(app.getPath("temp"), "Spaka", "agent");
+          mkdirSync(made, { recursive: true });
+          const agentTmp = longPath(made);
           mkdirSync(env.projectsDir, { recursive: true });
           const confine = windowsConfine(tools, homedir(), {
             write: [env.projectsDir, agentTmp],
