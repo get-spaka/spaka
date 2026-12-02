@@ -23,7 +23,7 @@ test("the agent writes only in the project and the temporary folder, and never a
   expect(options.cwd).toBe("/Users/x/Documents/Spaka/site");
   expect(options.permissionMode).toBe("acceptEdits");
   // Where the sandbox is not known to hold, auto mode stays (Q221).
-  expect(confinement({ projectDir: "/p", readable: [], platform: "win32" }).permissionMode).toBe("auto");
+  expect(confinement({ projectDir: "/p", readable: [], platform: "linux" }).permissionMode).toBe("auto");
   expect(options.settingSources).toEqual([]);
   expect(options.settings.permissions).toMatchObject({
     blockWritesOutsideWorkingDirectories: true,
@@ -40,15 +40,21 @@ test("the agent writes only in the project and the temporary folder, and never a
   });
 });
 
-test("on Windows, which has no sandbox for the shell, auto mode guards it, and the rules take Windows paths", () => {
+test("on Windows, Spaka's sandbox confines the shell, not the binary's: no auto mode, Windows paths (Q607)", () => {
   const options = confinement({
     projectDir: "C:\\Users\\x\\Documents\\Spaka\\site",
     readable: [],
     skillsDir: "C:\\Users\\x\\AppData\\Roaming\\Spaka\\skills\\site",
+    tmpDir: "C:\\Users\\x\\AppData\\Local\\Temp\\Spaka\\agent",
     platform: "win32",
   });
-  expect(options.permissionMode).toBe("auto");
+  expect(options.permissionMode).toBe("acceptEdits");
   expect(options.settings.sandbox).toEqual({ enabled: false });
+  expect(options.additionalDirectories[0]).toBe("C:\\Users\\x\\AppData\\Local\\Temp\\Spaka\\agent");
+  // Its shell tool is PowerShell, granted; Bash would be an unconfined Git Bash.
+  expect(grantedInSandbox("PowerShell", { command: "Remove-Item data/x.md" }, "win32")).toBe(true);
+  expect(grantedInSandbox("Bash", { command: "rm data/x.md" }, "win32")).toBe(false);
+  expect(grantedInSandbox("PowerShell", { command: "ls" }, "darwin")).toBe(false);
   expect(options.settings.permissions.deny).toEqual([
     "Edit(//c/Users/x/AppData/Roaming/Spaka/skills/site/**)",
     "Edit(//c/Users/x/Documents/Spaka/site/node_modules/**)",
