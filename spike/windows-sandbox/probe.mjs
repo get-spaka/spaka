@@ -20,7 +20,7 @@ writeFileSync(join(project, "index.html"), "<h1>hi</h1>\n");
 const node = join(app, "node.exe");
 if (!existsSync(node)) copyFileSync(process.execPath, node);
 const busybox = join(app, "busybox.exe");
-if (busyboxSrc && !existsSync(busybox)) copyFileSync(busyboxSrc, busybox);
+if (busyboxSrc && existsSync(busyboxSrc) && !existsSync(busybox)) copyFileSync(busyboxSrc, busybox);
 
 // A big project, to time the grant's propagation.
 const big = join(home, "Documents", "Spaka", "big-site");
@@ -101,6 +101,7 @@ const shells = {
   "gitbash-usr": ["C:\\Program Files\\Git\\usr\\bin\\bash.exe", ["probe.sh"]],
   busybox: [busybox, ["sh", "probe.sh"]],
 };
+if (!existsSync(busybox)) delete shells.busybox;
 
 function inSandbox(mode, file, args, stdio = ["ignore", "pipe", "pipe"], extra = []) {
   const pre = mode === "none" ? [] : ["--mode", mode, "--net", ...extra, "--"];
