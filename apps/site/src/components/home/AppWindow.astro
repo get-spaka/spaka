@@ -114,14 +114,15 @@ const check = "m5 12 5 5 9-10";
         </span>
       </div>
       <div class="sw-page">
-        <img
-          class="sw-reveal"
-          src={preview.src}
-          width={preview.attributes.width}
-          height={preview.attributes.height}
-          alt={Astro.props.alt}
-          decoding="async"
-        />
+        <div class="sw-reveal absolute inset-0">
+          <img
+            src={preview.src}
+            width={preview.attributes.width}
+            height={preview.attributes.height}
+            alt={Astro.props.alt}
+            decoding="async"
+          />
+        </div>
         <div class="sw-scan" aria-hidden="true"></div>
         <span class="sw-pill sw-s-working" aria-hidden="true"
           ><span class="sw-pulse size-[7px] rounded-full bg-glow"></span>The agent is writing this page</span

@@ -142,7 +142,9 @@
 }
 
 /* The loop: the agent's steps come one by one, the page appears under the
-   line of light, then Publish, Publishing…, Online. */
+   line of light, then Publish, Publishing…, Online. The page is uncovered
+   within a box the size of the preview, as the line runs down the preview:
+   the picture, longer than the preview, would be uncovered ahead of the line. */
 .sw-reveal {
   animation: sw-reveal 12s cubic-bezier(0.3, 0.7, 0.2, 1) infinite;
 }
