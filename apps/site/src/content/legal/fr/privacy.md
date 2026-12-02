@@ -59,4 +59,4 @@ L'hébergement de Spaka tourne sur Cloudflare.
 
 ## Vos droits
 
-Vous pouvez demander ce que Spaka garde de vous, le faire corriger, ou faire supprimer votre compte et ses sites, en écrivant à l'adresse des [mentions légales](/fr/legal/). Vous pouvez aussi saisir l'autorité de protection des données de votre pays (en France, la CNIL).
+Vous pouvez demander ce que Spaka garde de vous, le faire corriger, ou faire supprimer votre compte et ses sites, en écrivant à [hello@spaka.app](mailto:hello@spaka.app). Qui édite Spaka est dit dans les [mentions légales](/fr/legal/). Vous pouvez aussi saisir l'autorité de protection des données de votre pays (en France, la CNIL).
