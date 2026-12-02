@@ -11,20 +11,30 @@ const files = import.meta.glob<string>(
   { eager: true, query: "?url", import: "default" },
 );
 
-export type PagePicture = { page: string; desktop: string; phone?: string };
+import { resolve } from "node:path";
+import sharp from "sharp";
 
-/** A template's pages pictured, home first, then by name. */
-export function pagePictures(id: string): PagePicture[] {
-  const pages = new Map<string, PagePicture>();
-  for (const [path, url] of Object.entries(files)) {
-    const m = /\/templates\/([^/]+)\/pictures\/pages\/(.+)-(desktop|phone)\.webp$/.exec(path);
+/** A picture's address and its size, which the page gives so that nothing moves as it arrives. */
+export type Sized = { url: string; width: number; height: number };
+export type PagePicture = { page: string; desktop: Sized; phone?: Sized };
+
+/** A picture of the submodule, its key in the glob below, with its size. */
+async function sizedPicture(key: string, url: string): Promise<Sized> {
+  const { width = 0, height = 0 } = await sharp(resolve("src/lib", key)).metadata();
+  return { url, width, height };
+}
+
+/** A template's pages pictured, home first, then by name, with their sizes. */
+export async function pagePictures(id: string): Promise<PagePicture[]> {
+  const pages = new Map<string, { page: string; desktop?: Sized; phone?: Sized }>();
+  for (const [key, url] of Object.entries(files)) {
+    const m = /\/templates\/([^/]+)\/pictures\/pages\/(.+)-(desktop|phone)\.webp$/.exec(key);
     if (!m || m[1] !== id) continue;
-    const page = pages.get(m[2]!) ?? { page: m[2]!, desktop: "" };
-    if (m[3] === "desktop") page.desktop = url;
-    else page.phone = url;
+    const page = pages.get(m[2]!) ?? { page: m[2]! };
+    page[m[3] as "desktop" | "phone"] = await sizedPicture(key, url);
     pages.set(m[2]!, page);
   }
   return [...pages.values()]
-    .filter((p) => p.desktop)
+    .filter((p): p is PagePicture => Boolean(p.desktop))
     .sort((a, b) => (a.page === "home" ? -1 : b.page === "home" ? 1 : a.page.localeCompare(b.page)));
 }

@@ -1,10 +1,11 @@
 ---
 // A template's page (the plan's slice 5, Q603): its pages large, what it is
-// made for, its fonts and version, then "Download Spaka to use it". The
-// catalogue's words, its description and tags, are English, and say so.
+// made for, its movement level, its fonts and version, then "Download Spaka
+// to use it". The catalogue's words, its description and tags, are English,
+// and say so.
 import { fill, type Lang, pathIn, words } from "../i18n";
 import { pagePictures } from "../lib/pictures";
-import { fontsOf, type Template } from "../lib/templates";
+import { inventoried, type Template } from "../lib/templates";
 import DownloadButton from "./DownloadButton.astro";
 
 interface Props {
@@ -14,8 +15,9 @@ interface Props {
 
 const { lang, template: t } = Astro.props;
 const w = words(lang);
-const pages = pagePictures(t.id);
-const fonts = fontsOf(t.id);
+const pages = await pagePictures(t.id);
+// Its fonts and movement level, from the templates' inventory.
+const { fonts, level } = inventoried(t.name);
 const title = (page: string) => page.charAt(0).toUpperCase() + page.slice(1).replace(/-/g, " ");
 ---
 
@@ -29,6 +31,7 @@ const title = (page: string) => page.charAt(0).toUpperCase() + page.slice(1).rep
         <h1 class="mt-2 text-[clamp(44px,6vw,80px)] leading-none font-semibold tracking-[-0.04em]">{t.name}</h1>
         <p class="mt-5 max-w-[640px] text-[17px] leading-relaxed text-mist" lang="en">{t.description}</p>
       </div>
+      <div>
       <dl class="grid grid-cols-2 gap-x-6 gap-y-4 text-sm">
         {
           t.tags.length > 0 && (
@@ -38,6 +41,16 @@ const title = (page: string) => page.charAt(0).toUpperCase() + page.slice(1).rep
                 {t.tags.map((tag) => (
                   <span class="rounded-full border border-edge px-2.5 py-0.5 text-[13px] text-mist">{tag}</span>
                 ))}
+              </dd>
+            </div>
+          )
+        }
+        {
+          level && (
+            <div class="col-span-2">
+              <dt class="text-dusk">{w["templates.movement"]}</dt>
+              <dd class="mt-1 text-mist">
+                <span class="text-snow">{w[`templates.level.${level}`]}</span> · {w[`templates.level.${level}Note`]}
               </dd>
             </div>
           )
@@ -54,8 +67,9 @@ const title = (page: string) => page.charAt(0).toUpperCase() + page.slice(1).rep
           <dt class="text-dusk">{w["templates.version"]}</dt>
           <dd class="mt-1 font-mono text-mist">{t.version}</dd>
         </div>
-        <div class="col-span-2 text-dusk">{w["templates.license"]}</div>
       </dl>
+      <p class="mt-4 text-sm text-dusk">{w["templates.license"]}</p>
+      </div>
     </div>
   </div>
 </section>
@@ -91,12 +105,13 @@ const title = (page: string) => page.charAt(0).toUpperCase() + page.slice(1).rep
         pages.map((p, i) => (
           <div id={`page-${p.page}`} role="tabpanel" class="max-h-[78vh] overflow-y-auto" hidden={i !== 0} data-panel={p.page}>
             <img
-              src={p.desktop}
+              src={p.desktop.url}
               alt={fill(w["templates.page"], { page: title(p.page) })}
-              width="1200"
+              width={p.desktop.width}
+              height={p.desktop.height}
               loading={i === 0 ? "eager" : "lazy"}
               decoding="async"
-              class="block w-full"
+              class="block h-auto w-full"
             />
           </div>
         ))
@@ -108,7 +123,15 @@ const title = (page: string) => page.charAt(0).toUpperCase() + page.slice(1).rep
       <div class="mt-14 flex flex-col items-center gap-4">
         <p class="text-sm text-dusk">{w["templates.phone"]}</p>
         <div class="max-h-[640px] w-[300px] overflow-y-auto rounded-[36px] border-[6px] border-[#26242e] bg-[#141318] shadow-[0_30px_80px_-30px_rgb(0_0_0/0.9)]">
-          <img src={pages[0].phone} alt={fill(w["templates.page"], { page: title(pages[0].page) })} width="300" loading="lazy" decoding="async" class="block w-full" />
+          <img
+            src={pages[0].phone.url}
+            alt={fill(w["templates.page"], { page: title(pages[0].page) })}
+            width={pages[0].phone.width}
+            height={pages[0].phone.height}
+            loading="lazy"
+            decoding="async"
+            class="block h-auto w-full"
+          />
         </div>
       </div>
     )
