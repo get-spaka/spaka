@@ -44,7 +44,10 @@ jobs:
           cache: pnpm
       # The site's packages alone, not the app's.
       - run: pnpm install --frozen-lockfile --filter @spaka/site...
+      # Spaka's latest version is read from GitHub's API, with the run's token.
       - run: pnpm --filter @spaka/site build
+        env:
+          GH_TOKEN: ${{ github.token }}
       - name: Put the site online
         if: env.CLOUDFLARE_API_TOKEN != '' && github.event_name != 'pull_request'
         working-directory: apps/site
