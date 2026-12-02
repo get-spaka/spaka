@@ -3,7 +3,6 @@
 // under Spaka's sandbox, and Spaka grants the command. A local server plays
 // the Messages API: it asks for one command and keeps what it printed. No
 // key, no model.
-import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -12,7 +11,8 @@ import { join } from "node:path";
 import { query } from "@anthropic-ai/claude-agent-sdk";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { agentBinary, cleanEnv, confinement, grantedInSandbox, withPathFirst } from "./confinement";
-import { standInEnv, windowsConfine, windowsSandbox } from "./windows-sandbox";
+import { builtSandbox } from "./sandbox-for-tests";
+import { standInEnv, windowsConfine } from "./windows-sandbox";
 
 /** A Messages API that asks for `command` with `tool`, then keeps the tool's result. */
 function fakeApi(tool: string, command: string) {
@@ -96,9 +96,7 @@ describe.runIf(process.platform === "win32")("Claude's PowerShell tool under Spa
   });
 
   test("writes in the project, reads none of the maker's files, and runs node", async () => {
-    const desktop = join(import.meta.dirname, "../../..");
-    execFileSync(process.execPath, [join(desktop, "scripts/build-sandbox.mjs"), "--required"], { stdio: "inherit" });
-    const sandbox = windowsSandbox(join(desktop, "out/sandbox"));
+    const sandbox = builtSandbox();
     const project = join(base, "site");
     const tmp = join(base, "agent-tmp");
     for (const dir of [project, tmp]) mkdirSync(dir);
