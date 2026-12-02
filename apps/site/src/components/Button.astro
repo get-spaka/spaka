@@ -1,0 +1,27 @@
+---
+// The site's buttons: the violet one, lit, with its sheen, for the one thing
+// to do; the quiet one beside it.
+import type { HTMLAttributes } from "astro/types";
+
+interface Props extends HTMLAttributes<"a"> {
+  variant?: "action" | "quiet";
+  size?: "small" | "large";
+}
+
+const { variant = "action", size = "large", class: extra, ...rest } = Astro.props;
+---
+
+<a
+  class:list={[
+    "relative inline-flex items-center justify-center gap-2.5 overflow-hidden font-semibold",
+    size === "large" ? "rounded-xl px-6 py-[15px] text-base" : "rounded-lg px-3.5 py-2 text-[13px]",
+    variant === "action"
+      ? "bg-linear-to-b from-violet-bright to-violet text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.35),0_10px_40px_-8px_rgb(124_121_232/0.8)] hover:text-white"
+      : "border border-edge bg-panel text-snow hover:border-[#3a3850] hover:text-snow",
+    extra,
+  ]}
+  {...rest}
+>
+  {variant === "action" && <span class="sp-sheen pointer-events-none absolute inset-y-0 left-0 w-2/5" aria-hidden="true" />}
+  <slot />
+</a>

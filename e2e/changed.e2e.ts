@@ -71,6 +71,10 @@ test("documents, unit tests, the CI's files and the runs' pictures run no check"
   ).toEqual([]);
 });
 
+test("the public site runs no check of the app: its own workflow builds it (Q595)", () => {
+  expect(run("apps/site/src/pages/index.astro", "apps/site/package.json", ".github/workflows/site.yml")).toEqual([]);
+});
+
 test("a push's branches, from Git's lines: a deleted one sends nothing, a new one has no remote commit", () => {
   const a = "a".repeat(40);
   const b = "b".repeat(40);

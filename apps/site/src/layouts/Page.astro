@@ -1,0 +1,61 @@
+---
+// Every page of the site: its head (title, description, the same page in the
+// other language), the header, the footer, and the other language's offer.
+import "@fontsource-variable/inter";
+import "@fontsource-variable/geist-mono";
+import "../styles/global.css";
+import Footer from "../components/Footer.astro";
+import Header from "../components/Header.astro";
+import LanguageBanner from "../components/LanguageBanner.astro";
+import { LANGS, type Lang, pathIn, words } from "../i18n";
+
+interface Props {
+  lang: Lang;
+  title?: string;
+  description?: string;
+  /** False for a page search engines leave out, the 404 among them. */
+  indexed?: boolean;
+}
+
+const { lang, title, description, indexed = true } = Astro.props;
+const w = words(lang);
+const path = Astro.url.pathname;
+const address = (l: Lang) => new URL(pathIn(l, path), Astro.site).href;
+---
+
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title ?? w["meta.title"]}</title>
+    <meta name="description" content={description ?? w["meta.description"]} />
+    <meta name="theme-color" content="#050507" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    {
+      indexed ? (
+        <>
+          <link rel="canonical" href={address(lang)} />
+          {LANGS.map((l) => <link rel="alternate" hreflang={l} href={address(l)} />)}
+          <link rel="alternate" hreflang="x-default" href={address("en")} />
+        </>
+      ) : (
+        <meta name="robots" content="noindex" />
+      )
+    }
+  </head>
+  <body class="min-h-dvh">
+    <a
+      href="#main"
+      class="sr-only z-50 rounded-lg bg-panel px-4 py-2 text-sm focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+    >
+      {w.skip}
+    </a>
+    <Header lang={lang} path={path} />
+    <main id="main">
+      <slot />
+    </main>
+    <Footer lang={lang} path={path} />
+    {indexed && <LanguageBanner lang={lang} path={path} />}
+  </body>
+</html>

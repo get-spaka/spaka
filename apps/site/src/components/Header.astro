@@ -1,0 +1,69 @@
+---
+// The header of every page: the logo, the site's sections, the other
+// language, GitHub, and Download (the plan's slice 1). On a phone, the
+// sections fold into a menu that opens without script.
+import { type Lang, other, pathIn, words } from "../i18n";
+import { DOWNLOAD, REPOSITORY } from "../site";
+import Button from "./Button.astro";
+
+interface Props {
+  lang: Lang;
+  path: string;
+}
+
+const { lang, path } = Astro.props;
+const w = words(lang);
+const elsewhere = other(lang);
+const links = [
+  { href: pathIn(lang, "/templates/"), label: w["nav.templates"] },
+  { href: pathIn(lang, "/docs/"), label: w["nav.help"] },
+  { href: pathIn(lang, "/blog/"), label: w["nav.blog"] },
+  { href: pathIn(lang, "/changelog/"), label: w["nav.changelog"] },
+];
+---
+
+<header class="relative z-20 mx-auto flex max-w-[1200px] items-center gap-7 px-4 py-5 text-sm sm:px-8">
+  <a href={pathIn(lang, "/")} class="flex items-center gap-2.5 text-[17px] font-semibold text-snow" aria-label={w["nav.home"]}>
+    <img src="/favicon.svg" alt="" width="26" height="26" class="rounded-[7px]" />
+    Spaka
+  </a>
+  <nav aria-label={w["nav.label"]} class="ml-auto hidden items-center gap-6 text-mist md:flex">
+    {links.map((link) => <a href={link.href} class="hover:text-snow">{link.label}</a>)}
+    <a href={pathIn(elsewhere, path)} hreflang={elsewhere} lang={elsewhere} class="hover:text-snow">
+      {words(elsewhere)["lang.name"]}
+    </a>
+    <a href={REPOSITORY} class="inline-flex items-center gap-1.5 text-snow hover:text-glow-soft">
+      <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+        <path d="M8 .2a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.71 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.83-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.22 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 .2Z"></path>
+      </svg>
+      {w["nav.github"]}
+    </a>
+  </nav>
+  <Button href={DOWNLOAD} size="small" class="ml-auto md:ml-0">{w["nav.download"]}</Button>
+  <details class="group relative md:hidden">
+    <summary
+      class="flex size-9 cursor-pointer list-none items-center justify-center rounded-lg border border-edge bg-panel text-mist [&::-webkit-details-marker]:hidden"
+      aria-label={w["nav.menu"]}
+    >
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+        <path class="group-open:hidden" d="M2 4.5h12M2 8h12M2 11.5h12"></path>
+        <path class="hidden group-open:block" d="M3.5 3.5l9 9M12.5 3.5l-9 9"></path>
+      </svg>
+    </summary>
+    <nav
+      aria-label={w["nav.label"]}
+      class="absolute right-0 top-12 flex w-56 flex-col rounded-xl border border-edge bg-panel/95 p-2 text-[15px] text-mist shadow-[0_24px_60px_-20px_rgb(0_0_0/0.9)] backdrop-blur"
+    >
+      {links.map((link) => <a href={link.href} class="rounded-lg px-3 py-2.5 hover:bg-white/5 hover:text-snow">{link.label}</a>)}
+      <a href={REPOSITORY} class="rounded-lg px-3 py-2.5 hover:bg-white/5 hover:text-snow">{w["nav.github"]}</a>
+      <a
+        href={pathIn(elsewhere, path)}
+        hreflang={elsewhere}
+        lang={elsewhere}
+        class="mt-1 rounded-lg border-t border-rule px-3 py-2.5 hover:bg-white/5 hover:text-snow"
+      >
+        {words(elsewhere)["lang.name"]}
+      </a>
+    </nav>
+  </details>
+</header>

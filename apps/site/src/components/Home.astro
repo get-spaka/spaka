@@ -1,0 +1,37 @@
+---
+// The home page, for now its first lines on Spotlight's backdrop: the grid,
+// the beam, the promise (Q597). The plan's slice 2 builds the whole page.
+import { type Lang, words } from "../i18n";
+import { DOWNLOAD, REPOSITORY } from "../site";
+import Button from "./Button.astro";
+
+interface Props {
+  lang: Lang;
+}
+
+const w = words(Astro.props.lang);
+---
+
+<section class="relative overflow-x-clip px-4 pt-14 pb-36 sm:px-8 sm:pt-20">
+  <div class="sp-grid pointer-events-none absolute inset-x-0 -top-24 bottom-0" aria-hidden="true"></div>
+  <div
+    class="sp-beam pointer-events-none absolute -top-32 left-1/2 -ml-[700px] h-[900px] w-[1400px]"
+    aria-hidden="true"
+  >
+  </div>
+  <div class="relative z-[2] mx-auto flex max-w-[900px] flex-col items-center gap-6 text-center">
+    <h1 class="text-[clamp(44px,6vw,84px)] leading-[1.02] font-semibold tracking-[-0.035em] text-balance">
+      {w["hero.title1"]}<br />{w["hero.title2"]}<br /><span class="sp-lit-text">{w["hero.title3"]}</span>
+    </h1>
+    <p class="max-w-[600px] text-lg leading-relaxed text-mist sm:text-[19px]">{w["hero.lead"]}</p>
+    <div class="mt-2 flex flex-wrap justify-center gap-3">
+      <Button href={DOWNLOAD}>
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+          <path d="M12 4v12m0 0-5-5m5 5 5-5M5 20h14"></path>
+        </svg>
+        {w["hero.download"]}
+      </Button>
+      <Button href={REPOSITORY} variant="quiet">{w["hero.code"]}</Button>
+    </div>
+  </div>
+</section>

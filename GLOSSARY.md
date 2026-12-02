@@ -245,3 +245,17 @@ _Avoid_: Base URL, prefix, subdirectory
 **Form service**:
 A third-party service that receives the forms of a static export, which cannot store them itself.
 _Avoid_: Form backend, form provider
+
+### Spaka's own site
+
+**Public site**:
+Spaka's own website at `spaka.app`, in English and French, where people learn what Spaka is, download it, browse the templates, and read the help and the blog. It is not a project made in Spaka.
+_Avoid_: Landing page, marketing site, homepage (the home page is one of its pages)
+
+## In French
+
+The public site speaks French before the app does; its French words are the app's once the app is translated. The reader is addressed as « vous ».
+
+- **Maker**: addressed directly; when a noun is needed, « créateur, créatrice ». _Avoid_: maker, utilisateur, auteur
+- **Template**: « template ». _Avoid_: modèle (that word is the AI's), gabarit, thème
+- The AI the agent runs on (Claude, ChatGPT, Gemini…): « IA », or « modèle d'IA » in full. _Avoid_: « modèle » alone

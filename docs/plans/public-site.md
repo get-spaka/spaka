@@ -1,0 +1,181 @@
+# Spaka v2 : plan de construction du site public spaka.app (Q593-Q605)
+
+## État (2026-12-02) : la tranche 1 construite, pas encore en ligne
+
+| Tranche | Fait | Commits |
+|---|---|---|
+| 0. Les prérequis de Matt : déploiement, DNS, mesure d'audience, éditeur | — | |
+| 1. Le squelette : `apps/site`, Astro, deux langues, la mise en page Spotlight, le déploiement | Fait (2026-12-02) ; en ligne une fois les secrets de la tranche 0 posés | même PR que ce plan |
+| 2. La page d'accueil : le premier écran Spotlight et ses sections | — | |
+| 3. Le téléchargement : la page, les boutons qui reconnaissent le système, GitHub Releases | — | |
+| 4. Les captures de la vraie app, prises par un script | — | |
+| 5. La galerie des templates | — | |
+| 6. L'aide : Starlight, dix guides | — | |
+| 7. Le blog et le changelog | — | |
+| 8. Le français partout | — | |
+| 9. Confidentialité, mentions légales, référencement, mise en ligne | — | |
+
+## Contexte
+
+Q373 voulait le site public en dernier, après la 0.2.0, et les téléchargements sur la page GitHub Releases. Mais la fenêtre « À propos » de l'app pointe déjà vers `https://spaka.app`, la demande à la Public Suffix List attend un site public, et la 0.2.0 attend de toute façon les secrets de signature de Matt. Le 2026-12-02, Matt a décidé de faire le site maintenant (Q593) : un site de logiciel moderne qui montre Spaka en mouvement, avec de la lumière, et qui fait télécharger l'app.
+
+La direction artistique a pris trois tours, dans l'artefact « Spaka Site Directions » (https://claude.ai/artifact/F9kJNr4MMR51yWThsTuvJv) :
+- **tour 1** : quatre directions éditoriales ;
+- **tour 2** : huit concepts ;
+- **tour 3** : trois variantes d'un vrai site de logiciel.
+
+Les deux premiers tours ont été écartés : ils ne ressemblaient pas à un site de logiciel. Matt a donné T3 Code (https://t3.codes) en exemple, et demandé de faire mieux pour les captures, avec des animations, de la lumière et des effets. Il a retenu **A · Spotlight** (Q605).
+
+Décisions, dans `docs/v2.0-decisions.md` (section « The public site ») :
+- **Q593** : avant la 0.2.0, en ligne dès qu'il est prêt. Les boutons mènent au dépôt GitHub tant qu'aucune version n'est publiée.
+- **Q594** : les pages. Accueil, téléchargement, galerie, aide, blog, changelog, confidentialité et mentions légales.
+- **Q595** : Astro, dans `apps/site` de ce dépôt, servi à `spaka.app`. `www` y mène.
+- **Q596** : anglais à `/`, français à `/fr/`, un bandeau « Voir en français », jamais de redirection forcée. Le français vouvoie, et ses mots vont au glossaire.
+- **Q597** : la promesse. « Your computer. Your favorite model. Free and open source. »
+- **Q598** : l'interface reconstruite en code pour le premier écran, de vraies captures et vidéos pour le reste.
+- **Q599** : l'hébergement Spaka montré comme une fonction, sans prix, sans recueillir d'e-mail.
+- **Q600** : le violet garde sa place, avec le S provisoire et un mot-symbole.
+- **Q601** : dix guides par tâche avec Starlight, à `/docs`. L'aide et le blog suivent le mode clair ou sombre de l'appareil.
+- **Q602** : le blog. Annonces et billets de fond, trois au lancement, et un changelog à part.
+- **Q603** : une page par template, et « Download Spaka to use it ».
+- **Q604** : Cloudflare Web Analytics.
+- **Q605** : Spotlight.
+
+## Ce qui ne change pas
+
+- L'app ne change pas, à une exception près : la fenêtre « À propos » qui pointe déjà vers `https://spaka.app` (`apps/desktop/src/shared/open-source.ts`). La galerie n'ouvre pas l'app (pas de lien `spaka://`, Q603).
+- Les fichiers se téléchargent toujours depuis GitHub Releases ; le site ne les héberge pas. La publication d'une version reste celle de `docs/releasing.md`.
+- Le README garde son lien vers la page des versions ; il pointera aussi vers le site.
+- L'hébergement des sites des makers (get-spaka/hosting, `*.spaka.app`) n'est pas touché. Le site public est servi par son propre Worker. Voir la tranche 0 pour le DNS : la route `*.spaka.app/*` du Worker de répartition attrape aussi `www`.
+
+## Travailler à côté d'une autre session
+
+Une autre session travaille sur d'autres parties de Spaka. Le site vit dans son dossier à lui, `apps/site`, et ne touche ni `apps/desktop` ni `packages/`, sauf deux exceptions :
+- **la tranche 4** ajoute un script de captures dans `e2e/` ;
+- **`pnpm-lock.yaml`** change avec les dépendances d'Astro. Pour éviter les conflits, la tranche 1 ajoute toutes les dépendances du site d'un coup, sur une branche à jour de `main`, et elle est fusionnée vite.
+
+La CI Linux vérifie le site (Biome, `astro check`, ses tests). Les e2e de l'app ne se lancent pas pour une modification de `apps/site` (`e2e/changed.ts` l'ignore, vérifié à la tranche 1).
+
+## Tranche 0. Les prérequis de Matt
+
+- Un jeton d'API Cloudflare limité au déploiement du Worker du site, sur le compte de Spaka, en secret du dépôt (`CLOUDFLARE_SITE_TOKEN`), avec l'identifiant du compte en secret à côté (`CLOUDFLARE_ACCOUNT_ID`, jamais écrit dans le dépôt).
+- Le domaine principal `spaka.app` en domaine personnalisé du Worker du site, le jour de la mise en ligne (tranche 9). Pour `www.spaka.app`, une règle de redirection (Single Redirect) vers `spaka.app` : la route générique `*.spaka.app/*` du Worker de répartition l'emporte sur un domaine personnalisé, comme on l'a vu pour `api.spaka.app`, mais les règles de redirection passent avant les Workers. Une route `www.spaka.app/*` vers le Worker du site servirait les mêmes pages à deux adresses, sans rediriger : le Worker n'a que des fichiers statiques. À vérifier le jour venu.
+- Un site Cloudflare Web Analytics pour `spaka.app` ; son jeton (public) va dans la configuration du site.
+- Qui édite le site, pour les mentions légales : nom ou raison sociale, adresse, contact. L'hébergeur est Cloudflare.
+- Le jour où le site est en ligne : la demande à la Public Suffix List, mise de côté jusque-là (voir publish-on-spaka, tranche 0).
+
+## Tranche 1. Le squelette
+
+- `apps/site`, paquet `@spaka/site` : Astro (sortie statique), TypeScript, Tailwind. Sur la page d'accueil, des îlots sans framework (Astro, Motion pour les séquences, CSS `animation-timeline` pour le scroll). Lenis seulement si le défilement le demande. Jamais GSAP.
+- L'i18n d'Astro : `en` à la racine, `fr` sous `/fr/`. Les textes sont dans des fichiers par langue, et un test vérifie que les deux langues ont les mêmes clés. Le bandeau « Voir en français » se décide dans le navigateur, d'après `navigator.languages`. Le choix de le fermer est gardé dans `localStorage`, dans un try/catch.
+- Les valeurs de Spotlight en variables CSS :
+  - noir `#050507`, texte `#F4F3F8`, gris `#A6A4B3` ;
+  - violet d'action `#6E6CC0`, avec son dégradé `#8A87F0` à `#6E6CC0` ;
+  - lumière `#A9A6FF` et `#C7C5FF`, vert « Online » `#4ADE80` ;
+  - Inter (variable) et Geist Mono, copiées dans le site, sans service de polices.
+- L'en-tête (logo, Templates, Help, Blog, Changelog, langue, GitHub, Download) et le pied de page.
+- Le déploiement : un Worker à fichiers statiques (`wrangler.jsonc` dans `apps/site`), déployé par un workflow à chaque push sur `main` qui touche `apps/site`, chaque jour (le catalogue des templates et la dernière version), et à chaque version publiée (`release: published`). Les pull requests ont une adresse d'aperçu (`*.workers.dev`).
+- Fini quand une page vide aux couleurs de Spotlight est en ligne à une adresse d'aperçu, en deux langues.
+
+**Fait (2026-12-02).** Tel que construit :
+- Les dépendances du site sont toutes là, celles des tranches suivantes comprises (Starlight, Motion, `@astrojs/sitemap`, `@astrojs/rss`), avec Inter et Geist Mono par Fontsource : les polices sont copiées dans le site au build. `@astrojs/check` n'accepte pas encore TypeScript 7 : le site a son TypeScript 6, pour `astro check` seulement. Le lockfile change aussi pour Vitest, résolu avec Vite 8.4.1 au lieu de 8.3.7 (Astro demande Vite 8.4).
+- Les mots sont dans `src/i18n/en.ts` et `fr.ts`. Le type de `fr` exige les mêmes clés, et `i18n.test.ts` le vérifie aussi, avec le chemin d'une page dans l'autre langue et la langue que préfère le navigateur. Le bandeau marche dans les deux sens : il propose la page en français à un navigateur qui préfère le français, et en anglais à l'inverse.
+- Les valeurs de Spotlight sont des couleurs Tailwind (`night`, `snow`, `mist`, `dusk`, `violet`, `glow`…) dans `src/styles/global.css`. Le faisceau de la planche pointait vers le haut, hors de la page : il descend maintenant.
+- Le Worker (`wrangler.jsonc`) sert `dist/` : `/fr/inconnu` reçoit la 404 française, déplacée par le build à `fr/404.html`, là où le Worker la cherche. La date de compatibilité suit le `workerd` de Wrangler (2026-11-15).
+- `.github/workflows/site.yml` construit le site. Il le met en ligne à son adresse `workers.dev` (push sur `main`, chaque jour, à chaque version publiée) et donne à chaque pull request son adresse d'aperçu (`wrangler versions upload --preview-alias pr-<n>`). Sans les secrets, il construit et le dit dans le résumé du run.
+- Biome lit seulement l'en-tête des fichiers `.astro` : ses règles d'imports et de variables inutilisés y sont coupées (`biome.json`).
+- `e2e/changed.ts` ignorait déjà `apps/site` ; `changed.e2e.ts` le vérifie.
+
+## Tranche 2. La page d'accueil
+
+D'abord la page complète de la planche A, ajustée, à l'adresse d'aperçu. Matt la regarde, et on itère section par section.
+
+- **Le premier écran.**
+  - La grille qui s'estompe, le faisceau violet et les tuiles des IA, avec leurs logos officiels et dans le respect de leurs chartes.
+  - Le titre (Q597), le bouton Télécharger qui reconnaît le système (tranche 3), et « View the code ».
+  - La fenêtre de Spaka reconstruite en HTML d'après la vraie app, en apparence sombre, avec son liseré de lumière. L'agent écrit, une ligne de lumière balaie l'aperçu pendant que la page apparaît, puis le bouton passe à Publishing… puis Online.
+  - Le popover Publish et une question de l'agent en relief. Au scroll, la fenêtre se redresse.
+- **Les sections**, dans l'ordre de Q605 :
+  - votre ordinateur : le dossier de fichiers, le bac à sable de macOS, rien en ligne avant de publier ;
+  - votre IA : les cinq façons de se connecter, avec un halo qui suit le pointeur ;
+  - modifier à la main : la sélection lumineuse, la barre d'édition, les commentaires ;
+  - les templates : deux bandes qui défilent ;
+  - publier : le dialogue avec l'adresse `<nom>.spaka.app` et les autres hébergeurs ;
+  - open source : un terminal et MIT ;
+  - l'appel final.
+- **Réduire les animations** : sous `prefers-reduced-motion: reduce`, la page est complète et immobile. La fenêtre montre son état final.
+- **Le budget** : le premier écran affiché en moins de 1,5 s sur une 4G simulée, pas de défilement qui saccade, Lighthouse au-dessus de 90 partout. Un test Playwright prend la page en clair, en sombre et à la largeur d'un téléphone.
+
+## Tranche 3. Le téléchargement
+
+- Au build, le site lit la dernière version publiée de get-spaka/spaka par l'API de GitHub : version, date, fichiers et tailles. S'il n'en trouve pas, le bouton dit « Coming soon » et mène au dépôt (Q593).
+- Le bouton reconnaît le système (`navigator.userAgentData`, puis le user agent) :
+  - **Mac avec Apple silicon** : le `.dmg` ;
+  - **Mac Intel** : il dit honnêtement que Spaka n'y tourne pas encore ;
+  - **Windows** : l'installeur bêta ;
+  - **Linux** : « pas encore ».
+- La page `/download` :
+  - la version en grand, avec sa date et le lien vers ses notes ;
+  - une carte par système avec ses prérequis : macOS 13 ou plus récent, Apple silicon ; Windows x64 en bêta ;
+  - les notes de Windows : l'avertissement de SmartScreen, puis Git for Windows ;
+  - ce qu'il faut avoir : un compte Claude, ChatGPT ou Gemini, ou une clé d'API ;
+  - les trois étapes : télécharger, glisser dans Applications, connecter son IA.
+- Propositions visuelles de la page avant de la construire (AGENTS.md).
+
+## Tranche 4. Les captures de la vraie app
+
+- Un script e2e, sur le modèle de `e2e/screens-sheet.e2e.ts`, lance l'app empaquetée en arrière-plan (`SPAKA_BACKGROUND=1`, jamais de fenêtre ni de focus) avec l'agent rejoué. Il prend en apparence sombre :
+  - les vues que montrent les sections : l'édition à la main, les commentaires, le thème, le dialogue Publish, la galerie de blocs, l'onglet Content ;
+  - de courtes vidéos, enregistrées image par image et encodées en WebM et MP4 ;
+  - pour l'aide, les mêmes vues en clair.
+- Les captures vont dans `apps/site/src/assets/app/`. On les reprend à chaque version, et une PR montre ce qui a changé.
+- Le script range ses fichiers temporaires avec `os.tmpdir()` (Q563) et arrête l'app à la fin.
+
+## Tranche 5. La galerie des templates
+
+- Au build, le catalogue de `https://templates.spaka.app/catalogue.json` (format 2) : la dernière version de chaque template, ses images (couverture, pages), sa catégorie, son niveau de mouvement, ses polices, sa description.
+- `/templates` : la grille, filtrée par catégorie comme l'écran de démarrage de l'app.
+- `/templates/<id>` : les pages en grand, ce que le template sait faire, puis « Download Spaka to use it ».
+- Propositions visuelles avant de construire.
+
+## Tranche 6. L'aide
+
+- Starlight à `/docs`, accordé à Spotlight : en sombre, les couleurs de Spotlight ; en clair, les mêmes en clair. Il suit l'appareil et a un bouton pour changer (Q601).
+- Les dix guides, en anglais, écrits depuis les décisions et vérifiés dans l'app :
+  - installer Spaka ;
+  - connecter son IA ;
+  - partir d'un template ;
+  - décrire un site depuis zéro ;
+  - modifier à la main et commenter ;
+  - contenus et formulaires ;
+  - le thème ;
+  - publier ;
+  - Windows et sécurité ;
+  - questions fréquentes.
+- Les captures en clair et en sombre de la tranche 4.
+
+## Tranche 7. Le blog et le changelog
+
+- `/blog` : une collection de contenus Astro, avec un flux RSS. Les trois billets du lancement (Q602) sont rédigés par l'agent depuis les décisions, puis relus et signés par Matt.
+- `/changelog` : les fichiers `docs/releases/*.md`, du plus récent au plus ancien.
+
+## Tranche 8. Le français partout
+
+- Toutes les pages et les guides en français, avec les mots de `GLOSSARY.md` (« In French »). On y ajoute au fil de l'eau les termes qui manquent, avec l'accord de Matt.
+- Le titre : « Votre ordinateur. Votre IA préférée. Gratuit et open source. »
+
+## Tranche 9. Confidentialité, mentions légales, référencement, mise en ligne
+
+- `/privacy` dit ce que le site mesure (Cloudflare Web Analytics, sans cookie) et ce que l'app mesure (Aptabase, ses statistiques). `/legal` donne les mentions légales, avec les éléments de la tranche 0.
+- Le référencement :
+  - le plan du site, `robots.txt` ;
+  - les balises `hreflang` entre les deux langues ;
+  - une image de partage par page, faite au build ;
+  - les données structurées `SoftwareApplication`.
+- La mise en ligne à `spaka.app` et `www`, dès que le site est prêt (Q593). Matt fait alors la demande à la Public Suffix List.
+
+## Vérifier
+
+- `pnpm --filter @spaka/site build` et `astro check` passent dans la CI Linux.
+- Un test Playwright passe chaque page dans les deux langues, en clair et en sombre là où ça s'applique, à la largeur d'un téléphone et d'un bureau, et vérifie qu'aucun lien ne casse.
+- Le bouton Télécharger est essayé avec et sans version publiée (un faux GitHub dans le test).
