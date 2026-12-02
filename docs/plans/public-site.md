@@ -8,16 +8,16 @@ Matt a demandé toutes les tranches d'un coup, avec sa relecture après (2026-12
 |---|---|---|
 | 0. Les prérequis de Matt : déploiement, DNS, mesure d'audience, éditeur | — | |
 | 1. Le squelette : `apps/site`, Astro, deux langues, la mise en page Spotlight, le déploiement | Fait (2026-12-02) ; en ligne une fois les secrets de la tranche 0 posés | #47 |
-| 2. La page d'accueil : le premier écran Spotlight et ses sections | Fait (2026-12-02), à itérer avec Matt | #48 (da1367d, c8fb7f6) |
-| 3. Le téléchargement : la page, les boutons qui reconnaissent le système, GitHub Releases | Fait (2026-12-02), sans propositions visuelles | #49 (2452e8c) |
-| 4. Les captures de la vraie app, prises par un script | Fait (2026-12-02) | #50 (d8a2296) |
-| 5. La galerie des templates | Fait (2026-12-02), sans propositions visuelles | #51 (f568578) |
-| 6. L'aide : Starlight, dix guides | Fait (2026-12-02) | #52 (ba1b114) |
-| 7. Le blog et le changelog | Fait (2026-12-02) ; les billets attendent la relecture et la signature de Matt | #53 (c23dd82) |
-| 8. Le français partout | Fait (2026-12-02) ; des termes français nouveaux attendent l'accord de Matt | #54 (6dc38ed) |
-| 9. Confidentialité, mentions légales, référencement, mise en ligne | Fait (2026-12-02), sauf la mise en ligne ; les mentions légales attendent l'éditeur | #55 (33f4778) |
-| Vérifier | Fait (2026-12-02) : chaque page dans Chromium, les liens, le bouton Télécharger | #56 (ac5e4fb) |
-| Ce qui restait des tranches 2, 5 et 9 : les logos des IA, le budget et Lighthouse, le niveau de mouvement, la mise en ligne préparée | Fait (2026-12-02) | #58 (d575217, 5c65ed6, f1dba4f) |
+| 2. La page d'accueil : le premier écran Spotlight et ses sections | Fait (2026-12-02), à itérer avec Matt | #48 (da1367d, c8fb7f6, 255648e) |
+| 3. Le téléchargement : la page, les boutons qui reconnaissent le système, GitHub Releases | Fait (2026-12-02), sans propositions visuelles | #49 (c720f8a) |
+| 4. Les captures de la vraie app, prises par un script | Fait (2026-12-02) | #50 (2b8d23a) |
+| 5. La galerie des templates | Fait (2026-12-02), sans propositions visuelles | #51 (a34f528) |
+| 6. L'aide : Starlight, dix guides | Fait (2026-12-02) | #52 (1fa1be3) |
+| 7. Le blog et le changelog | Fait (2026-12-02) ; les billets attendent la relecture et la signature de Matt | #53 (33c0e28) |
+| 8. Le français partout | Fait (2026-12-02) ; des termes français nouveaux attendent l'accord de Matt | #54 (9e6ae49) |
+| 9. Confidentialité, mentions légales, référencement, mise en ligne | Fait (2026-12-02), sauf la mise en ligne ; les mentions légales attendent l'éditeur | #55 (edb4547) |
+| Vérifier | Fait (2026-12-02) : chaque page dans Chromium, les liens, le bouton Télécharger | #56 (16306c6) |
+| Ce qui restait des tranches 2, 5 et 9 : les logos des IA, le budget et Lighthouse, le niveau de mouvement, la mise en ligne préparée | Fait (2026-12-02) | #58 (76c5ade, 72cebdc, e19f2d4) |
 
 ## Contexte
 
