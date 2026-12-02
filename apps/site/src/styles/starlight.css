@@ -1,0 +1,40 @@
+/* The help (Starlight) in Spotlight's colors (Q601): the night and the
+   violet in dark mode, the same in light mode, following the device. */
+:root {
+  --sl-font: "Inter Variable", system-ui, sans-serif;
+  --sl-font-mono: "Geist Mono Variable", ui-monospace, monospace;
+  --sl-color-accent-low: #1d1b3a;
+  --sl-color-accent: #8a87f0;
+  --sl-color-accent-high: #c7c5ff;
+  --sl-color-white: #f4f3f8;
+  --sl-color-gray-1: #e4e3ea;
+  --sl-color-gray-2: #c9c7d4;
+  --sl-color-gray-3: #a6a4b3;
+  --sl-color-gray-4: #7a7889;
+  --sl-color-gray-5: #2a2838;
+  --sl-color-gray-6: #141318;
+  --sl-color-black: #050507;
+}
+:root[data-theme="light"] {
+  --sl-color-accent-low: #e3e2fa;
+  --sl-color-accent: #6e6cc0;
+  --sl-color-accent-high: #3c3a85;
+  --sl-color-white: #121117;
+  --sl-color-gray-1: #24222c;
+  --sl-color-gray-2: #3a3842;
+  --sl-color-gray-3: #5e5c6b;
+  --sl-color-gray-4: #8e8b9c;
+  --sl-color-gray-5: #d8d6e2;
+  --sl-color-gray-6: #f1f0f6;
+  --sl-color-gray-7: #f8f7fb;
+  --sl-color-black: #ffffff;
+}
+/* The header lit from above, as the site's pages are. */
+.header {
+  background:
+    radial-gradient(600px 120px at 50% -60px, rgb(124 121 232 / 0.25), transparent 70%), var(--sl-color-bg-nav);
+}
+.site-title {
+  font-weight: 600;
+  gap: 0.6rem;
+}

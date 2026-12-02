@@ -1,0 +1,40 @@
+---
+// A picture of the real app in the help (the plan's slice 6), from the
+// captures of e2e/site-captures.e2e.ts: the light one in light mode, the dark
+// one in dark mode (Starlight's light:/dark: classes).
+import { Image } from "astro:assets";
+
+interface Props {
+  /** The view's name: start, conversation, editing, comments, theme, publish-dialog, blocks, content. */
+  view: string;
+  alt: string;
+}
+
+const pictures = import.meta.glob<{ default: ImageMetadata }>("../assets/app/*/*.webp", { eager: true });
+const { view, alt } = Astro.props;
+const of = (appearance: string) => {
+  const picture = pictures[`../assets/app/${appearance}/${view}.webp`];
+  if (!picture) throw new Error(`No ${appearance} picture of the app's view "${view}"`);
+  return picture.default;
+};
+---
+
+<figure class="app-picture not-content">
+  <Image src={of("light")} alt={alt} widths={[800, 1440, 2160]} sizes="(min-width: 72rem) 46rem, 100vw" class="dark:sl-hidden" />
+  <Image src={of("dark")} alt={alt} widths={[800, 1440, 2160]} sizes="(min-width: 72rem) 46rem, 100vw" class="light:sl-hidden" />
+</figure>
+
+<style>
+  .app-picture {
+    margin-block: 1.5rem;
+  }
+  /* No display here: Starlight's light:/dark: classes, in a layer, would lose to it. */
+  .app-picture :global(img) {
+    vertical-align: top;
+    width: 100%;
+    height: auto;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 12px;
+    box-shadow: 0 20px 50px -25px rgb(0 0 0 / 0.5);
+  }
+</style>

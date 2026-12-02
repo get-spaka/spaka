@@ -1,4 +1,5 @@
 import { rename, rmdir } from "node:fs/promises";
+import starlight from "@astrojs/starlight";
 import tailwindcss from "@tailwindcss/vite";
 import type { AstroIntegration } from "astro";
 import { defineConfig } from "astro/config";
@@ -29,7 +30,19 @@ export default defineConfig({
     defaultLocale: "en",
     routing: { prefixDefaultLocale: false },
   },
-  integrations: [frenchNotFound],
+  integrations: [
+    // The help at /docs/ (Q601, the plan's slice 6): its languages follow Astro's i18n above.
+    starlight({
+      title: { en: "Spaka Help", fr: "Aide de Spaka" },
+      logo: { src: "./src/assets/spaka.svg" },
+      favicon: "/favicon.svg",
+      social: [{ icon: "github", label: "GitHub", href: "https://github.com/get-spaka/spaka" }],
+      customCss: ["@fontsource-variable/inter", "@fontsource-variable/geist-mono", "./src/styles/starlight.css"],
+      sidebar: [{ label: "Guides", translations: { fr: "Guides" }, items: [{ autogenerate: { directory: "docs" } }] }],
+      disable404Route: true,
+    }),
+    frenchNotFound,
+  ],
   vite: {
     plugins: [tailwindcss()],
     // The templates' pictures come from their submodule, beside the site (src/lib/pictures.ts).
