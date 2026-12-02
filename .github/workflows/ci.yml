@@ -78,6 +78,9 @@ jobs:
       - name: Fetch Electron's program
         shell: bash
         run: pnpm --filter @spaka/desktop exec node -e "require('electron')"
+      - name: Build Spaka's sandbox launcher
+        if: runner.os == 'Windows'
+        run: node apps/desktop/scripts/build-sandbox.mjs --required
       - run: pnpm exec vitest run --bail 1
       - name: Package the app, unsigned
         if: runner.os != 'Linux'

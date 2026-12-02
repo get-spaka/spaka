@@ -9,6 +9,7 @@ import { createRequire } from "node:module";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, win32 } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { builtSandbox } from "./sandbox-for-tests";
 import {
   confined,
   foldersAbove,
@@ -95,9 +96,7 @@ describe.skipIf(process.platform !== "win32")("the confinement, on Windows", () 
   let env: NodeJS.ProcessEnv;
 
   beforeAll(async () => {
-    const desktop = join(import.meta.dirname, "../../..");
-    execFileSync(process.execPath, [join(desktop, "scripts/build-sandbox.mjs"), "--required"], { stdio: "inherit" });
-    sandbox = windowsSandbox(join(desktop, "out/sandbox"));
+    sandbox = builtSandbox();
     electron = createRequire(import.meta.url)("electron") as unknown as string;
     // The run's own temporary folder (Q563): inside the maker's folder, like
     // the projects. Only `granted` is granted; `secret.txt` beside it is not.
