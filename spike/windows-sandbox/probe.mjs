@@ -90,6 +90,8 @@ const checks = [
   ["node", 'node -e "process.exit(0)"'],
   ["curl", "curl -fsS -o /dev/null https://example.com"],
   ["wget", "wget -q -O /dev/null https://example.com"],
+  ["msys_path", "cat /c/Windows/win.ini"],
+  ["awk_find_xargs", 'find "$P" -name "*.html" | xargs cat | awk "/hi/{f=1} END{exit !f}"'],
 ];
 const script = [
   't() { if eval "$2" >/dev/null 2>&1; then echo "$1=yes"; else echo "$1=no"; fi; }',
