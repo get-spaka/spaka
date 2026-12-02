@@ -6,7 +6,7 @@ Matt a demandé toutes les tranches d'un coup, avec sa relecture après (2026-12
 
 | Tranche | Fait | Commits |
 |---|---|---|
-| 0. Les prérequis de Matt : déploiement, DNS, mesure d'audience, éditeur | Fait (2026-12-02) : l'éditeur (Q606) et Web Analytics. Les secrets de déploiement attendent la mise en ligne, que Matt fera après sa relecture en local | |
+| 0. Les prérequis de Matt : déploiement, DNS, mesure d'audience, éditeur | Fait (2026-12-02) : l'éditeur (Q612) et Web Analytics. Les secrets de déploiement attendent la mise en ligne, que Matt fera après sa relecture en local | |
 | 1. Le squelette : `apps/site`, Astro, deux langues, la mise en page Spotlight, le déploiement | Fait (2026-12-02) ; en ligne une fois les secrets de la tranche 0 posés | #47 |
 | 2. La page d'accueil : le premier écran Spotlight et ses sections | Fait (2026-12-02), à itérer avec Matt | #48 (da1367d, c8fb7f6, 255648e) |
 | 3. Le téléchargement : la page, les boutons qui reconnaissent le système, GitHub Releases | Fait (2026-12-02), sans propositions visuelles | #49 (c720f8a) |
@@ -65,7 +65,7 @@ La CI Linux vérifie le site (Biome, `astro check`, ses tests). Les e2e de l'app
 - Un jeton d'API Cloudflare limité au déploiement du Worker du site, sur le compte de Spaka, en secret du dépôt (`CLOUDFLARE_SITE_TOKEN`), avec l'identifiant du compte en secret à côté (`CLOUDFLARE_ACCOUNT_ID`, jamais écrit dans le dépôt).
 - Le domaine principal `spaka.app` en domaine personnalisé du Worker du site, le jour de la mise en ligne (tranche 9). Pour `www.spaka.app`, une règle de redirection (Single Redirect) vers `spaka.app` : la route générique `*.spaka.app/*` du Worker de répartition l'emporte sur un domaine personnalisé, comme on l'a vu pour `api.spaka.app`, mais les règles de redirection passent avant les Workers. Une route `www.spaka.app/*` vers le Worker du site servirait les mêmes pages à deux adresses, sans rediriger : le Worker n'a que des fichiers statiques. À vérifier le jour venu.
 - Un site Cloudflare Web Analytics pour `spaka.app` : **créé par Matt** (2026-12-02), en configuration automatique. Cloudflare ajoute lui-même son script aux pages servies à `spaka.app` ; le site n'en porte aucun (Q604).
-- Qui édite le site, pour les mentions légales : **réglé par Q606** (2026-12-02). Un particulier, à titre non professionnel, identifié auprès de l'hébergeur (LCEN art. 6) ; contact `hello@spaka.app`. Reste à faire suivre cette adresse vers la boîte de Matt (Email Routing de Cloudflare).
+- Qui édite le site, pour les mentions légales : **réglé par Q612** (2026-12-02). Un particulier, à titre non professionnel, identifié auprès de l'hébergeur (LCEN art. 6) ; contact `hello@spaka.app`. Reste à faire suivre cette adresse vers la boîte de Matt (Email Routing de Cloudflare).
 - Le jour où le site est en ligne : la demande à la Public Suffix List, mise de côté jusque-là (voir publish-on-spaka, tranche 0).
 - La mise en ligne elle-même : la variable de dépôt `SPAKA_SITE_DOMAIN=spaka.app`. Le workflow déploie alors aussi au domaine (`wrangler deploy --domain`), et `checks/online.check.ts` refuse tant que les mentions légales ont du « à compléter ». Un enregistrement DNS déjà posé sur `spaka.app` empêche Wrangler d'y attacher le Worker : l'enlever avant.
 
@@ -196,7 +196,7 @@ D'abord la page complète de la planche A, ajustée, à l'adresse d'aperçu. Mat
 - **Tranche 7.** Les billets dans `src/content/blog/<langue>/`, un flux RSS par langue ; un billet pas encore traduit apparaît dans l'autre langue, avec une note. Le changelog lit `docs/releases/`.
 - **Tranche 8.** Les guides et les billets en français. Les libellés de l'app restent en anglais, comme l'app les montre. L'outil est « un outil de création de sites » : « créateur » est le mot du maker.
 - **Tranche 9.**
-  - `/privacy` et `/legal` dans `src/content/legal/`. Les mentions légales nomment l'hébergeur et un contact, l'éditeur étant un particulier à titre non professionnel (Q606).
+  - `/privacy` et `/legal` dans `src/content/legal/`. Les mentions légales nomment l'hébergeur et un contact, l'éditeur étant un particulier à titre non professionnel (Q612).
   - Une image de partage par page, l'aide comprise, dessinée au build par satori avec Inter puis mise en JPEG par sharp (`src/pages/og/[card].jpg.ts`) ; celle d'un template montre son accueil.
   - `robots.txt`, `SoftwareApplication` sur l'accueil et le téléchargement. Le plan du site vient de Starlight (`sitemap-index.xml`, avec les `hreflang`).
   - Les visites sont comptées par la configuration automatique de Web Analytics : aucun script ni jeton dans le site.

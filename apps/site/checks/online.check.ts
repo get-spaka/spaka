@@ -1,5 +1,5 @@
 // What spaka.app needs before it goes online there (the plan's slice 9): a
-// legal notice with nothing left to complete (Q606). Run by the site's workflow
+// legal notice with nothing left to complete (Q612). Run by the site's workflow
 // once the repository's SPAKA_SITE_DOMAIN variable names the domain
 // (SPAKA_SITE_ONLINE=1): until then the site goes only to its workers.dev
 // address, and these checks wait. The visits' counter needs nothing here:
