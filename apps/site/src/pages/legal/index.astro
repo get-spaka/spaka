@@ -1,0 +1,11 @@
+---
+import { getEntry } from "astro:content";
+import LegalPage from "../../components/LegalPage.astro";
+import Page from "../../layouts/Page.astro";
+
+const entry = await getEntry("legal", "en/legal");
+---
+
+<Page lang="en" title={`${entry?.data.title} · Spaka`} description={entry?.data.description} mode="device">
+  <LegalPage lang="en" page="legal" />
+</Page>

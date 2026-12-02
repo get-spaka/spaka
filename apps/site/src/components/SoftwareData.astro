@@ -1,0 +1,40 @@
+---
+// Spaka described for search engines (schema.org's SoftwareApplication, the
+// plan's slice 9), on the home and download pages: free, for macOS and
+// Windows, its version and its files once one is published.
+import { type Lang, pathIn, words } from "../i18n";
+import { latestRelease } from "../lib/release";
+import { shareImage } from "../lib/share";
+import { REPOSITORY } from "../site";
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const release = await latestRelease();
+const at = (path: string) => new URL(path, Astro.site).href;
+const data = {
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  name: "Spaka",
+  description: words(lang)["meta.description"],
+  url: at(pathIn(lang, "/")),
+  image: at(shareImage(pathIn(lang, "/"))),
+  applicationCategory: "DesignApplication",
+  operatingSystem: "macOS, Windows",
+  inLanguage: "en",
+  license: "https://opensource.org/license/mit",
+  isAccessibleForFree: true,
+  offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+  codeRepository: REPOSITORY,
+  ...(release && {
+    softwareVersion: release.version,
+    datePublished: release.date,
+    releaseNotes: at(pathIn(lang, "/changelog/")),
+    downloadUrl: at(pathIn(lang, "/download/")),
+  }),
+};
+---
+
+<script type="application/ld+json" set:html={JSON.stringify(data)} />

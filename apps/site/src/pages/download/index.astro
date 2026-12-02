@@ -1,5 +1,6 @@
 ---
 import DownloadPage from "../../components/DownloadPage.astro";
+import SoftwareData from "../../components/SoftwareData.astro";
 import { words } from "../../i18n";
 import Page from "../../layouts/Page.astro";
 
@@ -7,5 +8,6 @@ const w = words("en");
 ---
 
 <Page lang="en" title={`${w["downloadPage.meta"]} · Spaka`} description={w["downloadPage.lead"]}>
+  <SoftwareData slot="head" lang="en" />
   <DownloadPage lang="en" />
 </Page>
