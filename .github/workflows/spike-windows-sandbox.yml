@@ -24,6 +24,9 @@ jobs:
         shell: bash
         run: curl -fsSL -o busybox.exe https://frippery.org/files/busybox/busybox64.exe
         continue-on-error: true
+      - name: Fetch Electron
+        shell: bash
+        run: npm install --no-save --prefix electron-dl electron@45.2.3
       - name: Who runs
         shell: pwsh
         run: |
@@ -31,4 +34,4 @@ jobs:
           (Get-Acl $env:USERPROFILE).Access | Format-Table IdentityReference, FileSystemRights -AutoSize
           (Get-Acl "C:\Program Files\Git").Access | Format-Table IdentityReference, FileSystemRights -AutoSize
       - name: Probe
-        run: node spike/windows-sandbox/probe.mjs "${{ github.workspace }}\sandbox.exe" "${{ github.workspace }}\busybox.exe"
+        run: node spike/windows-sandbox/probe.mjs "${{ github.workspace }}\sandbox.exe" "${{ github.workspace }}\busybox.exe" "${{ github.workspace }}\electron-dl\node_modules\electron\dist"

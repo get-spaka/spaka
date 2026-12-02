@@ -44,6 +44,32 @@ static DWORD grant(const wchar_t *path, PSID sid, DWORD mask, BOOL inherit) {
   return err;
 }
 
+// Adds an ACE on this folder alone, without walking what is below it (SetNamedSecurityInfo would).
+static DWORD grant_here(const wchar_t *path, PSID sid, DWORD mask) {
+  DWORD size = 0;
+  GetFileSecurityW(path, DACL_SECURITY_INFORMATION, NULL, 0, &size);
+  PSECURITY_DESCRIPTOR sd = LocalAlloc(LPTR, size);
+  if (!GetFileSecurityW(path, DACL_SECURITY_INFORMATION, sd, size, &size)) return GetLastError();
+  BOOL present, defaulted;
+  PACL old = NULL, acl = NULL;
+  GetSecurityDescriptorDacl(sd, &present, &old, &defaulted);
+  EXPLICIT_ACCESSW ea = {0};
+  ea.grfAccessPermissions = mask;
+  ea.grfAccessMode = GRANT_ACCESS;
+  ea.grfInheritance = NO_INHERITANCE;
+  ea.Trustee.TrusteeForm = TRUSTEE_IS_SID;
+  ea.Trustee.ptstrName = (LPWSTR)sid;
+  DWORD err = SetEntriesInAclW(1, &ea, old, &acl);
+  if (err) return err;
+  SECURITY_DESCRIPTOR nsd;
+  InitializeSecurityDescriptor(&nsd, SECURITY_DESCRIPTOR_REVISION);
+  SetSecurityDescriptorDacl(&nsd, TRUE, acl, FALSE);
+  err = SetFileSecurityW(path, DACL_SECURITY_INFORMATION, &nsd) ? 0 : GetLastError();
+  LocalFree(acl);
+  LocalFree(sd);
+  return err;
+}
+
 static PSID container_sid(const wchar_t *name, BOOL create, SID_AND_ATTRIBUTES *caps, DWORD ncaps) {
   PSID sid = NULL;
   if (create) {
@@ -91,18 +117,19 @@ static PSID user_sid(HANDLE token) {
 // privilege but traverse, and every access checked a second time against
 // `restricting` (or only writes, with WRITE_RESTRICTED). Its default DACL
 // lets the restricting SIDs open what the process itself creates.
-static HANDLE restricted_token(PSID custom, BOOL write_only) {
+static HANDLE restricted_token(PSID custom, BOOL write_only, BOOL with_user) {
   HANDLE token;
   if (!OpenProcessToken(GetCurrentProcess(), TOKEN_ALL_ACCESS, &token)) fail("OpenProcessToken");
   PSID logon = logon_sid(token), user = user_sid(token);
   SID_AND_ATTRIBUTES disable[1] = {{sid_of(L"S-1-5-32-544"), 0}};
-  SID_AND_ATTRIBUTES restrict_[6];
+  SID_AND_ATTRIBUTES restrict_[7];
   DWORD n = 0;
   restrict_[n++].Sid = custom;
   restrict_[n++].Sid = sid_of(L"S-1-1-0");  // Everyone
   restrict_[n++].Sid = sid_of(L"S-1-5-12"); // RESTRICTED
   if (!write_only) restrict_[n++].Sid = sid_of(L"S-1-5-32-545"); // Users: the system's files
   if (logon) restrict_[n++].Sid = logon;
+  if (with_user) restrict_[n++].Sid = user; // diagnosis only: lets in all the user's files
   for (DWORD i = 0; i < n; i++) restrict_[i].Attributes = 0;
   HANDLE out;
   if (!CreateRestrictedToken(token, DISABLE_MAX_PRIVILEGE | (write_only ? WRITE_RESTRICTED : 0), 1, disable, 0, NULL,
@@ -180,7 +207,7 @@ int wmain(int argc, wchar_t **argv) {
   if (command) command = _wcsdup(command + 4);
 
   BOOL container = !wcscmp(mode, L"appcontainer");
-  BOOL restricted = !wcscmp(mode, L"restricted") || !wcscmp(mode, L"writerestricted");
+  BOOL restricted = !wcscmp(mode, L"restricted") || !wcscmp(mode, L"writerestricted") || !wcscmp(mode, L"restricteduser");
   SID_AND_ATTRIBUTES caps[1];
   DWORD ncaps = 0;
   if (net) caps[ncaps++] = (SID_AND_ATTRIBUTES){sid_of(L"S-1-15-3-1"), SE_GROUP_ENABLED}; // internetClient
@@ -202,7 +229,7 @@ int wmain(int argc, wchar_t **argv) {
     }
     // Their attributes only, on this folder alone: Node's realpath reads each folder above a file.
     for (int i = 0; i < nmetas; i++) {
-      DWORD err = grant(metas[i], both[k], FILE_READ_ATTRIBUTES | SYNCHRONIZE, FALSE);
+      DWORD err = grant_here(metas[i], both[k], FILE_READ_ATTRIBUTES | SYNCHRONIZE);
       if (err) fwprintf(stderr, L"sandbox: granting attributes on %ls failed (%lu)\n", metas[i], err);
     }
   }
@@ -250,7 +277,7 @@ int wmain(int argc, wchar_t **argv) {
   PROCESS_INFORMATION pi;
   BOOL ok;
   if (restricted) {
-    HANDLE token = restricted_token(custom_sid(), !wcscmp(mode, L"writerestricted"));
+    HANDLE token = restricted_token(custom_sid(), !wcscmp(mode, L"writerestricted"), !wcscmp(mode, L"restricteduser"));
     ok = CreateProcessAsUserW(token, NULL, command, NULL, NULL, TRUE, flags, NULL, NULL, &si.StartupInfo, &pi);
   } else {
     ok = CreateProcessW(NULL, command, NULL, NULL, TRUE, flags, NULL, NULL, &si.StartupInfo, &pi);
