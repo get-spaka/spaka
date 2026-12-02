@@ -17,7 +17,7 @@ Matt a demandé toutes les tranches d'un coup, avec sa relecture après (2026-12
 | 8. Le français partout | Fait (2026-12-02) ; des termes français nouveaux attendent l'accord de Matt | #54 (cce99ca) |
 | 9. Confidentialité, mentions légales, référencement, mise en ligne | Fait (2026-12-02), sauf la mise en ligne ; les mentions légales attendent l'éditeur | #55 (8facc0a) |
 | Vérifier | Fait (2026-12-02) : chaque page dans Chromium, les liens, le bouton Télécharger | #56 (2a6bbd8) |
-| Ce qui restait des tranches 2, 5 et 9 : les logos des IA, le budget et Lighthouse, le niveau de mouvement, la mise en ligne préparée | Fait (2026-12-02) | |
+| Ce qui restait des tranches 2, 5 et 9 : les logos des IA, le budget et Lighthouse, le niveau de mouvement, la mise en ligne préparée | Fait (2026-12-02) | #58 (637ffbc, 684d1c6, 96aa36f) |
 
 ## Contexte
 
