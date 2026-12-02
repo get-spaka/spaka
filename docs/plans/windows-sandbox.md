@@ -10,7 +10,7 @@
 | 3. Le harnais Pi sous Windows : un outil PowerShell, plus de porte | ✅ | 89e9bc3, 37ea6cf (PR #63) |
 | 4. Claude sous Windows : son outil PowerShell confiné, sans auto mode | ✅ | 8a7b182, 243c0e1, 63afb14 (PR #64) |
 | 5. Plus de Git for Windows au premier lancement | ✅ | 9260e9e (PR #65) |
-| 6. La vérification sur le CI Windows, et la documentation | ✅ | 18bb2bd, 6c99176 (PR #66) ; [run Windows complet](https://github.com/get-spaka/spaka/actions/runs/46878770994) |
+| 6. La vérification sur le CI Windows, et la documentation | ✅ | 54da67d (PR #66) ; [run Windows complet](https://github.com/get-spaka/spaka/actions/runs/46878770994) |
 
 ## Contexte
 
