@@ -6,7 +6,8 @@ import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "rolldown";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { type Confine, windowsConfine, windowsSandbox } from "../agent/windows-sandbox";
+import { builtSandbox } from "../agent/sandbox-for-tests";
+import { type Confine, windowsConfine } from "../agent/windows-sandbox";
 import { ServerProcess, type ServerSaid } from "./server-process";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -28,9 +29,7 @@ beforeAll(async () => {
     output: { file: hostFile, format: "esm" },
   });
   if (process.platform === "win32") {
-    const desktop = join(here, "../../..");
-    execFileSync(process.execPath, [join(desktop, "scripts/build-sandbox.mjs"), "--required"], { stdio: "inherit" });
-    const sandboxed = windowsConfine(windowsSandbox(join(desktop, "out/sandbox")), homedir(), {
+    const sandboxed = windowsConfine(builtSandbox(), homedir(), {
       read: [dirname(electron)],
     });
     await sandboxed.ready;
