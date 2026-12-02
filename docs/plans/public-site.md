@@ -5,7 +5,7 @@
 | Tranche | Fait | Commits |
 |---|---|---|
 | 0. Les prérequis de Matt : déploiement, DNS, mesure d'audience, éditeur | — | |
-| 1. Le squelette : `apps/site`, Astro, deux langues, la mise en page Spotlight, le déploiement | Fait (2026-12-02) ; en ligne une fois les secrets de la tranche 0 posés | même PR que ce plan |
+| 1. Le squelette : `apps/site`, Astro, deux langues, la mise en page Spotlight, le déploiement | Fait (2026-12-02) ; en ligne une fois les secrets de la tranche 0 posés | #47 |
 | 2. La page d'accueil : le premier écran Spotlight et ses sections | — | |
 | 3. Le téléchargement : la page, les boutons qui reconnaissent le système, GitHub Releases | — | |
 | 4. Les captures de la vraie app, prises par un script | — | |
