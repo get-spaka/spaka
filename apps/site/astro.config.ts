@@ -30,5 +30,9 @@ export default defineConfig({
     routing: { prefixDefaultLocale: false },
   },
   integrations: [frenchNotFound],
-  vite: { plugins: [tailwindcss()] },
+  vite: {
+    plugins: [tailwindcss()],
+    // The templates' pictures come from their submodule, beside the site (src/lib/pictures.ts).
+    server: { fs: { allow: ["../.."] } },
+  },
 });

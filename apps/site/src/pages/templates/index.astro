@@ -1,0 +1,11 @@
+---
+import Gallery from "../../components/Gallery.astro";
+import { words } from "../../i18n";
+import Page from "../../layouts/Page.astro";
+
+const w = words("en");
+---
+
+<Page lang="en" title={w["templates.meta"]} description={w["templates.description"]}>
+  <Gallery lang="en" />
+</Page>

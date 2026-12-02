@@ -1,0 +1,108 @@
+---
+// The templates' gallery (the plan's slice 5): every template at its latest
+// version, filtered by kind as on the app's start screen. Without script, all
+// of them show.
+import { fill, type Lang, pathIn, words } from "../i18n";
+import { CATEGORIES, templates } from "../lib/templates";
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const w = words(lang);
+const all = await templates();
+const kinds = CATEGORIES.filter((c) => all.some((t) => t.category === c));
+const firstSentence = (text: string) => text.split(/(?<=[.:;])\s/)[0]!.replace(/[:;]$/, ".");
+---
+
+<section class="relative overflow-x-clip px-4 pt-14 pb-10 sm:px-8">
+  <div class="sp-grid pointer-events-none absolute inset-x-0 -top-24 h-[600px]" aria-hidden="true"></div>
+  <div class="sp-beam pointer-events-none absolute -top-32 left-1/2 -ml-[600px] h-[600px] w-[1200px] opacity-70" aria-hidden="true"></div>
+  <div class="relative mx-auto max-w-[1200px]">
+    <h1 class="max-w-[820px] text-[clamp(38px,5vw,64px)] leading-[1.03] font-semibold tracking-[-0.035em] text-balance">
+      {fill(w["templates.title"], { count: all.length })}
+    </h1>
+    <p class="mt-5 max-w-[680px] text-lg leading-relaxed text-mist">{w["templates.lead"]}</p>
+    <div class="mt-8 flex flex-wrap gap-2" role="group" aria-label={w["templates.filter"]} data-filters>
+      <button type="button" class="sp-chip" aria-pressed="true" data-kind="">{w["templates.all"]} <span>{all.length}</span></button>
+      {
+        kinds.map((k) => (
+          <button type="button" class="sp-chip" aria-pressed="false" data-kind={k}>
+            {w[`templates.${k}`]} <span>{all.filter((t) => t.category === k).length}</span>
+          </button>
+        ))
+      }
+    </div>
+  </div>
+</section>
+
+<section class="mx-auto grid max-w-[1200px] gap-x-5 gap-y-9 px-4 pb-28 sm:grid-cols-2 sm:px-8 lg:grid-cols-3" data-templates>
+  {
+    all.map((t) => (
+      <a href={pathIn(lang, `/templates/${t.id}/`)} class="group flex flex-col gap-3" data-kind={t.category}>
+        <span class="relative block overflow-hidden rounded-xl border border-[#26242e] bg-panel transition duration-300 group-hover:border-violet group-hover:shadow-[0_0_40px_-8px_rgb(124_121_232/0.6)]">
+          <img src={t.cover} alt="" width="600" height="375" loading="lazy" decoding="async" class="aspect-[16/10] w-full object-cover" />
+          <img
+            src={t.hover}
+            alt=""
+            width="600"
+            height="375"
+            loading="lazy"
+            decoding="async"
+            class="absolute inset-0 aspect-[16/10] w-full object-cover opacity-0 transition duration-500 group-hover:opacity-100"
+          />
+        </span>
+        <span class="flex items-baseline gap-2">
+          <strong class="text-[17px] text-snow">{t.name}</strong>
+          <span class="text-[13px] text-dusk">{w[`templates.${t.category}`]}</span>
+        </span>
+        <span class="line-clamp-2 text-[14px] leading-relaxed text-mist">{firstSentence(t.description)}</span>
+      </a>
+    ))
+  }
+</section>
+
+<style>
+  .sp-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.45rem 0.9rem;
+    border: 1px solid var(--color-edge);
+    border-radius: 999px;
+    background: var(--color-panel);
+    color: var(--color-mist);
+    font-size: 14px;
+    cursor: pointer;
+    transition:
+      color 0.15s,
+      border-color 0.15s,
+      background 0.15s;
+  }
+  .sp-chip span {
+    color: var(--color-dusk);
+    font-size: 12px;
+  }
+  .sp-chip:hover {
+    color: var(--color-snow);
+  }
+  .sp-chip[aria-pressed="true"] {
+    border-color: var(--color-violet);
+    background: rgb(110 108 192 / 0.18);
+    color: var(--color-snow);
+  }
+</style>
+
+<script>
+  // The kinds' buttons show only the templates of the one pressed.
+  const filters = document.querySelector("[data-filters]");
+  const cards = document.querySelectorAll<HTMLElement>("[data-templates] > [data-kind]");
+  filters?.addEventListener("click", (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>("button[data-kind]");
+    if (!button) return;
+    for (const b of filters.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b === button));
+    const kind = button.dataset.kind;
+    for (const card of cards) card.hidden = Boolean(kind) && card.dataset.kind !== kind;
+  });
+</script>

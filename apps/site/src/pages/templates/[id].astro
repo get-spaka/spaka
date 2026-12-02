@@ -1,0 +1,15 @@
+---
+import TemplatePage from "../../components/TemplatePage.astro";
+import Page from "../../layouts/Page.astro";
+import { type Template, templates } from "../../lib/templates";
+
+export async function getStaticPaths() {
+  return (await templates()).map((template) => ({ params: { id: template.id }, props: { template } }));
+}
+
+const { template } = Astro.props as { template: Template };
+---
+
+<Page lang="en" title={`${template.name} · Templates · Spaka`} description={template.description}>
+  <TemplatePage lang="en" template={template} />
+</Page>
