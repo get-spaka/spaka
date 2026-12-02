@@ -8,15 +8,15 @@ Matt a demandé toutes les tranches d'un coup, avec sa relecture après (2026-12
 |---|---|---|
 | 0. Les prérequis de Matt : déploiement, DNS, mesure d'audience, éditeur | — | |
 | 1. Le squelette : `apps/site`, Astro, deux langues, la mise en page Spotlight, le déploiement | Fait (2026-12-02) ; en ligne une fois les secrets de la tranche 0 posés | #47 |
-| 2. La page d'accueil : le premier écran Spotlight et ses sections | Fait (2026-12-02), à itérer avec Matt | da1367d |
-| 3. Le téléchargement : la page, les boutons qui reconnaissent le système, GitHub Releases | Fait (2026-12-02), sans propositions visuelles | 945b736 |
-| 4. Les captures de la vraie app, prises par un script | Fait (2026-12-02) | 358fb2f |
-| 5. La galerie des templates | Fait (2026-12-02), sans propositions visuelles | 05b925c |
-| 6. L'aide : Starlight, dix guides | Fait (2026-12-02) | c1410f9 |
-| 7. Le blog et le changelog | Fait (2026-12-02) ; les billets attendent la relecture et la signature de Matt | 34585ea |
-| 8. Le français partout | Fait (2026-12-02) ; des termes français nouveaux attendent l'accord de Matt | cce99ca |
-| 9. Confidentialité, mentions légales, référencement, mise en ligne | Fait (2026-12-02), sauf la mise en ligne ; les mentions légales attendent l'éditeur | 8facc0a |
-| Vérifier | Fait (2026-12-02) : chaque page dans Chromium, les liens, le bouton Télécharger | 2a6bbd8 |
+| 2. La page d'accueil : le premier écran Spotlight et ses sections | Fait (2026-12-02), à itérer avec Matt | #48 (da1367d) |
+| 3. Le téléchargement : la page, les boutons qui reconnaissent le système, GitHub Releases | Fait (2026-12-02), sans propositions visuelles | #49 (945b736) |
+| 4. Les captures de la vraie app, prises par un script | Fait (2026-12-02) | #50 (358fb2f) |
+| 5. La galerie des templates | Fait (2026-12-02), sans propositions visuelles | #51 (05b925c) |
+| 6. L'aide : Starlight, dix guides | Fait (2026-12-02) | #52 (c1410f9) |
+| 7. Le blog et le changelog | Fait (2026-12-02) ; les billets attendent la relecture et la signature de Matt | #53 (34585ea) |
+| 8. Le français partout | Fait (2026-12-02) ; des termes français nouveaux attendent l'accord de Matt | #54 (cce99ca) |
+| 9. Confidentialité, mentions légales, référencement, mise en ligne | Fait (2026-12-02), sauf la mise en ligne ; les mentions légales attendent l'éditeur | #55 (8facc0a) |
+| Vérifier | Fait (2026-12-02) : chaque page dans Chromium, les liens, le bouton Télécharger | #56 (2a6bbd8) |
 
 ## Contexte
 
