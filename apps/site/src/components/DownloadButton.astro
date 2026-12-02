@@ -1,0 +1,86 @@
+---
+// The download button (the plan's slice 3): built for a Mac with Apple
+// silicon, it becomes in the browser the one for the visitor's system
+// (src/lib/platform.ts). Until a version is published, it says "Coming soon"
+// and leads to the repository (Q593).
+import { type Lang, pathIn, words } from "../i18n";
+import { latestRelease } from "../lib/release";
+import { REPOSITORY } from "../site";
+import Button from "./Button.astro";
+
+interface Props {
+  lang: Lang;
+  size?: "small" | "large";
+  /** The line under the button: what it downloads, and the other systems. */
+  note?: boolean;
+}
+
+const { lang, size = "large", note = true } = Astro.props;
+const w = words(lang);
+const release = await latestRelease();
+const page = pathIn(lang, "/download/");
+const variants = release
+  ? {
+      mac: { href: release.mac?.url ?? page, label: w["download.mac"], note: w["download.macNote"] },
+      "mac-intel": { href: page, label: w["download.intel"], note: w["download.intelNote"] },
+      windows: { href: release.windows?.url ?? page, label: w["download.windows"], note: w["download.windowsNote"] },
+      linux: { href: page, label: w["download.linux"], note: w["download.linuxNote"] },
+      phone: { href: page, label: w["download.phone"], note: w["download.phoneNote"] },
+    }
+  : undefined;
+const first = variants?.mac ?? { href: REPOSITORY, label: w["download.soon"], note: w["download.soonNote"] };
+---
+
+<div class="flex flex-col items-center gap-3" data-download={variants ? JSON.stringify(variants) : undefined}>
+  <Button href={first.href} size={size} data-download-link>
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+      <path d="M12 4v12m0 0-5-5m5 5 5-5M5 20h14"></path>
+    </svg>
+    <span data-download-label>{first.label}</span>
+  </Button>
+  {
+    note && (
+      <p class="text-[13px] text-dusk">
+        <span data-download-note>{first.note}</span> ·{" "}
+        <a href={page} class="text-mist underline decoration-edge underline-offset-4 hover:text-snow">
+          {w["download.other"]}
+        </a>
+      </p>
+    )
+  }
+</div>
+
+<script>
+  import { type System, systemOf } from "../lib/platform";
+
+  type Variant = { href: string; label: string; note: string };
+  type Hints = { platform?: string; getHighEntropyValues?: (h: string[]) => Promise<{ architecture?: string }> };
+
+  async function system(): Promise<System> {
+    const hints = (navigator as Navigator & { userAgentData?: Hints }).userAgentData;
+    let architecture: string | undefined;
+    try {
+      architecture = (await hints?.getHighEntropyValues?.(["architecture"]))?.architecture;
+    } catch {
+      // Not given: a Mac counts as Apple silicon.
+    }
+    const found = systemOf(navigator.userAgent, { platform: hints?.platform, architecture });
+    // An iPad asking for the desktop site says Macintosh, with a touch screen.
+    return found === "mac" && navigator.maxTouchPoints > 1 ? "phone" : found;
+  }
+
+  const buttons = document.querySelectorAll<HTMLElement>("[data-download]");
+  if (buttons.length) {
+    void system().then((found) => {
+      for (const button of buttons) {
+        const variants = JSON.parse(button.dataset.download!) as Partial<Record<System, Variant>>;
+        const variant = variants[found];
+        if (!variant) continue;
+        button.querySelector<HTMLAnchorElement>("[data-download-link]")!.href = variant.href;
+        button.querySelector("[data-download-label]")!.textContent = variant.label;
+        const note = button.querySelector("[data-download-note]");
+        if (note) note.textContent = variant.note;
+      }
+    });
+  }
+</script>

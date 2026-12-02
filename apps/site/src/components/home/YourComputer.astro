@@ -1,0 +1,81 @@
+---
+// Your computer (Q605's first section): the website is a folder of plain
+// files on the maker's disk, the agent is confined on macOS, nothing is online
+// before Publish.
+import { type Lang, words } from "../../i18n";
+
+interface Props {
+  lang: Lang;
+}
+
+const w = words(Astro.props.lang);
+const tree: { name: string; depth: number; folder?: boolean; lit?: boolean; note?: string }[] = [
+  { name: "halinas", depth: 0, folder: true },
+  { name: "pages", depth: 1, folder: true },
+  { name: "index.liquid", depth: 2, lit: true, note: "writing…" },
+  { name: "menu.liquid", depth: 2 },
+  { name: "visit.liquid", depth: 2 },
+  { name: "data", depth: 1, folder: true },
+  { name: "specials", depth: 2, folder: true },
+  { name: "chicken-paprikash.md", depth: 3 },
+  { name: "media", depth: 1, folder: true },
+  { name: "parts", depth: 1, folder: true },
+  { name: "theme.css", depth: 1 },
+];
+const cards = [
+  {
+    title: w["home.computer.files"],
+    text: w["home.computer.filesText"],
+    icon: "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z",
+  },
+  {
+    title: w["home.computer.sandbox"],
+    text: w["home.computer.sandboxText"],
+    icon: "M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z",
+  },
+  {
+    title: w["home.computer.private"],
+    text: w["home.computer.privateText"],
+    icon: "M6 11V8a6 6 0 0 1 12 0v3M5 11h14v10H5z",
+  },
+];
+---
+
+<section class="sp-in mx-auto grid max-w-[1200px] items-center gap-14 px-4 py-28 sm:px-8 lg:grid-cols-[1fr_1.05fr]">
+  <div>
+    <p class="mb-3.5 font-mono text-[13px] tracking-wide text-glow uppercase">{w["home.computer.eyebrow"]}</p>
+    <h2 class="text-[clamp(34px,4vw,48px)] leading-[1.05] font-semibold tracking-[-0.03em] text-balance">{w["home.computer.title"]}</h2>
+    <p class="mt-5 text-[17px] leading-relaxed text-mist">{w["home.computer.lead"]}</p>
+  </div>
+  <div class="relative">
+    <div class="pointer-events-none absolute inset-[8%] bg-[radial-gradient(ellipse,rgb(124_121_232/0.3),transparent_70%)] blur-[40px]" aria-hidden="true"></div>
+    <div class="relative rounded-2xl border border-[#26242e] bg-[#0c0b10] p-6 font-mono text-[13px] leading-[2] text-mist shadow-[inset_0_1px_0_rgb(255_255_255/0.05)]" aria-hidden="true">
+      {
+        tree.map((f) => (
+          <div
+            class:list={["flex items-center gap-2 rounded-md", f.lit && "bg-violet/15 text-snow shadow-[0_0_0_1px_rgb(124_121_232/0.5),0_0_24px_rgb(124_121_232/0.35)]"]}
+            style={`padding-left:${f.depth * 20 + 8}px`}
+          >
+            <span class={f.folder ? "text-glow" : "text-dusk"}>{f.folder ? "▸" : "·"}</span>
+            {f.name}
+            {f.folder ? "/" : ""}
+            {f.note && <span class="sw-pulse ml-auto pr-3 text-xs text-glow">{f.note}</span>}
+          </div>
+        ))
+      }
+    </div>
+  </div>
+  <div class="grid gap-4 sm:grid-cols-3 lg:col-span-2">
+    {
+      cards.map((c) => (
+        <div class="rounded-2xl border border-[#1f1e26] bg-[#0b0a0f] p-6">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" class="text-glow" aria-hidden="true">
+            <path d={c.icon} />
+          </svg>
+          <h3 class="mt-4 text-[17px] font-semibold">{c.title}</h3>
+          <p class="mt-2 text-[15px] leading-relaxed text-mist">{c.text}</p>
+        </div>
+      ))
+    }
+  </div>
+</section>

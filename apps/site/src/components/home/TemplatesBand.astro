@@ -1,0 +1,54 @@
+---
+// The templates (Q605): two bands of covers passing in opposite directions,
+// read from the catalogue when the site is built.
+import { fill, type Lang, pathIn, words } from "../../i18n";
+import { templates } from "../../lib/templates";
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const w = words(lang);
+const all = await templates();
+const half = Math.ceil(all.length / 2);
+const rows = [all.slice(0, half), all.slice(half)];
+---
+
+<section class="sp-in py-24">
+  <div class="mx-auto flex max-w-[1200px] flex-wrap items-end justify-between gap-5 px-4 pb-10 sm:px-8">
+    <h2 class="max-w-[640px] text-[clamp(34px,4vw,46px)] leading-[1.05] font-semibold tracking-[-0.03em] text-balance">
+      {fill(w["home.templates.title"], { count: all.length })}
+    </h2>
+    <a href={pathIn(lang, "/templates/")} class="text-[15px] text-glow-soft hover:text-snow">{w["home.templates.link"]} →</a>
+  </div>
+  <div class="sp-band sp-fade flex flex-col gap-4 overflow-hidden">
+    {
+      rows.map((row, r) => (
+        <div class:list={["sp-marquee", r === 1 && "rev"]}>
+          {[...row, ...row].map((t, i) => (
+            <a
+              href={pathIn(lang, `/templates/${t.id}/`)}
+              class:list={["group relative block shrink-0", i >= row.length && "sp-dup"]}
+              tabindex={i >= row.length ? -1 : undefined}
+              aria-hidden={i >= row.length ? "true" : undefined}
+            >
+              <img
+                src={t.cover}
+                alt={t.name}
+                width="360"
+                height="225"
+                loading="lazy"
+                decoding="async"
+                class="aspect-[16/10] w-[300px] rounded-xl border border-[#26242e] object-cover transition duration-300 group-hover:border-violet sm:w-[360px]"
+              />
+              <span class="absolute bottom-3 left-3 rounded-full bg-night/80 px-2.5 py-1 text-xs text-snow opacity-0 backdrop-blur transition group-hover:opacity-100">
+                {t.name}
+              </span>
+            </a>
+          ))}
+        </div>
+      ))
+    }
+  </div>
+</section>
