@@ -8,7 +8,8 @@ interface Props {
 }
 
 const w = words(Astro.props.lang);
-const elsewhere = ["GitHub Pages", "Cloudflare", "Docker", "A server", "A folder"];
+// As the app's Publish dialog offers them (Q571, Q583).
+const elsewhere = ["Cloudflare", "GitHub Pages", "A server", "A folder"];
 ---
 
 <section class="sp-in mx-auto grid max-w-[1200px] items-center gap-14 px-4 py-28 sm:px-8 lg:grid-cols-2">
@@ -19,13 +20,28 @@ const elsewhere = ["GitHub Pages", "Cloudflare", "Docker", "A server", "A folder
   </div>
   <div class="relative">
     <div class="pointer-events-none absolute inset-[15%] bg-[radial-gradient(circle,rgb(74_222_128/0.22),transparent_70%)] blur-[40px]" aria-hidden="true"></div>
-    <div class="relative flex flex-col gap-4 rounded-[18px] border border-[#2a2833] bg-[#111015] p-7 text-[#ecebf1] shadow-[inset_0_1px_0_rgb(255_255_255/0.06)]" aria-hidden="true">
-      <span class="text-[13px] text-[#8e8b9c]">On spaka.app</span>
-      <div class="flex items-center rounded-[10px] border border-[#34323f] bg-[#0a090d] px-3.5 py-3 font-mono text-sm">
-        halinas<span class="text-[#8e8b9c]">.spaka.app</span><span class="ml-auto font-sans text-xs text-online">✓ Available</span>
+    <div class="relative flex flex-col gap-3.5 rounded-[18px] border border-[#2a2833] bg-[#111015] p-6 text-[#ecebf1] shadow-[inset_0_1px_0_rgb(255_255_255/0.06)]" aria-hidden="true">
+      <div class="flex items-start justify-between">
+        <div>
+          <strong class="text-[17px]">Publish your website</strong>
+          <p class="mt-1 text-[13px] text-[#8e8b9c]">Halina's goes online in a moment.</p>
+        </div>
+        <span class="text-[#8e8b9c]">✕</span>
       </div>
-      <span class="rounded-[11px] bg-linear-to-b from-violet-bright to-violet p-[13px] text-center font-semibold text-white shadow-[0_10px_30px_-10px_rgb(124_121_232/0.8)]">Publish</span>
-      <div class="flex flex-wrap gap-2 text-xs text-[#8e8b9c]">
+      <div class="flex flex-col gap-3 rounded-xl border border-violet/60 bg-violet/8 p-4 shadow-[0_0_40px_-12px_rgb(124_121_232/0.6)]">
+        <div class="flex items-center gap-2 text-sm">
+          <img src="/favicon.svg" alt="" width="16" height="16" class="rounded" />On Spaka<span
+            class="ml-auto rounded-full bg-violet/25 px-2 py-0.5 text-[11px] text-glow-soft">Recommended</span
+          >
+        </div>
+        <div class="flex items-center rounded-[10px] border border-[#34323f] bg-[#0a090d] px-3.5 py-2.5 font-mono text-sm">
+          halinas<span class="ml-auto text-[#8e8b9c]">.spaka.app</span>
+        </div>
+        <span class="text-xs text-online">✓ This address is free</span>
+        <span class="rounded-[10px] bg-linear-to-b from-violet-bright to-violet p-[11px] text-center text-sm font-semibold text-white shadow-[0_10px_30px_-10px_rgb(124_121_232/0.8)]">Publish to halinas.spaka.app</span>
+      </div>
+      <p class="text-center text-xs text-[#8e8b9c]">or put it online elsewhere</p>
+      <div class="flex flex-wrap justify-center gap-2 text-xs text-[#b9b7c6]">
         {elsewhere.map((host) => <span class="rounded-full border border-[#2a2833] px-2.5 py-[5px]">{host}</span>)}
       </div>
     </div>

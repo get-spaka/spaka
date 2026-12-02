@@ -76,12 +76,16 @@ export const en = {
   "home.hand.comments": "Comments on the page, sent as one message",
   "home.hand.theme": "Theme: colors, fonts, light and dark",
   "home.hand.undo": "Undo any change from the history",
+  "home.hand.ask": "Ask the agent",
+  "home.hand.byHand": "Edit by hand",
+  "home.hand.askVideo": "The agent turns the home page's band from teal to tomato red, in Spaka",
+  "home.hand.byHandVideo": "A title rewritten by hand in the page, in Spaka",
   "home.templates.title": "Start from one of {count} templates, made for real businesses.",
   "home.templates.link": "Browse the templates",
   "home.publish.eyebrow": "Publish",
   "home.publish.title": "One click, and it's online.",
   "home.publish.lead":
-    "Publish at your own address on spaka.app, or on GitHub Pages, Cloudflare, Docker, your server or in a folder. Then the Publish button tells you what changed since.",
+    "Publish at your own address on spaka.app, or on Cloudflare, GitHub Pages, your own server or in a folder. Then the Publish button tells you what changed since.",
   "home.open.title": "Open source, for real.",
   "home.open.lead":
     "MIT licensed. Read the code, change it, build Spaka yourself. No Spaka account is needed to make a website.",

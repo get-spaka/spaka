@@ -78,12 +78,16 @@ export const fr: Words = {
   "home.hand.comments": "Des commentaires sur la page, envoyés en un seul message",
   "home.hand.theme": "Le thème : couleurs, polices, clair et sombre",
   "home.hand.undo": "Chaque changement annulable depuis l'historique",
+  "home.hand.ask": "Demander à l'agent",
+  "home.hand.byHand": "Modifier à la main",
+  "home.hand.askVideo": "L'agent passe le bandeau de la page d'accueil du turquoise au rouge tomate, dans Spaka",
+  "home.hand.byHandVideo": "Un titre réécrit à la main dans la page, dans Spaka",
   "home.templates.title": "Partez de l'un des {count} templates, faits pour de vraies entreprises.",
   "home.templates.link": "Voir les templates",
   "home.publish.eyebrow": "Publier",
   "home.publish.title": "Un clic, et c'est en ligne.",
   "home.publish.lead":
-    "Publiez à votre adresse sur spaka.app, ou sur GitHub Pages, Cloudflare, Docker, votre serveur ou dans un dossier. Ensuite, le bouton Publish vous dit ce qui a changé depuis.",
+    "Publiez à votre adresse sur spaka.app, ou sur Cloudflare, GitHub Pages, votre propre serveur ou dans un dossier. Ensuite, le bouton Publish vous dit ce qui a changé depuis.",
   "home.open.title": "Vraiment open source.",
   "home.open.lead":
     "Sous licence MIT. Lisez le code, modifiez-le, compilez Spaka vous-même. Aucun compte Spaka n'est nécessaire pour faire un site.",
