@@ -1,14 +1,15 @@
-// The shell of Spaka's own harness (Q278): each command runs under a
-// sandbox-exec profile of Spaka's own, which lets it write in the project
-// and the temporary folders only, and read the project, the system and
-// Spaka's own Node, not the maker's other files: the same confinement as
-// the official binary's sandbox gives Claude (confinement.ts). On macOS only:
-// on Windows the shell is Git Bash with no sandbox (Q381), behind the gate of
-// bash-gate.ts (Q382).
+// The shell of Spaka's own harness (Q278): on macOS each command runs bash
+// under a sandbox-exec profile of Spaka's own, which lets it write in the
+// project and the temporary folders only, and read the project, the system
+// and Spaka's own Node, not the maker's other files: the same confinement as
+// the official binary's sandbox gives Claude (confinement.ts). On Windows it
+// runs Windows PowerShell under Spaka's restricted token, the same as Claude's
+// PowerShell tool there (ADR 0019, Q606).
 import { spawn } from "node:child_process";
 import { realpathSync } from "node:fs";
 import { dirname } from "node:path";
 import { systemTmp } from "../confinement";
+import type { Confine } from "../windows-sandbox";
 
 export type ShellPlace = {
   projectDir: string;
@@ -16,11 +17,19 @@ export type ShellPlace = {
   readable: string[];
   /** The assembled skills: readable, never written. */
   skillsDir?: string;
-  /** On Windows, Git Bash's bash.exe, which runs the commands with no sandbox (Q381). */
-  bash?: string;
+  /** On Windows, Spaka's sandbox and the PowerShell it runs the commands in (Q606). */
+  windows?: WindowsShell;
 };
 
-/** Whether this system has the sandbox the shell runs in: macOS. */
+export type WindowsShell = {
+  confine: Confine;
+  /** Windows PowerShell's powershell.exe. */
+  powershell: string;
+  /** The agent's temporary folder, granted to the sandbox: the maker's is not. */
+  tmp: string;
+};
+
+/** Whether this system has the sandbox-exec profile the shell runs in: macOS. */
 export const sandboxAvailable = (platform = process.platform) => platform === "darwin";
 
 const real = (path: string) => {
@@ -96,27 +105,61 @@ export function confinedProfile({ readable, writable, readOnly = [], executables
 
 export type ShellResult = { code: number | null; output: string; timedOut: boolean };
 
+/** Put before each PowerShell command: no progress records, and output in UTF-8. */
+const POWERSHELL_PRELUDE =
+  "$ProgressPreference = 'SilentlyContinue'; try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}; $OutputEncoding = [System.Text.Encoding]::UTF8\n";
+
+/** PowerShell's arguments for one command, encoded, so that no quoting of Windows's can change it. */
+export function powershellArgs(command: string): string[] {
+  const encoded = Buffer.from(POWERSHELL_PRELUDE + command, "utf16le").toString("base64");
+  return ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded];
+}
+
+/** The program, arguments and environment that run a command, confined. */
+async function shellCommand(
+  command: string,
+  place: ShellPlace,
+  env: Record<string, string>,
+): Promise<{ file: string; args: string[]; env: Record<string, string> }> {
+  const { windows } = place;
+  if (!windows)
+    return {
+      file: "/usr/bin/sandbox-exec",
+      args: ["-p", sandboxProfile(place), "/bin/bash", "-c", command],
+      env: { ...env, PWD: real(place.projectDir) },
+    };
+  const [file, args] = await windows.confine(windows.powershell, powershellArgs(command), {
+    write: [place.projectDir, windows.tmp],
+    read: [...place.readable, ...(place.skillsDir ? [place.skillsDir] : [])],
+  });
+  return { file, args, env: { ...env, TEMP: windows.tmp, TMP: windows.tmp } };
+}
+
 /**
- * Runs one command in the project folder, in the sandbox on macOS, in Git
- * Bash on Windows; its output, cut to the last 30,000 characters.
+ * Runs one command in the project folder, confined: bash in the sandbox on
+ * macOS, PowerShell under Spaka's sandbox on Windows; its output, cut to the
+ * last 30,000 characters.
  */
-export function runShell(
+export async function runShell(
   command: string,
   place: ShellPlace,
   env: Record<string, string>,
   { signal, timeoutMs = 120_000 }: { signal?: AbortSignal; timeoutMs?: number } = {},
 ): Promise<ShellResult> {
+  let run: Awaited<ReturnType<typeof shellCommand>>;
+  try {
+    run = await shellCommand(command, place, env);
+  } catch (error) {
+    return { code: null, output: `Spaka's sandbox could not start: ${(error as Error).message}`, timedOut: false };
+  }
   return new Promise((resolve) => {
-    const [file, args] = place.bash
-      ? [place.bash, ["-c", command]]
-      : ["/usr/bin/sandbox-exec", ["-p", sandboxProfile(place), "/bin/bash", "-c", command]];
-    const child = spawn(file, args, {
+    const child = spawn(run.file, run.args, {
       cwd: real(place.projectDir),
-      env: place.bash ? env : { ...env, PWD: real(place.projectDir) },
+      env: run.env,
       stdio: ["ignore", "pipe", "pipe"],
       windowsHide: true,
     });
-    // On Windows a command's own processes live on once bash is stopped: its whole tree is.
+    // On Windows a command's own processes live on once its shell is stopped: its whole tree is.
     const stop = () => {
       if (process.platform === "win32" && child.pid)
         spawn("taskkill", ["/pid", String(child.pid), "/T", "/F"], { windowsHide: true }).on("error", () => {});

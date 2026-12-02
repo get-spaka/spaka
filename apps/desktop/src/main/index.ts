@@ -85,7 +85,7 @@ import { NOT_ANSWERED } from "./agent/questions";
 import { Recorder, replayed, replayQuery } from "./agent/replay";
 import type { AgentKit } from "./agent/runner";
 import { TurnChecks } from "./agent/turn-checks";
-import { windowsConfine, windowsSandbox } from "./agent/windows-sandbox";
+import { windowsConfine, windowsPowerShell, windowsSandbox } from "./agent/windows-sandbox";
 import { AppSettingsStore, zoomFor } from "./app-settings";
 import { Connectors, type Vault } from "./connectors/connectors";
 import { Comments, commentsMessage } from "./editing/comments";
@@ -798,8 +798,10 @@ async function main() {
         instructions: (family, listed, search) => instructionsFor(settings.get().replyStyle, family, listed, search),
         env: agentEnv,
         readable: launcher.readable,
-        // On Windows, the shell is Git Bash, behind a gate (Q381, Q382).
-        gitBash: () => gitBash.path,
+        // On Windows, the shell is PowerShell under Spaka's sandbox (Q606).
+        ...(sandbox
+          ? { windowsShell: { confine: sandbox.confine, powershell: windowsPowerShell(), tmp: sandbox.agentTmp } }
+          : {}),
         skills,
         // The maker's connectors, which Spaka connects itself for these models (Q277).
         connectorServers: connectors,

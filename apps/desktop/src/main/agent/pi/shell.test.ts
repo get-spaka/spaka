@@ -1,11 +1,12 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { afterEach, expect, test } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
 import { nodeLauncher, withPathFirst } from "../confinement";
-import { findGitBash } from "../git-bash";
-import { runShell, sandboxAvailable, sandboxProfile } from "./shell";
+import { windowsConfine, windowsPowerShell, windowsSandbox } from "../windows-sandbox";
+import { runShell, sandboxAvailable, sandboxProfile, type WindowsShell } from "./shell";
 
 let dir: string | undefined;
 let data: string | undefined;
@@ -87,17 +88,57 @@ test.runIf(sandboxAvailable())("a command that runs too long is stopped", async 
   expect(result.timedOut).toBe(true);
 });
 
-/** Git Bash on Windows (on CI's runners too); bash elsewhere, to run the same way. */
-const bash = process.platform === "win32" ? findGitBash() : "/bin/bash";
+describe.runIf(process.platform === "win32")("on Windows, PowerShell under Spaka's sandbox (Q606)", () => {
+  let windows: WindowsShell;
+  let base: string;
+  beforeAll(async () => {
+    const desktop = resolve(__dirname, "../../../..");
+    execFileSync(process.execPath, [join(desktop, "scripts/build-sandbox.mjs"), "--required"], { stdio: "inherit" });
+    base = mkdtempSync(join(tmpdir(), "spaka-shell-win-"));
+    const tmp = join(base, "agent-tmp");
+    mkdirSync(tmp);
+    const confine = windowsConfine(windowsSandbox(join(desktop, "out/sandbox")), homedir(), { write: [tmp] });
+    await confine.ready;
+    windows = { confine, powershell: windowsPowerShell(), tmp };
+  }, 120_000);
+  afterAll(() => {
+    if (base) rmSync(base, { recursive: true, force: true });
+  });
+  const winEnv = () => ({ ...process.env }) as Record<string, string>;
+  const project = () => mkdtempSync(join(base, "site-"));
 
-test.skipIf(!bash)(
-  "with Git Bash given, as on Windows, a command runs in it in the project folder, with no sandbox (Q381)",
-  async () => {
-    dir = mkdtempSync(join(tmpdir(), "spaka-shell-"));
-    const ran = await runShell("echo bonjour > note.txt && cat note.txt", { projectDir: dir, readable: [], bash }, {
-      ...process.env,
-    } as Record<string, string>);
-    expect(ran).toMatchObject({ code: 0, output: "bonjour\n" });
-    expect(readFileSync(join(dir, "note.txt"), "utf8")).toBe("bonjour\n");
-  },
-);
+  test("runs a command in the project folder, its output in UTF-8, and node", async () => {
+    const projectDir = project();
+    const ran = await runShell(
+      "Set-Content -Path note.txt -Value 'bonjour café'; Get-Content note.txt; node -e \"console.log(1 + 1)\"",
+      { projectDir, readable: [], windows },
+      winEnv(),
+    );
+    expect(ran.output.replaceAll("\r\n", "\n")).toBe("bonjour café\n2\n");
+    expect(ran.code).toBe(0);
+    expect(readFileSync(join(projectDir, "note.txt"), "utf8").trim()).toBe("bonjour café");
+  }, 60_000);
+
+  test("writes nowhere but the project and the agent's temporary folder", async () => {
+    const projectDir = project();
+    const ran = await runShell(
+      [
+        `Set-Content -Path '${join(base, "outside.txt")}' -Value x`,
+        "Set-Content -Path (Join-Path $env:TEMP 'kept.txt') -Value kept",
+      ].join("; "),
+      { projectDir, readable: [], windows },
+      winEnv(),
+    );
+    expect(ran.output).toMatch(/denied/i);
+    expect(ran.output).not.toContain("CLIXML");
+    expect(existsSync(join(base, "outside.txt"))).toBe(false);
+    expect(readFileSync(join(windows.tmp, "kept.txt"), "utf8").trim()).toBe("kept");
+  }, 60_000);
+
+  test("stops a command that takes too long, with what it started", async () => {
+    const ran = await runShell("Start-Sleep -Seconds 20", { projectDir: project(), readable: [], windows }, winEnv(), {
+      timeoutMs: 2000,
+    });
+    expect(ran.timedOut).toBe(true);
+  }, 60_000);
+});

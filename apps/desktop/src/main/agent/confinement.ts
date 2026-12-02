@@ -125,6 +125,9 @@ function sandboxFor(projectDir: string, readable: string[], skills: string[]) {
   };
 }
 
+/** The shell tool's names: Bash, and PowerShell on Windows (Q606). */
+export const isShellTool = (name: string) => name === "Bash" || name === "PowerShell";
+
 /** Where the sandbox was shown to confine the agent on its own (Q221): auto mode is off there. */
 const SANDBOX_HOLDS: NodeJS.Platform[] = ["darwin"];
 

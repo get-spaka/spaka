@@ -7,12 +7,13 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { isAbsolute, join, relative } from "node:path";
 import { Datasources, DEFINITION_FILE, TEST_RECORDS_DIR } from "@spaka/runtime";
 import { diskSource } from "@spaka/runtime/node";
+import { isShellTool } from "./confinement";
 
 const DATA_FILE = /^(?:data|\.spaka\/test-records)\/([a-z0-9][\w-]*)\/([^/]+)$/i;
 
 /** The datasource files a tool call touched: the one it wrote, or every one for a command. */
 function touched(root: string, tool: string, input: unknown): string[] | "all" {
-  if (tool === "Bash") return "all";
+  if (isShellTool(tool)) return "all";
   const path = (input as { file_path?: unknown } | undefined)?.file_path;
   if (typeof path !== "string") return [];
   const rel = (isAbsolute(path) ? relative(root, path) : path).split("\\").join("/");
