@@ -1,0 +1,11 @@
+---
+import DownloadPage from "../../../components/DownloadPage.astro";
+import { words } from "../../../i18n";
+import Page from "../../../layouts/Page.astro";
+
+const w = words("fr");
+---
+
+<Page lang="fr" title={`${w["downloadPage.meta"]} · Spaka`} description={w["downloadPage.lead"]}>
+  <DownloadPage lang="fr" />
+</Page>
