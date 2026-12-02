@@ -54,11 +54,17 @@
     animation-play-state: paused;
   }
 
+  /* A lit title's letters are painted only within its box. Its lines are tight,
+     so the tails of its last line ("g", "p") would hang below the box and be cut:
+     the box reaches 0.15em lower, and gives that room back below. */
+
   /* The last line of a title, lit from above. */
   .sp-lit-text {
     background: linear-gradient(180deg, #fff 30%, var(--color-glow));
     background-clip: text;
     color: transparent;
+    padding-bottom: 0.15em;
+    margin-bottom: -0.15em;
   }
 
   /* The title of a reading page (the blog, the changelog, the legal pages), lit
@@ -67,6 +73,8 @@
     background: linear-gradient(180deg, var(--color-snow) 35%, var(--color-glow));
     background-clip: text;
     color: transparent;
+    padding-bottom: 0.15em;
+    margin-bottom: -0.15em;
   }
 
   /* The sheen crossing a violet button. */

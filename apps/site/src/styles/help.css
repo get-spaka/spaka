@@ -12,7 +12,8 @@
 :root {
   --sl-font: var(--font-sans);
   --sl-font-mono: var(--font-mono);
-  --sl-nav-height: 4.25rem;
+  /* The site's header: 20px above and below its 35px Download button. */
+  --sl-nav-height: 4.6875rem;
   --sl-text-h1: clamp(2.25rem, 4.6vw, 3rem);
   --sl-text-h2: 1.625rem;
   --sl-text-h3: 1.25rem;
@@ -56,17 +57,32 @@
   --sl-color-hairline: #ebe9f2;
   --sl-color-hairline-light: #d8d6e2;
 }
-@media (min-width: 50rem) {
-  :root {
-    --sl-nav-pad-x: 2rem;
-  }
+/* The site's header inside Starlight's, drawn as on every other page: no
+   room or line of Starlight's around it, and its links take their colors from
+   their own classes (Q615). */
+.header {
+  padding: 0;
+  border-bottom: 0;
 }
-
-/* The site's header inside Starlight's: its links take their colors from their own classes. */
 @layer base {
   .header a {
     color: inherit;
     text-decoration: none;
+  }
+}
+
+/* The guides' menu on a phone opens from the site's menu button, in the header
+   (Header.astro, starlight/MobileMenuToggle.astro): a cross while it is open,
+   the page behind it still. */
+:root:has(#starlight__sidebar:popover-open) .sp-menu-open {
+  display: none;
+}
+:root:has(#starlight__sidebar:popover-open) .sp-menu-close {
+  display: block;
+}
+@media (width < 50rem) {
+  body:has(#starlight__sidebar:popover-open) {
+    overflow: hidden;
   }
 }
 

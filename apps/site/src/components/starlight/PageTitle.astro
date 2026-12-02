@@ -39,6 +39,9 @@ const { title, description } = route.entry.data;
     background: linear-gradient(180deg, var(--sl-color-white) 35%, var(--sl-color-accent-high));
     background-clip: text;
     color: transparent;
+    /* Its letters' tails stay lit below its tight lines, as on the site's titles (global.css). */
+    padding-bottom: 0.15em;
+    margin-bottom: -0.15em;
   }
   .lead {
     margin-top: 1.125rem;

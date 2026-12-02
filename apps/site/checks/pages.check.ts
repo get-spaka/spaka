@@ -5,7 +5,10 @@
 // - in Chromium, each page at a computer's width and a phone's: its language,
 //   a title and a description, no error, nothing wider than the screen; the
 //   reading pages dark by default, even on a light device, and light once
-//   their visitor has picked the light theme (Q615).
+//   their visitor has picked the light theme (Q615);
+// - the header drawn at the same place on every page, the help's included, so
+//   nothing in it moves from one page to another, and the lit titles' letters
+//   whole, their tails ("g", "p") included (Q615).
 // The site's own files only: an address elsewhere is answered with an empty
 // picture, never asked for.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -149,6 +152,10 @@ type Visit = {
   description: string;
   overflow: number;
   background: string;
+  /** Where the header's logo, first and last sections, Download and menu button are drawn. */
+  header: string;
+  /** The lit titles whose last line's letters hang below their box, so are cut. */
+  cut: string[];
 };
 
 /** A page opened as a visitor opens it, and what went wrong on it. */
@@ -175,6 +182,35 @@ async function visit(path: string, look: Look): Promise<Visit> {
       description: document.querySelector<HTMLMetaElement>('meta[name="description"]')?.content ?? "",
       overflow: document.documentElement.scrollWidth - window.innerWidth,
       background: getComputedStyle(document.body).backgroundColor,
+      header: (() => {
+        const bar = document.querySelector("header");
+        // The sections in the bar itself, not the copy in the site's folded menu.
+        const sections = [...(bar?.querySelector("nav")?.querySelectorAll("a") ?? [])];
+        const where = (element: Element | null | undefined) => {
+          const box = element?.getBoundingClientRect();
+          return !box
+            ? "none"
+            : box.width === 0
+              ? "hidden"
+              : [box.x, box.y, box.width, box.height].map(Math.round).join(",");
+        };
+        return [
+          `logo ${where(bar?.querySelector('a:has(img[src="/favicon.svg"])'))}`,
+          `first ${where(sections[0])}`,
+          `last ${where(sections.at(-1))}`,
+          // The Download button, not the other language's link of the download page.
+          `download ${where([...(bar?.querySelectorAll('a[href$="/download/"]') ?? [])].find((a) => !a.closest("nav")))}`,
+          `menu ${where(bar?.querySelector("summary, button[popovertarget]"))}`,
+        ].join(" | ");
+      })(),
+      cut: [...document.querySelectorAll<HTMLElement>(".sp-lit-title, .sp-lit-text, h1#_top")]
+        .filter((title) => {
+          const letters = document.createRange();
+          letters.selectNodeContents(title);
+          const bottom = Math.max(...[...letters.getClientRects()].map((r) => r.bottom));
+          return title.getBoundingClientRect().bottom < bottom - 0.5;
+        })
+        .map((title) => title.textContent?.trim() ?? ""),
     }));
     return { status: response?.status() ?? 0, problems, ...seen };
   } finally {
@@ -188,6 +224,19 @@ const READING = /^(\/fr)?\/(docs|blog|changelog|privacy|legal)\//;
 const NIGHT = "rgb(5, 5, 7)";
 const DAY = "rgb(255, 255, 255)";
 
+/** The header as the home page of `path`'s language draws it, which every page's matches. */
+const homeHeaders = new Map<string, Promise<string>>();
+function homeHeader(path: string, look: Look): Promise<string> {
+  const home = langOf(path) === "fr" ? "/fr/" : "/";
+  const key = `${home}-${look.width}`;
+  let header = homeHeaders.get(key);
+  if (!header) {
+    header = visit(home, look).then((seen) => seen.header);
+    homeHeaders.set(key, header);
+  }
+  return header;
+}
+
 describe.concurrent("each page", () => {
   test.for(PAGES)("%s, on a computer and a phone", async (path) => {
     for (const look of [COMPUTER, PHONE]) {
@@ -198,8 +247,21 @@ describe.concurrent("each page", () => {
       expect(seen.title).not.toBe("");
       expect(seen.description).not.toBe("");
       expect(seen.overflow, `${path} is wider than ${look.width}px`).toBeLessThanOrEqual(0);
+      expect(seen.header, `${path}'s header at ${look.width}px`).toBe(await homeHeader(path, look));
+      expect(seen.cut, `${path}'s lit titles at ${look.width}px`).toEqual([]);
     }
   });
+
+  // Starlight folds the help at 50rem, and the site's header with it (Q615).
+  test.for([1440, 900, 800, 799, 700, 640, 639, 390])(
+    "the header is drawn the same on the home, the blog, the changelog and the help at %ipx",
+    async (width) => {
+      const look = { ...PHONE, width };
+      for (const path of ["/blog/", "/changelog/", "/docs/", "/docs/install/", "/fr/blog/", "/fr/docs/"]) {
+        expect((await visit(path, look)).header, `${path} at ${width}px`).toBe(await homeHeader(path, look));
+      }
+    },
+  );
 
   test.for(PAGES.filter((p) => READING.test(p)))(
     "%s is dark on a light device, and light once the light theme is picked",

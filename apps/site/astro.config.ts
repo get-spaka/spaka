@@ -42,6 +42,7 @@ export default defineConfig({
       components: {
         Header: "./src/components/starlight/Header.astro",
         MobileMenuFooter: "./src/components/starlight/MobileMenuFooter.astro",
+        MobileMenuToggle: "./src/components/starlight/MobileMenuToggle.astro",
         PageTitle: "./src/components/starlight/PageTitle.astro",
         Sidebar: "./src/components/starlight/Sidebar.astro",
         ThemeProvider: "./src/components/starlight/ThemeProvider.astro",
