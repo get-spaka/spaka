@@ -18,6 +18,7 @@ Matt a demandé toutes les tranches d'un coup, avec sa relecture après (2026-12
 | 9. Confidentialité, mentions légales, référencement, mise en ligne | Fait (2026-12-02) ; la mise en ligne est prête et attend la relecture de Matt | #55 (edb4547) |
 | Vérifier | Fait (2026-12-02) : chaque page dans Chromium, les liens, le bouton Télécharger | #56 (16306c6) |
 | Ce qui restait des tranches 2, 5 et 9 : les logos des IA, le budget et Lighthouse, le niveau de mouvement, la mise en ligne préparée | Fait (2026-12-02) | #58 (76c5ade, 72cebdc, e19f2d4) |
+| Première relecture de Matt : le reflet des boutons qui restait visible à la fin de son passage, le faisceau qui suit la souris (Q613) | Fait (2026-12-02) | #58 |
 
 ## Contexte
 
