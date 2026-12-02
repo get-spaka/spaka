@@ -1,0 +1,46 @@
+---
+// The theme button of the reading pages' header (Q615): a moon in the dark
+// theme, a sun in the light one. The choice is kept by the browser under
+// Starlight's own name for it, so it holds on the help as on the blog.
+import { type Lang, words } from "../i18n";
+
+interface Props {
+  lang: Lang;
+}
+
+const w = words(Astro.props.lang);
+---
+
+<button
+  type="button"
+  data-theme-toggle
+  class="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-edge bg-panel text-snow hover:border-dusk"
+>
+  <svg class="light:hidden" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"></path>
+  </svg>
+  <svg class="hidden light:block" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+    <circle cx="12" cy="12" r="4"></circle>
+    <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path>
+  </svg>
+  <span class="sr-only light:hidden">{w["theme.toLight"]}</span>
+  <span class="sr-only hidden light:inline">{w["theme.toDark"]}</span>
+</button>
+
+<script>
+  // Starlight's name for the theme chosen, read again before each page is
+  // drawn (Page.astro, starlight/ThemeProvider.astro).
+  const KEY = "starlight-theme";
+
+  for (const button of document.querySelectorAll("[data-theme-toggle]")) {
+    button.addEventListener("click", () => {
+      const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+      document.documentElement.dataset.theme = next;
+      try {
+        localStorage.setItem(KEY, next);
+      } catch {
+        // Without storage, the theme holds until the page changes.
+      }
+    });
+  }
+</script>

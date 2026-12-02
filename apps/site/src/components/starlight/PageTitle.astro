@@ -1,0 +1,50 @@
+---
+// A guide's title (Q615): where it stands among the guides, in the site's small
+// labels, the title lit from above, and the guide's description below it.
+import { fill, words } from "../../i18n";
+
+const route = Astro.locals.starlightRoute;
+const w = words(route.locale === "fr" ? "fr" : "en");
+type Entry = (typeof route.sidebar)[number];
+const links = (entries: Entry[]): Entry[] =>
+  entries.flatMap((entry) => (entry.type === "link" ? [entry] : links(entry.entries)));
+// The first link is the guides' overview, which is not a guide.
+const guides = links(route.sidebar);
+const at = guides.findIndex((entry) => entry.type === "link" && entry.isCurrent);
+const crumb = at > 0 ? fill(w["help.crumb"], { n: at, of: guides.length - 1 }) : w["help.guides"];
+const { title, description } = route.entry.data;
+---
+
+<p class="crumb">{crumb}</p>
+<h1 id="_top">{title}</h1>
+{description && <p class="lead">{description}</p>}
+
+<style>
+  .crumb {
+    margin-top: 1rem;
+    font-family: var(--sl-font-mono);
+    font-size: 0.75rem;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--sl-color-accent);
+  }
+  h1 {
+    margin-top: 0.75rem;
+    font-size: var(--sl-text-h1);
+    line-height: 1.06;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    text-wrap: balance;
+    background: linear-gradient(180deg, var(--sl-color-white) 35%, var(--sl-color-accent-high));
+    background-clip: text;
+    color: transparent;
+  }
+  .lead {
+    margin-top: 1.125rem;
+    max-width: 40rem;
+    font-size: 1.1875rem;
+    line-height: 1.6;
+    color: var(--sl-color-text);
+  }
+</style>

@@ -1,17 +1,27 @@
 ---
 // The header of every page: the logo, the site's sections, the other
 // language, GitHub, and Download (the plan's slice 1). On a phone, the
-// sections fold into a menu that opens without script.
-import { type Lang, other, pathIn, words } from "../i18n";
+// sections fold into a menu that opens without script. The reading pages add
+// the theme button (Q615); the help puts the whole header in Starlight's,
+// whose own menu then holds the sections on a phone (starlight/Header.astro).
+import { bare, type Lang, other, pathIn, words } from "../i18n";
 import { REPOSITORY } from "../site";
 import Button from "./Button.astro";
+import ThemeToggle from "./ThemeToggle.astro";
 
 interface Props {
   lang: Lang;
   path: string;
+  /** True on the pages whose visitor may pick the light theme. */
+  theme?: boolean;
+  /** True in the help, inside Starlight's header. */
+  help?: boolean;
 }
 
-const { lang, path } = Astro.props;
+const { lang, path, theme = false, help = false } = Astro.props;
+const Tag = help ? "div" : "header";
+/** Whether `href` is the section this page belongs to. */
+const here = (href: string) => bare(path).startsWith(bare(href));
 const w = words(lang);
 const elsewhere = other(lang);
 const links = [
@@ -22,13 +32,27 @@ const links = [
 ];
 ---
 
-<header class="relative z-20 mx-auto flex max-w-[1200px] items-center gap-7 px-4 py-5 text-sm sm:px-8">
-  <a href={pathIn(lang, "/")} class="flex items-center gap-2.5 text-[17px] font-semibold text-snow" aria-label={w["nav.home"]}>
-    <img src="/favicon.svg" alt="" width="26" height="26" class="rounded-[7px]" />
-    Spaka
-  </a>
-  <nav aria-label={w["nav.label"]} class="ml-auto hidden items-center gap-6 text-mist md:flex">
-    {links.map((link) => <a href={link.href} class="hover:text-snow">{link.label}</a>)}
+<Tag
+  class:list={[
+    "flex items-center gap-7 text-sm",
+    help ? "h-full" : "relative z-20 mx-auto max-w-[1200px] px-4 py-5 sm:px-8",
+  ]}
+>
+  <span class="flex items-center gap-2.5">
+    <a href={pathIn(lang, "/")} class="flex items-center gap-2.5 text-[17px] font-semibold text-snow" aria-label={w["nav.home"]}>
+      <img src="/favicon.svg" alt="" width="26" height="26" class="rounded-[7px]" />
+      Spaka
+    </a>
+    {
+      help && (
+        <a href={pathIn(lang, "/docs/")} class="font-mono text-xs font-medium tracking-wider text-dusk uppercase hover:text-snow">
+          {w["nav.help"]}
+        </a>
+      )
+    }
+  </span>
+  <nav aria-label={w["nav.label"]} class:list={["ml-auto hidden items-center gap-6 text-mist", help ? "min-[50rem]:flex" : "md:flex"]}>
+    {links.map((link) => <a href={link.href} class:list={["hover:text-snow", here(link.href) && "text-snow"]}>{link.label}</a>)}
     <a href={pathIn(elsewhere, path)} hreflang={elsewhere} lang={elsewhere} class="hover:text-snow">
       {words(elsewhere)["lang.name"]}
     </a>
@@ -39,7 +63,11 @@ const links = [
       {w["nav.github"]}
     </a>
   </nav>
-  <Button href={pathIn(lang, "/download/")} size="small" class="ml-auto md:ml-0">{w["nav.download"]}</Button>
+  <div class:list={["ml-auto flex items-center gap-3", help ? "min-[50rem]:ml-0" : "md:ml-0"]}>
+    {theme && <ThemeToggle lang={lang} />}
+    <Button href={pathIn(lang, "/download/")} size="small">{w["nav.download"]}</Button>
+  </div>
+  {!help && (
   <details class="group relative md:hidden">
     <summary
       class="flex size-9 cursor-pointer list-none items-center justify-center rounded-lg border border-edge bg-panel text-mist [&::-webkit-details-marker]:hidden"
@@ -66,4 +94,5 @@ const links = [
       </a>
     </nav>
   </details>
-</header>
+  )}
+</Tag>

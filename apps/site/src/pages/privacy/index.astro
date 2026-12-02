@@ -6,6 +6,6 @@ import Page from "../../layouts/Page.astro";
 const entry = await getEntry("legal", "en/privacy");
 ---
 
-<Page lang="en" title={`${entry?.data.title} · Spaka`} description={entry?.data.description} mode="device">
+<Page lang="en" title={`${entry?.data.title} · Spaka`} description={entry?.data.description} theme="choice">
   <LegalPage lang="en" page="privacy" />
 </Page>

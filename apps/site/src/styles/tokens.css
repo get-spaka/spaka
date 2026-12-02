@@ -1,0 +1,40 @@
+/* Spotlight's values (Q605): the night, its text, the action violet and the
+   light it gives off, for the site's pages and the help's (src/styles/help.css). */
+@theme {
+  --color-night: #050507;
+  --color-panel: #0e0d12;
+  --color-snow: #f4f3f8;
+  --color-mist: #a6a4b3;
+  --color-dusk: #807e8f;
+  --color-rule: #16151b;
+  --color-edge: #2a2838;
+  --color-violet: #6e6cc0;
+  --color-violet-bright: #8a87f0;
+  --color-glow: #a9a6ff;
+  --color-glow-soft: #c7c5ff;
+  --color-online: #4ade80;
+  /* What is still to be completed, on the legal notice. */
+  --color-caution: #fbbf24;
+  --font-sans: "Inter Variable", "Inter Fallback", system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
+}
+
+/* The help, the blog, the changelog and the legal pages are dark, as the rest
+   of the site, until the visitor picks the light theme in their header (Q615):
+   the same names then hold the light's values. The other pages stay dark. */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --color-night: #ffffff;
+  --color-panel: #f4f3f8;
+  --color-snow: #121117;
+  --color-mist: #4f4d5c;
+  --color-dusk: #6b6979;
+  --color-rule: #ebe9f2;
+  --color-edge: #d8d6e2;
+  --color-glow: #5b58c9;
+  --color-glow-soft: #4a47b3;
+  --color-caution: #a16207;
+}
+
+/* `light:` styles what changes once the light theme is picked. */
+@custom-variant light (&:where([data-theme="light"], [data-theme="light"] *));

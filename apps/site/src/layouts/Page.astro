@@ -18,8 +18,8 @@ interface Props {
   description?: string;
   /** False for a page search engines leave out, the 404 among them. */
   indexed?: boolean;
-  /** "device" for the pages that follow the device's light or dark mode, the blog and the changelog (Q601). */
-  mode?: "dark" | "device";
+  /** "choice" for the pages dark until their visitor picks the light theme: the blog, the changelog, the legal pages (Q615). */
+  theme?: "dark" | "choice";
 }
 
 const {
@@ -27,7 +27,7 @@ const {
   title = words(lang)["meta.title"],
   description = words(lang)["meta.description"],
   indexed = true,
-  mode = "dark",
+  theme = "dark",
 } = Astro.props;
 const w = words(lang);
 const path = Astro.url.pathname;
@@ -35,22 +35,23 @@ const address = (l: Lang) => new URL(pathIn(l, path), Astro.site).href;
 ---
 
 <!doctype html>
-<html lang={lang} data-mode={mode}>
+<html lang={lang}>
   <head>
     <meta charset="utf-8" />
+    {
+      theme === "choice" && (
+        <script is:inline>
+          // The theme picked in the header, under Starlight's name for it, before the page is drawn (Q615).
+          try {
+            if (localStorage.getItem("starlight-theme") === "light") document.documentElement.dataset.theme = "light";
+          } catch {}
+        </script>
+      )
+    }
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
-    {
-      mode === "device" ? (
-        <>
-          <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
-          <meta name="theme-color" content="#050507" media="(prefers-color-scheme: dark)" />
-        </>
-      ) : (
-        <meta name="theme-color" content="#050507" />
-      )
-    }
+    <meta name="theme-color" content="#050507" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     {
       indexed ? (
@@ -82,7 +83,7 @@ const address = (l: Lang) => new URL(pathIn(l, path), Astro.site).href;
     >
       {w.skip}
     </a>
-    <Header lang={lang} path={path} />
+    <Header lang={lang} path={path} theme={theme === "choice"} />
     <main id="main">
       <slot />
     </main>

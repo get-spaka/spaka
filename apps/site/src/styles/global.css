@@ -1,44 +1,6 @@
 @import "tailwindcss";
 @import "./fonts.css";
-
-/* Spotlight's values (Q605): the night, its text, the action violet and the
-   light it gives off. The home page stays dark (Q601). */
-@theme {
-  --color-night: #050507;
-  --color-panel: #0e0d12;
-  --color-snow: #f4f3f8;
-  --color-mist: #a6a4b3;
-  --color-dusk: #807e8f;
-  --color-rule: #16151b;
-  --color-edge: #2a2838;
-  --color-violet: #6e6cc0;
-  --color-violet-bright: #8a87f0;
-  --color-glow: #a9a6ff;
-  --color-glow-soft: #c7c5ff;
-  --color-online: #4ade80;
-  /* What is still to be completed, on the legal notice. */
-  --color-caution: #fbbf24;
-  --font-sans: "Inter Variable", "Inter Fallback", system-ui, sans-serif;
-  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
-}
-
-/* The blog, the changelog and the legal pages follow the device's mode (Q601): in light mode,
-   the same names hold the light's values. */
-@media (prefers-color-scheme: light) {
-  :root[data-mode="device"] {
-    color-scheme: light;
-    --color-night: #ffffff;
-    --color-panel: #f4f3f8;
-    --color-snow: #121117;
-    --color-mist: #4f4d5c;
-    --color-dusk: #6b6979;
-    --color-rule: #ebe9f2;
-    --color-edge: #d8d6e2;
-    --color-glow: #5b58c9;
-    --color-glow-soft: #4a47b3;
-    --color-caution: #a16207;
-  }
-}
+@import "./tokens.css";
 
 @layer base {
   :root {
@@ -95,6 +57,14 @@
   /* The last line of a title, lit from above. */
   .sp-lit-text {
     background: linear-gradient(180deg, #fff 30%, var(--color-glow));
+    background-clip: text;
+    color: transparent;
+  }
+
+  /* The title of a reading page (the blog, the changelog, the legal pages), lit
+     from above in either theme (Q615). */
+  .sp-lit-title {
+    background: linear-gradient(180deg, var(--color-snow) 35%, var(--color-glow));
     background-clip: text;
     color: transparent;
   }

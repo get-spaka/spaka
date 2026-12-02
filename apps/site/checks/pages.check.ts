@@ -4,7 +4,8 @@
 //   addresses and the sharing pictures included;
 // - in Chromium, each page at a computer's width and a phone's: its language,
 //   a title and a description, no error, nothing wider than the screen; the
-//   pages that follow the device's mode, in light and in dark.
+//   reading pages dark by default, even on a light device, and light once
+//   their visitor has picked the light theme (Q615).
 // The site's own files only: an address elsewhere is answered with an empty
 // picture, never asked for.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -114,12 +115,13 @@ afterAll(async () => {
   await site?.close();
 });
 
-type Look = { width: number; height: number; scheme: "dark" | "light" };
+/** A visitor's screen, their device's mode, and the theme they have picked on the reading pages, if any. */
+type Look = { width: number; height: number; scheme: "dark" | "light"; picked?: "light" };
 const COMPUTER: Look = { width: 1280, height: 800, scheme: "dark" };
 const PHONE: Look = { width: 390, height: 844, scheme: "dark" };
 
 async function contextFor(look: Look): Promise<BrowserContext> {
-  const key = `${look.width}-${look.scheme}`;
+  const key = `${look.width}-${look.scheme}-${look.picked ?? ""}`;
   let context = contexts.get(key);
   if (!context) {
     context = await browser.newContext({
@@ -127,6 +129,9 @@ async function contextFor(look: Look): Promise<BrowserContext> {
       colorScheme: look.scheme,
       reducedMotion: "reduce",
     });
+    if (look.picked) {
+      await context.addInitScript((theme) => localStorage.setItem("starlight-theme", theme), look.picked);
+    }
     await context.route(
       (url) => url.origin !== site.url,
       (route) => route.fulfill({ status: 200, contentType: "image/png", body: PIXEL }),
@@ -178,8 +183,10 @@ async function visit(path: string, look: Look): Promise<Visit> {
 }
 
 const langOf = (path: string) => (/^\/fr(\/|$)/.test(path) ? "fr" : "en");
-// The pages following the device's mode (Q601): the help, the blog, the changelog, the legal pages.
-const FOLLOWS_DEVICE = /^(\/fr)?\/(docs|blog|changelog|privacy|legal)\//;
+// The reading pages, whose visitor may pick the light theme (Q615): the help, the blog, the changelog, the legal pages.
+const READING = /^(\/fr)?\/(docs|blog|changelog|privacy|legal)\//;
+const NIGHT = "rgb(5, 5, 7)";
+const DAY = "rgb(255, 255, 255)";
 
 describe.concurrent("each page", () => {
   test.for(PAGES)("%s, on a computer and a phone", async (path) => {
@@ -194,11 +201,41 @@ describe.concurrent("each page", () => {
     }
   });
 
-  test.for(PAGES.filter((p) => FOLLOWS_DEVICE.test(p)))("%s follows the device's light mode", async (path) => {
-    const dark = await visit(path, COMPUTER);
-    const light = await visit(path, { ...COMPUTER, scheme: "light" });
-    expect(light.problems).toEqual([]);
-    expect(light.background).not.toBe(dark.background);
+  test.for(PAGES.filter((p) => READING.test(p)))(
+    "%s is dark on a light device, and light once the light theme is picked",
+    async (path) => {
+      expect((await visit(path, { ...COMPUTER, scheme: "light" })).background).toBe(NIGHT);
+      const light = await visit(path, { ...COMPUTER, picked: "light" });
+      expect(light.problems).toEqual([]);
+      expect(light.background).toBe(DAY);
+    },
+  );
+
+  test.for(PAGES.filter((p) => !READING.test(p)))("%s stays dark, whatever theme was picked", async (path) => {
+    expect((await visit(path, { ...COMPUTER, scheme: "light", picked: "light" })).background).toBe(NIGHT);
+  });
+
+  test("the theme button picks the light theme on the blog, the help opens in it, and back", async () => {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    await context.route(
+      (url) => url.origin !== site.url,
+      (route) => route.fulfill({ status: 200, contentType: "image/png", body: PIXEL }),
+    );
+    const page = await context.newPage();
+    const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    try {
+      await page.goto(`${site.url}/blog/`);
+      await page.locator("[data-theme-toggle]").first().click();
+      expect(await background()).toBe(DAY);
+      await page.goto(`${site.url}/docs/install/`);
+      expect(await background()).toBe(DAY);
+      await page.locator("[data-theme-toggle]").first().click();
+      expect(await background()).toBe(NIGHT);
+      await page.goto(`${site.url}/fr/blog/`);
+      expect(await background()).toBe(NIGHT);
+    } finally {
+      await context.close();
+    }
   });
 
   test.for(["/no-such-page/", "/fr/no-such-page/"])(

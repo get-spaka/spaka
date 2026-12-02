@@ -1,0 +1,29 @@
+---
+// The foot of the help's menu on a phone (Q615): the site's sections, GitHub
+// and the other language, which the site's header shows on a computer; the
+// theme button stays in the header.
+import { other, pathIn, words } from "../../i18n";
+import { REPOSITORY } from "../../site";
+
+const lang = Astro.locals.starlightRoute.locale === "fr" ? "fr" : "en";
+const w = words(lang);
+const elsewhere = other(lang);
+const links = [
+  { href: pathIn(lang, "/templates/"), label: w["nav.templates"] },
+  { href: pathIn(lang, "/blog/"), label: w["nav.blog"] },
+  { href: pathIn(lang, "/changelog/"), label: w["nav.changelog"] },
+  { href: REPOSITORY, label: w["nav.github"] },
+];
+---
+
+<div class="flex flex-col gap-1 border-t border-rule pt-4 pb-6 text-[15px]">
+  {links.map((link) => <a href={link.href} class="rounded-lg px-1 py-2 text-mist no-underline hover:text-snow">{link.label}</a>)}
+  <a
+    href={pathIn(elsewhere, Astro.url.pathname)}
+    hreflang={elsewhere}
+    lang={elsewhere}
+    class="mt-1 border-t border-rule px-1 pt-3 pb-2 text-mist no-underline hover:text-snow"
+  >
+    {words(elsewhere)["lang.name"]}
+  </a>
+</div>
