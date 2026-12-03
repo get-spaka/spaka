@@ -184,7 +184,11 @@ export class ServerProcess implements ServerHost {
           resolve();
         });
       });
-    for (const end of ["", "-wal", "-shm", "-journal"]) rmSync(`${this.o.dbFile}${end}`, { force: true });
+    // Under Spaka's sandbox on Windows, the process that ends is the launcher:
+    // the node it started, which holds the database, is ended by its job a
+    // moment later, so the removal is tried again while Windows says EPERM or EBUSY.
+    for (const end of ["", "-wal", "-shm", "-journal"])
+      rmSync(`${this.o.dbFile}${end}`, { force: true, maxRetries: 25, retryDelay: 200 });
     const said: string[] = [];
     this.listening = said;
     try {
