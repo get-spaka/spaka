@@ -8,7 +8,8 @@
 // lockfile change. A site whose modules have scheduled tasks keeps it
 // running while the site is open: the tasks run there at their time (Q637).
 import { type ChildProcess, spawn } from "node:child_process";
-import { mkdirSync, realpathSync, rmSync } from "node:fs";
+import { mkdirSync, realpathSync } from "node:fs";
+import { rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { ActionAnswer, ActionLimit, DataApi, ModuleKind, ServerHost, TaskSchedule } from "@spaka/runtime";
 import {
@@ -186,20 +187,38 @@ export class ServerProcess implements ServerHost {
     if (this.stopped) throw new Error("the site is closed");
     const child = this.child;
     this.restart();
-    // Windows does not remove a file a process still holds open.
-    if (child && child.exitCode === null && child.signalCode === null)
-      await new Promise<void>((resolve) => {
-        const timer = setTimeout(resolve, 5000);
-        child.once("exit", () => {
-          clearTimeout(timer);
-          resolve();
-        });
-      });
-    for (const end of ["", "-wal", "-shm", "-journal"]) rmSync(`${this.o.dbFile}${end}`, { force: true });
+    const restarts = this.restarts;
     const said: string[] = [];
     this.listening = said;
+    // The next process is this one, which starts once the database is gone: a
+    // page of the preview asking meanwhile waits for it, rather than starting
+    // a process that would open the old database again.
+    const made = (async () => {
+      // Windows does not remove a file a process still holds open.
+      if (child && child.exitCode === null && child.signalCode === null)
+        await new Promise<void>((resolve) => {
+          const timer = setTimeout(resolve, 5000);
+          child.once("exit", () => {
+            clearTimeout(timer);
+            resolve();
+          });
+        });
+      // Under Spaka's sandbox on Windows, the process that ends is the launcher:
+      // the node it started, which holds the database, is ended by its job a
+      // moment later, so the removal is tried again while Windows says EPERM or
+      // EBUSY, without holding the app's main process up meanwhile.
+      for (const end of ["", "-wal", "-shm", "-journal"])
+        await rm(`${this.o.dbFile}${end}`, { force: true, maxRetries: 25, retryDelay: 200 });
+      if (this.stopped || this.restarts !== restarts)
+        throw new Error("the server process was stopped before it started");
+      return this.spawn();
+    })();
+    this.started = made;
+    made.catch(() => {
+      if (this.started === made) this.started = undefined;
+    });
     try {
-      await this.start();
+      await made;
     } catch (error) {
       said.push(error instanceof Error ? error.message : String(error));
     } finally {
