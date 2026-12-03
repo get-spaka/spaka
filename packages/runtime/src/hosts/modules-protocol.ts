@@ -17,6 +17,46 @@ export type HostCall =
   | { id: number; op: "task"; name: string }
   | { id: number; op: "schedule"; name: string };
 
+/**
+ * An e-mail a server module sent in the preview (Q660): Spaka keeps it and
+ * shows it in the Content tab, and none leaves. A plugin such as
+ * @get-spaka/email gives it to globalThis[Symbol.for("spaka.outbox")].
+ */
+export type OutboxMail = {
+  from?: string;
+  to: string[];
+  subject: string;
+  text?: string;
+  html?: string;
+  replyTo?: string;
+};
+
+/** The largest e-mail kept, its text and HTML together. */
+const MOST_MAIL = 256 * 1024;
+
+/** An e-mail as a module gave it, read; undefined when it is not one. */
+export function outboxMail(value: unknown): OutboxMail | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const mail = value as Record<string, unknown>;
+  const line = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim().slice(0, 500) : undefined);
+  const to = (Array.isArray(mail.to) ? mail.to : [mail.to]).flatMap((v) => line(v) ?? []).slice(0, 50);
+  const subject = line(mail.subject);
+  const text = typeof mail.text === "string" ? mail.text : undefined;
+  const html = typeof mail.html === "string" ? mail.html : undefined;
+  if (!to.length || !subject || (!text && !html) || (text?.length ?? 0) + (html?.length ?? 0) > MOST_MAIL)
+    return undefined;
+  const from = line(mail.from);
+  const replyTo = line(mail.replyTo);
+  return {
+    ...(from ? { from } : {}),
+    to,
+    subject,
+    ...(text ? { text } : {}),
+    ...(html ? { html } : {}),
+    ...(replyTo ? { replyTo } : {}),
+  };
+}
+
 /** What the process sends back: an answer, a call of its own to Spaka's data API, or what it says. */
 export type HostMessage =
   | { type: "ready"; modules: string[] }
@@ -41,7 +81,8 @@ export type HostMessage =
       fields?: Record<string, unknown>;
     }
   | { type: "error"; source: string; message: string }
-  | { type: "console"; level: "log" | "info" | "warn" | "error" | "debug"; text: string };
+  | { type: "console"; level: "log" | "info" | "warn" | "error" | "debug"; text: string }
+  | { type: "mail"; mail: OutboxMail };
 
 /** Spaka's answer to a data call. */
 export type DataAnswer = { type: "data"; id: number; value?: unknown; message?: string };

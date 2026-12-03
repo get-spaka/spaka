@@ -10,8 +10,8 @@ import { bakeryBuilt, type Line, result, spakaCall, words } from "./fixtures/pac
 // with provenance from get-spaka/plugins an hour ago, is installed at once
 // without a card of doubts; Spaka asks the maker for its required secret in
 // the secret card, and the agent is told what the plugin gives and its note.
-// The website's settings then show it in a Plugins group, and its secret in
-// Secrets, asked by it.
+// The website's settings then show it in a Plugins group, where it stands,
+// its page with its secrets (Q661), and its secret in Secrets, asked by it.
 const DESKTOP = join(import.meta.dirname, "../apps/desktop");
 const { version: PNPM } = JSON.parse(readFileSync(join(DESKTOP, "src/main/packages/pnpm.json"), "utf8"));
 const PLUGIN = "@get-spaka/hello";
@@ -132,9 +132,8 @@ describe.skipIf(process.platform === "win32")("one of Spaka's plugins", () => {
     await expect(plugins.textContent()).resolves.toContain(
       "A greeting with a word of the maker's choice, to try how Spaka adds a plugin to a website",
     );
-    await expect(plugins.getByTestId("plugin-secrets").textContent()).resolves.toBe(
-      "Its secret: HELLO_GREETING, given · Published by Spaka · MIT",
-    );
+    const standing = plugins.getByTestId("plugin-standing");
+    await expect(standing.textContent()).resolves.toBe("Ready");
     // Not among the other packages.
     await expect(w.getByTestId("site-packages").textContent()).resolves.toContain("No package yet.");
     const secret = w.locator('[data-testid="site-secrets"] [data-testid="secret"][data-name="HELLO_GREETING"]');
@@ -145,13 +144,24 @@ describe.skipIf(process.platform === "win32")("one of Spaka's plugins", () => {
     await new Promise((r) => setTimeout(r, 400));
     await launched.capture("plugins-settings");
 
+    // Its page: what it is, its secrets, the optional one to give (Q661); no setup, so no State.
+    await plugins.getByTestId("plugin-open").click();
+    const page = w.getByTestId("plugin-page");
+    await expect(page.getByTestId("plugin-about").textContent()).resolves.toBe(
+      "A greeting with a word of the maker's choice, to try how Spaka adds a plugin to a website · 0.1.0 · Published by Spaka · MIT",
+    );
+    await expect(
+      page.locator('[data-testid="plugin-secret"][data-name="HELLO_GREETING"]').getAttribute("data-set"),
+    ).resolves.toBe("true");
+    expect(await page.locator('[data-secret="HELLO_SHOUT"] [data-testid="plugin-secret-give"]').count()).toBe(1);
+    expect(await page.getByTestId("plugin-state").count()).toBe(0);
+    await page.getByTestId("plugin-back").click();
+
     // Its secret removed: missing, still asked by it, and the plugin says so.
     w.once("dialog", (dialog) => void dialog.accept());
     await w.getByTestId("site-secrets").getByTestId("secret-remove").click();
     await until(async () => (await secret.getAttribute("data-set")) === "false");
-    await until(async () =>
-      (await plugins.getByTestId("plugin-secrets").textContent())?.startsWith("Its secret: HELLO_GREETING, missing"),
-    );
+    await until(async () => (await standing.textContent()) === "1 secret missing");
     await w.getByTestId("site-settings-done").click();
   });
 });

@@ -222,7 +222,16 @@ unix(
         version: "0.1.0",
         plugin: {
           gives: "A greeting with a word of the maker's choice, to try how Spaka adds a plugin to a website.",
-          secrets: [{ name: "HELLO_GREETING" }, { name: "HELLO_SHOUT", optional: true }],
+          // Whether each is given is Spaka's to say, which keeps them.
+          secrets: [
+            {
+              name: "HELLO_GREETING",
+              purpose: "The word the website greets with, such as Bonjour.",
+              where: "Any word you like.",
+              set: false,
+            },
+            { name: "HELLO_SHOUT", purpose: "Whether to greet in capitals.", optional: true, set: false },
+          ],
         },
       }),
     ]);

@@ -1,7 +1,8 @@
 // Spaka's hosting faked for the checks, as get-spaka/hosting's openapi.yaml
 // describes it: signing in (the link counts as confirmed at the first poll
-// once `confirm` is set), names, and deployments in three steps, Cloudflare's
-// side kept as the set of files it already has. The app is pointed at it with
+// once `confirm` is set), names, deployments in three steps, Cloudflare's
+// side kept as the set of files it already has, and the DNS records each
+// package sets under a website (Q665). The app is pointed at it with
 // SPAKA_HOSTING_API.
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
@@ -22,8 +23,12 @@ export type FakeHosting = {
   }[];
   /** The next finalization fails, as when the hosting does not answer. */
   failNext(): void;
+  /** The DNS records under each website, relative to its name, with the package that set them. */
+  records: Map<string, DnsRecord[]>;
   close(): Promise<void>;
 };
+
+export type DnsRecord = { type: string; name: string; content: string; priority?: number; owner: string };
 
 const SESSION = "fake-session";
 const sha = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
@@ -37,6 +42,10 @@ export async function fakeHosting({ slow = 0 }: { slow?: number } = {}): Promise
   const known = new Set<string>();
   const sites = new Set<string>();
   const deployments = new Map<string, { manifest: Record<string, { sha256: string }>; missing: string[][] }>();
+  const records = new Map<string, DnsRecord[]>();
+  const listed = (site: string) => ({
+    records: (records.get(site) ?? []).map((r) => ({ ...r, fqdn: `${r.name}.${site}.spaka.app` })),
+  });
 
   const server = createServer(async (request, response) => {
     const chunks: Buffer[] = [];
@@ -84,6 +93,27 @@ export async function fakeHosting({ slow = 0 }: { slow?: number } = {}): Promise
     if (method === "PUT" && site) {
       sites.add(site);
       return answer(201, { site: { id: site, name: site, url: `https://${site}.spaka.app` } });
+    }
+    const dns = /^\/sites\/([^/]+)\/dns$/.exec(path);
+    if (dns) {
+      const named = decodeURIComponent(dns[1]!);
+      if (!signedIn) return answer(401, { error: { code: "signed-out", message: "Sign in to Spaka first." } });
+      if (!sites.has(named)) return answer(404, { error: { code: "no-site", message: `No website ${named}.` } });
+      if (method === "GET") return answer(200, listed(named));
+      if (method === "PUT") {
+        const { owner, records: wanted } = JSON.parse(raw.toString("utf8")) as {
+          owner: string;
+          records: Omit<DnsRecord, "owner">[];
+        };
+        const index = wanted.findIndex((r) => !r.name || r.name === "@");
+        if (index >= 0)
+          return answer(400, { error: { code: "record-at-site", message: "A record at the website's name.", index } });
+        const others = (records.get(named) ?? []).filter((r) => r.owner !== owner);
+        if (others.length + wanted.length > 20)
+          return answer(403, { error: { code: "too-many-records", message: "More than 20 records." } });
+        records.set(named, [...others, ...wanted.map((r) => ({ ...r, name: r.name.toLowerCase(), owner }))]);
+        return answer(200, listed(named));
+      }
     }
     if (method === "POST" && /^\/sites\/[^/]+\/deployments$/.test(path)) {
       const { manifest } = JSON.parse(raw.toString("utf8"));
@@ -146,6 +176,7 @@ export async function fakeHosting({ slow = 0 }: { slow?: number } = {}): Promise
     failNext: () => {
       fail = true;
     },
+    records,
     close: () => new Promise((resolve) => server.close(() => resolve())),
   };
 }

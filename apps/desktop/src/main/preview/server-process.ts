@@ -17,6 +17,7 @@ import {
   type HostCall,
   type HostMessage,
   moduleFiles,
+  type OutboxMail,
   wireRequest,
 } from "@spaka/runtime/node";
 import { confinedProfile, sandboxAvailable } from "../agent/pi/shell";
@@ -39,6 +40,8 @@ export type ServerProcessOptions = {
   secrets?: () => Record<string, string>;
   /** An error, or a line a module printed, for the page's errors (look_at_preview). */
   onSaid?: (said: ServerSaid) => void;
+  /** An e-mail a module sent, kept and never sent (Q660). */
+  onMail?: (mail: OutboxMail) => void;
   executable?: string;
   /** Folders the sandbox lets Electron read besides the project: the app bundle. */
   readable?: string[];
@@ -346,6 +349,7 @@ export class ServerProcess implements ServerHost {
         message.text,
       );
     if (message.type === "data") return void this.answerData(message);
+    if (message.type === "mail") return void this.o.onMail?.(message.mail);
     if (message.type === "ready") return;
     const waiting = this.waiting.get(message.id);
     if (!waiting) return;

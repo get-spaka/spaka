@@ -125,9 +125,11 @@ import { fixtureFetch } from "./packages/fixture-fetch";
 import { exportWarnings, flawNotices, greyAnswer, greyCard, syncNotices } from "./packages/maker";
 import { PackageModules } from "./packages/modules";
 import { Packages } from "./packages/packages";
+import { pluginPages, siteDomain } from "./packages/plugin-pages";
 import { declaredSecrets, pluginAddedText, requiredSecrets } from "./packages/plugins";
 import { pnpmFolders } from "./packages/pnpm";
 import { ensureRolldown } from "./packages/rolldown";
+import { Outbox } from "./preview/outbox";
 import { Preview } from "./preview/preview";
 import { ServerProcess } from "./preview/server-process";
 import { testRecordFile } from "./preview/test-records";
@@ -394,9 +396,15 @@ async function main() {
         readable: [appBundle()],
         ...(sandbox ? { confine: sandbox.confine } : {}),
         data,
-        // The website's secrets alone, read at each start of the process (Q501).
-        secrets: () => siteSecrets.values(project.id),
+        // The website's secrets alone, read at each start of the process (Q501), but those its plugins
+        // keep from it (Q662), and its plugins' settings (Q664).
+        secrets: () => sitePlugins.serverValues(current?.id === project.id ? current : project),
         onSaid,
+        // The e-mails its modules send, kept, never sent (Q660).
+        onMail: (mail) => {
+          outbox.keep(project.id, mail);
+          ipc.emit("outbox:changed", project.id);
+        },
       }),
     block: async (id) => {
       const block = blocks.get(id);
@@ -637,6 +645,19 @@ async function main() {
   });
   // Each website's secrets, for its server modules and its exports (Q501, Q558).
   const siteSecrets = new SiteSecrets(userData, vault);
+  // The e-mails the websites' modules send in the preview (Q660).
+  const outbox = new Outbox((id) => projects.dataFor(id));
+  // The website's plugins as its settings show them, each in a page of its own (Q661), their setup run by Spaka (Q663).
+  const sitePlugins = pluginPages({
+    secrets: siteSecrets,
+    dataFor: (id) => projects.dataFor(id),
+    setupHost: join(app.isPackaged ? join(process.resourcesPath, "hosts") : join(here, "../hosts"), "plugin-setup.mjs"),
+    hosting: {
+      dnsRecords: (site) => spakaHosting.dnsRecords(site),
+      setDnsRecords: (site, owner, records) => spakaHosting.setDnsRecords(site, owner, records),
+    },
+    onLine: (plugin, text) => console.log(`[${plugin} setup] ${text}`),
+  });
   // Free images for the agent and the maker (Q150); a folder of made-up ones for the checks.
   const images: ImageFinder = env.imagesFixture ? new FixtureImages(env.imagesFixture) : new ImageSearch();
   // The images generated in each website's turn, at most GENERATIONS_A_TURN (Q426).
@@ -1606,6 +1627,7 @@ async function main() {
     // The packages' known flaws, said with each export (Q521).
     const flawWarnings = await packages.flaws(current.path).then(exportWarnings, () => [t.packages.exportUnchecked]);
     const exported = current;
+    const at = place(exported);
     const serverHost = preview.serverOf(exported.path);
     const dataDir = projects.dataFor(exported.id);
     // The files the bundle is built from, for the changes not online yet (Q591).
@@ -1613,7 +1635,7 @@ async function main() {
     const result = await publishProject(current.path, {
       builder,
       service,
-      place: place(exported),
+      place: at,
       buildDir: join(dataDir, "build"),
       name: current.name,
       packageModules: async (imports) =>
@@ -1627,12 +1649,16 @@ async function main() {
       server: {
         ...(serverHost ? { host: serverHost } : {}),
         bundle: (modules, target) => packageModules.server(exported.path, modules, target),
-        // Those the modules read with no value too, which the export leaves for the maker to give.
+        // Those the modules read with no value too, which the export leaves for the maker to give; never
+        // those the website's plugins keep from its server (Q662); its plugins' settings with them (Q664).
         secrets: {
           ...Object.fromEntries(
-            siteSecrets.list(exported.id, exported.path, declaredSecrets(exported.path)).map((s) => [s.name, ""]),
+            siteSecrets
+              .list(exported.id, exported.path, declaredSecrets(exported.path))
+              .flatMap((s) => (s.keptBySpaka ? [] : [[s.name, ""]])),
           ),
-          ...siteSecrets.values(exported.id),
+          // A setting's {domain} is where it is published, the first time too.
+          ...sitePlugins.serverValues(exported, at.url ? new URL(at.url).hostname : siteDomain(exported)),
         },
       },
       ...(formServices ? { formServices } : {}),
@@ -1822,23 +1848,41 @@ async function main() {
     };
   });
   // The open website's packages, in its settings (Q520), with what visitors download of those made.
-  const packagesWithWeights = (project: { id: string; path: string }) => {
+  const packagesWithWeights = (project: { id: string; path: string; siteUrl?: string }) => {
     const weights = packageModules.weights(project.path, importsOf(project.path));
-    return packages.list(project.path).map((p) => ({
-      ...p,
-      ...(weights.has(p.name) ? { weight: weights.get(p.name)! } : {}),
-      // A plugin's secrets, given or not (Q656).
-      ...(p.plugin
-        ? {
-            plugin: {
-              ...p.plugin,
-              secrets: p.plugin.secrets.map((s) => ({ ...s, set: siteSecrets.has(project.id, s.name) })),
-            },
-          }
-        : {}),
-    }));
+    return packages.list(project.path).map((p) =>
+      // A plugin's secrets, given or not (Q656), its settings (Q664) and its state when last read (Q663).
+      sitePlugins.filled(project, { ...p, ...(weights.has(p.name) ? { weight: weights.get(p.name)! } : {}) }),
+    );
   };
   ipc.handle("packages:list", () => (current ? packagesWithWeights(current) : []));
+  ipc.handle("outbox:list", () => (current ? outbox.list(current.id) : []));
+  ipc.handle("outbox:clear", () => {
+    if (!current) return;
+    outbox.clear(current.id);
+    ipc.emit("outbox:changed", current.id);
+  });
+  // A plugin's page (Q661): its state read by its setup module, its actions, its settings.
+  ipc.handle("plugins:state", (name) => {
+    if (!current) throw new Error("No project is open.");
+    return sitePlugins.state(current, String(name));
+  });
+  ipc.handle("plugins:act", async (name, action) => {
+    if (!current) throw new Error("No project is open.");
+    const project = current;
+    const state = await sitePlugins.act(project, String(name), String(action));
+    ipc.emit("packages:changed", project.id);
+    return state;
+  });
+  ipc.handle("plugins:set-setting", (name, setting, value) => {
+    if (!current) throw new Error("No project is open.");
+    const project = current;
+    sitePlugins.setSetting(project, String(name), String(setting), String(value ?? ""));
+    // The server modules read it from env: their process starts again with it.
+    preview.serverChanged();
+    ipc.emit("packages:changed", project.id);
+    return packagesWithWeights(project);
+  });
   ipc.handle("packages:remove", async (name) => {
     if (!current) throw new Error("No project is open.");
     if (agent.isWorking(current.id)) throw new Error(t.editing.busy);

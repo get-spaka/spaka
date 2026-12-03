@@ -3,9 +3,10 @@
 // name over the conversation: its model and effort, its
 // own skills and connectors, all kept in its folder; and which connectors it
 // also gets from the settings for every website; its packages (Q520). A click on its name, the
-// dialog's title, renames it, as a double-click on its row does.
-import { Eye, EyeOff, House } from "lucide-react";
-import { useEffect, useState } from "react";
+// dialog's title, renames it, as a double-click on its row does. Each plugin
+// opens a page of its own in the dialog (Q661).
+import { House } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
 import type {
   AgentStatus,
   ConnectorInfo,
@@ -21,7 +22,9 @@ import { t } from "../lib/strings";
 import { ConnectorList, SkillList } from "../settings/lists";
 import { ModelRows } from "../settings/model";
 import { Group, ListBar, Push, Row } from "../settings/ui";
+import { PluginPage, PluginsGroup } from "./PluginPage";
 import { RenameField } from "./RenameField";
+import { SecretValue } from "./SecretValue";
 import { Tip } from "./ui/tip";
 
 export function SiteSettings({
@@ -37,11 +40,18 @@ export function SiteSettings({
   connectors: ConnectorInfo[];
   onClose: () => void;
 }) {
+  // The plugin whose page is open (Q661): Escape goes back from it.
+  const [plugin, setPlugin] = useState<string>();
+  const closePlugin = useCallback(() => setPlugin(undefined), []);
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => event.key === "Escape" && onClose();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      if (plugin) setPlugin(undefined);
+      else onClose();
+    };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [onClose, plugin]);
   const [renaming, setRenaming] = useState(false);
   const shared = connectors.filter((c) => c.scope === "app").map((c) => c.name);
 
@@ -59,108 +69,114 @@ export function SiteSettings({
         data-testid="site-settings"
         className="flex max-h-full w-[560px] flex-col gap-4 overflow-y-auto rounded-xl border border-input bg-panel px-5 pt-4 pb-4 text-[13px] text-foreground shadow-[0_18px_40px_rgba(0,0,0,0.22)] animate-in fade-in-0 zoom-in-95"
       >
-        <header className="flex items-center gap-2.5">
-          <span
-            aria-hidden="true"
-            className="flex size-9 items-center justify-center rounded-[9px] border border-border bg-card"
-          >
-            <House className="size-[18px]" />
-          </span>
-          <span className="flex min-w-0 flex-1 flex-col">
-            {renaming ? (
-              <RenameField
-                name={project.name}
-                testid="site-rename"
-                className="-mx-[7px] px-[6px] py-0 text-[15px] font-semibold"
-                onDone={(name) => {
-                  setRenaming(false);
-                  const clean = name?.trim();
-                  if (clean && clean !== project.name) void spaka.invoke("projects:rename", project.id, clean);
+        {plugin ? (
+          <PluginPage projectId={project.id} name={plugin} onBack={closePlugin} />
+        ) : (
+          <>
+            <header className="flex items-center gap-2.5">
+              <span
+                aria-hidden="true"
+                className="flex size-9 items-center justify-center rounded-[9px] border border-border bg-card"
+              >
+                <House className="size-[18px]" />
+              </span>
+              <span className="flex min-w-0 flex-1 flex-col">
+                {renaming ? (
+                  <RenameField
+                    name={project.name}
+                    testid="site-rename"
+                    className="-mx-[7px] px-[6px] py-0 text-[15px] font-semibold"
+                    onDone={(name) => {
+                      setRenaming(false);
+                      const clean = name?.trim();
+                      if (clean && clean !== project.name) void spaka.invoke("projects:rename", project.id, clean);
+                    }}
+                  />
+                ) : (
+                  <h2 className="flex min-w-0">
+                    <Tip text={t.site.renameTip}>
+                      <button
+                        type="button"
+                        data-testid="site-name"
+                        onClick={() => setRenaming(true)}
+                        className="-mx-[7px] min-w-0 truncate rounded-sm border border-transparent px-[6px] text-left text-[15px] font-semibold hover:border-input focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                      >
+                        {project.name}
+                      </button>
+                    </Tip>
+                  </h2>
+                )}
+                <span className="flex min-w-0 items-center gap-1 text-[11px] text-muted-foreground">
+                  <span className="shrink-0">{t.site.keptIn}</span>
+                  {/* Its folder, project-<random id> (Q410): a rename never changes it. */}
+                  <Tip text={t.site.folderTip(project.path)}>
+                    <button
+                      type="button"
+                      data-testid="site-folder"
+                      onClick={() => void spaka.invoke("projects:reveal")}
+                      className="min-w-0 truncate font-mono underline-offset-2 hover:text-foreground hover:underline"
+                    >
+                      {project.path.split(/[\\/]/).pop()}
+                    </button>
+                  </Tip>
+                  <span className="shrink-0">{t.site.keptAfter}</span>
+                </span>
+              </span>
+            </header>
+
+            <Group title={t.site.agent}>
+              <ModelRows
+                idPrefix="site"
+                models={status.models}
+                model={project.model}
+                effort={project.effort}
+                onChange={(next) => {
+                  if (next.model) void spaka.invoke("agent:set-model", next.model);
+                  if (next.effort) void spaka.invoke("agent:set-effort", next.effort);
                 }}
               />
-            ) : (
-              <h2 className="flex min-w-0">
-                <Tip text={t.site.renameTip}>
-                  <button
-                    type="button"
-                    data-testid="site-name"
-                    onClick={() => setRenaming(true)}
-                    className="-mx-[7px] min-w-0 truncate rounded-sm border border-transparent px-[6px] text-left text-[15px] font-semibold hover:border-input focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                  >
-                    {project.name}
-                  </button>
-                </Tip>
-              </h2>
-            )}
-            <span className="flex min-w-0 items-center gap-1 text-[11px] text-muted-foreground">
-              <span className="shrink-0">{t.site.keptIn}</span>
-              {/* Its folder, project-<random id> (Q410): a rename never changes it. */}
-              <Tip text={t.site.folderTip(project.path)}>
-                <button
-                  type="button"
-                  data-testid="site-folder"
-                  onClick={() => void spaka.invoke("projects:reveal")}
-                  className="min-w-0 truncate font-mono underline-offset-2 hover:text-foreground hover:underline"
-                >
-                  {project.path.split(/[\\/]/).pop()}
-                </button>
-              </Tip>
-              <span className="shrink-0">{t.site.keptAfter}</span>
-            </span>
-          </span>
-        </header>
+            </Group>
 
-        <Group title={t.site.agent}>
-          <ModelRows
-            idPrefix="site"
-            models={status.models}
-            model={project.model}
-            effort={project.effort}
-            onChange={(next) => {
-              if (next.model) void spaka.invoke("agent:set-model", next.model);
-              if (next.effort) void spaka.invoke("agent:set-effort", next.effort);
-            }}
-          />
-        </Group>
+            <SkillList
+              origin="project"
+              title={t.site.ownSkills}
+              skills={skills.filter((s) => s.origin === "project")}
+              addLabel={t.site.addSkill}
+            />
 
-        <SkillList
-          origin="project"
-          title={t.site.ownSkills}
-          skills={skills.filter((s) => s.origin === "project")}
-          addLabel={t.site.addSkill}
-        />
+            <ConnectorList
+              scope="project"
+              title={t.site.ownConnectors}
+              connectors={connectors.filter((c) => c.scope === "project")}
+              addLabel={t.site.addConnector}
+              caption={
+                <span data-testid="site-shared-connectors">
+                  {shared.length ? t.site.alsoUsed(shared.join(", ")) : t.site.noneShared}{" "}
+                  <Tip text={t.site.fromSettingsTip}>
+                    <button
+                      type="button"
+                      className="underline underline-offset-2 hover:text-foreground"
+                      onClick={() => void spaka.invoke("settings:open", "connectors")}
+                      data-testid="site-open-settings"
+                    >
+                      {t.site.fromSettings}
+                    </button>
+                  </Tip>
+                </span>
+              }
+            />
 
-        <ConnectorList
-          scope="project"
-          title={t.site.ownConnectors}
-          connectors={connectors.filter((c) => c.scope === "project")}
-          addLabel={t.site.addConnector}
-          caption={
-            <span data-testid="site-shared-connectors">
-              {shared.length ? t.site.alsoUsed(shared.join(", ")) : t.site.noneShared}{" "}
-              <Tip text={t.site.fromSettingsTip}>
-                <button
-                  type="button"
-                  className="underline underline-offset-2 hover:text-foreground"
-                  onClick={() => void spaka.invoke("settings:open", "connectors")}
-                  data-testid="site-open-settings"
-                >
-                  {t.site.fromSettings}
-                </button>
-              </Tip>
-            </span>
-          }
-        />
+            <Packages projectId={project.id} onOpenPlugin={setPlugin} />
 
-        <Packages projectId={project.id} />
+            <Secrets projectId={project.id} />
 
-        <Secrets projectId={project.id} />
+            <PreviewDatabase projectId={project.id} />
 
-        <PreviewDatabase projectId={project.id} />
+            <PublishedSite project={project} />
 
-        <PublishedSite project={project} />
-
-        <Advanced project={project} />
+            <Advanced project={project} />
+          </>
+        )}
 
         <div className="flex justify-end">
           <Push primary onClick={onClose} tip={t.site.doneTip} testid="site-settings-done">
@@ -180,7 +196,7 @@ const weight = (bytes: number) => (bytes < 1000 ? `${bytes} B` : `${Math.round(b
  * weight, and Remove; Spaka's plugins in a group of their own before them,
  * with what each gives and where its secrets stand (Q656).
  */
-function Packages({ projectId }: { projectId: string }) {
+function Packages({ projectId, onOpenPlugin }: { projectId: string; onOpenPlugin: (name: string) => void }) {
   const p = t.packages;
   const [list, setList] = useState<PackageInfo[]>([]);
   const [error, setError] = useState<string>();
@@ -225,32 +241,7 @@ function Packages({ projectId }: { projectId: string }) {
   return (
     <>
       {plugins.length > 0 && (
-        <Group title={p.plugins.title} caption={caption(p.plugins.caption)} testid="site-plugins">
-          {plugins.map((pkg) => {
-            // Its required secrets, and the optional ones once given.
-            const secrets = pkg
-              .plugin!.secrets.filter((s) => !s.optional || s.set)
-              .map((s) => ({ ...s, set: !!s.set }));
-            return (
-              <Row
-                key={pkg.name}
-                label={label(pkg)}
-                detail={
-                  <>
-                    <span className="block">{pkg.plugin!.gives.replace(/\.$/, "")}</span>
-                    <span className="block" data-testid="plugin-secrets">
-                      {[secrets.length ? p.plugins.secrets(secrets) : undefined, p.plugins.publisher, pkg.license]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </span>
-                  </>
-                }
-              >
-                {removeButton(pkg)}
-              </Row>
-            );
-          })}
-        </Group>
+        <PluginsGroup plugins={plugins} caption={caption(p.plugins.caption)} onOpen={onOpenPlugin} />
       )}
       <Group title={p.title} caption={caption(p.caption)} testid="site-packages">
         {others.length === 0 ? (
@@ -347,7 +338,12 @@ function Secrets({ projectId }: { projectId: string }) {
             }
             detail={
               secret.set
-                ? [purpose(secret), secret.at && s.setOn(date(secret.at)), secret.plugin && s.askedBy(secret.plugin)]
+                ? [
+                    purpose(secret),
+                    secret.at && s.setOn(date(secret.at)),
+                    secret.plugin && s.askedBy(secret.plugin),
+                    secret.keptBySpaka && s.keptBySpaka,
+                  ]
                     .filter(Boolean)
                     .join(" · ") || undefined
                 : secret.plugin
@@ -382,62 +378,6 @@ function Secrets({ projectId }: { projectId: string }) {
       )}
       {adding && <NewSecret onSave={(name, value) => void save(name, value)} onCancel={() => setAdding(false)} />}
     </Group>
-  );
-}
-
-/** A masked field and its Save, for a secret's value: what is typed is shown only on demand. */
-function SecretValue({
-  name,
-  onSave,
-  onCancel,
-}: {
-  name: string;
-  onSave: (value: string) => void;
-  onCancel?: () => void;
-}) {
-  const s = t.secrets;
-  const [value, setValue] = useState("");
-  const [shown, setShown] = useState(false);
-  return (
-    <form
-      className="flex items-center gap-2"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (value.trim()) onSave(value);
-      }}
-    >
-      <span className="flex w-44 items-center rounded-md border border-input bg-card pr-1 focus-within:border-ring">
-        <input
-          type={shown ? "text" : "password"}
-          data-testid="secret-value-field"
-          aria-label={name}
-          placeholder={s.valuePlaceholder}
-          autoComplete="off"
-          spellCheck={false}
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          className="min-w-0 flex-1 bg-transparent px-2 py-1 font-mono text-[12px] outline-none"
-        />
-        <Tip text={shown ? s.hide : s.show}>
-          <button
-            type="button"
-            aria-label={shown ? s.hide : s.show}
-            onClick={() => setShown((v) => !v)}
-            className="text-muted-foreground hover:text-foreground"
-          >
-            {shown ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
-          </button>
-        </Tip>
-      </span>
-      {onCancel && (
-        <Push tip={s.cancel} onClick={onCancel}>
-          {s.cancel}
-        </Push>
-      )}
-      <Push type="submit" primary testid="secret-save" tip={s.save} disabled={!value.trim()}>
-        {s.save}
-      </Push>
-    </form>
   );
 }
 

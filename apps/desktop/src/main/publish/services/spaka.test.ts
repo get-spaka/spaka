@@ -5,7 +5,7 @@ import { join } from "node:path";
 import type { SiteBundle } from "@spaka/builder";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { manifestPrint } from "./service";
-import { type HostingError, readEnv, spakaPlace, spakaService, workerSettings } from "./spaka";
+import { type HostingError, readEnv, relativeName, spakaPlace, spakaService, workerSettings } from "./spaka";
 
 let root: string;
 beforeEach(() => {
@@ -56,6 +56,7 @@ function hosting() {
   let deployments = 0;
   let missing: string[][] = [];
   let manifest: Record<string, { sha256: string }> = {};
+  let dns: { owner: string; records: { type: string; name: string; content: string }[] } | undefined;
   const json = (status: number, value: unknown) =>
     new Response(JSON.stringify(value), { status, headers: { "content-type": "application/json" } });
   const fake: typeof fetch = async (input, init) => {
@@ -89,6 +90,12 @@ function hosting() {
       }
       return json(200, { left: 0 });
     }
+    if (path === "/sites/swash/dns") {
+      if (method === "PUT") dns = JSON.parse(String(init?.body));
+      return json(200, {
+        records: (dns?.records ?? []).map((r) => ({ ...r, fqdn: `${r.name}.swash.spaka.app`, owner: dns!.owner })),
+      });
+    }
     if (method === "POST" && /^\/deployments\/d\d+\/finalize$/.test(path)) {
       const form = init?.body as FormData;
       finalized.push({
@@ -102,7 +109,7 @@ function hosting() {
     }
     return json(404, { error: { code: "not-found", message: `No ${method} ${path}.` } });
   };
-  return { fake, calls, finalized, uploaded };
+  return { fake, calls, finalized, uploaded, dns: () => dns };
 }
 
 describe("Spaka's hosting service", () => {
@@ -175,6 +182,38 @@ describe("Spaka's hosting service", () => {
     });
     await expect(deploying).rejects.toThrow();
     expect(h.calls.filter((c) => c.endsWith("/finalize"))).toEqual([]);
+  });
+
+  test("a plugin's DNS records go under the website's name, relative to it, the plugin their owner (Q665)", async () => {
+    const h = hosting();
+    const spaka = spakaService({ session: () => "the-session", api: "https://api.spaka.test", fetch: h.fake });
+    const records = await spaka.setDnsRecords("swash", "@get-spaka/email", [
+      { type: "TXT", name: "resend._domainkey.swash.spaka.app", content: "p=MIGf" },
+      { type: "MX", name: "send.swash.spaka.app.", content: "feedback-smtp.us-east-1.amazonses.com", priority: 10 },
+    ]);
+    expect(h.dns()).toEqual({
+      owner: "@get-spaka/email",
+      records: [
+        { type: "TXT", name: "resend._domainkey", content: "p=MIGf" },
+        { type: "MX", name: "send", content: "feedback-smtp.us-east-1.amazonses.com", priority: 10 },
+      ],
+    });
+    expect(records[1]).toEqual({
+      type: "MX",
+      name: "send.swash.spaka.app",
+      content: "feedback-smtp.us-east-1.amazonses.com",
+      priority: 10,
+      relative: "send",
+      owner: "@get-spaka/email",
+    });
+    expect(await spaka.dnsRecords("swash")).toEqual(records);
+    // Never at the website's name itself, nor outside it: nothing is sent.
+    for (const name of ["swash.spaka.app", "other.spaka.app", "send.other.spaka.app"])
+      await expect(
+        spaka.setDnsRecords("swash", "@get-spaka/email", [{ type: "TXT", name, content: "x" }]),
+      ).rejects.toMatchObject({ code: "record-not-under-site" });
+    expect(h.calls.filter((c) => c.startsWith("PUT"))).toHaveLength(1);
+    expect(relativeName("_dmarc.Swash.spaka.app", "swash")).toBe("_dmarc");
   });
 
   test("reads the .env and the wrangler.jsonc the builder writes", () => {

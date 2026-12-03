@@ -3,7 +3,8 @@
 // runtime and its libraries in one file each, so that an export needs no
 // install to run (Node) and wrangler only adds site.json (Cloudflare). And the
 // preview's server process (modules.mjs, ADR 0014), which Spaka's Node runs
-// under its permissions, reading it from there.
+// under its permissions, reading it from there; and the process a plugin's
+// setup module runs in (plugin-setup.mjs, Q663).
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "rolldown";
@@ -27,6 +28,17 @@ await build({
     file: join(out, "modules.mjs"),
     format: "esm",
     banner: "// Spaka's preview server process. Generated: do not edit.",
+    minify: true,
+  },
+});
+await build({
+  input: join(here, "../src/main/packages/plugin-setup-host.ts"),
+  platform: "node",
+  logLevel: "warn",
+  output: {
+    file: join(out, "plugin-setup.mjs"),
+    format: "esm",
+    banner: "// Spaka's process for a plugin's setup. Generated: do not edit.",
     minify: true,
   },
 });

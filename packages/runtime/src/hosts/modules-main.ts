@@ -6,7 +6,8 @@
 // Its environment holds the site's secrets alone (Q501), and SPAKA_SECRET_NAMES
 // says which they are; modules get them as `env`, and nothing else of it.
 // The modules' scheduled tasks run at each minute they are due, in this
-// computer's time zone unless a module names its own (Q637, Q654).
+// computer's time zone unless a module names its own (Q637, Q654). The
+// e-mails they send are kept by Spaka, never sent (Q660).
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -16,7 +17,14 @@ import { declaresSchedule, dueTasks, everyMinute, type PublishedTask, systemTime
 import { type DataApi, moduleHost, type ServerModule, secretsEnv } from "../server.ts";
 import { RECORDS_SCHEMA } from "../sql.ts";
 import { applyMigrations, applySeeds, migrationsIn, moduleFiles, seedsIn, sqlApi } from "./modules.ts";
-import { type DataAnswer, fromWireRequest, type HostCall, type HostMessage, wireResponse } from "./modules-protocol.ts";
+import {
+  type DataAnswer,
+  fromWireRequest,
+  type HostCall,
+  type HostMessage,
+  outboxMail,
+  wireResponse,
+} from "./modules-protocol.ts";
 
 const [root, filesDir, dbFile] = process.argv.slice(2) as [string, string, string];
 /** Sends to Spaka, while it is there: a closed channel throws, which the handlers below would send again. */
@@ -50,6 +58,12 @@ function located(error: unknown): string {
 // What modules print reaches the agent with the page's errors.
 for (const level of ["log", "info", "warn", "error", "debug"] as const)
   console[level] = (...args: unknown[]) => send({ type: "console", level, text: format(...args).slice(0, 4000) });
+// An e-mail plugin gives the e-mails to Spaka here instead of sending them: true when it kept one.
+(globalThis as Record<symbol, unknown>)[Symbol.for("spaka.outbox")] = (value: unknown) => {
+  const mail = outboxMail(value);
+  if (mail) send({ type: "mail", mail });
+  return !!mail;
+};
 process.on("uncaughtException", (error) => send({ type: "error", source: "server", message: located(error) }));
 process.on("unhandledRejection", (error) => send({ type: "error", source: "server", message: located(error) }));
 

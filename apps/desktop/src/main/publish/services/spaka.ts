@@ -5,11 +5,12 @@
 // which the hosting answers with the files Cloudflare does not have yet, in
 // groups; the upload of each group; and the finalization, with the Worker's
 // modules, the migrations and the secrets. A file Cloudflare already has, from
-// an earlier deployment, is not sent again.
+// an earlier deployment, is not sent again. A website's plugins set the DNS
+// records they need under its name, each package its own (Q641, Q665).
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { SiteBundle } from "@spaka/builder";
-import type { SpakaNameCheck } from "../../../shared/ipc";
+import type { PluginRecord, SpakaNameCheck } from "../../../shared/ipc";
 import { HOSTING_API } from "../spaka-account";
 import { type HostingService, manifestPrint, type Place } from "./service";
 
@@ -63,8 +64,44 @@ export function workerSettings(config: string): { compatibilityDate: string; run
   return { compatibilityDate: json.compatibility_date, runWorkerFirst: Array.isArray(first) ? first : [] };
 }
 
+/** A DNS record under a website at Spaka's hosting: its name relative to the website's, and the package that set it. */
+export type HostedRecord = PluginRecord & { relative: string; owner: string };
+
+type WireRecord = {
+  type: PluginRecord["type"];
+  name: string;
+  fqdn: string;
+  content: string;
+  priority?: number;
+  owner: string;
+};
+const fromWire = (r: WireRecord): HostedRecord => ({
+  type: r.type,
+  name: r.fqdn,
+  content: r.content,
+  ...(r.priority !== undefined ? { priority: r.priority } : {}),
+  relative: r.name,
+  owner: r.owner,
+});
+
+/**
+ * A record's name relative to the website's at Spaka's hosting
+ * (send.true-line.spaka.app is send), or undefined when it is not under it:
+ * the website's name itself is never one, its records would stop the zone's
+ * wildcard from answering it.
+ */
+export function relativeName(fqdn: string, site: string, domain = "spaka.app"): string | undefined {
+  const name = fqdn.toLowerCase().replace(/\.$/, "");
+  const suffix = `.${site}.${domain}`;
+  return name.endsWith(suffix) && name.length > suffix.length ? name.slice(0, -suffix.length) : undefined;
+}
+
 export function spakaService(deps: SpakaServiceDeps): HostingService & {
   checkName(name: string): Promise<NameCheck>;
+  /** The DNS records under the website, every package's. */
+  dnsRecords(site: string): Promise<HostedRecord[]>;
+  /** Replaces the records a package has under the website, their names in full; answers every package's. */
+  setDnsRecords(site: string, owner: string, records: PluginRecord[]): Promise<HostedRecord[]>;
 } {
   const api = (deps.api ?? HOSTING_API).replace(/\/$/, "");
 
@@ -97,6 +134,27 @@ export function spakaService(deps: SpakaServiceDeps): HostingService & {
     id: "spaka",
     accepts: ["worker"],
     checkName: (name) => call<NameCheck>("GET", `/names/${encodeURIComponent(name)}`),
+    async dnsRecords(site) {
+      const got = await call<{ records: WireRecord[] }>("GET", `/sites/${encodeURIComponent(site)}/dns`);
+      return got.records.map(fromWire);
+    },
+    async setDnsRecords(site, owner, records) {
+      const wire = records.map((r) => {
+        const name = relativeName(r.name, site);
+        if (!name) throw new HostingError("record-not-under-site", `${r.name} is not under ${site}.spaka.app.`);
+        return {
+          type: r.type,
+          name,
+          content: r.content,
+          ...(r.priority !== undefined ? { priority: r.priority } : {}),
+        };
+      });
+      const got = await call<{ records: WireRecord[] }>("PUT", `/sites/${encodeURIComponent(site)}/dns`, {
+        owner,
+        records: wire,
+      });
+      return got.records.map(fromWire);
+    },
     // Spaka's hosting keeps the database and the secrets: nothing is carried from one bundle to the next.
     async earlier() {
       return {};

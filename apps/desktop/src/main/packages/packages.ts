@@ -365,7 +365,16 @@ export class Packages {
             ? {
                 plugin: {
                   gives: plugin.gives,
-                  secrets: plugin.secrets.map((s) => ({ name: s.name, ...(s.optional ? { optional: true } : {}) })),
+                  // Whether each is given is Spaka's to say, which keeps them (Q658).
+                  secrets: plugin.secrets.map((s) => ({
+                    name: s.name,
+                    purpose: s.purpose,
+                    ...(s.where ? { where: s.where } : {}),
+                    ...(s.optional ? { optional: true } : {}),
+                    ...(s.server === false ? { keptBySpaka: true as const } : {}),
+                    set: false,
+                  })),
+                  ...(plugin.setup ? { setup: true } : {}),
                 },
               }
             : {}),

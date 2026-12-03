@@ -2,7 +2,8 @@
 // e-mail service's. Kept by Spaka on this computer, encrypted by the system's
 // keychain (the vault), never in the project; the site's server modules read
 // them as `env`, the exports write them into the folder's .env or the
-// Worker's secrets, and the agent only ever learns their names.
+// Worker's secrets, and the agent only ever learns their names. Those a
+// plugin keeps from the server (Q662) are left out of what modules read.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Vault } from "../connectors/connectors";
@@ -26,10 +27,12 @@ export type SecretInfo = {
   readBy: string[];
   /** The plugin that declares it (Q658), @get-spaka/email. */
   plugin?: string;
+  /** Kept by Spaka for its plugin's setup, never given to the website's server (Q662). */
+  keptBySpaka?: true;
 };
 
 /** A secret a website's plugin declares (Q658), and the plugin's name. */
-export type DeclaredSecret = { plugin: string; name: string; purpose: string; optional?: boolean };
+export type DeclaredSecret = { plugin: string; name: string; purpose: string; optional?: boolean; server?: false };
 
 export class SiteSecrets {
   private readonly file: string;
@@ -41,9 +44,13 @@ export class SiteSecrets {
     this.file = join(userData, "site-secrets.bin");
   }
 
-  /** A website's secrets by name, for its server process and its exports. */
-  values(projectId: string): Record<string, string> {
-    return Object.fromEntries(Object.entries(this.read()[projectId] ?? {}).map(([name, kept]) => [name, kept.value]));
+  /** A website's secrets by name, for its server process and its exports, but those named in `without` (Q662). */
+  values(projectId: string, without: ReadonlySet<string> = new Set()): Record<string, string> {
+    return Object.fromEntries(
+      Object.entries(this.read()[projectId] ?? {})
+        .filter(([name]) => !without.has(name))
+        .map(([name, kept]) => [name, kept.value]),
+    );
   }
 
   has(projectId: string, name: string): boolean {
@@ -71,6 +78,7 @@ export class SiteSecrets {
         ...(secret ? { at: secret.at } : {}),
         readBy: readers[name] ?? [],
         ...(plugin ? { plugin: plugin.plugin } : {}),
+        ...(plugin?.server === false ? { keptBySpaka: true as const } : {}),
       };
     });
   }

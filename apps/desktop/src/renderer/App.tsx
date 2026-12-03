@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { isWaiting, isWorking } from "../shared/conversation";
 import type { SettingsPage } from "../shared/ipc";
 import { Conversation } from "./components/Conversation";
+import { MailPane } from "./components/MailPane";
 import { MediaPicker } from "./components/MediaPicker";
 import { PreviewPane } from "./components/PreviewPane";
 import { RecordPane } from "./components/RecordPane";
@@ -25,6 +26,7 @@ import {
 } from "./hooks/useMain";
 import { spaka } from "./lib/bridge";
 import { usePickRequest } from "./lib/picker";
+import { closeShownMail, useShownMail } from "./lib/shown-mail";
 import { closeShownRecord, useShownRecord } from "./lib/shown-record";
 import { t } from "./lib/strings";
 import { SettingsPanel } from "./settings/SettingsPanel";
@@ -83,6 +85,7 @@ export function App() {
     setShortcutsOpen(false);
     // The page itself is one of its steps.
     closeShownRecord();
+    closeShownMail();
     void spaka.invoke("preview:set-view", "page");
     setTourStep(0);
   }, [current]);
@@ -142,6 +145,9 @@ export function App() {
   // A published record opened in the Content tab, in the page's place (Q651).
   const shownRecord = useShownRecord();
   const recordShown = !!shownRecord && !!current && !fullWidth;
+  // An e-mail the preview kept, opened there too (Q660).
+  const shownMail = useShownMail();
+  const mailShown = !recordShown && !!shownMail && !!current && !fullWidth;
 
   if (!loaded) return <Startup />;
   return (
@@ -234,9 +240,10 @@ export function App() {
               previewOnly={fullWidth}
               onPreviewOnly={setPreviewOnly}
               waiting={isWaiting(items)}
-              hidden={recordShown}
+              hidden={recordShown || mailShown}
             />
             {recordShown && <RecordPane key={shownRecord.ds.name} shown={shownRecord} />}
+            {mailShown && <MailPane shown={shownMail} />}
           </>
         ) : (
           // No website open: the start screen, one large panel (Q245).

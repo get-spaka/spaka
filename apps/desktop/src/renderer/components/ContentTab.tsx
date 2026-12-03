@@ -19,13 +19,14 @@ import {
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ContentDatasource, ContentField, ContentRecord, ContentRecordSummary } from "../../shared/ipc";
+import type { ContentDatasource, ContentField, ContentRecord, ContentRecordSummary, KeptMail } from "../../shared/ipc";
 import { spaka } from "../lib/bridge";
 import { messageOf } from "../lib/errors";
 import { pickImage, pickImages } from "../lib/picker";
 import { t } from "../lib/strings";
 import { cn } from "../lib/utils";
 import { CollectedView } from "./CollectedView";
+import { MailsEntry, MailsView } from "./MailsView";
 import { MediaLibrary, MediaThumb } from "./MediaLibrary";
 import { Button } from "./ui/button";
 import { NativeSelect } from "./ui/native-select";
@@ -42,6 +43,21 @@ export function ContentTab({ working, onAsk }: { working: boolean; onAsk: (text:
   // The tab's two parts (Q158): the datasources, the media library.
   const [section, setSection] = useState<"datasources" | "media">("datasources");
   const [deleted, setDeleted] = useState<{ name: string; at: number }>();
+  // The e-mails the server modules sent in the preview, kept by Spaka (Q660).
+  const [mails, setMails] = useState<KeptMail[]>([]);
+  const [mailsOpen, setMailsOpen] = useState(false);
+  const loadMails = useCallback(
+    () =>
+      void spaka
+        .invoke("outbox:list")
+        .then(setMails)
+        .catch((e) => setError(messageOf(e))),
+    [],
+  );
+  useEffect(() => {
+    loadMails();
+    return spaka.on("outbox:changed", loadMails);
+  }, [loadMails]);
   const load = useCallback(
     () =>
       void spaka
@@ -76,7 +92,13 @@ export function ContentTab({ working, onAsk }: { working: boolean; onAsk: (text:
           {error}
         </p>
       )}
-      {!list ? null : ds && open.record !== undefined ? (
+      {!list ? null : mailsOpen ? (
+        <MailsView
+          mails={mails}
+          onBack={() => setMailsOpen(false)}
+          onClear={() => void spaka.invoke("outbox:clear").catch((e) => setError(messageOf(e)))}
+        />
+      ) : ds && open.record !== undefined ? (
         <RecordForm
           key={`${ds.name}/${open.key}`}
           ds={ds}
@@ -164,6 +186,11 @@ export function ContentTab({ working, onAsk }: { working: boolean; onAsk: (text:
                     })
                   }
                 />
+              )}
+              {mails.length > 0 && (
+                <div className="mt-4">
+                  <MailsEntry count={mails.length} onOpen={() => setMailsOpen(true)} />
+                </div>
               )}
             </div>
           )}
