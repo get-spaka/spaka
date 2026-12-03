@@ -32,6 +32,7 @@ export {
   readCollected,
   recordFile,
   recordOf,
+  reviewKey,
   type StoredRecord,
   splitRecord,
   TEST_RECORDS_DIR,

@@ -58,6 +58,7 @@ Each app has its tests in `tests/` (FORMAT.md, Q666-Q668): Vitest files that rea
 - **each problem**: a field missing, the sheet full, the time taken;
 - **the limit**: a visitor who sends too often gets 429, and the next visitor does not;
 - **each task**, run with `site.task(name)`, twice: the second run does nothing more;
+- **the time**: what depends on the hour (a reminder the day before, a list that stops moving, a session over) at the instant set by `site.clock("2026-12-11T18:20:00-05:00")`, for the tests after it too; the template's own dates then hold whatever day the tests run (Q690);
 - **the e-mails**, in the preview alone (`test.runIf(site.keepsMail)`): who gets which, with the private link.
 
 The tests run one after the other on one database made by the migrations and the seeds: each starts where the one before left off, and counts on the seeds' numbers. `e2e/fixtures/templates/rollcall/tests/sheet.test.ts` is a small example, of a test file's shape and of a race.

@@ -39,6 +39,7 @@ export function diskSource(root: string): ProjectSource {
   };
 }
 
+export * from "./clock.ts";
 export {
   applyMigrations,
   applySeeds,

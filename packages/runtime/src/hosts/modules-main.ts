@@ -7,12 +7,15 @@
 // says which they are; modules get them as `env`, and nothing else of it.
 // The modules' scheduled tasks run at each minute they are due, in this
 // computer's time zone unless a module names its own (Q637, Q654). The
-// e-mails they send are kept by Spaka, never sent (Q660).
+// e-mails they send are kept by Spaka, never sent (Q660). For template:test,
+// Spaka can set the clock they see (Q690): SPAKA_CLOCK when it starts, its
+// `clock` call after; its tasks then run only when they are asked for.
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
 import { format } from "node:util";
+import { setClock } from "../clock.ts";
 import { declaresSchedule, dueTasks, everyMinute, type PublishedTask, systemTimezone } from "../schedule.ts";
 import { type DataApi, moduleHost, type ServerModule, secretsEnv } from "../server.ts";
 import { RECORDS_SCHEMA } from "../sql.ts";
@@ -27,6 +30,15 @@ import {
 } from "./modules-protocol.ts";
 
 const [root, filesDir, dbFile] = process.argv.slice(2) as [string, string, string];
+/** Whether a test holds the clock (Q690): the tasks then wait to be asked for. */
+let clockHeld = false;
+let stopTasks: (() => void) | undefined;
+const holdClock = (at: number | null) => {
+  setClock(at);
+  clockHeld = at !== null;
+  if (clockHeld) stopTasks?.();
+};
+if (process.env.SPAKA_CLOCK) holdClock(Number(process.env.SPAKA_CLOCK));
 /** Sends to Spaka, while it is there: a closed channel throws, which the handlers below would send again. */
 const send = (message: HostMessage) => {
   if (process.connected) process.send?.(message);
@@ -139,7 +151,10 @@ process.on("message", async (message: HostCall | DataAnswer) => {
   }
   const { id } = message;
   try {
-    if (message.op === "kinds") send({ type: "answer", id, kinds: (await host.kinds(message.name)) ?? null });
+    if (message.op === "clock") {
+      holdClock(message.at);
+      send({ type: "answer", id, value: null });
+    } else if (message.op === "kinds") send({ type: "answer", id, kinds: (await host.kinds(message.name)) ?? null });
     else if (message.op === "limit") send({ type: "answer", id, limit: await host.limit(message.name) });
     else if (message.op === "task") send({ type: "answer", id, value: await host.task(message.name) });
     else if (message.op === "schedule") send({ type: "answer", id, schedule: await host.schedule(message.name) });
@@ -175,8 +190,8 @@ void (async () => {
       send({ type: "error", source: `server/${name}`, message: located(error) });
     }
   }
-  if (tasks.length)
-    everyMinute((at) => {
+  if (tasks.length && !clockHeld)
+    stopTasks = everyMinute((at) => {
       for (const name of dueTasks(tasks, at))
         host
           .task(name)
