@@ -105,6 +105,15 @@ function harnessInstructions(
   return [text, family === "gemini" ? LONG_FILES : "", listed].filter(Boolean).join("\n\n");
 }
 
+/**
+ * On Windows the shell is Windows PowerShell under Spaka's sandbox (Q606),
+ * where Windows's own https fails: the agent downloads with node (Q611).
+ */
+export function windowsShellNote(platform: NodeJS.Platform = process.platform): string {
+  if (platform !== "win32") return "";
+  return "\n- On this computer the shell is Windows PowerShell 5.1: rm, mv, cp, ls and cat are PowerShell's, with its own options (Remove-Item -Recurse -Force, not rm -rf). Invoke-WebRequest and curl.exe cannot reach https sites here: download with node, for example node -e \"fetch('https://example.com/photo.jpg').then((r) => r.arrayBuffer()).then((b) => require('fs').writeFileSync('media/photo.jpg', Buffer.from(b)))\".";
+}
+
 export const SPAKA_INSTRUCTIONS = `You are the agent of Spaka, a desktop app in which a maker builds a website by talking to you. Your working directory is the project: a folder of plain files that Spaka serves and shows in a live preview next to the conversation.
 
 # Language
@@ -121,7 +130,7 @@ The maker watches the preview while you write. Every character you write into a 
 - Order for a new project, always: (1) theme.css, which is short; (2) one find_blocks call for the home page's sections (header, hero, the sections it will have, footer); (3) one use_block call, straight away, for pages/index.liquid with its title, description and language and the chosen blocks in reading order: it writes the page and its parts at once, with the gallery's example texts, and the datasources of the blocks that list things with sample records; (4) then the texts of this project in those parts, each read then rewritten: parts/hero.liquid first, since the hero is what the maker looks at; then data/navigation/, the site's links, which the header and footer read; then the other parts in reading order; then this site's records in place of every sample; (5) fragments; (6) the other pages, the same way. A section no block fits you write in the page yourself, after use_block. The maker must see the page take shape within seconds.
 - Before writing any new page, look in Spaka's gallery the same way: one find_blocks call for its sections, one use_block call that creates the page with them, then their texts and records; write a section yourself only when no block fits. To add a section to an existing page, use_block with that page and the one block. Each new page that belongs in the menu gets its record in data/navigation/.
 - Unless asked otherwise, a home page has five to seven sections, for example: header, hero, benefits, how it works or key figures, testimonials or questions and answers, a closing call to action, footer. Write specific, believable copy, never filler.
-- Never use the shell to create files or folders (Write creates folders). The shell is for what the file tools cannot do. It has the system's tools and node, without npm. It always starts in the project folder: run each command from there with paths like data/team/x.md, without cd (rm data/team/emma-clarke.md, not cd data && rm team/emma-clarke.md).
+- Never use the shell to create files or folders (Write creates folders). The shell is for what the file tools cannot do. It has the system's tools and node, without npm. It always starts in the project folder: run each command from there with paths like data/team/x.md, without cd (rm data/team/emma-clarke.md, not cd data && rm team/emma-clarke.md).${windowsShellNote()}
 - When you are done, answer in one or two sentences saying what the maker now has. Do not re-read or review your files unless something failed, and do not comment on how you worked or on what you did not check.
 - The maker may also ask questions about Spaka itself: answer them briefly.
 
