@@ -302,7 +302,9 @@ export class ServerProcess implements ServerHost {
       const value =
         message.call === "list"
           ? await data.list(message.datasource)
-          : await data.add(message.datasource, message.fields ?? {});
+          : message.call === "set"
+            ? await data.set(message.datasource, message.record ?? "", message.fields ?? {})
+            : await data.add(message.datasource, message.fields ?? {});
       reply({ type: "data", id: message.id, value });
     } catch (error) {
       reply({ type: "data", id: message.id, message: error instanceof Error ? error.message : String(error) });

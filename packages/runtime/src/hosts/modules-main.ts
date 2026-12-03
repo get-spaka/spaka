@@ -65,15 +65,26 @@ const sql = sqlApi(db);
 // The data API is Spaka's: its datasources and test records, validated as a form is.
 let calls = 0;
 const waiting = new Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void }>();
-const ask = (call: "list" | "add", datasource: string, fields?: Record<string, unknown>) =>
+const ask = (call: "list" | "add" | "set", datasource: string, fields?: Record<string, unknown>, record?: string) =>
   new Promise<unknown>((resolve, reject) => {
     const id = ++calls;
     waiting.set(id, { resolve, reject });
-    send({ type: "data", id, call, datasource, ...(fields ? { fields } : {}) });
+    send({
+      type: "data",
+      id,
+      call,
+      datasource,
+      ...(record !== undefined ? { record } : {}),
+      // As it would cross to another service: plain data, dates as their ISO text.
+      ...(fields ? { fields: JSON.parse(JSON.stringify(fields)) as Record<string, unknown> } : {}),
+    });
   });
 const data: DataApi = {
   list: (datasource) => ask("list", String(datasource)) as ReturnType<DataApi["list"]>,
   add: (datasource, fields) => ask("add", String(datasource), fields) as ReturnType<DataApi["add"]>,
+  set: async (datasource, record, fields) => {
+    await ask("set", String(datasource), fields, String(record));
+  },
 };
 
 const files = moduleFiles(join(root, "server"));

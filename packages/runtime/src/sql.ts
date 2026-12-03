@@ -65,6 +65,17 @@ export class SqlStore implements CollectedStore {
     );
   }
 
+  async update(datasource: string, id: string, fields: Record<string, unknown>): Promise<boolean> {
+    // Merged in the database itself, so that two changes at once both hold; a null removes a field.
+    return (
+      (await this.change("UPDATE records SET fields = json_patch(fields, ?) WHERE datasource = ? AND id = ?", [
+        JSON.stringify(fields),
+        datasource,
+        id,
+      ])) > 0
+    );
+  }
+
   async delete(datasource: string, id: string): Promise<boolean> {
     return (await this.change("DELETE FROM records WHERE datasource = ? AND id = ?", [datasource, id])) > 0;
   }

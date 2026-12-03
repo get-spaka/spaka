@@ -202,6 +202,132 @@ describe("the runtime with a store", () => {
   });
 });
 
+describe("maker's fields of a collected datasource, and any field changed after (Q634, Q635, Q650, Q651)", () => {
+  const REGISTRATIONS = `collected: true
+fields:
+  - name: name
+    kind: text
+    required: true
+  - name: status
+    kind: choice
+    choices: [confirmed, waiting, cancelled]
+    private: true
+    required: true
+    default: confirmed
+  - name: reply
+    label: Our reply
+    kind: markdown
+    private: true
+`;
+  const files = (extra: Record<string, string> = {}) =>
+    site({
+      "data/registrations/_datasource.yaml": REGISTRATIONS,
+      "pages/list.liquid":
+        "{% for r in data.registrations %}<li>{{ r.name }}:{{ r.status }}:{{ r.reply }}</li>{% endfor %}",
+      ...extra,
+    });
+  const runtime = (store: SqlStore) =>
+    new Runtime(files(), { repair: false, trace: false, collected: store, managementToken: "tok", now: () => NOW });
+
+  test("a definition says which fields are the maker's, with their default", () => {
+    const data = new Datasources(files());
+    const { definition, problem } = data.definition("registrations");
+    expect(problem).toBeUndefined();
+    expect(definition?.fields.find((f) => f.name === "status")).toMatchObject({ private: true, default: "confirmed" });
+    expect(definition?.fields.find((f) => f.name === "reply")).toMatchObject({ private: true });
+    const wrong = new Datasources(
+      memorySource({
+        "data/posts/_datasource.yaml": "fields:\n  - name: status\n    private: true\n",
+        "data/votes/_datasource.yaml":
+          "collected: true\nfields:\n  - name: state\n    kind: choice\n    choices: [open]\n    private: true\n    default: shut\n",
+      }),
+    );
+    expect(wrong.definition("posts").problem).toBe(
+      "status is private, which only a collected datasource's field can be",
+    );
+    expect(wrong.definition("votes").problem).toBe("the default of state is not one of open");
+  });
+
+  test("a visitor's form never sends one: refused, the record holding its default", async () => {
+    const store = new SqlStore(sqlite());
+    const r = runtime(store);
+    const sneaky = await r.fetch(post("/_data/registrations", { name: "Ana", status: "confirmed" }));
+    expect(sneaky.status).toBe(422);
+    expect(await sneaky.text()).toContain("<li>Status cannot be sent from a form.</li>");
+    expect((await r.fetch(post("/_data/registrations", { name: "Ana" }))).status).toBe(200);
+    const [record] = await store.list("registrations", 10);
+    expect(record?.fields).toEqual({ name: "Ana", status: "confirmed" });
+    // A record sent before the field had a default holds it too, when shown.
+    await store.add("registrations", {
+      id: "old",
+      submitted: "2026-11-01T00:00:00Z",
+      status: "published",
+      fields: { name: "Ben" },
+    });
+    expect(await (await r.fetch(new Request("http://site/list"))).text()).toContain("<li>Ben:confirmed:</li>");
+  });
+
+  test("a server module changes any field with data.set, read as a form's are", async () => {
+    const store = new SqlStore(sqlite());
+    const r = runtime(store);
+    const data = r.dataApi();
+    const added = await data.add("registrations", { name: "Ana", status: "waiting" });
+    if (!("id" in added)) throw new Error("not added");
+    expect((await store.list("registrations", 10))[0]?.fields).toEqual({ name: "Ana", status: "waiting" });
+    await data.set("registrations", added.id, { status: "confirmed", reply: "See you *there*." });
+    expect(await (await r.fetch(new Request("http://site/list"))).text()).toContain(
+      "<li>Ana:confirmed:<p>See you *there*.</p></li>",
+    );
+    // Cleared with null; the status keeps its default when shown.
+    await data.set("registrations", added.id, { reply: null });
+    expect((await store.list("registrations", 10))[0]?.fields).toEqual({ name: "Ana", status: "confirmed" });
+    // What the visitor wrote too (Q651), but never a field the form requires left empty.
+    await data.set("registrations", added.id, { name: "Eve" });
+    expect((await store.list("registrations", 10))[0]?.fields).toEqual({ name: "Eve", status: "confirmed" });
+    await expect(data.set("registrations", added.id, { name: "" })).rejects.toThrow(
+      `data.set("registrations", "${added.id}"): Name is required.`,
+    );
+    await expect(data.set("registrations", added.id, { status: "lost" })).rejects.toThrow("Status is not valid.");
+    await expect(data.set("registrations", "nobody", { status: "cancelled" })).rejects.toThrow(
+      "registrations has no record nobody.",
+    );
+    await expect(data.set("contact", added.id, { email: "x" })).rejects.toThrow("contact has no field named email.");
+    await expect(data.set("pages", added.id, { status: "x" })).rejects.toThrow(
+      "There is no collected datasource named pages.",
+    );
+  });
+
+  test("the maker changes any field through the management API, the records listed with their defaults", async () => {
+    const store = new SqlStore(sqlite());
+    const r = runtime(store);
+    await store.add("registrations", {
+      id: "a",
+      submitted: "2026-11-01T00:00:00Z",
+      status: "published",
+      fields: { name: "Ana" },
+    });
+    const call = (path: string, method = "GET", body?: unknown) =>
+      r.fetch(
+        new Request(`http://site/_spaka/${path}`, {
+          method,
+          headers: { authorization: "Bearer tok", "content-type": "application/json" },
+          ...(body ? { body: JSON.stringify(body) } : {}),
+        }),
+      );
+    expect(await (await call("records/registrations")).json()).toMatchObject({
+      records: [{ id: "a", fields: { name: "Ana", status: "confirmed" } }],
+    });
+    expect((await call("records/registrations/a", "PATCH", { fields: { status: "cancelled" } })).status).toBe(200);
+    expect((await store.list("registrations", 10))[0]?.fields).toEqual({ name: "Ana", status: "cancelled" });
+    expect((await call("records/registrations/a", "PATCH", { fields: { name: "Ana Lopez" } })).status).toBe(200);
+    expect((await store.list("registrations", 10))[0]?.fields).toEqual({ name: "Ana Lopez", status: "cancelled" });
+    const refused = await call("records/registrations/a", "PATCH", { fields: { status: "lost" } });
+    expect(refused.status).toBe(422);
+    expect(await refused.json()).toEqual({ error: "Status is not valid." });
+    expect((await call("records/registrations/zz", "PATCH", { fields: { status: "cancelled" } })).status).toBe(404);
+  });
+});
+
 describe("the preview's test records (Q172)", () => {
   const tests = memorySource({
     "guestbook/2026-11-12-0931-a7f3.md": "---\nname: Claire\nsubmitted: 2026-11-12T09:31:04Z\n---\nGluten-free?\n",

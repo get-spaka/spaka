@@ -65,6 +65,10 @@ function site(files: Record<string, string>, options: { secrets?: Record<string,
         added.push({ name, fields });
         return { id: "2027-01-12-0931-abcd" };
       },
+      set: async (name, id, fields) => {
+        if (id === "nobody") throw new Error(`${name} has no record ${id}.`);
+        added.push({ name, id, set: fields });
+      },
     }),
     ...(options.secrets ? { secrets: () => options.secrets! } : {}),
     onSaid: (s) => said.push(s),
@@ -143,6 +147,32 @@ describe("the preview's server process (ADR 0014)", () => {
     );
     expect(routed.status).toBe(201);
     expect(await routed.json()).toEqual({ method: "POST", body: "{}" });
+  }, 30_000);
+
+  test("a module adds records and changes their fields through Spaka's data API (Q635, Q651)", async () => {
+    const { server, added } = site({
+      "server/cancel.ts": `
+        export async function action(fields: Record<string, string>, { data }) {
+          const { id } = await data.add("registrations", { name: fields.name, status: "waiting" });
+          await data.set("registrations", id, { status: "cancelled", at: new Date("2027-01-12T09:00:00Z") });
+          try {
+            await data.set("registrations", "nobody", { status: "cancelled" });
+          } catch (error) {
+            return error.message;
+          }
+        }`,
+    });
+    expect(await server.action("cancel", { name: "Ana" }, form("name=Ana"))).toEqual({
+      value: "registrations has no record nobody.",
+    });
+    expect(added).toEqual([
+      { name: "registrations", fields: { name: "Ana", status: "waiting" } },
+      {
+        name: "registrations",
+        id: "2027-01-12-0931-abcd",
+        set: { status: "cancelled", at: "2027-01-12T09:00:00.000Z" },
+      },
+    ]);
   }, 30_000);
 
   test("applies the migrations once, in order, for the modules' SQL on the site's database", async () => {

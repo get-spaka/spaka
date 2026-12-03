@@ -6,7 +6,9 @@ export {
   fingerprint,
   formValues,
   MANAGEMENT_ROUTE,
+  privateProblem,
   problemsAlert,
+  readChanges,
   readSubmission,
   SHOWN_RECORDS,
   sameToken,
@@ -34,6 +36,7 @@ export {
   splitRecord,
   TEST_RECORDS_DIR,
   titleOf,
+  withDefaults,
 } from "./data.ts";
 export { ASSETS, exportHead, previewHead, START_SCRIPT, tailwindStyle, VENDOR } from "./head.ts";
 export { daisyuiBelowComponents, LAYER_ORDER, layersOf } from "./layers.ts";

@@ -2,7 +2,7 @@
 // files in .spaka/test-records/<name>/<id>.md, in an authored record's
 // format, never published. The agent writes them like any file, so the
 // preview follows one being written; a form tried in the preview adds one.
-import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import {
   type CollectedStore,
@@ -12,6 +12,7 @@ import {
   type ProjectSource,
   readRecordFile,
   type StoredRecord,
+  setRecordValue,
   TEST_RECORDS_DIR,
 } from "@spaka/runtime";
 import { diskSource } from "@spaka/runtime/node";
@@ -93,6 +94,24 @@ export class TestRecordStore implements CollectedStore {
 
   async approve(): Promise<boolean> {
     return false;
+  }
+
+  /** A test record's fields changed in its file, the rest as it was (Q635, Q651). */
+  async update(datasource: string, id: string, fields: Record<string, unknown>): Promise<boolean> {
+    const file = testRecordFile(datasource, id);
+    const abs = join(this.root, file);
+    let text: string;
+    try {
+      text = readFileSync(abs, "utf8");
+    } catch {
+      return false;
+    }
+    for (const [field, value] of Object.entries(fields)) text = setRecordValue(text, field, value, false);
+    const tmp = join(dirname(abs), `.${id}.spaka-tmp`);
+    writeFileSync(tmp, text);
+    renameSync(tmp, abs);
+    this.written(file);
+    return true;
   }
 
   async delete(datasource: string, id: string): Promise<boolean> {

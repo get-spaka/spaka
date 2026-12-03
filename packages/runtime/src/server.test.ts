@@ -14,7 +14,7 @@ import { memorySource } from "./source.ts";
 
 const context = (): ServerContext => ({
   env: {},
-  data: { list: async () => [], add: async () => ({ id: "x" }) },
+  data: { list: async () => [], add: async () => ({ id: "x" }), set: async () => undefined },
   sql: { all: async () => [], get: async () => undefined, run: async () => ({ changes: 0 }) },
 });
 
@@ -42,6 +42,9 @@ class MemoryStore implements CollectedStore {
     return false;
   }
   async delete() {
+    return false;
+  }
+  async update() {
     return false;
   }
 }

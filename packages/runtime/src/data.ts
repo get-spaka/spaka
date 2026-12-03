@@ -33,7 +33,21 @@ export const FIELD_KINDS = [
 ] as const;
 export type FieldKind = (typeof FIELD_KINDS)[number];
 
-export type Field = { name: string; kind: FieldKind; label?: string; required?: boolean; choices?: string[] };
+export type Field = {
+  name: string;
+  kind: FieldKind;
+  label?: string;
+  required?: boolean;
+  choices?: string[];
+  /**
+   * A maker's field of a collected datasource (Q634, Q650): its form never
+   * shows it, a visitor cannot send it, the maker and the site's server
+   * modules change it.
+   */
+  private?: boolean;
+  /** A maker's field's value when a record is sent, as written in the definition. */
+  default?: unknown;
+};
 
 export type Definition = {
   name: string;
@@ -293,6 +307,7 @@ function readDefinition(name: string, value: unknown): { definition?: Definition
   const v = value as Record<string, unknown>;
   const fields: Field[] = [];
   const refused: string[] = [];
+  const wrongPrivate: string[] = [];
   const list = Array.isArray(v.fields) ? v.fields : [];
   for (const f of list) {
     if (!f || typeof f !== "object") continue;
@@ -303,13 +318,24 @@ function readDefinition(name: string, value: unknown): { definition?: Definition
       refused.push(field.name);
       continue;
     }
-    fields.push({
+    const read: Field = {
       name: field.name,
       kind,
       ...(typeof field.label === "string" ? { label: field.label } : {}),
       ...(field.required === true ? { required: true } : {}),
       ...(Array.isArray(field.choices) ? { choices: field.choices.map(String) } : {}),
-    });
+    };
+    // A maker's field belongs to a collected datasource; its default, to its kind (Q650).
+    if (field.private === true && v.collected === true) {
+      read.private = true;
+      if (field.default !== undefined && field.default !== null && field.default !== "") {
+        const value = coerce(read, field.default);
+        if (value === undefined) wrongPrivate.push(`the default of ${field.name} is not ${kindName(read)}`);
+        else read.default = value;
+      }
+    } else if (field.private === true)
+      wrongPrivate.push(`${field.name} is private, which only a collected datasource's field can be`);
+    fields.push(read);
   }
   const sortText = typeof v.sort === "string" ? v.sort.trim() : "";
   const sort = sortText ? { field: sortText.replace(/^-/, ""), desc: sortText.startsWith("-") } : undefined;
@@ -338,9 +364,16 @@ function readDefinition(name: string, value: unknown): { definition?: Definition
         : {}),
       ...(v.collected === true && Object.keys(messages).length ? { messages } : {}),
     },
-    ...(refused.length
+    ...(refused.length || wrongPrivate.length
       ? {
-          problem: `visitors cannot send files: the image field ${refused.join(", ")} of a collected datasource is left out (Q179)`,
+          problem: [
+            ...(refused.length
+              ? [
+                  `visitors cannot send files: the image field ${refused.join(", ")} of a collected datasource is left out (Q179)`,
+                ]
+              : []),
+            ...wrongPrivate,
+          ].join("; "),
         }
       : {}),
   };
@@ -580,10 +613,12 @@ export function readCollected(
   if (stored.status === "pending") record.pending = true;
   const wrong: string[] = [];
   for (const field of definition.fields) {
-    const raw = stored.fields[field.name];
-    if (raw === undefined || raw === null || raw === "" || (Array.isArray(raw) && !raw.length)) {
+    const given = stored.fields[field.name];
+    // A maker's field the record does not have yet holds its default (Q650).
+    const raw = field.private && isEmpty(given) ? field.default : given;
+    if (isEmpty(raw)) {
       record[field.name] = emptyOf(field);
-      if (field.required) wrong.push(`${field.name} is required`);
+      if (field.required && !field.private) wrong.push(`${field.name} is required`);
       continue;
     }
     const value =
@@ -606,6 +641,20 @@ export function readCollected(
               : safe;
   }
   return { record, wrong };
+}
+
+const isEmpty = (value: unknown) =>
+  value === undefined || value === null || value === "" || (Array.isArray(value) && !value.length);
+
+/** A collected record's maker's fields that it does not have yet, with their defaults (Q650). */
+export function withDefaults(
+  fields: Record<string, unknown>,
+  definition: Definition | undefined,
+): Record<string, unknown> {
+  const filled = { ...fields };
+  for (const field of definition?.fields ?? [])
+    if (field.private && field.default !== undefined && isEmpty(filled[field.name])) filled[field.name] = field.default;
+  return filled;
 }
 
 /** Plain text as paragraphs, escaped; a single line break kept as <br>. */

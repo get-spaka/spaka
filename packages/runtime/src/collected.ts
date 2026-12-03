@@ -19,6 +19,11 @@ export interface CollectedStore {
   approve(datasource: string, id: string): Promise<boolean>;
   /** Deletes a record for good; false when there is no such record. */
   delete(datasource: string, id: string): Promise<boolean>;
+  /**
+   * Changes a record's fields, already read (Q635, Q651): a null value
+   * removes one. False when there is no such record.
+   */
+  update(datasource: string, id: string, fields: Record<string, unknown>): Promise<boolean>;
 }
 
 /** The route prefix of form submissions (Q188). */
@@ -68,16 +73,24 @@ export async function formValues(request: Request): Promise<FormValues> {
 /**
  * What a visitor sent, as the definition says: the values of its fields, or
  * the problems found, worded as the definition says (Q189). Names the
- * definition does not have are ignored.
+ * definition does not have are ignored. A maker's field is refused from a
+ * visitor and holds its default (Q650); a server module may give it a value
+ * (`fromModule`).
  */
 export function readSubmission(
   definition: Definition,
   values: FormValues,
+  { fromModule = false }: { fromModule?: boolean } = {},
 ): { fields: Record<string, unknown> } | { problems: string[] } {
   const fields: Record<string, unknown> = {};
   const problems: string[] = [];
   for (const field of definition.fields) {
     const sent = (values.get(field.name) ?? []).map((v) => v.trim()).filter(Boolean);
+    if (field.private && (!fromModule || !sent.length)) {
+      if (sent.length) problems.push(privateProblem(field));
+      else if (field.default !== undefined) fields[field.name] = field.default;
+      continue;
+    }
     if (!sent.length) {
       // An unchecked box sends nothing: it is "no", never missing.
       if (field.kind === "boolean") fields[field.name] = false;
@@ -87,6 +100,45 @@ export function readSubmission(
     const value = submitted(field, sent);
     if (value === undefined) problems.push(message(definition, "invalid", field));
     else fields[field.name] = value;
+  }
+  return problems.length ? { problems } : { fields };
+}
+
+/** What a visitor is told when a form sends a maker's field, which only the maker and the site change (Q650). */
+export function privateProblem(field: Field): string {
+  return `${field.label ?? titleOf(field.name)} cannot be sent from a form.`;
+}
+
+/**
+ * New values of a collected record's fields (Q634, Q651): any field, from the
+ * maker in the Content tab or from a server module's `data.set`, read as a
+ * form's are. Null or an empty text clears one, except a field the form
+ * requires. Problems for a field the definition does not have, or a value
+ * that does not fit it.
+ */
+export function readChanges(
+  definition: Definition,
+  given: Record<string, unknown>,
+): { fields: Record<string, unknown> } | { problems: string[] } {
+  const fields: Record<string, unknown> = {};
+  const problems: string[] = [];
+  for (const [name, value] of Object.entries(given)) {
+    const field = definition.fields.find((f) => f.name === name);
+    if (!field) {
+      problems.push(`${definition.name} has no field named ${name}.`);
+      continue;
+    }
+    const sent = (value === undefined || value === null ? [] : Array.isArray(value) ? value : [value])
+      .map((v) => (v instanceof Date ? v.toISOString() : String(v)).trim())
+      .filter(Boolean);
+    if (!sent.length) {
+      if (field.required) problems.push(message(definition, "required", field));
+      else fields[name] = field.kind === "boolean" ? false : null;
+      continue;
+    }
+    const read = submitted(field, sent);
+    if (read === undefined) problems.push(message(definition, "invalid", field));
+    else fields[name] = read;
   }
   return problems.length ? { problems } : { fields };
 }

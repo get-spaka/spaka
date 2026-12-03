@@ -23,8 +23,14 @@ export type ModuleKind = "load" | "action" | "route";
 export type DataApi = {
   /** A datasource's records, as templates see them. */
   list(datasource: string): Promise<Record<string, unknown>[]>;
-  /** A record added to a collected datasource, read against its definition as a form is. */
+  /** A record added to a collected datasource, read against its definition as a form is; its maker's fields may be given. */
   add(datasource: string, fields: Record<string, unknown>): Promise<{ id: string } | { problems: string[] }>;
+  /**
+   * A collected record's fields changed (Q635, Q651), maker's fields or what
+   * the visitor wrote, read as a form's are: an error says why when it cannot
+   * be done.
+   */
+  set(datasource: string, id: string, fields: Record<string, unknown>): Promise<void>;
 };
 
 /** SQL on the site's own database (Q514, Q518): SQLite, D1 on Cloudflare. */
