@@ -22,6 +22,7 @@ Matt a demandé toutes les tranches d'un coup, avec sa relecture après (2026-12
 | Deuxième relecture de Matt : l'aide et le blog dans l'allure du site, sombres par défaut avec un bouton pour passer en clair (Q615) | Fait (2026-12-02) | #58 (deb678b) |
 | Troisième relecture de Matt : les titres éclairés entiers (le « g » de « Blog »), l'en-tête de l'aide dessiné comme celui du site, à la même place sur chaque page (Q615) | Fait (2026-12-02) | #58 (fdd921b) |
 | Quatrième relecture de Matt : sur la page d'un template, l'aperçu téléphone à droite des détails, l'aperçu ordinateur en dessous (Q616) | Fait (2026-12-02) | #58 (4b08995) |
+| Cinquième relecture de Matt : GitHub et les langues en icônes grises, le globe ouvrant le menu des langues (Q617) ; plus de ligne sous les boutons « Coming soon » de l'accueil (Q618) | Fait (2026-12-03) | #58 (0aa4cbc) |
 
 ## Contexte
 
