@@ -8,7 +8,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { installedAsLocked, readLockfile, readYamlMaps } from "./lockfile";
-import { type AskMaker, type GreyPackage, Packages } from "./packages";
+import { type AskMaker, type GreyPackage, Packages, type PluginAdded } from "./packages";
+import type { Plugin } from "./plugins";
 import { pnpmFolders } from "./pnpm";
 
 const NOW = Date.parse("2026-11-27T12:00:00Z");
@@ -27,10 +28,26 @@ function services(): typeof fetch {
     versions: { "1.0.0": { version: "1.0.0", license: "MIT" } },
     time: { created: new Date(NOW - 30 * DAY).toISOString(), "1.0.0": new Date(NOW - 30 * DAY).toISOString() },
   };
+  // Spaka's trial plugin, published an hour ago with provenance from get-spaka/plugins (Q638, Q657).
+  const hourAgo = new Date(NOW - 3600_000).toISOString();
+  const hello = {
+    name: "@get-spaka/hello",
+    "dist-tags": { latest: "0.1.0" },
+    versions: {
+      "0.1.0": {
+        version: "0.1.0",
+        license: "MIT",
+        repository: { url: "git+https://github.com/get-spaka/plugins.git" },
+        dist: { attestations: { provenance: { predicateType: "https://slsa.dev/provenance/v1" } } },
+      },
+    },
+    time: { created: hourAgo, "0.1.0": hourAgo },
+  };
   return (async (input: string | URL, init?: RequestInit) => {
     const url = String(input);
     const registry = /^https:\/\/registry\.npmjs\.org\/(.+)$/.exec(url)?.[1];
     if (registry === "nanoidd") return json(grey);
+    if (registry === "@get-spaka%2Fhello") return json(hello);
     if (registry) {
       try {
         return json(fixture(`${decodeURIComponent(registry)}.registry.json`));
@@ -40,6 +57,7 @@ function services(): typeof fetch {
     }
     const downloads = /last-week\/(.+)$/.exec(url)?.[1];
     if (downloads === "nanoidd") return json({ downloads: 3 });
+    if (downloads === "@get-spaka/hello") return json({ downloads: 0 });
     if (downloads) return json(fixture(`${downloads}.downloads.json`));
     if (url === "https://api.osv.dev/v1/query") {
       try {
@@ -82,7 +100,11 @@ beforeEach(() => {
   packages = new Packages({
     folders,
     nodeBinDir: join(dir, "bin"),
-    env: { ...process.env, FAKE_VERSIONS: JSON.stringify({ "nanoid@^5": "5.1.16" }) },
+    env: {
+      ...process.env,
+      FAKE_VERSIONS: JSON.stringify({ "nanoid@^5": "5.1.16" }),
+      FAKE_PACKAGES: JSON.stringify({ "@get-spaka/hello": join(__dirname, "fixtures", "plugins", "hello") }),
+    },
     fetch: services(),
     now: () => NOW,
   });
@@ -163,6 +185,54 @@ unix("add_package asks the maker in the grey zone: installed on yes, not on no, 
   expect(answer).toMatch(/^Installed nanoidd 1\.0\.0 \(MIT\)/);
   expect(answer).toMatch(/The maker chose to install it although it was first published 30 days ago,/);
 });
+
+unix(
+  "a plugin of Spaka's is installed at once, then told: its secrets asked, its note given (Q638, Q658)",
+  async () => {
+    const added: Plugin[] = [];
+    const told: PluginAdded = async (plugin) => {
+      added.push(plugin);
+      return "Its secret was asked.";
+    };
+    const answer = await packages.add(project, "@get-spaka/hello", undefined, never, undefined, told);
+    expect(answer).toMatch(
+      /^Installed @get-spaka\/hello 0\.1\.0 \(MIT\).*published with provenance from https:\/\/github\.com\/get-spaka\/plugins\./,
+    );
+    expect(answer).toMatch(/\n\nIts secret was asked\.$/);
+    expect(added).toEqual([
+      {
+        name: "@get-spaka/hello",
+        version: "0.1.0",
+        gives: "A greeting with a word of the maker's choice, to try how Spaka adds a plugin to a website.",
+        secrets: [
+          {
+            name: "HELLO_GREETING",
+            purpose: "The word the website greets with, such as Bonjour.",
+            where: "Any word you like.",
+          },
+          { name: "HELLO_SHOUT", purpose: "Whether to greet in capitals.", optional: true },
+        ],
+        note: '# @get-spaka/hello\n\n`greet(name, env)` answers "<word>, <name>!".',
+      },
+    ]);
+    // In the settings, a plugin says so (Q656).
+    expect(packages.list(project)).toEqual([
+      expect.objectContaining({
+        name: "@get-spaka/hello",
+        version: "0.1.0",
+        plugin: {
+          gives: "A greeting with a word of the maker's choice, to try how Spaka adds a plugin to a website.",
+          secrets: [{ name: "HELLO_GREETING" }, { name: "HELLO_SHOUT", optional: true }],
+        },
+      }),
+    ]);
+    // Added again, nothing more is asked.
+    expect(await packages.add(project, "@get-spaka/hello", undefined, never, undefined, told)).toBe(
+      "@get-spaka/hello 0.1.0 is already installed.",
+    );
+    expect(added).toHaveLength(1);
+  },
+);
 
 unix("what the agent writes in package.json's dependencies is put back, with a note (Q536)", async () => {
   await packages.add(project, "nanoid", undefined, never);

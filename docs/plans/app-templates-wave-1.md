@@ -12,7 +12,7 @@ Décidée avec Matt le 2026-12-03 (Q624-Q644, consignées dans `docs/v2.0-decisi
 | 3. Les champs au maker et `data.set` | ✅ | (cette PR) |
 | 4. Les seeds de l'aperçu | ✅ | (cette PR) |
 | 5. Les tâches planifiées | ✅ | (cette PR) |
-| 6. Les plugins : le champ `spaka`, le scope `@get-spaka`, get-spaka/plugins | | |
+| 6. Les plugins : le champ `spaka`, le scope `@get-spaka`, get-spaka/plugins | ✅ | (cette PR) ; get-spaka/plugins ac78763, `@get-spaka/hello` 0.1.0 publié avec provenance |
 | 7. Le plugin e-mail et les DNS de l'hébergement | | |
 | 8. Le banc des parcours, `template:flows` | | |
 | 9. making-templates apprend les apps | | |
@@ -114,10 +114,10 @@ Chaque tranche qui change ce que le maker voit commence par des propositions vis
   - une note pour l'agent.
 
   Spaka le lit à l'ajout : les secrets passent par `ask_secret`, et la note rejoint ce que l'agent sait du site.
-- Les règles des packages (Q500) admettent un package `@get-spaka` publié avec provenance depuis get-spaka/plugins, quels que soient son âge et ses téléchargements. À trancher dans la tranche : s'il échappe aussi aux 7 jours d'une version, pour qu'une correction arrive sans attendre.
-- Dans les Packages du site, un plugin se montre comme tel. Propositions visuelles d'abord.
+- Les règles des packages (Q500) admettent un package `@get-spaka` publié avec provenance depuis get-spaka/plugins, quels que soient son âge et ses téléchargements. À trancher dans la tranche : s'il échappe aussi aux 7 jours d'une version, pour qu'une correction arrive sans attendre. Tranché : oui (Q657).
+- Dans les Packages du site, un plugin se montre comme tel. Propositions visuelles d'abord. Tranché : un groupe Plugins avant Packages (Q656) ; Spaka demande lui-même ses secrets requis à l'ajout (Q658).
 - Le dépôt get-spaka/plugins : un dossier par plugin, publié sur npmjs.com par GitHub Actions avec provenance (trusted publishing). Le premier plugin y est un plugin d'essai, pour roder la chaîne.
-- Pour Matt : créer l'organisation `@get-spaka` sur npmjs.com et y déclarer le dépôt comme éditeur de confiance.
+- Pour Matt : créer l'organisation `@get-spaka` sur npmjs.com et y déclarer le dépôt comme éditeur de confiance. Fait : la première publication de chaque plugin est un 0.0.0 par `scripts/first-publish.sh`, qui déclare aussi l'éditeur de confiance (Q659).
 
 ### 7. Le plugin e-mail et les DNS de l'hébergement
 

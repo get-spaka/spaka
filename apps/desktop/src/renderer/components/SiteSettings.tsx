@@ -175,7 +175,11 @@ export function SiteSettings({
 /** What a package weighs for visitors, once known. */
 const weight = (bytes: number) => (bytes < 1000 ? `${bytes} B` : `${Math.round(bytes / 100) / 10} kB`);
 
-/** The website's packages (Q520): name, version, licence, source, side and weight, and Remove. */
+/**
+ * The website's packages (Q520): name, version, licence, source, side and
+ * weight, and Remove; Spaka's plugins in a group of their own before them,
+ * with what each gives and where its secrets stand (Q656).
+ */
 function Packages({ projectId }: { projectId: string }) {
   const p = t.packages;
   const [list, setList] = useState<PackageInfo[]>([]);
@@ -183,9 +187,18 @@ function Packages({ projectId }: { projectId: string }) {
   useEffect(() => {
     const load = () => void spaka.invoke("packages:list").then(setList);
     load();
-    return spaka.on("packages:changed", (id) => {
-      if (id === projectId) load();
-    });
+    const off = [
+      spaka.on("packages:changed", (id) => {
+        if (id === projectId) load();
+      }),
+      // A plugin's secrets given or removed.
+      spaka.on("secrets:changed", (id) => {
+        if (id === projectId) load();
+      }),
+    ];
+    return () => {
+      for (const stop of off) stop();
+    };
   }, [projectId]);
   const remove = async (name: string) => {
     if (!window.confirm(p.removeConfirm(name))) return;
@@ -196,39 +209,72 @@ function Packages({ projectId }: { projectId: string }) {
       setError(messageOf(e));
     }
   };
+  const plugins = list.filter((pkg) => pkg.plugin);
+  const others = list.filter((pkg) => !pkg.plugin);
+  const caption = (text: string) => (error ? <span className="text-destructive">{error}</span> : text);
+  const label = (pkg: PackageInfo) => (
+    <span data-testid="package" data-name={pkg.name} data-plugin={pkg.plugin ? "true" : undefined}>
+      {pkg.name} <span className="text-muted-foreground">{pkg.version ?? p.notInstalled}</span>
+    </span>
+  );
+  const removeButton = (pkg: PackageInfo) => (
+    <Push testid="package-remove" tip={p.removeTip(pkg.name)} onClick={() => void remove(pkg.name)}>
+      {p.remove}
+    </Push>
+  );
   return (
-    <Group
-      title={p.title}
-      caption={error ? <span className="text-destructive">{error}</span> : p.caption}
-      testid="site-packages"
-    >
-      {list.length === 0 ? (
-        <p className="px-3 py-2.5 text-[13px] text-muted-foreground">{p.none}</p>
-      ) : (
-        list.map((pkg) => (
-          <Row
-            key={pkg.name}
-            label={
-              <span data-testid="package" data-name={pkg.name}>
-                {pkg.name} <span className="text-muted-foreground">{pkg.version ?? p.notInstalled}</span>
-              </span>
-            }
-            detail={[
-              pkg.license,
-              p.source,
-              (pkg.sides.length ? pkg.sides : (["none"] as const)).map((side) => p.sides[side]).join(", "),
-              pkg.weight !== undefined ? p.weight(weight(pkg.weight)) : undefined,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          >
-            <Push testid="package-remove" tip={p.removeTip(pkg.name)} onClick={() => void remove(pkg.name)}>
-              {p.remove}
-            </Push>
-          </Row>
-        ))
+    <>
+      {plugins.length > 0 && (
+        <Group title={p.plugins.title} caption={caption(p.plugins.caption)} testid="site-plugins">
+          {plugins.map((pkg) => {
+            // Its required secrets, and the optional ones once given.
+            const secrets = pkg
+              .plugin!.secrets.filter((s) => !s.optional || s.set)
+              .map((s) => ({ ...s, set: !!s.set }));
+            return (
+              <Row
+                key={pkg.name}
+                label={label(pkg)}
+                detail={
+                  <>
+                    <span className="block">{pkg.plugin!.gives.replace(/\.$/, "")}</span>
+                    <span className="block" data-testid="plugin-secrets">
+                      {[secrets.length ? p.plugins.secrets(secrets) : undefined, p.plugins.publisher, pkg.license]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </span>
+                  </>
+                }
+              >
+                {removeButton(pkg)}
+              </Row>
+            );
+          })}
+        </Group>
       )}
-    </Group>
+      <Group title={p.title} caption={caption(p.caption)} testid="site-packages">
+        {others.length === 0 ? (
+          <p className="px-3 py-2.5 text-[13px] text-muted-foreground">{p.none}</p>
+        ) : (
+          others.map((pkg) => (
+            <Row
+              key={pkg.name}
+              label={label(pkg)}
+              detail={[
+                pkg.license,
+                p.source,
+                (pkg.sides.length ? pkg.sides : (["none"] as const)).map((side) => p.sides[side]).join(", "),
+                pkg.weight !== undefined ? p.weight(weight(pkg.weight)) : undefined,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            >
+              {removeButton(pkg)}
+            </Row>
+          ))
+        )}
+      </Group>
+    </>
   );
 }
 
@@ -246,9 +292,18 @@ function Secrets({ projectId }: { projectId: string }) {
   useEffect(() => {
     const load = () => void spaka.invoke("secrets:list").then(setList);
     load();
-    return spaka.on("secrets:changed", (id) => {
-      if (id === projectId) load();
-    });
+    const off = [
+      spaka.on("secrets:changed", (id) => {
+        if (id === projectId) load();
+      }),
+      // A plugin added or removed brings or takes its secrets (Q658).
+      spaka.on("packages:changed", (id) => {
+        if (id === projectId) load();
+      }),
+    ];
+    return () => {
+      for (const stop of off) stop();
+    };
   }, [projectId]);
   const run = async (work: () => Promise<SecretInfo[]>) => {
     setError(undefined);
@@ -270,6 +325,8 @@ function Secrets({ projectId }: { projectId: string }) {
     if (window.confirm(s.removeConfirm(name))) void run(() => spaka.invoke("secrets:remove", name));
   };
   const date = (at: string) => new Date(at).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  // Its purpose among the other details, without its final period.
+  const purpose = (secret: SecretInfo) => secret.purpose?.replace(/\.$/, "");
   return (
     <Group
       title={s.title}
@@ -290,8 +347,12 @@ function Secrets({ projectId }: { projectId: string }) {
             }
             detail={
               secret.set
-                ? [secret.purpose, secret.at && s.setOn(date(secret.at))].filter(Boolean).join(" · ") || undefined
-                : `${secret.readBy.length ? s.readBy(secret.readBy) : ""}, ${s.noValue}`.replace(/^, /, "")
+                ? [purpose(secret), secret.at && s.setOn(date(secret.at)), secret.plugin && s.askedBy(secret.plugin)]
+                    .filter(Boolean)
+                    .join(" · ") || undefined
+                : secret.plugin
+                  ? [purpose(secret), s.askedBy(secret.plugin)].filter(Boolean).join(" · ")
+                  : `${secret.readBy.length ? s.readBy(secret.readBy) : ""}, ${s.noValue}`.replace(/^, /, "")
             }
           >
             {secret.set && editing !== secret.name ? (

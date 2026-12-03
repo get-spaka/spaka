@@ -125,6 +125,7 @@ import { fixtureFetch } from "./packages/fixture-fetch";
 import { exportWarnings, flawNotices, greyAnswer, greyCard, syncNotices } from "./packages/maker";
 import { PackageModules } from "./packages/modules";
 import { Packages } from "./packages/packages";
+import { declaredSecrets, pluginAddedText, requiredSecrets } from "./packages/plugins";
 import { pnpmFolders } from "./packages/pnpm";
 import { ensureRolldown } from "./packages/rolldown";
 import { Preview } from "./preview/preview";
@@ -700,6 +701,21 @@ async function main() {
               return greyAnswer(card, await agent.askQuestions(project.id, [card], asking));
             },
             signal,
+            // One of Spaka's plugins: Spaka asks the maker for its required secrets not yet given (Q658).
+            async (plugin, asking) => {
+              const given: Record<string, boolean> = {};
+              for (const secret of requiredSecrets(plugin)) {
+                if (!siteSecrets.has(project.id, secret.name) && !asking?.aborted)
+                  await agent.askSecret(
+                    project.id,
+                    { name: secret.name, purpose: secret.purpose, ...(secret.where ? { where: secret.where } : {}) },
+                    asking,
+                  );
+                given[secret.name] = siteSecrets.has(project.id, secret.name);
+              }
+              ipc.emit("secrets:changed", project.id);
+              return pluginAddedText(plugin, given);
+            },
           );
           ipc.emit("packages:changed", project.id);
           makeModules(project.path);
@@ -1613,7 +1629,9 @@ async function main() {
         bundle: (modules, target) => packageModules.server(exported.path, modules, target),
         // Those the modules read with no value too, which the export leaves for the maker to give.
         secrets: {
-          ...Object.fromEntries(siteSecrets.list(exported.id, exported.path).map((s) => [s.name, ""])),
+          ...Object.fromEntries(
+            siteSecrets.list(exported.id, exported.path, declaredSecrets(exported.path)).map((s) => [s.name, ""]),
+          ),
           ...siteSecrets.values(exported.id),
         },
       },
@@ -1804,11 +1822,23 @@ async function main() {
     };
   });
   // The open website's packages, in its settings (Q520), with what visitors download of those made.
-  const packagesWithWeights = (path: string) => {
-    const weights = packageModules.weights(path, importsOf(path));
-    return packages.list(path).map((p) => (weights.has(p.name) ? { ...p, weight: weights.get(p.name)! } : p));
+  const packagesWithWeights = (project: { id: string; path: string }) => {
+    const weights = packageModules.weights(project.path, importsOf(project.path));
+    return packages.list(project.path).map((p) => ({
+      ...p,
+      ...(weights.has(p.name) ? { weight: weights.get(p.name)! } : {}),
+      // A plugin's secrets, given or not (Q656).
+      ...(p.plugin
+        ? {
+            plugin: {
+              ...p.plugin,
+              secrets: p.plugin.secrets.map((s) => ({ ...s, set: siteSecrets.has(project.id, s.name) })),
+            },
+          }
+        : {}),
+    }));
   };
-  ipc.handle("packages:list", () => (current ? packagesWithWeights(current.path) : []));
+  ipc.handle("packages:list", () => (current ? packagesWithWeights(current) : []));
   ipc.handle("packages:remove", async (name) => {
     if (!current) throw new Error("No project is open.");
     if (agent.isWorking(current.id)) throw new Error(t.editing.busy);
@@ -1816,25 +1846,28 @@ async function main() {
     const removed = await packages.remove(project.path, name);
     if (!removed.ok) throw new Error(removed.text);
     ipc.emit("packages:changed", project.id);
-    return packagesWithWeights(project.path);
+    return packagesWithWeights(project);
   });
   // The website's secrets (Q558): listed without their values; given, replaced, removed by the maker.
   const secretsChanged = (projectId: string) => {
     ipc.emit("secrets:changed", projectId);
     if (current?.id === projectId) preview.serverChanged();
   };
-  ipc.handle("secrets:list", () => (current ? siteSecrets.list(current.id, current.path) : []));
+  // With those the website's plugins need (Q658).
+  const secretsOf = (project: { id: string; path: string }) =>
+    siteSecrets.list(project.id, project.path, declaredSecrets(project.path));
+  ipc.handle("secrets:list", () => (current ? secretsOf(current) : []));
   ipc.handle("secrets:set", (name, value) => {
     if (!current) throw new Error("No project is open.");
     siteSecrets.set(current.id, name, value);
     secretsChanged(current.id);
-    return siteSecrets.list(current.id, current.path);
+    return secretsOf(current);
   });
   ipc.handle("secrets:remove", (name) => {
     if (!current) throw new Error("No project is open.");
     siteSecrets.remove(current.id, name);
     secretsChanged(current.id);
-    return siteSecrets.list(current.id, current.path);
+    return secretsOf(current);
   });
   ipc.handle("secrets:provide", (cardId, value) => {
     if (!current) throw new Error("No project is open.");

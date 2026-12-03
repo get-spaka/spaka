@@ -1,0 +1,27 @@
+{
+  "name": "@get-spaka/hello",
+  "version": "0.1.0",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/get-spaka/plugins.git",
+    "directory": "plugins/hello"
+  },
+  "spaka": {
+    "gives": "A greeting with a word of the maker's choice, to try how Spaka adds a plugin to a website.",
+    "secrets": [
+      {
+        "name": "HELLO_GREETING",
+        "purpose": "The word the website greets with, such as Bonjour.",
+        "where": "Any word you like."
+      },
+      {
+        "name": "HELLO_SHOUT",
+        "purpose": "Whether to greet in capitals.",
+        "optional": true
+      }
+    ],
+    "agent": "AGENT.md"
+  }
+}
