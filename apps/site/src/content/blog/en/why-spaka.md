@@ -1,33 +1,31 @@
 ---
 title: Why Spaka
-description: Spaka is a free, open-source desktop app that builds websites with an AI agent, on your computer and with the AI you already use. Why we made it that way, and what it doesn't do yet.
+description: Making a website with AI still means going from one tool to the next, from the builder to the host. Spaka takes you from your first sentence to your website online, on your computer and with the AI you already use.
 date: 2026-12-02
 author: Matt
 ---
 
-Spaka is a desktop app that builds websites with an AI agent. You describe the website, or pick one of 38 templates, and the agent writes it while you watch the page take shape. Then you change it, by asking the agent or by hand in the page itself, and you publish it.
+Making a website with AI still means going from one tool to the next. A website builder in the browser keeps your site on its servers and charges for AI on top of the subscription you may already pay. A coding agent writes the files and leaves you the rest: running them, hosting them, giving them an address. For someone at ease with a computer but not with code, each of those handoffs is where things stop.
 
-It's made for people at ease with a computer but not necessarily with code, and for anything from a one-page website to a small dynamic one, with forms, lists of records and code on its server. The first screen of this site sums it up in three sentences Matt wrote: "Your computer. Your favorite model. Free and open source."
+Spaka is a desktop app that takes you the whole way, from your first sentence to your website online. The first screen of this site sums it up in three sentences Matt wrote: "Your computer. Your favorite model. Free and open source."
 
-## Your computer
+## From a sentence to a page
 
-Your website is a folder of plain files on your disk, in Documents/Spaka. You can open it in any editor, copy it or back it up, and it doesn't need Spaka to stay yours.
+You describe the website, or pick one of 38 templates, and the agent writes it while you watch the page take shape, section by section. Then you change it by asking the agent, or by hand in the page itself: the texts, the images, the sections, the theme. Every change, the agent's or yours, can be undone.
 
-The agent works on your computer too. It runs commands to convert images or fetch a library, inside a sandbox: it can change your website's files, and it can't read the rest of your home folder. Every change, the agent's or yours, can be undone, and nothing goes online until you publish.
+The agent runs on the AI you already have: a Claude subscription or API key, a ChatGPT Plus or Pro plan, or an OpenAI, Gemini or Vertex AI key. Spaka sells no AI, so you don't pay for it twice. That reason, more than any other, made Spaka a desktop app.
 
-## Your favorite model
+## The last step was the hardest
 
-Spaka sells no AI. The agent runs on the one you already have: a Claude subscription or API key, a ChatGPT Plus or Pro plan, or an OpenAI, Gemini or Vertex AI key. If you pay for Claude or ChatGPT already, you don't pay for the AI a second time through a website builder's plan. That reason, more than any other, made Spaka a desktop app.
+Publishing is where we had the most left to fix. In our first versions, it meant saving the website to a folder, then dragging that folder onto a host's page. It worked, and it was exactly the kind of handoff we meant to remove.
 
-You can connect several accounts and switch models in the middle of a website: the next one picks up where the last left off.
+So Spaka now hosts websites itself. One button puts yours at `<name>.spaka.app`; the first time, you sign in to a Spaka account with a link sent by e-mail, without a password. GitHub Pages works with one button too, once your GitHub account is connected. Your own Cloudflare account, a server, or a folder for any host are still there, with the steps shown in the app.
 
-## Free and open source
+## It stays yours
 
-The app is free and MIT licensed, and you need no account to use it. Its code is [on GitHub](https://github.com/get-spaka/spaka).
+Until you publish, everything happens on your computer. Your website is a folder of plain files in Documents/Spaka, which you can open in any editor, copy or back up, and which doesn't need Spaka to stay yours. The agent's commands run in a sandbox: they can change your website's files, and they can't read the rest of your home folder.
 
-## Publishing
-
-One button puts your website at `<name>.spaka.app`, on Spaka's own hosting; the first time, you sign in to a Spaka account with a link sent by e-mail, without a password. GitHub Pages works with one button too, once your GitHub account is connected. You can also put the website on your own Cloudflare account or server, with the steps shown in the app, or save it to a folder for any web host.
+The app is free and MIT licensed, and you need no account to build with it. Its code is [on GitHub](https://github.com/get-spaka/spaka).
 
 ## What it doesn't do yet
 
@@ -38,4 +36,4 @@ One button puts your website at `<name>.spaka.app`, on Spaka's own hosting; the 
 
 The first public version is 0.2.0, free to [download](/download/). On Windows it's a beta: the app isn't signed there yet, so SmartScreen warns of an unknown publisher at the first launch, and the agent of one website can reach your other websites, where a Mac keeps it to its own.
 
-Two more posts go further: [How we made 38 templates](/blog/38-templates/), and [An agent on your computer, with your AI](/blog/your-computer-your-ai/), on the AI you can use, what the agent can reach and what leaves your computer.
+Two more posts go further: [How we made 38 templates](/blog/38-templates/), on websites that all look alike, and [An agent on your computer, with your AI](/blog/your-computer-your-ai/), on an agent that runs commands without asking you.

@@ -1,56 +1,36 @@
 ---
 title: An agent on your computer, with your AI
-description: Spaka's agent works on your computer, with the AI account you already have. Which accounts it takes, how fast the page appears with each, what the agent can reach, and what leaves your computer.
+description: Most AI agents ask you to approve their commands, and most people can't judge them. Why Spaka's agent never asks, what it can reach on a Mac and on Windows, and what leaves your computer.
 date: 2026-12-02
 author: Matt
 ---
 
-Spaka's agent, the program that writes your website, works on your computer, inside the app. The model it talks to runs at your AI provider, under your own account. Everything else happens on your machine: the files, the commands, the preview.
+An agent that builds a website runs commands on your computer: it converts an image, fetches a library, runs a script over fifty files. Most coding agents stop before each one and show you the command, with a button to allow it. If you can't read a shell command, and most people can't, you click Allow every time, and the question protects nothing.
 
-## Your AI, your account
+## What we tried first
 
-Spaka sells no AI. The agent takes:
+We first let Claude judge its own commands: a classifier looks at each risky one and lets the safe ones through. It added about a second to every command, and it wasn't a wall: in our test, it let a downloaded script run four times out of six.
 
-- Claude, with your subscription or an API key. You sign in through Anthropic's own page, and Claude runs on Anthropic's own agent, so Spaka never sees your subscription's sign-in.
-- ChatGPT, with a Plus or Pro plan, through Sign in with ChatGPT.
-- An OpenAI API key, a Gemini API key, or Vertex AI, with a key or your gcloud sign-in. Google doesn't let apps use a Google AI subscription, so for Gemini it takes a key.
+So Spaka's agent never asks. What protects you is where its commands can run.
 
-A subscription's use counts against its plan's limits. An API key is paid per use: a launch page with Sonnet 5.5 cost about nine cents in our trials.
+## On a Mac
 
-Keys are kept encrypted by your system's keychain. The agent starts clean: none of your own Claude's connectors, skills or memory come with it, and its conversations don't show up in your Claude.
+Every command runs in the system's sandbox. It writes only in the website's folder and a temporary folder, reads nothing else in your home folder, and nothing on your other disks. When we had the real agent try for the home folder and the keychain, both were out of reach.
 
-You can connect several accounts and switch models in the middle of a website. The next one picks up where the last left off.
+The network stays open, so the agent can fetch a library or read a page. That's the risk we chose: an agent misled by a hostile page could send your website's files somewhere, but nothing else from your home folder.
 
-## How fast the page appears
+## On Windows
 
-Spaka shows the page while the agent writes it, so you see the sections arrive one by one. How fast depends mostly on the model. We timed the same launch page on a Mac in November, taking the median of three to five runs:
+Windows has no sandbox an app can use without administrator rights, and Spaka installs without them. So we built one, with rights Spaka narrows itself. The agent's commands write only in your websites' folder and read nothing else in your user folder. It holds less than the Mac's: the agent of one website can reach your other websites, and it can read your other disks. Windows is a beta for now.
 
-- With Claude Sonnet 5.5, the page started changing at about six seconds and was complete at twenty-four.
-- With GPT-6.1 Sol, it started at six to twelve seconds and was complete in about a minute through an API key, a minute and a half on a ChatGPT Plus plan.
-- With a Gemini key, the page arrives in bigger steps, since Google sends a long file only once it's written. On Vertex AI it arrives as it's written, as with the others.
+## The one thing Spaka asks
 
-Spaka's default for Claude is now Opus 5.5, which writes more slowly than Sonnet 5.5; you can pick Sonnet instead. And if you'd rather check before anything is written, choose **Plan**, and the agent asks its questions and hands in a plan first ([Describe a website from scratch](/docs/describe-a-website/)).
+A connector that starts a program on your computer runs outside the sandbox. So one that comes with a website someone sent you stays off until you approve it.
 
-## What the agent can reach
+## Your AI, and what leaves your computer
 
-The agent runs commands, to convert an image or fetch a library, and it never asks you to approve one. Most people can't judge a shell command, so a prompt would protect nothing; the sandbox does.
+The model itself runs at your AI provider, under your own account: Claude with a subscription or an API key, ChatGPT with a Plus or Pro plan, or an OpenAI, Gemini or Vertex AI key. How fast the page appears depends on that model: in our November timings on a Mac, Claude Sonnet 5.5 had a launch page complete in about twenty-four seconds, and GPT-6.1 Sol, through an API key, in about a minute.
 
-On a Mac, the agent's commands run in the system's sandbox. They write only in the website's folder and a temporary folder, read nothing else in your home folder, and nothing on your other disks. The network stays open, so the agent can fetch a library or read a page. An agent misled by a hostile page could send your website's files somewhere, but nothing else from your home folder.
+Your keys stay encrypted by your system's keychain, and so do your website's secrets, such as a payment service's key: the agent knows their names, never their values. Before you publish, what leaves your computer is what the agent sends your provider, the requests for generated images, its image searches and the pages it reads, what goes to the connectors you add, the templates you download, the libraries the agent installs, and Spaka's updates.
 
-On Windows, a beta for now, Spaka brings a sandbox of its own. It holds the agent to the same rules with two differences: the agent of one website can reach your other websites, and it can read your other disks. It still writes only in your websites' folder and reads nothing else in your user folder.
-
-A connector that starts a program on your computer runs outside the sandbox, so one that comes with a website you received stays off until you approve it.
-
-## What leaves your computer
-
-Until you publish, your website stays in Documents/Spaka. Secrets, such as a payment service's key, are encrypted by your system's keychain and never written into the website's files; the agent knows their names, not their values.
-
-What does leave:
-
-- what the agent sends your provider to do its work, and its web searches, through that provider;
-- for a generated image, the request and a few of the website's images, sent to the account that makes images;
-- image searches, in Openverse and Wikimedia Commons, and the pages the agent reads;
-- what goes to the connectors you add;
-- the templates you download, the libraries the agent installs, and Spaka's updates.
-
-Spaka also sends anonymous usage statistics, to a service hosted in the European Union, with no identifier: about a dozen kinds of events, such as a website created, with the app's version and your system's. Never a message, a file name or your website's content. Turn them off in **Settings**, on the **Privacy** page, with **Share anonymous usage statistics**.
+Spaka also sends anonymous usage statistics, with no identifier and never your website's content. Turn them off in **Settings**, on the **Privacy** page, with **Share anonymous usage statistics**.

@@ -1,40 +1,35 @@
 ---
 title: How we made 38 templates
-description: Spaka ships with 38 templates, each a complete website with its own design. How we kept them different from one another, how much they move, where their images come from, and how one becomes your website.
+description: Ask AI agents for websites and many come out alike. How we made 38 templates that don't, what we found when ours started to look alike too, and how one becomes your website.
 date: 2026-12-02
 author: Matt
 ---
 
-A template in Spaka is a complete website with its own design. You tell the agent about your business; it rewrites the texts, replaces the images and keeps the pages you want, and the design stays. So the design is what you choose a template for: it has to look like a studio made it this year, and stay editable by someone who doesn't code.
+Ask an AI agent for six websites, for businesses as different as a pâtisserie, a notary and a tattoo studio, and you may get the same one several times. We tried it in November with Spaka's own agent: Claude opened three of the six home pages on the same first screen, and Gemini 4 Hydrogen set four of them in the same serif font, five on the same warm off-white.
 
-There are 38 today: 22 for businesses, 5 portfolios, 4 events, 3 apps, 2 blogs and 2 launch pages.
+That's the look of a website nobody chose. A template is the opposite: a complete website, with a design a studio could have made this year. You tell the agent about your business; it rewrites the texts, replaces the photos and keeps the pages you want, and the design stays. There are 38 today: 22 for businesses, 5 portfolios, 4 events, 3 apps, 2 blogs and 2 launch pages.
 
-## No two alike
+## Ours started to look alike too
 
-Each template has a signature effect, a movement that belongs to it alone: Chalk's route drawn hold to hold down a climbing gym's pages, or Kindly's envelope opening on a wedding invitation. No font is used twice across the 38: there are 96, all open.
+After 28 templates, we set them all side by side: their first screens, fonts, colors and effects. Fifteen first screens were framed the same way, the headline on the left and a picture on the right. Five compositions, such as a split screen or a picture mosaic, appeared in none, and not one template stood still. Each had looked fine on its own.
 
-Before each one, we studied current websites of its kind and kept only the trends several of them shared. They were inspiration, never a source: a template you could set beside a real website and recognize would be a copy.
+## What we changed
 
-## How much they move
+The next nine templates were planned from that list, and the rules stayed:
 
-Each template has a movement level, set by the business's character: still, gentle, expressive, orchestrated, or immersive, where the whole page is a story told as you scroll. A law firm's site barely moves; a theater's season can fly each production in from above the stage.
+- Within each batch we make, no two templates open on the same composition.
+- Each template has a signature effect, a movement that belongs to it alone: Chalk's route drawn hold to hold down a climbing gym's pages, Kindly's envelope opening on a wedding invitation, Batten's productions flown in from above a theater's stage.
+- No font is used twice across the 38.
+- Each has a movement level set by its character, from still to immersive, where the whole page is a story told as you scroll; a law firm's site barely moves. Whatever the level, every page reads on a phone, is complete for visitors who turn motion down, and stays still while you edit it.
 
-Whatever the level, every page reads on a phone, is complete for visitors who turn motion down, and stays still while you edit it.
+The lesson went into the agent too. It now picks the first screen from your business's character, and in the same test the six home pages opened on six different first screens, with Claude and with Gemini.
 
-## Images
-
-The photos come from Wikimedia Commons and Openverse, under licenses that allow commercial use. When the agent adapts a template, it replaces them with images that suit your business, and Spaka lists the credits of those you keep on your website's credits page.
-
-## One page at a time
+## From a template to your website
 
 You choose the pages to keep, then the agent adapts the home page first, with the header and footer every page shares, and stops for you to look. You correct what you want, then go on to the next page. In our trial, Claude adapted Ember's home page, a restaurant's, in about two and a half minutes; adapting the whole website in one go had kept us waiting over nine before anything showed.
 
-When it has to invent something, such as prices or opening hours, the agent says so as it finishes the page, so you can put in the real ones.
-
-## Swash, the 38th
-
-Swash is a beginners' surf school, and the first template with code on its server. Its first screen reads today's sea from a swell and wind forecast. Every lesson time shows the places left, a booking can't take more places than there are, and visitors can add the timetable to their calendar. The forecast's free service is for non-commercial use, so the agent tells you a business website needs its subscription.
+When it invents something, such as prices or opening hours, the agent says so as it finishes the page. The photos it puts in are free for commercial use, and Spaka lists the credits of those you keep on your website's credits page.
 
 ## What's next
 
-Spaka reads the list of templates online each time it starts, so new ones can arrive without an update of the app. More will come the same way, and in time we'd like makers to propose templates of their own, made in the app. That part isn't designed yet.
+Spaka reads the list of templates online each time it starts, so new ones can arrive without an update of the app. The latest, Swash, is a surf school and the first with code on its server: its first screen reads today's sea from a forecast, and its lessons never take more bookings than they have places. In time we'd like makers to propose templates of their own, made in the app. That part isn't designed yet.

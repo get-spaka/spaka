@@ -1,56 +1,36 @@
 ---
 title: Un agent sur votre ordinateur, avec votre IA
-description: L'agent de Spaka travaille sur votre ordinateur, avec le compte d'IA que vous avez déjà. Les comptes qu'il accepte, la vitesse à laquelle la page apparaît avec chacun, ce que l'agent peut atteindre et ce qui quitte votre ordinateur.
+description: La plupart des agents d'IA vous demandent d'approuver leurs commandes, et la plupart des gens ne savent pas les juger. Pourquoi l'agent de Spaka ne demande jamais, ce qu'il peut atteindre sur Mac et sous Windows, et ce qui quitte votre ordinateur.
 date: 2026-12-02
 author: Matt
 ---
 
-L'agent de Spaka, le programme qui écrit votre site, travaille sur votre ordinateur, dans l'app. Le modèle d'IA avec lequel il échange tourne chez votre fournisseur d'IA, sous votre propre compte. Tout le reste se passe sur votre machine : les fichiers, les commandes, l'aperçu.
+Un agent qui crée un site lance des commandes sur votre ordinateur : il convertit une image, récupère une bibliothèque, passe un script sur cinquante fichiers. La plupart des agents de code s'arrêtent avant chacune et vous montrent la commande, avec un bouton pour l'autoriser. Si vous ne savez pas lire une commande shell, comme la plupart des gens, vous cliquez sur Autoriser à chaque fois, et la question ne protège rien.
 
-## Votre IA, votre compte
+## Ce que nous avons essayé d'abord
 
-Spaka ne vend pas d'IA. L'agent accepte :
+Nous avons d'abord laissé Claude juger ses propres commandes : un classifieur examine chaque commande risquée et laisse passer celles qu'il juge sûres. Cela ajoutait environ une seconde à chaque commande, et ce n'était pas un mur : lors de notre test, il a laissé tourner un script téléchargé quatre fois sur six.
 
-- Claude, avec votre abonnement ou une clé d'API. Vous vous connectez sur la page d'Anthropic elle-même, et Claude tourne sur l'agent d'Anthropic, si bien que Spaka ne voit jamais vos identifiants Claude.
-- ChatGPT, avec une formule Plus ou Pro, par Sign in with ChatGPT.
-- Une clé d'API OpenAI, une clé d'API Gemini, ou Vertex AI, avec une clé ou votre connexion gcloud. Google ne permet pas aux apps d'utiliser un abonnement Google AI : pour Gemini, il faut donc une clé.
+L'agent de Spaka ne demande donc jamais rien. Ce qui vous protège, c'est l'endroit où ses commandes peuvent tourner.
 
-Ce que fait l'agent avec un abonnement compte dans les limites de sa formule. Une clé d'API se paie à l'usage : une page de lancement avec Sonnet 5.5 a coûté environ neuf centimes de dollar lors de nos essais.
+## Sur Mac
 
-Les clés sont gardées chiffrées par le trousseau de votre système. L'agent part de zéro : il n'emporte ni les connecteurs, ni les skills, ni la mémoire de votre propre Claude, et ses conversations n'apparaissent pas dans votre Claude.
+Chaque commande tourne dans le bac à sable du système. Elle n'écrit que dans le dossier du site et dans un dossier temporaire, ne lit rien d'autre de votre dossier personnel, ni rien sur vos autres disques. Quand nous avons demandé au vrai agent d'aller chercher le dossier personnel et le trousseau, les deux sont restés hors d'atteinte.
 
-Vous pouvez connecter plusieurs comptes et changer de modèle d'IA au milieu d'un site. Le suivant reprend là où le précédent s'était arrêté.
+Le réseau reste ouvert, pour que l'agent puisse récupérer une bibliothèque ou lire une page. C'est le risque que nous avons choisi : un agent trompé par une page malveillante pourrait envoyer les fichiers de votre site quelque part, mais rien d'autre de votre dossier personnel.
 
-## À quelle vitesse la page apparaît
+## Sous Windows
 
-Spaka montre la page pendant que l'agent l'écrit : vous voyez les sections arriver une à une. La vitesse dépend surtout du modèle d'IA. Nous avons chronométré la même page de lancement sur un Mac en novembre, en prenant la médiane de trois à cinq essais :
+Windows n'offre aucun bac à sable qu'une app puisse utiliser sans droits d'administrateur, et Spaka s'installe sans eux. Nous en avons donc construit un, avec des droits que Spaka restreint lui-même. Les commandes de l'agent n'écrivent que dans le dossier de vos sites, et ne lisent rien d'autre de votre dossier utilisateur. Il tient moins bien que sur Mac : l'agent d'un site peut atteindre vos autres sites, et il peut lire vos autres disques. Windows est en bêta pour l'instant.
 
-- Avec Claude Sonnet 5.5, la page commençait à changer au bout de six secondes environ, et était complète au bout de vingt-quatre.
-- Avec GPT-6.1 Sol, elle commençait au bout de six à douze secondes, et était complète en une minute environ avec une clé d'API, en une minute et demie avec une formule ChatGPT Plus.
-- Avec une clé Gemini, la page arrive par gros morceaux, car Google n'envoie un long fichier qu'une fois qu'il est écrit. Avec Vertex AI, elle arrive à mesure qu'elle s'écrit, comme avec les autres.
+## La seule chose que Spaka demande
 
-Pour Claude, Spaka prend désormais par défaut Opus 5.5, qui écrit plus lentement que Sonnet 5.5 ; vous pouvez prendre Sonnet à la place. Et si vous préférez vérifier avant que quoi que ce soit ne soit écrit, choisissez **Plan** : l'agent pose ses questions et vous remet d'abord un plan (voir [Décrire un site à partir de zéro](/fr/docs/describe-a-website/)).
+Un connecteur qui lance un programme sur votre ordinateur tourne hors du bac à sable. Celui qui arrive avec un site qu'on vous a envoyé reste donc désactivé jusqu'à ce que vous l'approuviez.
 
-## Ce que l'agent peut atteindre
+## Votre IA, et ce qui quitte votre ordinateur
 
-L'agent lance des commandes, pour convertir une image ou récupérer une bibliothèque, et ne vous demande jamais d'en approuver une. La plupart des gens ne peuvent pas juger une commande shell : une demande d'autorisation ne protégerait rien, le bac à sable, si.
+Le modèle d'IA lui-même tourne chez votre fournisseur, sous votre propre compte : Claude avec un abonnement ou une clé d'API, ChatGPT avec une formule Plus ou Pro, ou une clé OpenAI, Gemini ou Vertex AI. La vitesse à laquelle la page apparaît dépend de ce modèle d'IA : lors de nos mesures sur un Mac en novembre, Claude Sonnet 5.5 terminait une page de lancement en vingt-quatre secondes environ, et GPT-6.1 Sol, avec une clé d'API, en une minute environ.
 
-Sur Mac, les commandes de l'agent tournent dans le bac à sable du système. Elles n'écrivent que dans le dossier du site et dans un dossier temporaire, ne lisent rien d'autre de votre dossier personnel, ni rien sur vos autres disques. Le réseau reste ouvert, pour que l'agent puisse récupérer une bibliothèque ou lire une page. Un agent trompé par une page malveillante pourrait envoyer les fichiers de votre site quelque part, mais rien d'autre de votre dossier personnel.
+Vos clés restent chiffrées par le trousseau de votre système, comme les secrets de votre site, par exemple la clé d'un service de paiement : l'agent connaît leur nom, jamais leur valeur. Avant que vous publiiez, ce qui quitte votre ordinateur, c'est ce que l'agent envoie à votre fournisseur, les demandes d'images générées, ses recherches d'images et les pages qu'il lit, ce qui va aux connecteurs que vous ajoutez, les templates que vous téléchargez, les bibliothèques que l'agent installe, et les mises à jour de Spaka.
 
-Sous Windows, en bêta pour l'instant, Spaka apporte son propre bac à sable. Il tient l'agent aux mêmes règles, à deux différences près : l'agent d'un site peut atteindre vos autres sites, et il peut lire vos autres disques. Il n'écrit toujours que dans le dossier de vos sites, et ne lit rien d'autre de votre dossier utilisateur.
-
-Un connecteur qui lance un programme sur votre ordinateur tourne hors du bac à sable : celui qui arrive avec un site qu'on vous a envoyé reste donc désactivé jusqu'à ce que vous l'approuviez.
-
-## Ce qui quitte votre ordinateur
-
-Tant que vous ne publiez pas, votre site reste dans Documents/Spaka. Les secrets, comme la clé d'un service de paiement, sont chiffrés par le trousseau de votre système et jamais écrits dans les fichiers du site ; l'agent connaît leur nom, jamais leur valeur.
-
-Ce qui en sort :
-
-- ce que l'agent envoie à votre fournisseur pour faire son travail, et ses recherches sur le web, par ce même fournisseur ;
-- pour une image générée, la demande et quelques images du site, envoyées au compte qui crée les images ;
-- les recherches d'images, dans Openverse et Wikimedia Commons, et les pages que l'agent lit ;
-- ce qui va aux connecteurs que vous ajoutez ;
-- les templates que vous téléchargez, les bibliothèques que l'agent installe, et les mises à jour de Spaka.
-
-Spaka envoie aussi des statistiques d'utilisation anonymes, à un service hébergé dans l'Union européenne, sans aucun identifiant : une douzaine de sortes d'événements, comme un site créé, avec la version de l'app et celle de votre système. Jamais un message, un nom de fichier ni le contenu de votre site. Désactivez-les dans **Settings**, à la page **Privacy**, avec **Share anonymous usage statistics**.
+Spaka envoie aussi des statistiques d'utilisation anonymes, sans aucun identifiant et jamais le contenu de votre site. Désactivez-les dans **Settings**, à la page **Privacy**, avec **Share anonymous usage statistics**.

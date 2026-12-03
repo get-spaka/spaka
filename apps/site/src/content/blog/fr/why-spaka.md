@@ -1,33 +1,31 @@
 ---
 title: Pourquoi Spaka
-description: Spaka est une app de bureau gratuite et open source qui crée des sites web avec un agent d'IA, sur votre ordinateur et avec l'IA que vous utilisez déjà. Pourquoi nous l'avons faite ainsi, et ce qu'elle ne fait pas encore.
+description: Faire un site avec l'IA, c'est encore passer d'un outil à l'autre, de l'outil de création à l'hébergeur. Spaka vous mène de votre première phrase à votre site en ligne, sur votre ordinateur et avec l'IA que vous utilisez déjà.
 date: 2026-12-02
 author: Matt
 ---
 
-Spaka est une app de bureau qui crée des sites web avec un agent d'IA. Vous décrivez le site, ou vous choisissez l'un des 38 templates, et l'agent l'écrit pendant que vous regardez la page prendre forme. Ensuite, vous le modifiez, en le demandant à l'agent ou à la main, directement dans la page, et vous le publiez.
+Faire un site avec l'IA, c'est encore passer d'un outil à l'autre. Un outil de création de sites dans le navigateur garde votre site sur ses serveurs et vous fait payer l'IA en plus de l'abonnement que vous avez peut-être déjà. Un agent de code écrit les fichiers et vous laisse le reste : les faire tourner, les héberger, leur donner une adresse. Pour quelqu'un d'à l'aise avec un ordinateur mais pas avec le code, chacun de ces passages de relais est l'endroit où tout s'arrête.
 
-Elle est faite pour les gens à l'aise avec un ordinateur, sans l'être forcément avec le code, et pour toutes sortes de sites, d'une seule page à un petit site dynamique, avec des formulaires, des listes d'enregistrements et du code sur son serveur. Le premier écran de ce site la résume en trois phrases écrites par Matt : « Votre ordinateur. Votre IA préférée. Gratuit et open source. »
+Spaka est une app de bureau qui vous accompagne de bout en bout, de votre première phrase à votre site en ligne. Le premier écran de ce site la résume en trois phrases écrites par Matt : « Votre ordinateur. Votre IA préférée. Gratuit et open source. »
 
-## Votre ordinateur
+## D'une phrase à une page
 
-Votre site est un dossier de fichiers ordinaires sur votre disque, dans Documents/Spaka. Vous pouvez l'ouvrir dans n'importe quel éditeur, le copier ou le sauvegarder, et il n'a pas besoin de Spaka pour rester à vous.
+Vous décrivez le site, ou vous choisissez l'un des 38 templates, et l'agent l'écrit pendant que vous regardez la page prendre forme, section par section. Ensuite, vous le modifiez en le demandant à l'agent, ou à la main, directement dans la page : les textes, les images, les sections, le thème. Chaque modification, de l'agent comme de vous, peut être annulée.
 
-L'agent travaille lui aussi sur votre ordinateur. Il lance des commandes pour convertir des images ou récupérer une bibliothèque, dans un bac à sable : il peut modifier les fichiers de votre site, pas lire le reste de votre dossier personnel. Chaque modification, de l'agent comme de vous, peut être annulée, et rien ne part en ligne avant que vous publiiez.
+L'agent fonctionne avec l'IA que vous avez déjà : un abonnement Claude ou une clé d'API, une formule ChatGPT Plus ou Pro, ou une clé OpenAI, Gemini ou Vertex AI. Spaka ne vend pas d'IA : vous ne la payez donc pas deux fois. C'est cette raison, plus que toute autre, qui a fait de Spaka une app de bureau.
 
-## Votre IA préférée
+## La dernière étape était la plus dure
 
-Spaka ne vend pas d'IA. L'agent fonctionne avec celle que vous avez déjà : un abonnement Claude ou une clé d'API, une formule ChatGPT Plus ou Pro, ou une clé OpenAI, Gemini ou Vertex AI. Si vous payez déjà Claude ou ChatGPT, vous ne payez pas l'IA une deuxième fois dans la formule d'un outil de création de sites. C'est cette raison, plus que toute autre, qui a fait de Spaka une app de bureau.
+C'est la publication qui nous restait le plus à régler. Dans nos premières versions, il fallait enregistrer le site dans un dossier, puis faire glisser ce dossier sur la page d'un hébergeur. Cela marchait, et c'était exactement le genre de passage de relais que nous voulions supprimer.
 
-Vous pouvez connecter plusieurs comptes et changer de modèle d'IA au milieu d'un site : le suivant reprend là où le précédent s'était arrêté.
+Spaka héberge donc désormais les sites lui-même. Un bouton met le vôtre en ligne à l'adresse `<name>.spaka.app` ; la première fois, vous vous connectez à un compte Spaka par un lien envoyé par e-mail, sans mot de passe. GitHub Pages fonctionne aussi en un bouton, une fois votre compte GitHub connecté. Votre propre compte Cloudflare, un serveur ou un dossier pour n'importe quel hébergeur restent possibles, avec les étapes affichées dans l'app.
 
-## Gratuit et open source
+## Il reste à vous
 
-L'app est gratuite et sous licence MIT, et aucun compte n'est nécessaire pour l'utiliser. Son code est [sur GitHub](https://github.com/get-spaka/spaka).
+Tant que vous ne publiez pas, tout se passe sur votre ordinateur. Votre site est un dossier de fichiers ordinaires dans Documents/Spaka, que vous pouvez ouvrir dans n'importe quel éditeur, copier ou sauvegarder, et qui n'a pas besoin de Spaka pour rester à vous. Les commandes de l'agent tournent dans un bac à sable : elles peuvent modifier les fichiers de votre site, pas lire le reste de votre dossier personnel.
 
-## Publier
-
-Un bouton met votre site en ligne à l'adresse `<name>.spaka.app`, sur l'hébergement de Spaka ; la première fois, vous vous connectez à un compte Spaka par un lien envoyé par e-mail, sans mot de passe. GitHub Pages fonctionne aussi en un bouton, une fois votre compte GitHub connecté. Vous pouvez également mettre le site sur votre propre compte Cloudflare ou votre serveur, en suivant les étapes affichées dans l'app, ou l'enregistrer dans un dossier pour n'importe quel hébergeur.
+L'app est gratuite et sous licence MIT, et aucun compte n'est nécessaire pour créer avec elle. Son code est [sur GitHub](https://github.com/get-spaka/spaka).
 
 ## Ce qu'elle ne fait pas encore
 
@@ -38,4 +36,4 @@ Un bouton met votre site en ligne à l'adresse `<name>.spaka.app`, sur l'héberg
 
 La première version publique est la 0.2.0, à [télécharger](/fr/download/) gratuitement. Sous Windows, c'est une bêta : l'app n'y est pas encore signée, donc SmartScreen avertit d'un éditeur inconnu au premier lancement, et l'agent d'un site peut atteindre vos autres sites, alors que sur Mac il reste dans le sien.
 
-Deux autres billets vont plus loin : [Comment nous avons fait 38 templates](/fr/blog/38-templates/), et [Un agent sur votre ordinateur, avec votre IA](/fr/blog/your-computer-your-ai/), sur l'IA que vous pouvez utiliser, ce que l'agent peut atteindre et ce qui quitte votre ordinateur.
+Deux autres billets vont plus loin : [Comment nous avons fait 38 templates](/fr/blog/38-templates/), sur les sites qui se ressemblent tous, et [Un agent sur votre ordinateur, avec votre IA](/fr/blog/your-computer-your-ai/), sur un agent qui lance des commandes sans vous demander la permission.
