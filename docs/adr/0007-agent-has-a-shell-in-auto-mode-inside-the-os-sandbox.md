@@ -1,5 +1,5 @@
 ---
-status: accepted; confirmed on macOS by the live-generation spike; auto mode dropped on macOS on 2026-11-13 (Q221). The confinement on Windows and Linux, and the cost of auto mode under an API key, are not verified
+status: accepted; confirmed on macOS by the live-generation spike; auto mode dropped on macOS on 2026-11-13 (Q221). On Windows the shell is PowerShell under a restricted token of Spaka's own ([ADR 0019](0019-on-windows-the-agents-shell-is-powershell-under-a-restricted-token.md), 2026-12-02). The confinement on Linux, and the cost of auto mode under an API key, are not verified
 ---
 
 # The agent has a shell and is confined by the operating system's sandbox
