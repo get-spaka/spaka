@@ -2,12 +2,14 @@
 // what the published site collected, read when the maker opens it, and of
 // the preview's test records, marked as such; those waiting for review are
 // marked and approved here; a published record is deleted for good after a
-// confirmation; the published records are downloaded as CSV.
+// confirmation; the published records are downloaded as CSV. A published
+// record opens in the page's place, every field changeable (Q651).
 import { AlertTriangle, Check, ChevronLeft, Download, Plus, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ContentDatasource, ContentRecordSummary, PublishedRecord } from "../../shared/ipc";
 import { spaka } from "../lib/bridge";
 import { messageOf } from "../lib/errors";
+import { showRecord } from "../lib/shown-record";
 import { t } from "../lib/strings";
 import { cn } from "../lib/utils";
 import { Button } from "./ui/button";
@@ -18,7 +20,7 @@ type Row =
   | { kind: "published"; id: string; submitted: string; record: PublishedRecord }
   | { kind: "test"; id: string; submitted: string; record: ContentRecordSummary };
 
-const when = (iso: string) => {
+export const when = (iso: string) => {
   const date = new Date(iso);
   return Number.isNaN(date.getTime())
     ? ""
@@ -46,6 +48,8 @@ export function CollectedView({
   const [note, setNote] = useState<string>();
   const [error, setError] = useState<string>();
   const titleField = ds.fields.find((f) => f.kind === "text")?.name;
+  // A maker's choice (a status) said on each published row.
+  const statusField = ds.fields.find((f) => f.private && f.kind === "choice")?.name;
 
   const read = useCallback(
     () =>
@@ -73,6 +77,24 @@ export function CollectedView({
     ...ds.records.map((record): Row => ({ kind: "test", id: record.id, submitted: record.submitted ?? "", record })),
   ].sort((a, b) => b.submitted.localeCompare(a.submitted));
   const connected = !!published && "records" in published;
+  // In the list's order, newest first.
+  const publishedRecords = useMemo(
+    () =>
+      published && "records" in published
+        ? [...published.records].sort((a, b) => b.submitted.localeCompare(a.submitted))
+        : [],
+    [published],
+  );
+
+  // The record opened is shown in the page's place, as long as it is listed.
+  useEffect(() => {
+    showRecord(
+      open && publishedRecords.some((r) => r.id === open)
+        ? { ds, records: publishedRecords, id: open, open: setOpen, changed: read }
+        : null,
+    );
+  }, [ds, publishedRecords, open, read]);
+  useEffect(() => () => showRecord(null), []);
 
   return (
     <>
@@ -154,7 +176,11 @@ export function CollectedView({
                 data-id={row.id}
                 data-kind={row.kind}
                 data-pending={pending || undefined}
-                className="group rounded-md pr-1 hover:bg-accent"
+                data-open={(row.kind === "published" && open === row.id) || undefined}
+                className={cn(
+                  "group rounded-md pr-1 hover:bg-accent",
+                  row.kind === "published" && open === row.id && "bg-accent ring-1 ring-primary/30 ring-inset",
+                )}
               >
                 <div className="flex items-center gap-1">
                   {/* A test record's tip also says what its Test badge means. */}
@@ -163,8 +189,8 @@ export function CollectedView({
                       row.kind === "test"
                         ? t.content.collected.openTest
                         : open === row.id
-                          ? t.content.collected.hideSent
-                          : t.content.collected.showSent
+                          ? t.content.collected.closeRecord
+                          : t.content.collected.openRecord
                     }
                   >
                     <button
@@ -180,6 +206,14 @@ export function CollectedView({
                       {row.kind === "test" && (
                         <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
                           {t.content.collected.test}
+                        </span>
+                      )}
+                      {row.kind === "published" && statusField && row.record.fields[statusField] != null && (
+                        <span
+                          data-testid="record-status"
+                          className="shrink-0 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary"
+                        >
+                          {String(row.record.fields[statusField])}
                         </span>
                       )}
                       {pending && (
@@ -243,23 +277,6 @@ export function CollectedView({
                       {t.content.collected.cancel}
                     </Button>
                   </div>
-                )}
-                {row.kind === "published" && open === row.id && (
-                  <dl
-                    data-testid="published-record"
-                    className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 px-2 pb-2 text-xs"
-                  >
-                    {ds.fields.map((f) => (
-                      <div key={f.name} className="contents">
-                        <dt className="font-medium text-muted-foreground">{f.label ?? f.name}</dt>
-                        <dd className="whitespace-pre-wrap break-words">
-                          {Array.isArray(row.record.fields[f.name])
-                            ? (row.record.fields[f.name] as unknown[]).join(", ")
-                            : String(row.record.fields[f.name] ?? "")}
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
                 )}
               </li>
             );

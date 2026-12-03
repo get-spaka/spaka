@@ -166,7 +166,7 @@ The page for the list is an ordinary page beside it (`pages/blog/index.liquid` f
 
 ## Collected datasources and forms
 
-What visitors send through a form (a contact message, a guestbook entry, a review, a sign-up) goes to a collected datasource. Its records are not files you write: Spaka keeps them where the site is published, and the maker reads, approves and deletes them in the Content tab.
+What visitors send through a form (a contact message, a guestbook entry, a review, a sign-up) goes to a collected datasource. Its records are not files you write: Spaka keeps them where the site is published, and the maker reads, changes, approves and deletes them in the Content tab.
 
 ```yaml
 label: Livre d'or
@@ -199,6 +199,29 @@ fields:
 - `messages`: the sentences of the alert Spaka shows when what was sent is wrong, in the site's language; `{field}` is the field's label. Give every field a `label` in the site's language too.
 - Kinds: text, markdown (a long text, shown as plain paragraphs: what visitors type is never read as HTML or Markdown), number, boolean (a checkbox), date, choice, list (checkboxes with `choices`), link, email, phone. No image or images: visitors cannot send files.
 - Spaka adds the record's `id` and `submitted` (when it was sent, an ISO date and time): never declare them as fields.
+
+### Maker's fields
+
+A field marked `private: true` is a maker's field: the form never shows it, and it says where a record stands (a status, a time, a reply). A form that sends one is refused. `default:` is the value a record holds when it is sent, and what records sent before the field existed show:
+
+```yaml
+fields:
+  - name: name
+    kind: text
+    required: true
+  - name: status
+    label: Statut
+    kind: choice
+    choices: [confirmée, en attente, annulée]
+    private: true
+    default: confirmée
+  - name: reply
+    label: Notre réponse
+    kind: markdown
+    private: true
+```
+
+The maker changes these fields, and what the visitor wrote too, in the Content tab; a server module changes them with `data.set` (the server-modules skill). Never put a maker's field in the form; pages show it like any other field (`{% if r.status == "annulée" %}`).
 
 The form posts to `/_data/<name>`, each input named after a field:
 

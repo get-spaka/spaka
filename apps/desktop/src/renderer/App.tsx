@@ -4,6 +4,7 @@ import type { SettingsPage } from "../shared/ipc";
 import { Conversation } from "./components/Conversation";
 import { MediaPicker } from "./components/MediaPicker";
 import { PreviewPane } from "./components/PreviewPane";
+import { RecordPane } from "./components/RecordPane";
 import { ShortcutsDialog } from "./components/ShortcutsDialog";
 import { Sidebar } from "./components/Sidebar";
 import { SiteSettings } from "./components/SiteSettings";
@@ -24,6 +25,7 @@ import {
 } from "./hooks/useMain";
 import { spaka } from "./lib/bridge";
 import { usePickRequest } from "./lib/picker";
+import { closeShownRecord, useShownRecord } from "./lib/shown-record";
 import { t } from "./lib/strings";
 import { SettingsPanel } from "./settings/SettingsPanel";
 
@@ -80,6 +82,7 @@ export function App() {
     setSiteOpen(false);
     setShortcutsOpen(false);
     // The page itself is one of its steps.
+    closeShownRecord();
     void spaka.invoke("preview:set-view", "page");
     setTourStep(0);
   }, [current]);
@@ -136,6 +139,9 @@ export function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, [previewOnly]);
   const fullWidth = previewOnly && !!current;
+  // A published record opened in the Content tab, in the page's place (Q651).
+  const shownRecord = useShownRecord();
+  const recordShown = !!shownRecord && !!current && !fullWidth;
 
   if (!loaded) return <Startup />;
   return (
@@ -228,7 +234,9 @@ export function App() {
               previewOnly={fullWidth}
               onPreviewOnly={setPreviewOnly}
               waiting={isWaiting(items)}
+              hidden={recordShown}
             />
+            {recordShown && <RecordPane key={shownRecord.ds.name} shown={shownRecord} />}
           </>
         ) : (
           // No website open: the start screen, one large panel (Q245).

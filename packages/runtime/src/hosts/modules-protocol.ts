@@ -28,7 +28,15 @@ export type HostMessage =
     }
   | { type: "answer"; id: number; response: WireResponse }
   | { type: "failed"; id: number; message: string }
-  | { type: "data"; id: number; call: "list" | "add"; datasource: string; fields?: Record<string, unknown> }
+  | {
+      type: "data";
+      id: number;
+      call: "list" | "add" | "set";
+      datasource: string;
+      /** The record whose fields `set` changes. */
+      record?: string;
+      fields?: Record<string, unknown>;
+    }
   | { type: "error"; source: string; message: string }
   | { type: "console"; level: "log" | "info" | "warn" | "error" | "debug"; text: string };
 

@@ -112,7 +112,7 @@ A record of a collected datasource that exists only in the preview, written by t
 _Avoid_: Sample data, seed (a seed fills SQL tables), fixture
 
 **Maker's field**:
-A field of a collected datasource that its form never shows, saying where a record stands: a status, a time, a reply. The maker changes it in the Content tab, and the site's server modules change it too; what the visitor wrote never changes.
+A field of a collected datasource that its form never shows, saying where a record stands: a status, a time, a reply. Its definition marks it `private: true`. The maker changes it in the Content tab, where it is marked "Not on the form", and the site's server modules change it too, as they can change what the visitor wrote (Q651).
 _Avoid_: Admin field, internal field, metadata
 
 **Private link**:

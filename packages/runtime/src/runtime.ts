@@ -17,6 +17,7 @@ import {
   MANAGEMENT_ROUTE,
   message,
   problemsAlert,
+  readChanges,
   readSubmission,
   SHOWN_RECORDS,
   sameToken,
@@ -34,6 +35,7 @@ import {
   recordOf,
   type StoredRecord,
   titleOf,
+  withDefaults,
 } from "./data.ts";
 import { registerDateFilters } from "./dates.ts";
 import { escapeHtml } from "./escape.ts";
@@ -572,7 +574,7 @@ export class Runtime {
               field,
               (Array.isArray(value) ? value : [value]).map((v) => String(v)),
             );
-        const read = readSubmission(definition, values);
+        const read = readSubmission(definition, values, { fromModule: true });
         if ("problems" in read) return read;
         const store = this.options.collected;
         if (!store) return { problems: ["This site cannot keep records here."] };
@@ -586,7 +588,34 @@ export class Runtime {
         await store.add(name, record);
         return { id: record.id };
       },
+      set: async (name, id, given) => {
+        const changed = await this.setFields(name, String(id), given ?? {});
+        if ("problems" in changed) throw new Error(`data.set("${name}", "${id}"): ${changed.problems.join(" ")}`);
+      },
     };
+  }
+
+  /**
+   * A collected record's fields changed (Q635, Q651), by a server module or
+   * by the maker through the management API; what is wrong, the record
+   * missing told apart.
+   */
+  private async setFields(
+    name: string,
+    id: string,
+    given: Record<string, unknown>,
+  ): Promise<{ done: true } | { problems: string[]; missing?: true }> {
+    const definition = /^[a-z0-9][\w-]*$/i.test(name) ? this.data.definition(name).definition : undefined;
+    if (!definition?.collected) return { problems: [`There is no collected datasource named ${name}.`] };
+    if (!given || typeof given !== "object" || Array.isArray(given) || !Object.keys(given).length)
+      return { problems: ['Give the fields to change, by name: { status: "cancelled" }.'] };
+    const read = readChanges(definition, given);
+    if ("problems" in read) return read;
+    const store = this.options.collected;
+    if (!store) return { problems: ["This site cannot keep records here."] };
+    if (!(await store.update(name, id, read.fields)))
+      return { problems: [`${name} has no record ${id}.`], missing: true };
+    return { done: true };
   }
 
   /** The management API (Q177, Q183): the app reads, approves and deletes what a published site collected. */
@@ -603,7 +632,23 @@ export class Runtime {
     try {
       if (what === "ping" && request.method === "GET") return json({ ok: true, datasources: collected });
       if (what !== "records" || !name || !collected.includes(name)) return json({ error: "not found" }, 404);
-      if (!id && request.method === "GET") return json({ records: await store.list(name, 10_000) });
+      if (!id && request.method === "GET") {
+        // A record sent before a maker's field was added holds its default (Q650).
+        const definition = this.data.definition(name).definition;
+        const records = await store.list(name, 10_000);
+        return json({
+          records: definition
+            ? records.map((record) => ({ ...record, fields: withDefaults(record.fields, definition) }))
+            : records,
+        });
+      }
+      // The maker changes any field of a record from the Content tab (Q651).
+      if (id && !action && request.method === "PATCH") {
+        const body = (await request.json().catch(() => undefined)) as { fields?: Record<string, unknown> } | undefined;
+        const changed = await this.setFields(name, id, body?.fields ?? {});
+        if ("done" in changed) return json({ ok: true });
+        return json({ error: changed.problems.join(" ") }, changed.missing ? 404 : 422);
+      }
       if (id && action === "approve" && request.method === "POST")
         return (await store.approve(name, id)) ? json({ ok: true }) : json({ error: "not found" }, 404);
       if (id && !action && request.method === "DELETE")

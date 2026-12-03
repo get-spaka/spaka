@@ -114,6 +114,7 @@ export function PreviewPane({
   previewOnly = false,
   onPreviewOnly,
   waiting = false,
+  hidden = false,
 }: {
   project: ProjectInfo | null;
   state: PreviewState;
@@ -129,6 +130,8 @@ export function PreviewPane({
   onPreviewOnly?: (on: boolean) => void;
   /** The agent waits for the maker's answer. */
   waiting?: boolean;
+  /** A record is shown in its place (Q651): kept, as it was, for when it comes back. */
+  hidden?: boolean;
 }) {
   const area = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLDivElement>(null);
@@ -282,7 +285,7 @@ export function PreviewPane({
     const element = area.current;
     if (!element) return;
     // The native page view would cover the dialog: it is hidden while the dialog is open.
-    if (pageHidden || covered) {
+    if (pageHidden || covered || hidden) {
       setFrame(undefined);
       spaka.send("preview:bounds", null);
       return;
@@ -352,7 +355,7 @@ export function PreviewPane({
       window.removeEventListener("resize", send);
     };
     // The area also moves when the columns before it change width.
-  }, [layoutKey, pageHidden, covered, width, landscape, historyOpen, pagesView, !!zoom && !zoom.landed]);
+  }, [layoutKey, pageHidden, covered, hidden, width, landscape, historyOpen, pagesView, !!zoom && !zoom.landed]);
 
   // Where the page is shown in the page view, in the window.
   const pageRect = (): Rect | undefined => {
@@ -472,7 +475,11 @@ export function PreviewPane({
   };
 
   return (
-    <main data-testid="preview" data-tour="page" className="flex min-w-0 flex-1 flex-col bg-muted/40">
+    <main
+      data-testid="preview"
+      data-tour="page"
+      className={cn("flex min-w-0 flex-1 flex-col bg-muted/40", hidden && "hidden")}
+    >
       {/* Below the bar, the page's native view would cover its tips: the main process draws them above it. */}
       <TipOverPage.Provider value={true}>
         <div
@@ -788,7 +795,7 @@ export function PreviewPane({
               state={state}
               device={deviceOf(width)}
               landscape={landscape}
-              hidden={pageHidden || covered || !!zoom}
+              hidden={pageHidden || covered || hidden || !!zoom}
               layoutKey={`${String(layoutKey)}-${historyOpen}`}
               seen={seen}
               landing={zoom?.landing}

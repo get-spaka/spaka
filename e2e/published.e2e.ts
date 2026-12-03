@@ -11,10 +11,12 @@ import { previewDriver } from "./preview-driver.ts";
 // site published with the runtime and SQLite, served here; its address given
 // in the website's settings and checked with the website's management token;
 // its records listed with the preview's test records, marked; one waiting
-// for review approved, one deleted for good after a confirmation, all saved
-// as CSV; a wrong token said.
+// for review approved, all saved as CSV, one opened in the page's place and
+// every field changed there (Q651), one deleted for good after a
+// confirmation; a wrong token said.
 const GUESTBOOK =
-  "label: Guestbook\ncollected: true\nreview: true\nbody: message\nfields:\n  - name: name\n    kind: text\n    required: true\n  - name: message\n    kind: markdown\n";
+  "label: Guestbook\ncollected: true\nreview: true\nbody: message\nfields:\n  - name: name\n    kind: text\n    required: true\n  - name: message\n    kind: markdown\n" +
+  "  - name: answer\n    kind: choice\n    choices: [thanked, ignored]\n    private: true\n    default: thanked\n  - name: note\n    kind: text\n    private: true\n";
 
 describe("what a published site collected", () => {
   let launched: LaunchedApp;
@@ -57,8 +59,14 @@ describe("what a published site collected", () => {
         collected: store,
         managementToken: token,
       });
+      const chunks: Buffer[] = [];
+      for await (const chunk of req) chunks.push(chunk as Buffer);
       const response = await runtime.fetch(
-        new Request(`http://site${req.url}`, { method: req.method, headers: req.headers as Record<string, string> }),
+        new Request(`http://site${req.url}`, {
+          method: req.method,
+          headers: req.headers as Record<string, string>,
+          ...(chunks.length ? { body: Buffer.concat(chunks) } : {}),
+        }),
       );
       res.writeHead(response.status, Object.fromEntries(response.headers));
       res.end(Buffer.from(await response.arrayBuffer()));
@@ -146,12 +154,51 @@ describe("what a published site collected", () => {
     await until(async () => (await w().getByTestId("collected-note").count()) === 1);
     const path = ((await w().getByTestId("collected-note").textContent()) ?? "").replace(/^Saved as /, "");
     expect(readFileSync(path, "utf8")).toBe(
-      'id,submitted,status,name,message\r\n2026-11-12-0800-cccc,2026-11-12T08:00:00.000Z,published,\'=Waiting,Hello\r\n2026-11-11-0800-bbbb,2026-11-11T08:00:00.000Z,test,Test person,A test.\r\n2026-11-10-0800-aaaa,2026-11-10T08:00:00.000Z,published,Anne,"Lovely, ""really"""\r\n',
+      'id,submitted,status,name,message,answer,note\r\n2026-11-12-0800-cccc,2026-11-12T08:00:00.000Z,published,\'=Waiting,Hello,thanked,\r\n2026-11-11-0800-bbbb,2026-11-11T08:00:00.000Z,test,Test person,A test.,thanked,\r\n2026-11-10-0800-aaaa,2026-11-10T08:00:00.000Z,published,Anne,"Lovely, ""really""",thanked,\r\n',
     );
   });
 
+  test("a published record opens in the page's place, every field changed there (Q651)", async () => {
+    const fields = async () => (await store.list("guestbook", 10)).find((r) => r.id === "2026-11-10-0800-aaaa")?.fields;
+    const pane = w().getByTestId("record-pane");
+    const row = w().locator('[data-testid="record"][data-id="2026-11-10-0800-aaaa"]');
+    await row.locator("button").first().click();
+    await pane.waitFor();
+    expect(await w().getByTestId("preview").isHidden()).toBe(true);
+    expect(await pane.getAttribute("data-id")).toBe("2026-11-10-0800-aaaa");
+    expect(await w().getByTestId("record-position").textContent()).toBe("2 of 2");
+    expect(await w().getByTestId("not-on-form").count()).toBe(2);
+    // A maker's field, at once; then what the visitor wrote, once typing stops.
+    await pane.locator('[data-testid="field-answer"] [data-value="ignored"]').click();
+    await until(async () => (await fields())?.answer === "ignored");
+    await w().getByTestId("field-note").fill("Wrote back on Monday");
+    await w().getByTestId("field-name").fill("Anne Martin");
+    await until(
+      async () => (await fields())?.name === "Anne Martin" && (await fields())?.note === "Wrote back on Monday",
+    );
+    await until(async () => (await row.getByTestId("record-status").textContent()) === "ignored");
+    await launched.capture("content-record");
+    // A field the form requires is not left empty.
+    await w().getByTestId("field-name").fill("");
+    await until(async () =>
+      /Name is required\./.test((await w().getByTestId("record-pane-error").textContent()) ?? ""),
+    );
+    await w().getByTestId("field-name").fill("Anne");
+    await until(
+      async () => (await fields())?.name === "Anne" && (await w().getByTestId("record-pane-error").count()) === 0,
+    );
+    // The arrows go through the list; Escape leaves the field, then shows the page again.
+    await w().keyboard.press("Escape");
+    await w().keyboard.press("ArrowUp");
+    await until(async () => (await pane.getAttribute("data-id")) === "2026-11-12-0800-cccc");
+    expect(await w().getByTestId("record-position").textContent()).toBe("1 of 2");
+    await w().keyboard.press("Escape");
+    await until(async () => (await pane.count()) === 0);
+    expect(await w().getByTestId("preview").isVisible()).toBe(true);
+  });
+
   test("a published record is deleted for good after a confirmation", async () => {
-    const row = w().locator('[data-id="2026-11-10-0800-aaaa"]');
+    const row = w().locator('[data-testid="record"][data-id="2026-11-10-0800-aaaa"]');
     await row.hover();
     await row.getByTestId("record-delete").click();
     await row.getByTestId("record-delete-for-good").click();

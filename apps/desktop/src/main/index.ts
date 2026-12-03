@@ -26,6 +26,7 @@ import {
   TEST_RECORDS_DIR,
   titleField,
   titleOf,
+  withDefaults,
 } from "@spaka/runtime";
 import { diskSource } from "@spaka/runtime/node";
 import {
@@ -2168,6 +2169,10 @@ async function main() {
     const { url, token } = site();
     await callSite(url, token, `records/${collectedName(datasource)}/${encodeURIComponent(id)}`, "DELETE");
   });
+  ipc.handle("content:set-published", async (datasource, id, fields) => {
+    const { url, token } = site();
+    await callSite(url, token, `records/${collectedName(datasource)}/${encodeURIComponent(id)}`, "PATCH", { fields });
+  });
   ipc.handle("content:csv", async (datasource) => {
     const { url, token } = site();
     const name = collectedName(datasource);
@@ -2185,7 +2190,8 @@ async function main() {
         id: f.slice(0, -3),
         submitted: submitted instanceof Date ? submitted.toISOString() : String(submitted ?? ""),
         status: "test",
-        fields: definition?.body ? { ...rest, [definition.body]: body.trim() } : rest,
+        // A maker's field the record does not have holds its default, as the site shows it (Q650).
+        fields: withDefaults(definition?.body ? { ...rest, [definition.body]: body.trim() } : rest, definition),
       };
     });
     const rows = [...published, ...tests].sort((a, b) => b.submitted.localeCompare(a.submitted));

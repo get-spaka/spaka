@@ -637,6 +637,10 @@ export type ContentField = {
   label?: string;
   required?: boolean;
   choices?: string[];
+  /** A maker's field of a collected datasource (Q634, Q650): the maker changes it, never a visitor. */
+  private?: boolean;
+  /** Its value when a record is sent. */
+  default?: unknown;
 };
 
 /** A record as the Content tab lists it. */
@@ -1040,6 +1044,8 @@ export type Invokes = {
   "content:published": (datasource: string) => { records: PublishedRecord[] } | { error: string; reason: string };
   "content:approve": (datasource: string, id: string) => void;
   "content:delete-published": (datasource: string, id: string) => void;
+  /** Changes any field of a published record (Q651); a null value clears one. */
+  "content:set-published": (datasource: string, id: string, fields: Record<string, unknown>) => void;
   /** Saves the published records as CSV; the file's path, or null when the maker cancelled. */
   "content:csv": (datasource: string) => string | null;
   /** Whether the published site answers with this website's token (Q183). */
@@ -1292,6 +1298,7 @@ export const channels = {
     "content:published",
     "content:approve",
     "content:delete-published",
+    "content:set-published",
     "content:csv",
     "site:check",
     "site:token",

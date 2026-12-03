@@ -41,7 +41,7 @@ export async function load(args: { city: string }, { env, data, sql, files }) {
 The context:
 
 - `env`: the site's secrets, by name (below), and nothing else of the machine's environment.
-- `data`: the site's records. `await data.list("lessons")` gives a datasource's records as templates see them; `await data.add("bookings", { email, lesson })` adds one to a collected datasource, checked against its definition as a form is, and answers `{ id }` or `{ problems }`.
+- `data`: the site's records. `await data.list("lessons")` gives a datasource's records as templates see them; `await data.add("bookings", { email, lesson })` adds one to a collected datasource, checked against its definition as a form is, and answers `{ id }` or `{ problems }`; a module may give its maker's fields (`private: true`, the datasources skill) where a form may not. `await data.set("bookings", id, { status: "cancelled" })` changes fields of a record, maker's fields or what the visitor wrote, checked as a form's are: a null clears one, a required one cannot be cleared, and it throws, saying why, when the record or the field does not exist.
 - `sql`: SQL on the site's own database (SQLite; D1 on Cloudflare). `await sql.all(query, ...params)`, `await sql.get(…)` (a row, or undefined), `await sql.run(…)` (`{ changes }`). Always pass values as `?` parameters, never inside the query's text.
 - `files`: a folder the module may write in, outside the project, kept between restarts. Cloudflare has none: write files only when the site will be published on Node.
 - `request`: for an action, the request that sent the form.

@@ -1,7 +1,8 @@
 // The app's side of a published site's management API (Q177, Q183): the
 // token the app generates for each website, kept encrypted by the system
 // keychain on this machine, never in the project; and the calls that read,
-// approve and delete the records the site has collected.
+// approve and delete the records the site has collected, and change any of
+// their fields (Q651).
 import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -75,7 +76,8 @@ export async function callSite<T>(
   siteUrl: string | undefined,
   token: string | undefined,
   path: string,
-  method: "GET" | "POST" | "DELETE" = "GET",
+  method: "GET" | "POST" | "DELETE" | "PATCH" = "GET",
+  body?: unknown,
 ): Promise<T> {
   if (!siteUrl) throw new SiteUnavailable("no-address", MESSAGES["no-address"]);
   if (!token) throw new SiteUnavailable("no-token", MESSAGES["no-token"]);
@@ -83,7 +85,11 @@ export async function callSite<T>(
   try {
     response = await fetch(new URL(`/_spaka/${path}`, siteUrl), {
       method,
-      headers: { authorization: `Bearer ${token}` },
+      headers: {
+        authorization: `Bearer ${token}`,
+        ...(body === undefined ? {} : { "content-type": "application/json" }),
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       signal: AbortSignal.timeout(10_000),
     });
   } catch {

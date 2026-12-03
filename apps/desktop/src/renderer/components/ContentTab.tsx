@@ -32,7 +32,7 @@ import { NativeSelect } from "./ui/native-select";
 import { Tip } from "./ui/tip";
 
 /** How long typing must stop before a change is written (Q162). */
-const WRITE_AFTER = 500;
+export const WRITE_AFTER = 500;
 
 export function ContentTab({ working, onAsk }: { working: boolean; onAsk: (text: string) => void }) {
   const [list, setList] = useState<ContentDatasource[]>();
@@ -644,20 +644,27 @@ function RecordId({
 const INPUT =
   "w-full rounded-md border bg-background px-2.5 py-1.5 text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/30 disabled:opacity-60";
 
-function FieldInput({
+/** A field's label, as forms word it when the definition gives none. */
+export const fieldLabel = (field: ContentField) =>
+  field.label ?? field.name.charAt(0).toUpperCase() + field.name.slice(1).replace(/_/g, " ");
+
+export function FieldInput({
   field,
   value,
   disabled,
   onChange,
   tall,
+  bare,
 }: {
   field: ContentField;
   value: unknown;
   disabled: boolean;
   onChange: (value: unknown) => void;
   tall?: boolean;
+  /** The input alone, its label written beside it by the caller. */
+  bare?: boolean;
 }) {
-  const label = field.label ?? field.name.charAt(0).toUpperCase() + field.name.slice(1).replace(/_/g, " ");
+  const label = fieldLabel(field);
   const text = value === undefined || value === null ? "" : Array.isArray(value) ? value.join("\n") : String(value);
   const common = { "data-testid": `field-${field.name}`, disabled, "aria-label": label };
   let input: React.ReactNode;
@@ -797,6 +804,7 @@ function FieldInput({
         />
       );
   }
+  if (bare) return input;
   return (
     <div className="space-y-1">
       <span className="text-xs font-medium text-muted-foreground">
