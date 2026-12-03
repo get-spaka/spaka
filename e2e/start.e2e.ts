@@ -1,6 +1,6 @@
-import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { type LaunchedApp, launchApp, SLOW } from "./app.ts";
 
@@ -11,6 +11,16 @@ import { type LaunchedApp, launchApp, SLOW } from "./app.ts";
 // an imported template is shown, then added. The first message creates the
 // website from the chosen template, its packages installed before the agent
 // starts, and the window takes its usual layout.
+/** The start screen's chips after All, in their order (Q630). */
+const CHIPS = ["business", "portfolio", "blog", "launch", "event", "product", "app"];
+const FOLDER = join(import.meta.dirname, "../apps/desktop/templates");
+/** The app's own templates, by id. */
+const builtIn = () =>
+  readdirSync(FOLDER)
+    .filter((id) => existsSync(join(FOLDER, id, "template.json")))
+    .sort();
+const category = (id: string): string => JSON.parse(readFileSync(join(FOLDER, id, "template.json"), "utf8")).category;
+
 describe("the start screen", () => {
   let launched: LaunchedApp;
   const main = <T>(code: string): Promise<T> =>
@@ -55,25 +65,85 @@ describe("the start screen", () => {
     expect(ids).toEqual(expect.arrayContaining(["reel", "ember", "corner", "beacon"]));
     // By name, with no badge for the original designs any more (Q396); each name is its id.
     expect(ids).toEqual([...ids].sort((a, b) => a.localeCompare(b)));
+    // A chip per category a template has, in this order, Product before App (Q630).
     const chips = await w.getByTestId("template-chip").evaluateAll((els) => els.map((el) => el.dataset.category));
-    expect(chips).toEqual(["all", "business", "portfolio", "blog", "launch", "event", "app"]);
+    expect(chips).toEqual(["all", ...CHIPS.filter((c) => builtIn().some((id) => category(id) === c))]);
+    expect(chips).toEqual(expect.arrayContaining(["business", "event", "product"]));
     await w.locator('[data-testid="template-chip"][data-category="event"]').click();
     const events = await cards.evaluateAll((els) => els.map((el) => el.getAttribute("data-template")));
     // Every event template and no other, by their manifests: a new template changes the list.
-    const folder = join(import.meta.dirname, "../apps/desktop/templates");
-    const category = (id: string): string => {
-      const manifest = join(folder, id, "template.json");
-      return existsSync(manifest) ? JSON.parse(readFileSync(manifest, "utf8")).category : "";
-    };
-    expect(events.sort()).toEqual(
-      readdirSync(folder)
-        .filter((id) => category(id) === "event")
-        .sort(),
-    );
+    expect(events.sort()).toEqual(builtIn().filter((id) => category(id) === "event"));
     expect(events).toEqual(expect.arrayContaining(["kindly", "marquee", "plinth"]));
     await w.locator('[data-testid="template-chip"][data-category="all"]').click();
     await expect(cards.count()).resolves.toBe(ids.length);
     await launched.capture("start");
+  });
+
+  test("the product sites under Product; an app template among the websites, its card saying App, its chip after Product (Q629, Q630)", async () => {
+    const w = launched.window;
+    if ((await w.getByTestId("start-templates").getAttribute("data-folded")) === "true")
+      await w.getByTestId("start-way-template").click();
+    const cards = w.getByTestId("template-card");
+    const shown = () => cards.evaluateAll((els) => els.map((el) => el.getAttribute("data-template") ?? ""));
+    const chip = (c: string) => w.locator(`[data-testid="template-chip"][data-category="${c}"]`);
+    // The three product sites (Q629), by their manifests.
+    await chip("product").click();
+    await expect(chip("product").getAttribute("aria-pressed")).resolves.toBe("true");
+    const products = await shown();
+    expect(products.sort()).toEqual(builtIn().filter((id) => category(id) === "product"));
+    expect(products).toEqual(expect.arrayContaining(["covered", "heats", "pocket"]));
+    for (const id of products)
+      await expect(
+        w
+          .locator(`[data-testid="template-card"][data-template="${id}"] [data-testid="template-category"]`)
+          .textContent(),
+      ).resolves.toBe("Product");
+
+    // An app template, imported (Beacon in the app category), until wave 1's are made.
+    const dir = join(mkdtempSync(join(tmpdir(), "spaka-import-")), "tally");
+    cpSync(join(import.meta.dirname, "../apps/desktop/templates/beacon"), dir, { recursive: true });
+    const manifest = JSON.parse(readFileSync(join(dir, "template.json"), "utf8"));
+    writeFileSync(
+      join(dir, "template.json"),
+      JSON.stringify({ ...manifest, id: "tally", name: "Tally", category: "app" }),
+    );
+    const skills = join(dir, ".spaka/skills");
+    renameSync(join(skills, "beacon-design"), join(skills, "tally-design"));
+    const skill = join(skills, "tally-design/SKILL.md");
+    writeFileSync(skill, readFileSync(skill, "utf8").replace("name: beacon-design", "name: tally-design"));
+    await main(`globalThis.spaka.checks.importPath = ${JSON.stringify(dir)}`);
+    await w.getByTestId("template-import").click();
+    await w.getByTestId("template-import-add").click();
+    await chip("app").waitFor();
+    const chips = await w.getByTestId("template-chip").evaluateAll((els) => els.map((el) => el.dataset.category));
+    expect(chips.slice(-2)).toEqual(["product", "app"]);
+
+    // All: one grid, the app among the websites by name, its card saying App in the accent.
+    await chip("all").click();
+    const all = await shown();
+    expect(all).toContain("tally");
+    expect(all).toEqual([...all].sort((a, b) => a.localeCompare(b)));
+    const label = (id: string) =>
+      w.locator(`[data-testid="template-card"][data-template="${id}"] [data-testid="template-category"]`);
+    await expect(label("tally").textContent()).resolves.toBe("App");
+    const color = (id: string) => label(id).evaluate((el) => getComputedStyle(el).color);
+    const accent = await w.evaluate(() => {
+      const probe = document.createElement("span");
+      probe.className = "text-primary";
+      document.body.append(probe);
+      const value = getComputedStyle(probe).color;
+      probe.remove();
+      return value;
+    });
+    await expect(color("tally")).resolves.toBe(accent);
+    await expect(color("pocket")).resolves.not.toBe(accent);
+    await chip("app").click();
+    await expect(shown()).resolves.toEqual(["tally"]);
+    await launched.capture("start-app-chip");
+    // Added, it was chosen: none is, for what follows.
+    await w.getByTestId("chosen-template-clear").click();
+    await chip("all").click();
+    rmSync(dirname(dir), { recursive: true, force: true });
   });
 
   test("a thumbnail moves on hover; a click chooses it and the message box says so", async () => {
