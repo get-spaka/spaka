@@ -2,7 +2,7 @@
 
 Décidée avec Matt le 2026-12-03 (Q624-Q644, consignées dans `docs/v2.0-decisions.md` : « App templates » et « Plugins », avec des ajouts à « Forms and collected data », « Templates (build step 5) » et « Packages and server modules »), et [ADR 0020](../adr/0020-plugins-are-npm-packages-that-describe-themselves.md) pour les plugins. La fiche de la vague, approuvée : https://claude.ai/artifact/M2vScbWAomJx5tBTSqSrKw. Les propositions de l'écran de départ : https://claude.ai/artifact/XNocBP4mDx5jzdP8JSWPqJ (B choisie). Le vocabulaire (template d'app, champ au maker, lien privé, tâche planifiée, seed, plugin) est dans `GLOSSARY.md`.
 
-## État (2026-12-03) : tranches 0 à 8 construites
+## État (2026-12-03) : tranches 0 à 9 construites
 
 | Tranche | Fait | Commits |
 |---|---|---|
@@ -15,7 +15,7 @@ Décidée avec Matt le 2026-12-03 (Q624-Q644, consignées dans `docs/v2.0-decisi
 | 6. Les plugins : le champ `spaka`, le scope `@get-spaka`, get-spaka/plugins | ✅ | (cette PR) ; get-spaka/plugins ac78763, `@get-spaka/hello` 0.1.0 publié avec provenance |
 | 7. Le plugin e-mail et les DNS de l'hébergement | ✅ construite | (cette PR) ; get-spaka/plugins 9477112 (#1), `@get-spaka/email` 0.1.0 publié avec provenance ; get-spaka/hosting 2289084 (#6, les DNS du site). Reste : la configuration Cloudflare de l'hébergement, l'essai sur un nom spaka.app de test, les envois réels avec les clés de Matt |
 | 8. Les tests des apps, `template:test` (au lieu de `template:flows`, Q666) | ✅ construite | (cette PR) ; templates 5ec3db0 (get-spaka/templates#10, la CI qui joue les tests) |
-| 9. making-templates apprend les apps | | |
+| 9. making-templates apprend les apps | ✅ construite | (cette PR) ; templates 1ba801a (get-spaka/templates#12, FORMAT.md : seeds, tâches, le guide d'une app) |
 | 10. Les tendances et les six briefs | | |
 | 11. Lot 1 : Saddle, Tinker, Furrow | | |
 | 12. Lot 2 : Bunting, Ballot, Quorum | | |
@@ -164,6 +164,12 @@ Telle que construite (Q666-Q669) :
 - Ce qu'est une app : l'outil seul, calme, ses écrans.
 - La règle record ou SQL, le lien privé, les champs au maker, les seeds, les e-mails facultatifs, les tâches, la limite par action.
 - Les parcours à écrire. Le guide qui dit qu'il faut un serveur pour publier.
+
+Telle que construite :
+
+- Une page à part, `.claude/skills/making-templates/APPS.md`, lue quand le template est une app ; SKILL.md y renvoie aux étapes qu'elle change (le brief, la construction, le guide, les contrôles, la CI). Elle renvoie elle-même au skill server-modules (limite, `data.set`, seeds, tâches), au skill datasources (champs au maker, records de test) et à FORMAT.md plutôt que de les répéter.
+- Elle dit : ce qu'est une app (l'outil seul, calme, sa signature dans l'outil, publiée sur un serveur, sans secret) ; où va chaque chose (record, champ au maker, tables à elle) ; le lien privé (`?t=<jeton>`, tiré par l'action, gardé en SQL, lu par un `load`, revérifié par l'action) ; les e-mails par `@get-spaka/email` ; les tâches faites une fois ; la limite par action ; l'app ouverte pleine (seeds et records de test) ; les tests à écrire, un par chose qu'un visiteur ou une tâche fait et par façon dont elle peut mal tourner.
+- FORMAT.md (get-spaka/templates) gagne les seeds et les tâches dans `server/`, et le guide d'une app qui dit d'abord qu'elle se publie sur un serveur.
 
 ### 10. Les tendances et les six briefs
 
