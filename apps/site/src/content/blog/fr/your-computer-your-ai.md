@@ -53,4 +53,4 @@ Ce qui en sort :
 - ce qui va aux connecteurs que vous ajoutez ;
 - les templates que vous téléchargez, les bibliothèques que l'agent installe, et les mises à jour de Spaka.
 
-Spaka envoie aussi des statistiques d'utilisation anonymes, à un service hébergé dans l'Union européenne, sans aucun identifiant : dix sortes d'événements, comme un site créé, avec la version de l'app et celle de votre système. Jamais un message, un nom de fichier ni le contenu de votre site. Désactivez-les dans **Settings**, à la page **Privacy**, avec **Share anonymous usage statistics**.
+Spaka envoie aussi des statistiques d'utilisation anonymes, à un service hébergé dans l'Union européenne, sans aucun identifiant : une douzaine de sortes d'événements, comme un site créé, avec la version de l'app et celle de votre système. Jamais un message, un nom de fichier ni le contenu de votre site. Désactivez-les dans **Settings**, à la page **Privacy**, avec **Share anonymous usage statistics**.

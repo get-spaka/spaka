@@ -53,4 +53,4 @@ What does leave:
 - what goes to the connectors you add;
 - the templates you download, the libraries the agent installs, and Spaka's updates.
 
-Spaka also sends anonymous usage statistics, to a service hosted in the European Union, with no identifier: ten kinds of events, such as a website created, with the app's version and your system's. Never a message, a file name or your website's content. Turn them off in **Settings**, on the **Privacy** page, with **Share anonymous usage statistics**.
+Spaka also sends anonymous usage statistics, to a service hosted in the European Union, with no identifier: about a dozen kinds of events, such as a website created, with the app's version and your system's. Never a message, a file name or your website's content. Turn them off in **Settings**, on the **Privacy** page, with **Share anonymous usage statistics**.
