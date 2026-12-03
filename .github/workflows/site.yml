@@ -28,7 +28,7 @@ permissions:
 jobs:
   site:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_SITE_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -48,6 +48,10 @@ jobs:
       - run: pnpm --filter @spaka/site build
         env:
           GH_TOKEN: ${{ github.token }}
+      # Every page in Chromium, its links, and the download buttons with and
+      # without a published version (apps/site/checks), before it goes online.
+      - run: pnpm --filter @spaka/site exec playwright install --with-deps chromium-headless-shell
+      - run: pnpm --filter @spaka/site check
       - name: Put the site online
         if: env.CLOUDFLARE_API_TOKEN != '' && github.event_name != 'pull_request'
         working-directory: apps/site

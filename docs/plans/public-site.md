@@ -1,19 +1,22 @@
 # Spaka v2 : plan de construction du site public spaka.app (Q593-Q605)
 
-## État (2026-12-02) : la tranche 1 construite, pas encore en ligne
+## État (2026-12-02) : les tranches 1 à 9 construites, pas encore en ligne
+
+Matt a demandé toutes les tranches d'un coup, avec sa relecture après (2026-12-02) : les propositions visuelles des tranches 3 et 5 n'ont pas été faites, la version recommandée a été construite. La mise en ligne attend la tranche 0.
 
 | Tranche | Fait | Commits |
 |---|---|---|
 | 0. Les prérequis de Matt : déploiement, DNS, mesure d'audience, éditeur | — | |
 | 1. Le squelette : `apps/site`, Astro, deux langues, la mise en page Spotlight, le déploiement | Fait (2026-12-02) ; en ligne une fois les secrets de la tranche 0 posés | #47 |
-| 2. La page d'accueil : le premier écran Spotlight et ses sections | — | |
-| 3. Le téléchargement : la page, les boutons qui reconnaissent le système, GitHub Releases | — | |
-| 4. Les captures de la vraie app, prises par un script | — | |
-| 5. La galerie des templates | — | |
-| 6. L'aide : Starlight, dix guides | — | |
-| 7. Le blog et le changelog | — | |
-| 8. Le français partout | — | |
-| 9. Confidentialité, mentions légales, référencement, mise en ligne | — | |
+| 2. La page d'accueil : le premier écran Spotlight et ses sections | Fait (2026-12-02), à itérer avec Matt | #48 (da1367d) |
+| 3. Le téléchargement : la page, les boutons qui reconnaissent le système, GitHub Releases | Fait (2026-12-02), sans propositions visuelles | #49 (945b736) |
+| 4. Les captures de la vraie app, prises par un script | Fait (2026-12-02) | #50 (358fb2f) |
+| 5. La galerie des templates | Fait (2026-12-02), sans propositions visuelles | #51 (05b925c) |
+| 6. L'aide : Starlight, dix guides | Fait (2026-12-02) | #52 (c1410f9) |
+| 7. Le blog et le changelog | Fait (2026-12-02) ; les billets attendent la relecture et la signature de Matt | #53 (34585ea) |
+| 8. Le français partout | Fait (2026-12-02) ; des termes français nouveaux attendent l'accord de Matt | #54 (cce99ca) |
+| 9. Confidentialité, mentions légales, référencement, mise en ligne | Fait (2026-12-02), sauf la mise en ligne ; les mentions légales attendent l'éditeur | #55 (8facc0a) |
+| Vérifier | Fait (2026-12-02) : chaque page dans Chromium, les liens, le bouton Télécharger | #56 (2a6bbd8) |
 
 ## Contexte
 
@@ -173,6 +176,25 @@ D'abord la page complète de la planche A, ajustée, à l'adresse d'aperçu. Mat
   - une image de partage par page, faite au build ;
   - les données structurées `SoftwareApplication`.
 - La mise en ligne à `spaka.app` et `www`, dès que le site est prêt (Q593). Matt fait alors la demande à la Public Suffix List.
+
+## Tel que construit, tranches 2 à 9
+
+- **Tranche 2.** La page d'accueil est dans `src/components/Home.astro` et `src/components/home/`, ses animations dans `src/styles/home.css`, en CSS seulement : Motion n'a pas servi et quitte les dépendances. La fenêtre rejoue en 12 s la conversation d'un vrai site (Halina's, depuis Spindle) : l'agent lit et écrit, une ligne balaie l'aperçu, le bouton passe à Publishing… puis Online. Le liseré de lumière tourne autour d'elle (`@property`), elle se redresse au scroll (`animation-timeline: view()`) et se replie sur un écran étroit (container queries). Les tuiles des IA portent un point de couleur au lieu des logos : Simple Icons n'a pas celui d'OpenAI. Le budget (1,5 s en 4G, Lighthouse 90) n'est pas encore mesuré.
+- **Tranche 3.** `src/lib/release.ts` lit la dernière version au build ; dans la CI, une erreur de GitHub fait échouer le build, pour que le site en ligne garde ses boutons. `SPAKA_SITE_RELEASE` nomme un fichier à lire à la place, pour les vérifications. `src/lib/platform.ts` reconnaît le système, avec l'architecture des client hints de Chromium.
+- **Tranche 4.** `e2e/site-captures.e2e.ts` (`SPAKA_SITE_CAPTURES=1`) prend huit vues de l'app empaquetée, en clair et en sombre, à 2880 × 1800, et deux vidéos, l'agent qui construit et une modification à la main, en WebM et MP4.
+- **Tranche 5.** Le catalogue de `templates.spaka.app` ne porte que la couverture : les images des pages viennent du sous-module des templates, toutes les pages sur ordinateur et l'accueil sur téléphone. Les descriptions du catalogue sont en anglais, marquées comme telles sur les pages françaises.
+- **Tranche 6.** Starlight à `/docs`, ses couleurs prises à Spotlight, sa recherche par Pagefind. Dix guides et leur index ; les captures de la tranche 4 suivent le mode de l'appareil (`AppPicture`).
+- **Tranche 7.** Les billets dans `src/content/blog/<langue>/`, un flux RSS par langue ; un billet pas encore traduit apparaît dans l'autre langue, avec une note. Le changelog lit `docs/releases/`.
+- **Tranche 8.** Les guides et les billets en français. Les libellés de l'app restent en anglais, comme l'app les montre. L'outil est « un outil de création de sites » : « créateur » est le mot du maker.
+- **Tranche 9.**
+  - `/privacy` et `/legal` dans `src/content/legal/`. Les mentions légales disent en tête ce qui reste à compléter.
+  - Une image de partage par page, l'aide comprise, dessinée au build par satori avec Inter puis mise en JPEG par sharp (`src/pages/og/[card].jpg.ts`) ; celle d'un template montre son accueil.
+  - `robots.txt`, `SoftwareApplication` sur l'accueil et le téléchargement. Le plan du site vient de Starlight (`sitemap-index.xml`, avec les `hreflang`).
+  - Le compteur de Web Analytics attend son jeton, dans `src/site.ts`.
+- **Vérifier.** `apps/site/checks/` (`pnpm --filter @spaka/site check`), lancé par le workflow du site après son build et avant de déployer :
+  - chaque adresse de chaque page, ancres et plan du site compris ;
+  - chaque page à 1280 et 390 px, et en clair pour celles qui suivent l'appareil ;
+  - le bouton Télécharger avec et sans version publiée, sur un Mac Apple silicon, un Mac Intel, Windows et Linux.
 
 ## Vérifier
 
