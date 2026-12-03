@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -195,5 +195,103 @@ describe("server modules once published (ADR 0014)", () => {
       '<p id="left">2</p><p id="key">sk_</p>',
     );
     expect(await (await worker.fetch(form("https://site.example"), env)).text()).toContain("<p>Booked, 1 left</p>");
+  });
+});
+
+/** A site whose module sweeps the places each morning in Paris (Q637, Q653-Q655). */
+const WITH_TASKS: PublishedSite = {
+  ...WITH_MODULES,
+  server: {
+    ...WITH_MODULES.server!,
+    modules: ["places", "sweep"],
+    tasks: [{ name: "sweep", schedule: "0 9 * * *", timezone: "Europe/Paris" }],
+    trigger: "0 * * * *",
+  },
+};
+const SWEEP = `export const schedule = "0 9 * * *";
+export async function task({ sql }) {
+  await sql.run("UPDATE places SET left = 10 WHERE lesson = 'surf'");
+  return "swept";
+}`;
+const tasksCall = (base: string, key?: string, body?: unknown) =>
+  new Request(`${base}/_spaka/tasks`, {
+    method: "POST",
+    headers: key ? { authorization: `Bearer ${key}` } : {},
+    body: JSON.stringify(body ?? {}),
+  });
+
+describe("scheduled tasks once published (Q637, Q655)", () => {
+  test("the Node server runs one on request, for its tasks key or its management token", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "node-tasks-"));
+    writeFileSync(join(dir, "site.json"), JSON.stringify(WITH_TASKS));
+    mkdirSync(join(dir, "modules"));
+    writeFileSync(join(dir, "modules/places.mjs"), PLACES);
+    writeFileSync(join(dir, "modules/sweep.mjs"), SWEEP);
+    writeFileSync(
+      join(dir, "modules.mjs"),
+      'export const modules = { places: () => import("./modules/places.mjs"), sweep: () => import("./modules/sweep.mjs") };',
+    );
+    const server = siteServer({
+      dir,
+      dataDir: join(dir, "data"),
+      managementToken: TOKEN,
+      env: { PAYMENT_KEY: "sk_live_x", SPAKA_TASKS_KEY: "a-tasks-key" },
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    try {
+      expect((await fetch(tasksCall(base))).status).toBe(401);
+      expect((await fetch(tasksCall(base, "a-wrong-key", { name: "sweep" }))).status).toBe(401);
+      // Not its minute: nothing runs.
+      const early = await fetch(tasksCall(base, "a-tasks-key", { at: "2026-01-15T07:30:00Z" }));
+      expect(await early.json()).toEqual({ ran: [], failed: [] });
+      expect(await (await fetch(`${base}/`)).text()).toContain('<p id="left">2</p>');
+      // 9:00 in Paris.
+      const due = await fetch(tasksCall(base, "a-tasks-key", { at: "2026-01-15T08:00:00Z" }));
+      expect(await due.json()).toEqual({ ran: ["sweep"], failed: [] });
+      expect(await (await fetch(`${base}/`)).text()).toContain('<p id="left">10</p>');
+      const byName = await fetch(tasksCall(base, TOKEN, { name: "sweep" }));
+      expect(await byName.json()).toEqual({ ran: ["sweep"], failed: [] });
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("the Worker runs those due at its cron trigger's minute, in their zone, and on request", async () => {
+    const db = new DatabaseSync(":memory:");
+    db.exec(RECORDS_SCHEMA);
+    for (const m of WITH_TASKS.server!.migrations) db.exec(m.sql);
+    const bound = (sql: string, values: unknown[]) => ({
+      all: async () => ({ results: db.prepare(sql).all(...(values as never[])) as Record<string, unknown>[] }),
+      first: async () => (db.prepare(sql).get(...(values as never[])) as Record<string, unknown> | undefined) ?? null,
+      run: async () => ({ meta: { changes: Number(db.prepare(sql).run(...(values as never[])).changes) } }),
+    });
+    const env = {
+      DB: { prepare: (sql: string) => ({ bind: (...values: unknown[]) => bound(sql, values) }) },
+      SPAKA_TASKS_KEY: "a-tasks-key",
+    };
+    const left = () => (db.prepare("SELECT left FROM places WHERE lesson = 'surf'").get() as { left: number }).left;
+    const asModule = (code: string) => () => import(`data:text/javascript,${encodeURIComponent(code)}`);
+    const worker = siteWorker(WITH_TASKS, { modules: { places: asModule(PLACES), sweep: asModule(SWEEP) } });
+    const waited: Promise<unknown>[] = [];
+    const ctx = { waitUntil: (work: Promise<unknown>) => void waited.push(work) };
+
+    // 9:00 UTC is 10:00 in Paris: the trigger woke it, but the task is not due.
+    await worker.scheduled({ scheduledTime: Date.parse("2026-01-15T09:00:00Z") }, env, ctx);
+    await Promise.all(waited);
+    expect(waited).toHaveLength(0);
+    expect(left()).toBe(2);
+    await worker.scheduled({ scheduledTime: Date.parse("2026-07-15T07:00:00Z") }, env, ctx);
+    await Promise.all(waited);
+    expect(waited).toHaveLength(1);
+    expect(left()).toBe(10);
+
+    db.exec("UPDATE places SET left = 3");
+    const wrong = await worker.fetch(tasksCall("https://site.example", "a-wrong-key", { name: "sweep" }), env);
+    expect(wrong.status).toBe(401);
+    const right = await worker.fetch(tasksCall("https://site.example", "a-tasks-key", { name: "sweep" }), env);
+    expect(await right.json()).toEqual({ ran: ["sweep"], failed: [] });
+    expect(left()).toBe(10);
   });
 });

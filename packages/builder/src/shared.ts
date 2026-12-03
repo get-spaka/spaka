@@ -12,19 +12,23 @@ import {
   copyAddress,
   DEFAULT_ACTION_LIMIT,
   daisyuiBelowComponents,
+  declaresSchedule,
   imagesIn,
   infoFile,
   LAYER_ORDER,
   modulesAmong,
   type ProjectSource,
   type PublishedServer,
+  type PublishedTask,
   Runtime,
   type ServerHost,
   START_JS,
   START_SCRIPT,
   siteAssets,
+  systemTimezone,
   TAILWIND_THEME,
   themeStyle,
+  triggerOf,
 } from "@spaka/runtime";
 import { compile } from "tailwindcss";
 import { cssWithBasePath, htmlWithBasePath, normalBasePath } from "./base-path.ts";
@@ -209,13 +213,17 @@ export async function analyse(project: BuildProject, host?: ServerHost): Promise
   const { modules } = serverOf(project);
   const serverAnswers: SiteNeeds["serverAnswers"] = [];
   const writesFiles: string[] = [];
+  const tasks: SiteNeeds["tasks"] = [];
   for (const [name, file] of Object.entries(modules)) {
     const kinds = (await host?.kinds(name).catch(() => undefined)) ?? [];
+    const code = project.readFile(file).toString("utf8");
     const answers = kinds.filter((k): k is "action" | "route" => k === "action" || k === "route");
     if (answers.length) serverAnswers.push({ name, file, kinds: answers });
-    if (/\{[^}]*\bfiles\b[^}]*\}|\.files\b/.test(project.readFile(file).toString("utf8"))) writesFiles.push(file);
+    if (/\{[^}]*\bfiles\b[^}]*\}|\.files\b/.test(code)) writesFiles.push(file);
+    // Without the preview's server, a module that declares a schedule is taken at its word.
+    if (kinds.includes("task") || (!host && declaresSchedule(code))) tasks.push({ name, file });
   }
-  return { showsCollected: shown, forms, serverAnswers, writesFiles };
+  return { showsCollected: shown, forms, serverAnswers, writesFiles, tasks };
 }
 
 /** What a builder cannot do, worded for the maker. */
@@ -227,6 +235,8 @@ export function reasonLine(reason: Reason): string {
       return `${reason.file} answers ${reason.kinds.map((k) => (k === "action" ? "forms" : "other services' calls")).join(" and ")} at /_server/${reason.name}, which a static site cannot: publish it on a server or on Cloudflare for that.`;
     case "writes-files":
       return `${reason.file} may write files, and a Cloudflare Worker has no folder for them: publish it on a server for that.`;
+    case "tasks":
+      return `${reason.file} does something on its own at set times (a scheduled task), which a static site cannot: publish it on a server or on Cloudflare instead.`;
   }
 }
 
@@ -380,6 +390,7 @@ export async function writeServerModules(
 ): Promise<PublishedServer | undefined> {
   const { modules, migrations } = serverOf(project);
   const names = Object.keys(modules);
+  const tasks = await tasksOf(project, modules, options);
   if (!names.length) {
     if (target === "worker") out.write("modules.mjs", "export const modules = {};\n");
     if (!migrations.length) return undefined;
@@ -393,7 +404,39 @@ export async function writeServerModules(
     for (const file of bundle.files) out.write(file.path, file.code);
     for (const warning of bundle.warnings) warnings.push(`Server modules: ${warning}`);
   }
-  return { modules: names, secrets: Object.keys(options.server?.secrets ?? {}).sort(), migrations };
+  const trigger = triggerOf(tasks);
+  return {
+    modules: names,
+    secrets: Object.keys(options.server?.secrets ?? {}).sort(),
+    migrations,
+    ...(tasks.length ? { tasks, ...(trigger ? { trigger } : {}) } : {}),
+  };
+}
+
+/**
+ * The website's scheduled tasks (Q637), as the preview's server reads them:
+ * each module's schedule (Q653), in its own zone or the website's (Q654).
+ * A module that declares one cannot be exported without that server.
+ */
+async function tasksOf(
+  project: BuildProject,
+  modules: Record<string, string>,
+  options: BuildOptions,
+): Promise<PublishedTask[]> {
+  const host = options.server?.host;
+  const zone = options.timezone ?? systemTimezone();
+  const tasks: PublishedTask[] = [];
+  for (const [name, file] of Object.entries(modules)) {
+    if (!declaresSchedule(project.readFile(file).toString("utf8"))) continue;
+    if (!host)
+      throw new Error(
+        `${file} has a scheduled task, which only the preview's server reads: open the website in Spaka and export it again.`,
+      );
+    if (!(await host.kinds(name))?.includes("task")) continue;
+    const { schedule, timezone } = await host.schedule(name);
+    tasks.push({ name, schedule, timezone: timezone ?? zone });
+  }
+  return tasks;
 }
 
 /**
@@ -509,6 +552,8 @@ const NO_LOADS: ServerHost = {
   action: async () => ({ value: undefined }),
   route: async () => new Response(null, { status: 404 }),
   limit: async () => DEFAULT_ACTION_LIMIT,
+  task: async () => undefined,
+  schedule: async () => ({ schedule: "0 9 * * *" }),
 };
 
 /**
@@ -558,5 +603,7 @@ export async function writePublishedSite(
     pages: pages.map((p) => p.route),
     fragments: fragments.map((f) => `/fragments/${f.name}`),
     warnings,
+    /** What site.json says of the server modules, their tasks' trigger among it. */
+    server: modules,
   };
 }

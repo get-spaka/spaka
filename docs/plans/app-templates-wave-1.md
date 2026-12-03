@@ -11,7 +11,7 @@ Décidée avec Matt le 2026-12-03 (Q624-Q644, consignées dans `docs/v2.0-decisi
 | 2. La limite par action | ✅ | (cette PR) |
 | 3. Les champs au maker et `data.set` | ✅ | (cette PR) |
 | 4. Les seeds de l'aperçu | ✅ | (cette PR) |
-| 5. Les tâches planifiées | | |
+| 5. Les tâches planifiées | ✅ | (cette PR) |
 | 6. Les plugins : le champ `spaka`, le scope `@get-spaka`, get-spaka/plugins | | |
 | 7. Le plugin e-mail et les DNS de l'hébergement | | |
 | 8. Le banc des parcours, `template:flows` | | |

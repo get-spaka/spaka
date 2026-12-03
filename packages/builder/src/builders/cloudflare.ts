@@ -47,7 +47,13 @@ export function databaseIdIn(config: string | undefined): string | undefined {
   return id || undefined;
 }
 
-export function wranglerConfig(name: string, date: string, databaseId?: string, secrets: string[] = []): string {
+export function wranglerConfig(
+  name: string,
+  date: string,
+  databaseId?: string,
+  secrets: string[] = [],
+  trigger?: string,
+): string {
   return `// Spaka's Cloudflare export: see README.md.
 ${JSON.stringify(
   {
@@ -66,6 +72,8 @@ ${JSON.stringify(
       },
     ],
     secrets: { required: ["SPAKA_TOKEN", ...secrets] },
+    // Each minute a scheduled task may be due, in UTC: the Worker runs those due in their zone (Q637).
+    ...(trigger ? { triggers: { crons: [trigger] } } : {}),
     observability: { enabled: true },
   },
   null,
@@ -83,7 +91,7 @@ function d1Name(name: string): string {
   return bare || "migration";
 }
 
-const guide = (name: string) => `# Putting ${name} online with Cloudflare
+const guide = (name: string, tasks: boolean) => `# Putting ${name} online with Cloudflare
 
 This folder is a Cloudflare Worker: \`worker.mjs\` answers the pages, the forms
 and Spaka's management API; \`public/\` holds the files Cloudflare serves as
@@ -124,7 +132,19 @@ Cloudflare creates the DNS record and the HTTPS certificate by itself. Give
 the new address in the website's settings in Spaka.
 
 To try it on this machine first: \`npx wrangler d1 migrations apply DB --local\`,
-then \`npm run dev\`. It uses the test token in \`.dev.vars\`.
+then \`npm run dev\`. It uses the test token in \`.dev.vars\`.${
+  tasks
+    ? `
+
+## Its scheduled tasks
+
+Cloudflare wakes the Worker at the minutes \`triggers\` gives in
+wrangler.jsonc (in UTC), and it runs the tasks due then, each in the time
+zone \`site.json\` gives it. To try them on this machine, run
+\`npx wrangler dev --test-scheduled\`, then open
+http://localhost:8787/__scheduled: the tasks due at that minute run.`
+    : ""
+}
 `;
 
 export const cloudflareBuilder: Builder = {
@@ -139,7 +159,7 @@ export const cloudflareBuilder: Builder = {
     const name = slug(project.name);
     const earlier = options.earlier?.wranglerConfig;
     const needs = options.needs ?? (await analyse(project, options.server?.host));
-    const site = await writePublishedSite(project, options, out, "worker.mjs", io);
+    const { server, ...site } = await writePublishedSite(project, options, out, "worker.mjs", io);
     const secrets = secretLines(options.server?.secrets).given;
     out.write(
       "wrangler.jsonc",
@@ -148,6 +168,7 @@ export const cloudflareBuilder: Builder = {
         compatibilityDate(options.today ?? new Date()),
         databaseIdIn(earlier),
         secrets.map((s) => s.name),
+        server?.trigger,
       ),
     );
     out.write(
@@ -179,7 +200,7 @@ export const cloudflareBuilder: Builder = {
     );
     writeEnv(out, options.managementToken, options.earlier?.env, [], options.server?.secrets);
     out.write(".gitignore", "node_modules/\n.wrangler/\n.dev.vars\n.env\n");
-    out.write("README.md", guide(name));
+    out.write("README.md", guide(name, !!server?.tasks?.length));
     return { ...site, kind: "worker", dir: options.outDir, files: out.files, manifest: out.manifest, name };
   },
   guide: () => [

@@ -10,6 +10,7 @@ import {
   Datasources,
   DEFAULT_ACTION_LIMIT,
   DEFINITION_FILE,
+  declaresSchedule,
   type FieldKind,
   importedSpecifiers,
   infoFile,
@@ -22,9 +23,13 @@ import {
   RECORDS_SCHEMA,
   Runtime,
   readLimit,
+  readSchedule,
+  readTimezone,
   type ServerHost,
+  scheduleProblem,
   specifierPackage,
   TEST_RECORDS_DIR,
+  timezoneProblem,
 } from "@spaka/runtime";
 import { applyMigrations, applySeeds } from "@spaka/runtime/node";
 import { droppedFiles, FIXED_COLOUR } from "../gallery/rules";
@@ -421,7 +426,10 @@ export function changelogProblems(text: string | undefined, version: string): st
  * problems go into `errors`.
  */
 /** The exports a server module has, read from its text: `export async function load`, `export const route = …`. */
-const MODULE_EXPORT = /\bexport\s+(?:async\s+)?(?:function\s*\*?\s*|(?:const|let|var)\s+)(load|action|route)\b/g;
+const MODULE_EXPORT = /\bexport\s+(?:async\s+)?(?:function\s*\*?\s*|(?:const|let|var)\s+)(load|action|route|task)\b/g;
+/** A task's schedule and zone, as its module exports them (Q653, Q654): `export const schedule = "0 9 * * *"`. */
+const MODULE_SCHEDULE = /\bexport\s+const\s+schedule\s*(?::\s*string\s*)?=\s*(["'`])([^"'`]*)\1/;
+const MODULE_TIMEZONE = /\bexport\s+const\s+timezone\s*(?::\s*string\s*)?=\s*(["'`])([^"'`]*)\1/;
 /** An action's limit, as its module exports it: `export const limit = "30/10m"`. */
 const MODULE_LIMIT = /\bexport\s+const\s+limit\s*(?::\s*string\s*)?=\s*(["'`])([^"'`]*)\1/;
 
@@ -500,6 +508,13 @@ function serverModules(
     if (limit && !readLimit(limit[2])) errors.push(`server/${file}: ${limitProblem(name, limit[2])}.`);
     else if (limit && !modules[name]!.includes("action"))
       warnings.push(`server/${file}: its limit counts an action's sends, and it exports no action.`);
+    // A task's schedule and zone, read as Spaka reads them (Q653, Q654).
+    const schedule = MODULE_SCHEDULE.exec(src);
+    const timezone = MODULE_TIMEZONE.exec(src);
+    if (modules[name]!.includes("task") && !declaresSchedule(src))
+      errors.push(`server/${file} exports a task but no schedule: add export const schedule = "0 9 * * *".`);
+    if (schedule && !readSchedule(schedule[2])) errors.push(`server/${file}: ${scheduleProblem(name, schedule[2])}.`);
+    if (timezone && !readTimezone(timezone[2])) errors.push(`server/${file}: ${timezoneProblem(name, timezone[2])}.`);
   }
   return modules;
 }
@@ -525,6 +540,11 @@ function silentServer(modules: Record<string, ModuleKind[]>): ServerHost {
     limit: async (name) => {
       needed(name, "action");
       return DEFAULT_ACTION_LIMIT;
+    },
+    task: async (name) => needed(name, "task"),
+    schedule: async (name) => {
+      needed(name, "task");
+      return { schedule: "0 9 * * *" };
     },
   };
 }

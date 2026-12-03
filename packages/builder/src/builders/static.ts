@@ -16,13 +16,17 @@ import type {
 import { analyse, Output, reasonLine, renderSite, writeAssets, writeImageCopies } from "../shared.ts";
 
 /**
- * What a static site cannot do (Q503, Q178): show what visitors send, which
- * refuses it; answer forms or other services' calls with a server module,
- * whose loads still run at export.
+ * What a static site cannot do (Q503, Q178): show what visitors send, or run
+ * a server module's scheduled tasks (Q637), which refuses it; answer forms or
+ * other services' calls with a server module, whose loads still run at export.
  */
 function staticSupport(needs: SiteNeeds): Support {
   return {
-    refused: needs.showsCollected.length ? [{ kind: "shows-collected", datasources: needs.showsCollected }] : [],
+    refused: [
+      ...(needs.showsCollected.length ? [{ kind: "shows-collected" as const, datasources: needs.showsCollected }] : []),
+      // A static site has no server to run them on (Q637).
+      ...needs.tasks.map((t) => ({ kind: "tasks" as const, ...t })),
+    ],
     limits: needs.serverAnswers.map((a) => ({ kind: "server-answers", ...a })),
   };
 }

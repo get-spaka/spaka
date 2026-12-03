@@ -16,7 +16,9 @@ const WINDOWS = process.platform === "win32";
 // .env the export wrote, books and serves the calendar; the Worker, run with
 // wrangler on this machine, does the same on a local D1, the module's
 // migrations after the records'. Each counts an action's sends per visitor
-// as its module says (Q633).
+// as its module says (Q633). A scheduled task (Q637) is refused by the static
+// site, run on request by the Node server for its tasks key (Q655), and by
+// the Worker when its cron trigger wakes it.
 const PAGE = `<!doctype html><html lang="en"><head><title>Surf</title></head><body><main>
 {% load places lesson: "morning" %}
 <p id="places">{{ places.left }} places left</p>
@@ -45,7 +47,16 @@ export function action() {
   return "Voted.";
 }`;
 
+/** A scheduled task (Q637, Q653): each minute, the evening lesson opens with twelve places. */
+const OPEN_EVENING = `export const schedule = "* * * * *";
+export async function task({ sql }) {
+  await sql.run("INSERT OR REPLACE INTO places VALUES ('evening', 12)");
+  return "opened";
+}`;
+const EVENING = PAGE.replace('lesson: "morning"', 'lesson: "evening"');
+
 const KEY = "sk_test_exports_51c0";
+const TASKS_KEY = "e2e-tasks-key-0b7d";
 
 const freePort = () =>
   new Promise<number>((resolve) => {
@@ -165,6 +176,22 @@ describe("a site's server modules once exported", () => {
   test(
     "the Node server applies the migrations at its start, reads the secret from .env, books and serves the calendar",
     async () => {
+      // A scheduled task from here on: a static site cannot run it.
+      write("server/open-evening.js", OPEN_EVENING);
+      write("pages/evening.liquid", EVENING);
+      await until(
+        () =>
+          launched.app.evaluate(async () =>
+            // biome-ignore lint/suspicious/noExplicitAny: the main process's globals, set for checks
+            ((await (globalThis as any).spaka.preview.site.server.kinds("open-evening")) ?? []).includes("task"),
+          ),
+        20_000,
+      );
+      await expect(invoke("export:run", join(runsDir, "server-static-tasks"), "static")).rejects.toThrow(
+        /server\/open-evening\.js does something on its own at set times \(a scheduled task\), which a static site cannot/,
+      );
+      rmSync(join(runsDir, "server-static-tasks"), { recursive: true, force: true });
+
       const out = join(runsDir, "server-node");
       rmSync(out, { recursive: true, force: true });
       await invoke("export:run", out, "node");
@@ -174,7 +201,14 @@ describe("a site's server modules once exported", () => {
       expect(existsSync(join(out, "public/server"))).toBe(false);
       const port = await freePort();
       const base = `http://127.0.0.1:${port}`;
-      const server = run(process.execPath, ["server.mjs"], out, { PORT: String(port), HOST: "127.0.0.1" });
+      expect(JSON.parse(readFileSync(join(out, "site.json"), "utf8")).server.tasks).toEqual([
+        { name: "open-evening", schedule: "* * * * *", timezone: Intl.DateTimeFormat().resolvedOptions().timeZone },
+      ]);
+      const server = run(process.execPath, ["server.mjs"], out, {
+        PORT: String(port),
+        HOST: "127.0.0.1",
+        SPAKA_TASKS_KEY: TASKS_KEY,
+      });
       await until(() => answers(`${base}/surf`), 15_000).catch(() => {
         throw new Error(server.output());
       });
@@ -182,6 +216,16 @@ describe("a site's server modules once exported", () => {
       await booksAndServes(base);
       await votesUpToItsLimit(base);
       expect(existsSync(join(out, "data/files"))).toBe(true);
+      // Its task, run at once for whoever has its key (Q655); it also runs by itself each minute.
+      const runTask = (key: string) =>
+        fetch(`${base}/_spaka/tasks`, {
+          method: "POST",
+          headers: { authorization: `Bearer ${key}` },
+          body: JSON.stringify({ name: "open-evening" }),
+        });
+      expect((await runTask("not-the-key")).status).toBe(401);
+      expect(await (await runTask(TASKS_KEY)).json()).toEqual({ ran: ["open-evening"], failed: [] });
+      expect((await shown(`${base}/evening`)).places).toBe("12 places left");
     },
     90_000 * SLOW,
   );
@@ -199,13 +243,21 @@ describe("a site's server modules once exported", () => {
       expect(await done(migrate.child), migrate.output()).toBe(0);
       const port = await freePort();
       const base = `http://127.0.0.1:${port}`;
-      const dev = run(wrangler, ["dev", "--port", String(port), "--ip", "127.0.0.1"], out, quiet);
+      const config = JSON.parse(readFileSync(join(out, "wrangler.jsonc"), "utf8").replace(/^\/\/.*$/m, ""));
+      expect(config.triggers).toEqual({ crons: ["* * * * *"] });
+      const dev = run(wrangler, ["dev", "--port", String(port), "--ip", "127.0.0.1", "--test-scheduled"], out, quiet);
       await until(() => answers(`${base}/surf`), 60_000).catch(() => {
         throw new Error(dev.output());
       });
       expect(await shown(`${base}/surf`)).toEqual({ places: "8 places left", key: "sk_test_" });
       await booksAndServes(base);
       await votesUpToItsLimit(base);
+      // Its cron trigger, as Cloudflare would fire it: the task due at this minute runs.
+      expect((await shown(`${base}/evening`)).places).toBe("0 places left");
+      expect(await (await fetch(`${base}/__scheduled?cron=*+*+*+*+*`)).text()).toBe("Ran scheduled event");
+      await until(async () => (await shown(`${base}/evening`)).places === "12 places left", 10_000).catch(() => {
+        throw new Error(dev.output());
+      });
     },
     150_000 * SLOW,
   );

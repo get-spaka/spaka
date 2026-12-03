@@ -74,7 +74,7 @@ const DOMAIN = {
 SPAKA_DOMAIN=`,
 };
 
-const guide = (name: string) => `# Putting ${name} online
+const guide = (name: string, tasks: boolean) => `# Putting ${name} online
 
 This folder is a Node.js server: \`server.mjs\` answers the pages, the forms
 and Spaka's management API; \`public/\` holds the files served as they are;
@@ -83,7 +83,13 @@ and Spaka's management API; \`public/\` holds the files served as they are;
 keep it when you replace the site with a new export. The site's server
 modules, when it has some, are bundled into \`modules.mjs\` and \`server/\`:
 the server applies their migrations to that database when it starts, and
-they keep their files in \`data/files\`, kept with it.
+they keep their files in \`data/files\`, kept with it.${
+  tasks
+    ? `
+Their scheduled tasks run at their time while the server runs, in the time
+zone \`site.json\` gives each one.`
+    : ""
+}
 
 \`.env\` holds the settings. Keep it private: git and the Docker image leave
 it out. A new export into this folder keeps what you wrote into it.
@@ -180,7 +186,7 @@ export const nodeBuilder: Builder = {
   async build(project, options, io) {
     const out = new Output(options.outDir);
     const name = slug(project.name);
-    const site = await writePublishedSite(project, options, out, "server.mjs", io);
+    const { server, ...site } = await writePublishedSite(project, options, out, "server.mjs", io);
     out.write(
       "package.json",
       `${JSON.stringify(
@@ -195,7 +201,7 @@ export const nodeBuilder: Builder = {
     writeEnv(out, options.managementToken, options.earlier?.env, [DOMAIN], options.server?.secrets);
     out.write(".dockerignore", "data\nnode_modules\n.git\n.env\ncompose.yaml\nCaddyfile\n");
     out.write(".gitignore", "data/\nnode_modules/\n.env\n");
-    out.write("README.md", guide(name));
+    out.write("README.md", guide(name, !!server?.tasks?.length));
     return { ...site, kind: "node", dir: options.outDir, files: out.files, manifest: out.manifest, name };
   },
   guide: () => [{ id: "docker", command: "docker compose up -d --build" }, { id: "server" }, { id: "address" }],

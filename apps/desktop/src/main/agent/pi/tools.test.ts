@@ -140,6 +140,7 @@ test("reads run together; a reply that changes the project runs in order", () =>
       askSecret: async () => "",
       savePalette: async () => "",
       resetDatabase: async () => "",
+      runTask: async () => "",
     }),
   );
   expect(Object.fromEntries(spaka.map((t) => [t.name, t.executionMode]))).toMatchObject({
@@ -162,6 +163,7 @@ test("Spaka's tools keep their short names for the model, and the SDK's names fo
     askSecret: async () => "",
     savePalette: async () => "",
     resetDatabase: async () => "",
+    runTask: async () => "",
   });
   const harness = piSpakaTools(defs);
   expect(harness.map((t) => t.name)).toEqual([
@@ -174,6 +176,7 @@ test("Spaka's tools keep their short names for the model, and the SDK's names fo
     "save_palette",
     "ask_secret",
     "reset_database",
+    "run_task",
     "choose_pages",
     "look_at_preview",
   ]);
@@ -266,6 +269,7 @@ test("generate_image is among Spaka's tools only with an account that generates 
     askSecret: async () => "",
     savePalette: async () => "",
     resetDatabase: async () => "",
+    runTask: async () => "",
   };
   expect(spakaTools(base).map((d) => d.name)).not.toContain("generate_image");
   const asked: unknown[] = [];

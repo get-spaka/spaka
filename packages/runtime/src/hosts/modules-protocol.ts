@@ -1,7 +1,7 @@
 // What the preview's server process and Spaka say to each other over Node's
 // IPC channel (ADR 0014): JSON messages, requests and responses carried as
 // plain data, their bodies in base64.
-import type { ActionAnswer, ActionLimit, ModuleKind } from "../server.ts";
+import type { ActionAnswer, ActionLimit, ModuleKind, TaskSchedule } from "../server.ts";
 
 /** A request or a response as it crosses the channel. */
 export type WireRequest = { url: string; method: string; headers: [string, string][]; body?: string };
@@ -13,7 +13,9 @@ export type HostCall =
   | { id: number; op: "limit"; name: string }
   | { id: number; op: "load"; name: string; args: Record<string, unknown> }
   | { id: number; op: "action"; name: string; fields: Record<string, string | string[]>; request: WireRequest }
-  | { id: number; op: "route"; name: string; request: WireRequest };
+  | { id: number; op: "route"; name: string; request: WireRequest }
+  | { id: number; op: "task"; name: string }
+  | { id: number; op: "schedule"; name: string };
 
 /** What the process sends back: an answer, a call of its own to Spaka's data API, or what it says. */
 export type HostMessage =
@@ -25,6 +27,7 @@ export type HostMessage =
       kinds?: ModuleKind[] | null;
       action?: ActionAnswer;
       limit?: ActionLimit;
+      schedule?: TaskSchedule;
     }
   | { type: "answer"; id: number; response: WireResponse }
   | { type: "failed"; id: number; message: string }

@@ -5,11 +5,12 @@
 // database in Spaka's data; on macOS, inside a sandbox profile of Spaka's own
 // too. Its environment holds the site's secrets alone. It answers over Node's
 // IPC channel, and is started again once server/, package.json or the
-// lockfile change.
+// lockfile change. A site whose modules have scheduled tasks keeps it
+// running while the site is open: the tasks run there at their time (Q637).
 import { type ChildProcess, spawn } from "node:child_process";
 import { mkdirSync, realpathSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
-import type { ActionAnswer, ActionLimit, DataApi, ModuleKind, ServerHost } from "@spaka/runtime";
+import type { ActionAnswer, ActionLimit, DataApi, ModuleKind, ServerHost, TaskSchedule } from "@spaka/runtime";
 import {
   type DataAnswer,
   fromWireResponse,
@@ -115,6 +116,32 @@ export class ServerProcess implements ServerHost {
     const answer = await this.call({ op: "route", name, request: await wireRequest(request) });
     if (!("response" in answer)) throw new Error(`server/${name} gave no response`);
     return fromWireResponse(answer.response);
+  }
+
+  /** Runs a module's task now (Q637), never twice: a restart that cuts it short says so. */
+  async task(name: string): Promise<unknown> {
+    this.known(name);
+    const answer = await this.call({ op: "task", name });
+    return "value" in answer ? answer.value : undefined;
+  }
+
+  async schedule(name: string): Promise<TaskSchedule> {
+    this.known(name);
+    const answer = await this.again(() => this.call({ op: "schedule", name }));
+    if (!("schedule" in answer) || !answer.schedule) throw new Error(`server/${name} gave no schedule`);
+    return answer.schedule;
+  }
+
+  /**
+   * Starts the process now rather than at the first page that needs it: its
+   * modules' scheduled tasks run while it runs (Q637). What goes wrong is said
+   * as a module's errors are.
+   */
+  keepRunning() {
+    if (this.stopped) return;
+    this.start().catch((error) => {
+      if (!this.stopped) this.say("error", "server", error instanceof Error ? error.message : String(error));
+    });
   }
 
   /** Stops the process: the next call starts it again, with the modules as they are then. */
