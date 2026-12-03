@@ -1,12 +1,15 @@
 // The pictures of each template's pages, from the templates' submodule
 // (pictures/pages/<page>-desktop.webp, -phone.webp, made by template:shoot),
-// copied into the site as they are.
+// copied into the site as they are: every page on a computer, the home page
+// alone on a phone (the phones' pictures, much taller, weigh twice as much).
 
-const files = import.meta.glob<string>("../../../desktop/templates/*/pictures/pages/*.webp", {
-  eager: true,
-  query: "?url",
-  import: "default",
-});
+const files = import.meta.glob<string>(
+  [
+    "../../../desktop/templates/*/pictures/pages/*-desktop.webp",
+    "../../../desktop/templates/*/pictures/pages/home-phone.webp",
+  ],
+  { eager: true, query: "?url", import: "default" },
+);
 
 export type PagePicture = { page: string; desktop: string; phone?: string };
 

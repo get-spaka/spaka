@@ -1,0 +1,142 @@
+---
+// A template's page (the plan's slice 5, Q603): its pages large, what it is
+// made for, its fonts and version, then "Download Spaka to use it".
+import { fill, type Lang, pathIn, words } from "../i18n";
+import { pagePictures } from "../lib/pictures";
+import { fontsOf, type Template } from "../lib/templates";
+import DownloadButton from "./DownloadButton.astro";
+
+interface Props {
+  lang: Lang;
+  template: Template;
+}
+
+const { lang, template: t } = Astro.props;
+const w = words(lang);
+const pages = pagePictures(t.id);
+const fonts = fontsOf(t.id);
+const title = (page: string) => page.charAt(0).toUpperCase() + page.slice(1).replace(/-/g, " ");
+---
+
+<section class="relative overflow-x-clip px-4 pt-10 pb-12 sm:px-8">
+  <div class="sp-grid pointer-events-none absolute inset-x-0 -top-24 h-[600px]" aria-hidden="true"></div>
+  <div class="relative mx-auto max-w-[1200px]">
+    <a href={pathIn(lang, "/templates/")} class="text-sm text-mist hover:text-snow">← {w["templates.back"]}</a>
+    <div class="mt-6 grid gap-10 lg:grid-cols-[1.3fr_1fr] lg:items-end">
+      <div>
+        <p class="font-mono text-[13px] tracking-wide text-glow uppercase">{w[`templates.${t.category}`]}</p>
+        <h1 class="mt-2 text-[clamp(44px,6vw,80px)] leading-none font-semibold tracking-[-0.04em]">{t.name}</h1>
+        <p class="mt-5 max-w-[640px] text-[17px] leading-relaxed text-mist">{t.description}</p>
+      </div>
+      <dl class="grid grid-cols-2 gap-x-6 gap-y-4 text-sm">
+        {
+          t.tags.length > 0 && (
+            <div class="col-span-2">
+              <dt class="text-dusk">{w["templates.madeFor"]}</dt>
+              <dd class="mt-1.5 flex flex-wrap gap-1.5">
+                {t.tags.map((tag) => (
+                  <span class="rounded-full border border-edge px-2.5 py-0.5 text-[13px] text-mist">{tag}</span>
+                ))}
+              </dd>
+            </div>
+          )
+        }
+        {
+          fonts.length > 0 && (
+            <div>
+              <dt class="text-dusk">{w["templates.fonts"]}</dt>
+              <dd class="mt-1 text-mist">{fonts.join(", ")}</dd>
+            </div>
+          )
+        }
+        <div>
+          <dt class="text-dusk">{w["templates.version"]}</dt>
+          <dd class="mt-1 font-mono text-mist">{t.version}</dd>
+        </div>
+        <div class="col-span-2 text-dusk">{w["templates.license"]}</div>
+      </dl>
+    </div>
+  </div>
+</section>
+
+<section class="mx-auto max-w-[1200px] px-4 sm:px-8" data-viewer>
+  <div class="flex flex-wrap items-center gap-3">
+    <h2 class="sr-only">{w["templates.pages"]}</h2>
+    <div class="flex flex-wrap gap-1.5" role="tablist" aria-label={w["templates.pages"]}>
+      {
+        pages.map((p, i) => (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={i === 0 ? "true" : "false"}
+            aria-controls={`page-${p.page}`}
+            class="rounded-lg px-3 py-1.5 text-sm text-mist hover:text-snow aria-selected:bg-white/8 aria-selected:text-snow"
+            data-page={p.page}
+          >
+            {title(p.page)}
+          </button>
+        ))
+      }
+    </div>
+  </div>
+  <div class="relative mt-4">
+    <div class="pointer-events-none absolute inset-x-[8%] -bottom-10 h-32 bg-[radial-gradient(ellipse,rgb(124_121_232/0.45),transparent_70%)] blur-[40px]" aria-hidden="true"></div>
+    <div class="relative overflow-hidden rounded-2xl border border-[#2a2833] bg-[#141318] shadow-[0_40px_100px_-30px_rgb(0_0_0/0.9)]">
+      <div class="flex items-center gap-2 border-b border-[#24222c] px-4 py-3" aria-hidden="true">
+        <span class="size-[11px] rounded-full bg-[#3a3842]"></span><span class="size-[11px] rounded-full bg-[#3a3842]"></span><span
+          class="size-[11px] rounded-full bg-[#3a3842]"></span>
+      </div>
+      {
+        pages.map((p, i) => (
+          <div id={`page-${p.page}`} role="tabpanel" class="max-h-[78vh] overflow-y-auto" hidden={i !== 0} data-panel={p.page}>
+            <img
+              src={p.desktop}
+              alt={fill(w["templates.page"], { page: title(p.page) })}
+              width="1200"
+              loading={i === 0 ? "eager" : "lazy"}
+              decoding="async"
+              class="block w-full"
+            />
+          </div>
+        ))
+      }
+    </div>
+  </div>
+  {
+    pages[0]?.phone && (
+      <div class="mt-14 flex flex-col items-center gap-4">
+        <p class="text-sm text-dusk">{w["templates.phone"]}</p>
+        <div class="max-h-[640px] w-[300px] overflow-y-auto rounded-[36px] border-[6px] border-[#26242e] bg-[#141318] shadow-[0_30px_80px_-30px_rgb(0_0_0/0.9)]">
+          <img src={pages[0].phone} alt={fill(w["templates.page"], { page: title(pages[0].page) })} width="300" loading="lazy" decoding="async" class="block w-full" />
+        </div>
+      </div>
+    )
+  }
+</section>
+
+<section class="mx-auto mt-24 max-w-[1200px] px-4 pb-28 sm:px-8">
+  <div class="relative overflow-hidden rounded-3xl border border-[#2a2833] bg-[#0c0b10] px-6 py-14 text-center">
+    <div class="sp-beam pointer-events-none absolute top-0 left-1/2 -ml-[450px] h-[500px] w-[900px] opacity-60" aria-hidden="true"></div>
+    <div class="relative flex flex-col items-center gap-5">
+      <h2 class="text-[clamp(30px,3.6vw,44px)] leading-[1.05] font-semibold tracking-[-0.03em]">{w["templates.use"]}</h2>
+      <p class="max-w-[560px] text-[17px] leading-relaxed text-mist">{fill(w["templates.useText"], { name: t.name })}</p>
+      <DownloadButton lang={lang} />
+    </div>
+  </div>
+</section>
+
+<script>
+  // The pages' tabs show one page at a time.
+  for (const viewer of document.querySelectorAll<HTMLElement>("[data-viewer]")) {
+    const tabs = viewer.querySelectorAll<HTMLButtonElement>("[data-page]");
+    for (const tab of tabs) {
+      tab.addEventListener("click", () => {
+        for (const t of tabs) t.setAttribute("aria-selected", String(t === tab));
+        for (const panel of viewer.querySelectorAll<HTMLElement>("[data-panel]")) {
+          panel.hidden = panel.dataset.panel !== tab.dataset.page;
+          if (!panel.hidden) panel.scrollTop = 0;
+        }
+      });
+    }
+  }
+</script>
