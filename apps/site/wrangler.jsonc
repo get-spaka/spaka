@@ -1,0 +1,15 @@
+// The public site's Worker (Q595): the built pages as static files, nothing
+// run on the server. Until it goes online at spaka.app (its custom domain, at
+// the plan's slice 9), it lives at its workers.dev address, and each pull
+// request gets a preview address of its own (.github/workflows/site.yml).
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "spaka-site",
+  "compatibility_date": "2026-11-15",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "404-page"
+  },
+  "workers_dev": true,
+  "preview_urls": true
+}

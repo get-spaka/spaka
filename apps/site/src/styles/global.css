@@ -1,0 +1,115 @@
+@import "tailwindcss";
+
+/* Spotlight's values (Q605): the night, its text, the action violet and the
+   light it gives off. The home page stays dark (Q601). */
+@theme {
+  --color-night: #050507;
+  --color-panel: #0e0d12;
+  --color-snow: #f4f3f8;
+  --color-mist: #a6a4b3;
+  --color-dusk: #7a7889;
+  --color-rule: #16151b;
+  --color-edge: #2a2838;
+  --color-violet: #6e6cc0;
+  --color-violet-bright: #8a87f0;
+  --color-glow: #a9a6ff;
+  --color-glow-soft: #c7c5ff;
+  --color-online: #4ade80;
+  --font-sans: "Inter Variable", system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
+}
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+  body {
+    background: var(--color-night);
+    color: var(--color-snow);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  a {
+    text-decoration: none;
+    transition: color 0.15s;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-glow);
+    outline-offset: 3px;
+    border-radius: 6px;
+  }
+}
+
+@layer components {
+  /* The faded grid behind the first screen. */
+  .sp-grid {
+    background-image:
+      linear-gradient(rgb(255 255 255 / 0.045) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(255 255 255 / 0.045) 1px, transparent 1px);
+    background-size: 64px 64px;
+    mask-image: radial-gradient(ellipse 70% 60% at 50% 30%, #000 30%, transparent 75%);
+  }
+
+  /* The violet beam falling from the top, swaying: a cone around 180deg, pointing down. */
+  .sp-beam {
+    background: conic-gradient(
+      at 50% 0%,
+      transparent 158deg,
+      rgb(124 121 232 / 0.28) 172deg,
+      rgb(220 219 255 / 0.55) 180deg,
+      rgb(124 121 232 / 0.28) 188deg,
+      transparent 202deg
+    );
+    filter: blur(18px);
+    mask-image: linear-gradient(#000 20%, transparent 85%);
+    transform-origin: 50% 0;
+    animation: sp-beam 9s ease-in-out infinite;
+  }
+
+  /* The last line of a title, lit from above. */
+  .sp-lit-text {
+    background: linear-gradient(180deg, #fff 30%, var(--color-glow));
+    background-clip: text;
+    color: transparent;
+  }
+
+  /* The sheen crossing a violet button. */
+  .sp-sheen {
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.45), transparent);
+    animation: sp-sheen 4s ease-in-out infinite;
+  }
+}
+
+@keyframes sp-beam {
+  0%,
+  100% {
+    transform: rotate(-2deg);
+    opacity: 0.85;
+  }
+  50% {
+    transform: rotate(2deg);
+    opacity: 1;
+  }
+}
+
+@keyframes sp-sheen {
+  0%,
+  60% {
+    transform: translateX(-120%) skewX(-20deg);
+  }
+  85%,
+  100% {
+    transform: translateX(220%) skewX(-20deg);
+  }
+}
+
+/* With motion reduced, the page is whole and still. */
+@media (prefers-reduced-motion: reduce) {
+  .sp-beam,
+  .sp-sheen {
+    animation: none;
+  }
+  .sp-sheen {
+    display: none;
+  }
+}

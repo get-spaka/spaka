@@ -1,0 +1,61 @@
+---
+// Q596: a reader whose browser prefers the other language is offered this
+// page in it, in that language; never sent there. Closed, it stays closed in
+// this browser.
+import { type Lang, other, pathIn, words } from "../i18n";
+
+interface Props {
+  lang: Lang;
+  path: string;
+}
+
+const { lang, path } = Astro.props;
+const elsewhere = other(lang);
+const w = words(elsewhere);
+---
+
+<div data-language-banner data-lang={elsewhere} hidden class="fixed inset-x-0 bottom-5 z-50 flex justify-center px-4">
+  <div
+    lang={elsewhere}
+    class="flex items-center gap-3 rounded-full border border-edge bg-panel/90 py-1.5 pr-1.5 pl-4 text-[13px] text-mist shadow-[0_20px_50px_-15px_rgb(0_0_0/0.9)] backdrop-blur"
+  >
+    <span>{w["banner.text"]}</span>
+    <a href={pathIn(elsewhere, path)} hreflang={elsewhere} class="font-medium text-glow-soft hover:text-snow">
+      {w["banner.link"]}
+    </a>
+    <button
+      type="button"
+      data-close
+      class="flex size-7 cursor-pointer items-center justify-center rounded-full text-dusk hover:bg-white/5 hover:text-snow"
+      aria-label={w["banner.close"]}
+    >
+      <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+        <path d="M2.5 2.5l7 7M9.5 2.5l-7 7"></path>
+      </svg>
+    </button>
+  </div>
+</div>
+
+<script>
+  import { preferred } from "../i18n";
+
+  const KEY = "spaka-site:language-banner";
+  const banner = document.querySelector<HTMLElement>("[data-language-banner]");
+  let closed = false;
+  try {
+    closed = localStorage.getItem(KEY) === "closed";
+  } catch {
+    // No storage in this browser: the banner shows until closed on each page.
+  }
+  if (banner && !closed && preferred(navigator.languages) === banner.dataset.lang) {
+    banner.hidden = false;
+    banner.querySelector("[data-close]")?.addEventListener("click", () => {
+      banner.hidden = true;
+      try {
+        localStorage.setItem(KEY, "closed");
+      } catch {
+        // Not kept: it shows again on the next page.
+      }
+    });
+  }
+</script>

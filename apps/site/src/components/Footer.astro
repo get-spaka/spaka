@@ -1,0 +1,82 @@
+---
+// The footer of every page: what Spaka is in a line, its licence, the site's
+// pages, the legal ones (the plan's slice 9), and the other language.
+import { type Lang, other, pathIn, words } from "../i18n";
+import { DOWNLOAD, REPOSITORY } from "../site";
+
+interface Props {
+  lang: Lang;
+  path: string;
+}
+
+const { lang, path } = Astro.props;
+const w = words(lang);
+const elsewhere = other(lang);
+const columns = [
+  {
+    title: w["footer.product"],
+    links: [
+      { href: DOWNLOAD, label: w["nav.download"] },
+      { href: pathIn(lang, "/templates/"), label: w["nav.templates"] },
+      { href: pathIn(lang, "/changelog/"), label: w["nav.changelog"] },
+    ],
+  },
+  {
+    title: w["footer.resources"],
+    links: [
+      { href: pathIn(lang, "/docs/"), label: w["nav.help"] },
+      { href: pathIn(lang, "/blog/"), label: w["nav.blog"] },
+      { href: REPOSITORY, label: w["nav.github"] },
+    ],
+  },
+  {
+    title: w["footer.legal"],
+    links: [
+      { href: pathIn(lang, "/privacy/"), label: w["footer.privacy"] },
+      { href: pathIn(lang, "/legal/"), label: w["footer.notice"] },
+    ],
+  },
+];
+---
+
+<footer class="relative z-10 border-t border-rule">
+  <div class="mx-auto flex max-w-[1200px] flex-col gap-10 px-4 pt-12 pb-8 text-[13px] text-dusk sm:px-8 md:flex-row">
+    <div class="flex max-w-xs flex-col gap-3">
+      <a href={pathIn(lang, "/")} class="flex items-center gap-2 text-[15px] font-semibold text-snow" aria-label={w["nav.home"]}>
+        <img src="/favicon.svg" alt="" width="22" height="22" class="rounded-md" />
+        Spaka
+      </a>
+      <p class="leading-relaxed text-mist">{w["footer.tagline"]}</p>
+      <p>{w["footer.license"]}</p>
+    </div>
+    <nav aria-label={w["footer.label"]} class="grid grid-cols-2 gap-x-14 gap-y-8 sm:grid-cols-3 md:ml-auto">
+      {
+        columns.map((column) => (
+          <div class="flex flex-col gap-2.5">
+            <p class="font-mono text-[11px] tracking-wider text-dusk uppercase">{column.title}</p>
+            {column.links.map((link) => (
+              <a href={link.href} class="text-mist hover:text-snow">
+                {link.label}
+              </a>
+            ))}
+          </div>
+        ))
+      }
+    </nav>
+  </div>
+  <div class="mx-auto flex max-w-[1200px] flex-wrap items-center gap-4 px-4 pb-10 text-[12px] text-dusk sm:px-8">
+    <span>© {new Date().getFullYear()} Spaka</span>
+    <span class="ml-auto inline-flex items-center gap-2">
+      <span class="sr-only">{w["footer.language"]}</span>
+      <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true">
+        <circle cx="8" cy="8" r="6.5"></circle>
+        <path d="M1.5 8h13M8 1.5c1.8 1.8 2.6 4 2.6 6.5S9.8 12.7 8 14.5C6.2 12.7 5.4 10.5 5.4 8S6.2 3.3 8 1.5Z"></path>
+      </svg>
+      <span class="text-mist" aria-current="true">{w["lang.name"]}</span>
+      ·
+      <a href={pathIn(elsewhere, path)} hreflang={elsewhere} lang={elsewhere} class="hover:text-snow">
+        {words(elsewhere)["lang.name"]}
+      </a>
+    </span>
+  </div>
+</footer>
