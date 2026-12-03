@@ -6,7 +6,7 @@ import { type FSWatcher, watch } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { type DataApi, Overlay, previewHead, Runtime, tailwindStyle, themeStyle } from "@spaka/runtime";
-import { diskSource } from "@spaka/runtime/node";
+import { diskSource, migrationsIn, seedsIn } from "@spaka/runtime/node";
 import { type BrowserWindow, shell, WebContentsView } from "electron";
 import type {
   DeviceView,
@@ -287,6 +287,27 @@ export class Preview {
     site.said.length = 0;
     site.server.restart();
     this.refresh(true);
+  }
+
+  /** Whether the open site keeps a database (Q652): SQL in its server/migrations/ or server/seeds/. */
+  hasDatabase(): boolean {
+    const root = this.site?.root;
+    if (!root) return false;
+    return migrationsIn(join(root, "server", "migrations")).length + seedsIn(join(root, "server", "seeds")).length > 0;
+  }
+
+  /**
+   * The open site's database made again (Q652), its migrations then its seeds
+   * played (Q636), and the page drawn again: what went wrong, or undefined when
+   * no site is open.
+   */
+  async resetDatabase(): Promise<string[] | undefined> {
+    const site = this.site;
+    if (!site?.server) return undefined;
+    site.said.length = 0;
+    const errors = await site.server.resetDatabase();
+    if (this.site === site) this.refresh(true);
+    return errors;
   }
 
   /** A new turn of the agent: the preview follows it again. */

@@ -1,6 +1,6 @@
 ---
 name: server-modules
-description: How to give a Spaka site code that runs on its server — server/<name>.ts modules exporting load (data a page asks for with {% load %}), action (a form posted to /_server/<name>) and route (another service's call, such as a payment confirmation), with the site's records, SQL on its database with migrations, a cache, a folder for files, and the packages they import. Use before writing any server module, when a page needs data from another service, a form must do more than keep what was sent, or the maker asks for a booking, a payment, an e-mail or a calendar.
+description: How to give a Spaka site code that runs on its server — server/<name>.ts modules exporting load (data a page asks for with {% load %}), action (a form posted to /_server/<name>) and route (another service's call, such as a payment confirmation), with the site's records, SQL on its database with migrations and seeds of examples, a cache, a folder for files, and the packages they import. Use before writing any server module, when a page needs data from another service, a form must do more than keep what was sent, or the maker asks for a booking, a payment, an e-mail or a calendar.
 ---
 
 # Server modules
@@ -85,6 +85,15 @@ CREATE TABLE places (lesson TEXT PRIMARY KEY, left INTEGER NOT NULL);
 INSERT INTO places VALUES ('morning', 8), ('evening', 6);
 ```
 
+What the published site needs from its first day (the lessons and their places) goes in a migration. Examples that make the app open in working order in the preview (a few bookings, a waiting list) go in seeds, SQL files in `server/seeds/`, played in the order of their names after the migrations, only when the preview's database is made or reset, and never published:
+
+```sql
+-- server/seeds/0001-bookings.sql
+INSERT INTO bookings (name, lesson, day) VALUES ('Ana Lopez', 'morning', date('now', '+2 days'));
+```
+
+Seeds are played only on a new database: after writing or changing one, or a migration the database already passed, call reset_database, which empties the preview's database and plays the migrations then the seeds again (the maker can do the same in the website's settings). A seed that fails is not played, nor the ones after it, and its error reaches you with the page's errors. When you adapt a template for the maker, replace its seeds' examples with ones from the maker's trade (their lessons, their clients' kind of names, their prices), then call reset_database.
+
 The database also holds `records`, where a published site keeps what visitors send through collected datasources. Use `data` for those records, never SQL on `records`: in the preview they are test records, which SQL does not see.
 
 ## TypeScript
@@ -113,4 +122,4 @@ Publish bundles `server/` with the packages it imports, for the way the maker pi
 
 ## Checking
 
-Spaka starts the modules again whenever a file of `server/` or `package.json` changes. A module's errors, a failed migration and what it prints with `console.log` reach you with the page's errors: look at the page (look_at_preview) after writing a module, try its form there, and fix what it says.
+Spaka starts the modules again whenever a file of `server/` or `package.json` changes. A module's errors, a failed migration or seed and what it prints with `console.log` reach you with the page's errors: look at the page (look_at_preview) after writing a module, try its form there, and fix what it says.

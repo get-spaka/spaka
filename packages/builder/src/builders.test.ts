@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -490,6 +490,42 @@ describe("a site's server modules (ADR 0014)", () => {
       "server/upload.ts may write files, and a Cloudflare Worker has no folder for them: publish it on a server for that.",
     );
     expect(result.warnings.filter((w) => w.includes("weather"))).toEqual([]);
+  });
+
+  test("no export takes the seeds: examples for the preview alone (Q636)", async () => {
+    const seeded = withModules({
+      "server/seeds/0001-examples.sql": "INSERT INTO places VALUES ('a seeded example', 99);",
+    });
+    const host = {
+      kinds: async () => ["load" as const],
+      load: async () => ({ temperature: 23 }),
+      action: async () => ({ value: "ok" }),
+      route: async () => new Response("ok"),
+      limit: async () => DEFAULT_ACTION_LIMIT,
+    };
+    asked.length = 0;
+    await builderById("node")!.build(seeded, {
+      outDir: out,
+      serverBundle: "//",
+      managementToken: "t",
+      server: { bundle, secrets },
+    });
+    await builderById("cloudflare")!.build(seeded, {
+      outDir: out,
+      serverBundle: "//",
+      managementToken: "t",
+      server: { bundle, secrets },
+    });
+    await builderById("static")!.build(seeded, { outDir: out, server: { host } });
+    expect(asked.map(([modules]) => modules)).toEqual([
+      { weather: "server/weather.ts" },
+      { weather: "server/weather.ts" },
+    ]);
+    const written = readdirSync(out, { recursive: true, encoding: "utf8" }).filter((f) =>
+      statSync(join(out, f)).isFile(),
+    );
+    expect(written.filter((f) => f.includes("seed"))).toEqual([]);
+    expect(written.filter((f) => readFileSync(join(out, f), "utf8").includes("a seeded example"))).toEqual([]);
   });
 
   test("a Worker always imports modules.mjs: a site with none gets an empty one, and site.json no server", async () => {

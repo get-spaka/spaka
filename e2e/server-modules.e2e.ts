@@ -211,4 +211,26 @@ describe("a site's server modules in the preview", () => {
       return sent.status === 500 && (await said()).some((s) => unreadable.test(s));
     }, 20_000);
   });
+
+  test("the website's settings reset the preview's database: migrations, then seeds, played again (Q636, Q652)", async () => {
+    // A seed added to a database already made waits for the next one.
+    write("server/seeds/0001-morning.sql", "UPDATE places SET left = 7 WHERE lesson = 'morning';\n");
+    await send("/_server/book", "name=Ana&lesson=morning");
+    await invoke("preview:navigate", "/");
+    await until(() => page("/^[0-2] places left$/.test(document.querySelector('#places')?.textContent)"), 20_000);
+
+    const w = launched.window;
+    await w.getByTestId("header-site-settings").click();
+    const group = w.getByTestId("site-database");
+    await group.waitFor();
+    await w.getByTestId("site-database-reset").click();
+    await w.getByTestId("site-database-reset-for-good").click();
+    await expect
+      .poll(() => w.getByTestId("site-database-note").textContent(), { timeout: 20_000 })
+      .toMatch(/^Made again at /);
+    await w.getByTestId("site-settings-done").click();
+
+    await invoke("preview:navigate", "/");
+    await until(() => page("document.querySelector('#places')?.textContent === '7 places left'"), 20_000);
+  });
 });

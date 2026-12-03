@@ -4,6 +4,8 @@
 // ADR 0011 and ADR 0013, and the gallery's for its blocks, less the rule that
 // nothing floats (Q256). What its packages are, as npm, OSV and deps.dev say,
 // is checked online by check-packages.ts (Q542, Q546).
+
+import { DatabaseSync } from "node:sqlite";
 import {
   Datasources,
   DEFAULT_ACTION_LIMIT,
@@ -17,12 +19,14 @@ import {
   moduleSpecifiers,
   modulesAmong,
   needsCredit,
+  RECORDS_SCHEMA,
   Runtime,
   readLimit,
   type ServerHost,
   specifierPackage,
   TEST_RECORDS_DIR,
 } from "@spaka/runtime";
+import { applyMigrations, applySeeds } from "@spaka/runtime/node";
 import { droppedFiles, FIXED_COLOUR } from "../gallery/rules";
 import { lockfileOf } from "../packages/lockfile";
 import { parseSkill } from "../skills/skills";
@@ -437,8 +441,34 @@ function serverModules(
   const inServer = [...files.keys()].filter((p) => p.startsWith("server/"));
   const sources = inServer.filter((p) => /\.(?:m?[jt]s)$/.test(p));
   for (const path of inServer)
-    if (!sources.includes(path) && !/^server\/migrations\/[^/]+\.sql$/.test(path))
-      warnings.push(`${path}: server/ holds modules (.ts, .js) and migrations (migrations/*.sql) only.`);
+    if (!sources.includes(path) && !/^server\/(?:migrations|seeds)\/[^/]+\.sql$/.test(path))
+      warnings.push(
+        `${path}: server/ holds modules (.ts, .js), migrations (migrations/*.sql) and seeds (seeds/*.sql) only.`,
+      );
+  // The migrations, then the seeds, on a new database, as the preview plays them (Q636).
+  const sqlIn = (dir: string) =>
+    inServer
+      .filter((p) => p.startsWith(`server/${dir}/`) && /^[^/]+\.sql$/.test(p.slice(`server/${dir}/`.length)))
+      .sort()
+      .map((p) => ({ name: p.slice(`server/${dir}/`.length), sql: files.get(p)!.toString("utf8") }));
+  const migrations = sqlIn("migrations");
+  const seeds = sqlIn("seeds");
+  if (migrations.length || seeds.length) {
+    const db = new DatabaseSync(":memory:");
+    try {
+      db.exec(RECORDS_SCHEMA);
+      const migrated = applyMigrations(db, migrations);
+      if (migrated.error)
+        errors.push(`server/migrations/${migrated.error.name}: it fails on a new database: ${migrated.error.message}.`);
+      const seeded = applySeeds(db, true, migrated, seeds);
+      if (seeded.error)
+        errors.push(
+          `server/seeds/${seeded.error.name}: it fails on a new database, after the migrations: ${seeded.error.message}.`,
+        );
+    } finally {
+      db.close();
+    }
+  }
   for (const path of sources) {
     const src = files.get(path)!.toString("utf8");
     for (const specifier of moduleSpecifiers(src)) {

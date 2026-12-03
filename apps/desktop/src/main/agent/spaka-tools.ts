@@ -32,6 +32,7 @@ export const ADD_PACKAGE_TOOL = spakaToolName("add_package");
 export const REMOVE_PACKAGE_TOOL = spakaToolName("remove_package");
 export const ASK_SECRET_TOOL = spakaToolName("ask_secret");
 export const SAVE_PALETTE_TOOL = spakaToolName("save_palette");
+export const RESET_DATABASE_TOOL = spakaToolName("reset_database");
 
 export type Look = (route?: string, options?: LookOptions) => Promise<Seen>;
 export type FindBlocks = (query: string, kind: string | undefined, limit: number) => Block[];
@@ -63,6 +64,8 @@ export type SavePalette = (palette: {
   place: "root" | "dark";
   colors: Record<string, string>;
 }) => Promise<string>;
+/** The preview's database made again (Q652): what went wrong, said for the agent. */
+export type ResetDatabase = () => Promise<string>;
 export type SpakaTools = {
   look: Look;
   findBlocks: FindBlocks;
@@ -76,6 +79,7 @@ export type SpakaTools = {
   removePackage: RemovePackage;
   askSecret: AskSecret;
   savePalette: SavePalette;
+  resetDatabase: ResetDatabase;
 };
 
 /** What a tool answers: text, and images the model looks at. */
@@ -167,6 +171,7 @@ export function spakaTools({
   removePackage,
   askSecret,
   savePalette,
+  resetDatabase,
 }: SpakaTools): SpakaToolDef[] {
   return [
     {
@@ -355,6 +360,13 @@ export function spakaTools({
             signal,
           ),
         ),
+    },
+    {
+      name: "reset_database",
+      description:
+        "Makes the preview's database of this website again (Q652): empty, then server/migrations/ applied and server/seeds/ played, each in the order of their names (the server-modules skill). Seeds are played only on a database just made, so use it after writing or changing a seed, or a migration an existing database already passed, and when the maker wants the examples back. Everything the preview's database holds is lost; test records, which are files, stay. A published site's database is never touched, and seeds are never published. Answers with what went wrong, if anything.",
+      shape: {},
+      run: async () => text(await resetDatabase()),
     },
     {
       name: PAGES_TOOL_NAME,

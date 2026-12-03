@@ -41,10 +41,13 @@ export function diskSource(root: string): ProjectSource {
 
 export {
   applyMigrations,
+  applySeeds,
   MIGRATIONS_TABLE,
   type Migration,
   migrationsIn,
   moduleFiles,
+  SEEDS_PENDING_TABLE,
+  seedsIn,
   sqlApi,
 } from "./hosts/modules.ts";
 export * from "./hosts/modules-protocol.ts";

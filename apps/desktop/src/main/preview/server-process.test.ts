@@ -209,6 +209,51 @@ describe("the preview's server process (ADR 0014)", () => {
     );
   }, 30_000);
 
+  test("plays the seeds once on a new database, after the migrations, and again once it is reset (Q636, Q652)", async () => {
+    const files = {
+      "server/migrations/0001-places.sql": "CREATE TABLE places (lesson TEXT PRIMARY KEY, left INTEGER NOT NULL);",
+      "server/seeds/0001-lessons.sql": "INSERT INTO places VALUES ('surf', 3), ('kite', 2);",
+      "server/seeds/0002-more.sql": "INSERT INTO places VALUES ('sup', 5);",
+      "server/places.js": `
+        export async function load(args, { sql }) {
+          return (await sql.all("SELECT lesson, left FROM places ORDER BY lesson")).map((r) => r.lesson + ":" + r.left);
+        }
+        export async function action(fields, { sql }) {
+          await sql.run("UPDATE places SET left = left - 1 WHERE lesson = ?", fields.lesson);
+          return "ok";
+        }`,
+    };
+    const { server, root, said } = site(files);
+    expect(await server.load("places", {})).toEqual(["kite:2", "sup:5", "surf:3"]);
+    await server.action("places", { lesson: "surf" }, form("lesson=surf"));
+    // Started again, the database is kept: the seeds are not played twice.
+    server.restart();
+    expect(await server.load("places", {})).toEqual(["kite:2", "sup:5", "surf:2"]);
+    // Reset: made again, its examples back.
+    expect(await server.resetDatabase()).toEqual([]);
+    expect(await server.load("places", {})).toEqual(["kite:2", "sup:5", "surf:3"]);
+    // A seed that fails is said, the reset answers with it, and the seeds after it are not played.
+    writeFileSync(join(root, "server/seeds/0001-lessons.sql"), "INSERT INTO nowhere VALUES (1);");
+    const errors = await server.resetDatabase();
+    expect(errors).toEqual([
+      expect.stringMatching(
+        /^server\/seeds\/0001-lessons\.sql: this seed failed and was not played, nor the seeds after it: no such table: nowhere/,
+      ),
+    ]);
+    expect(await server.load("places", {})).toEqual([]);
+    expect(said).toContainEqual(expect.objectContaining({ kind: "error", source: "server/seeds/0001-lessons.sql" }));
+    // A migration that fails holds the seeds back until it passes.
+    writeFileSync(join(root, "server/seeds/0001-lessons.sql"), "INSERT INTO places VALUES ('surf', 3);");
+    writeFileSync(
+      join(root, "server/migrations/0001-places.sql"),
+      "CREATE TABLE places (lesson TEXT PRIMARY KEY, left INTEGER NOT NULL,);",
+    );
+    expect(await server.resetDatabase()).toEqual([expect.stringMatching(/^server\/migrations\/0001-places\.sql: /)]);
+    writeFileSync(join(root, "server/migrations/0001-places.sql"), files["server/migrations/0001-places.sql"]);
+    server.restart();
+    expect(await server.load("places", {})).toEqual(["sup:5", "surf:3"]);
+  }, 30_000);
+
   test("reads the project and writes its own folder only, with the site's secrets for its whole environment", async () => {
     const secret = join(homedir(), `.spaka-server-test-${process.pid}`);
     writeFileSync(secret, "the maker's file");

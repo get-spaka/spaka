@@ -126,6 +126,8 @@ describe("a website's secrets", () => {
     await row("PAYMENT_KEY").waitFor();
     expect(await row("PAYMENT_KEY").getAttribute("data-set")).toBe("true");
     expect(await row("MAILER_KEY").getAttribute("data-set")).toBe("false");
+    // Modules with no SQL of their own: no preview database to reset (Q652).
+    expect(await w.getByTestId("site-database").count()).toBe(0);
     const section = w.getByTestId("site-secrets");
     await expect(section.textContent()).resolves.toContain(ASKED.purpose);
     await expect(section.textContent()).resolves.toContain("Read by server/mail.ts, with no value");
