@@ -37,13 +37,24 @@ export default defineConfig({
       logo: { src: "./src/assets/spaka.svg" },
       favicon: "/favicon.svg",
       social: [{ icon: "github", label: "GitHub", href: "https://github.com/get-spaka/spaka" }],
-      customCss: ["@fontsource-variable/inter", "@fontsource-variable/geist-mono", "./src/styles/starlight.css"],
+      customCss: ["@fontsource-variable/inter", "@fontsource-variable/geist-mono", "./src/styles/help.css"],
+      // The help in the site's look (Q615): the site's header, dark until the light theme is picked.
+      components: {
+        Header: "./src/components/starlight/Header.astro",
+        MobileMenuFooter: "./src/components/starlight/MobileMenuFooter.astro",
+        MobileMenuToggle: "./src/components/starlight/MobileMenuToggle.astro",
+        PageTitle: "./src/components/starlight/PageTitle.astro",
+        Sidebar: "./src/components/starlight/Sidebar.astro",
+        ThemeProvider: "./src/components/starlight/ThemeProvider.astro",
+      },
       sidebar: [{ label: "Guides", translations: { fr: "Guides" }, items: [{ autogenerate: { directory: "docs" } }] }],
       disable404Route: true,
       routeMiddleware: "./src/help-route.ts",
     }),
     frenchNotFound,
   ],
+  // The templates' covers, from their catalogue, sized when the site is built (src/lib/covers.ts).
+  image: { domains: ["templates.spaka.app"] },
   vite: {
     plugins: [tailwindcss()],
     // The templates' pictures come from their submodule, beside the site (src/lib/pictures.ts).

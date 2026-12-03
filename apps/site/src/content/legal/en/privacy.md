@@ -59,4 +59,4 @@ Spaka's hosting runs on Cloudflare.
 
 ## Your rights
 
-You can ask what Spaka keeps about you, have it corrected, or have your account and its websites deleted, by writing to the address in the [legal notice](/legal/). You can also complain to your country's data protection authority (in France, the CNIL).
+You can ask what Spaka keeps about you, have it corrected, or have your account and its websites deleted, by writing to [hello@spaka.app](mailto:hello@spaka.app). Who publishes Spaka is in the [legal notice](/legal/). You can also complain to your country's data protection authority (in France, the CNIL).

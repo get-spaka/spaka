@@ -97,6 +97,16 @@ describe("before a version is published", () => {
     }
   });
 
+  // Q618: no line under the home's "Coming soon"; a template's page keeps it.
+  test("the home's buttons have no line under them, a template's has", async () => {
+    const page = await open(without, "/", MAC);
+    expect(await page.locator("[data-download-link]").count()).toBe(2);
+    expect(await page.locator("[data-download-note]").count()).toBe(0);
+    await page.goto(`${without.url}/templates/spindle/`);
+    expect(await page.locator("[data-download-note]").count()).toBe(1);
+    await page.context().close();
+  });
+
   test("the download page says the first version is almost ready, in each language", async () => {
     const page = await open(without, "/download/", MAC);
     await expect.poll(() => page.getByText("Spaka's first version is almost ready.").count()).toBe(1);
@@ -114,6 +124,12 @@ describe("once a version is published", () => {
     await expect
       .poll(() => button(page))
       .toEqual({ href: `${RELEASE}/Spaka-0.2.0-arm64.dmg`, label: "Download for macOS" });
+    await page.context().close();
+  });
+
+  test("the home's buttons say what they download under them once a version is out (Q618)", async () => {
+    const page = await open(withRelease, "/", MAC);
+    expect(await page.locator("[data-download-note]").count()).toBe(2);
     await page.context().close();
   });
 

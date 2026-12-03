@@ -1,4 +1,4 @@
-import { existsSync, readdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 // The templates, read when the site is built (the plan's slice 5): the
@@ -79,21 +79,52 @@ export function templates(): Promise<Template[]> {
   return catalogue;
 }
 
-/** The templates' submodule, beside the site in the repository. */
-const SUBMODULE = resolve(process.cwd(), "../desktop/templates");
+/** The movement levels a template's brief sets (Q454, Q467), stillest first. */
+export const LEVELS = ["still", "gentle", "expressive", "orchestrated", "immersive"] as const;
+export type Level = (typeof LEVELS)[number];
 
-/** A template's fonts, named from their licences in its fonts/ folder: "alfa-slab-one-OFL.txt" is Alfa Slab One. */
-export function fontsOf(id: string): string[] {
-  const folder = resolve(SUBMODULE, id, "fonts");
-  if (!existsSync(folder)) return [];
-  return readdirSync(folder)
-    .filter((f) => f.endsWith("-OFL.txt"))
-    .map((f) =>
-      f
-        .replace(/-OFL\.txt$/, "")
-        .split("-")
-        .map((w) => w[0]!.toUpperCase() + w.slice(1))
-        .join(" "),
-    )
-    .sort();
+/** What the templates' inventory says of a template. */
+export type Inventoried = { level?: Level; fonts: string[] };
+
+/**
+ * Each template by its name, lowercased, from the table of the templates'
+ * inventory (docs/template-briefs/inventory.md): its "Fonts" column,
+ * "Alfa Slab One / Karla + Cutive Mono", and its "Movement level" column, which
+ * starts with the level, "gentle: soft reveals…".
+ */
+export function readInventory(inventory: string): Map<string, Inventoried> {
+  const templates = new Map<string, Inventoried>();
+  let header: string[] | undefined;
+  for (const line of inventory.split("\n")) {
+    if (!line.startsWith("|")) {
+      header = undefined;
+      continue;
+    }
+    const cells = line.split("|").map((c) => c.trim());
+    if (!header) {
+      header = cells;
+      continue;
+    }
+    if (/^-+$/.test(cells[1] ?? "")) continue;
+    const at = (name: string) => cells[header!.indexOf(name)] ?? "";
+    const level = /^([a-z]+)/.exec(at("Movement level"))?.[1] as Level | undefined;
+    const fonts = at("Fonts")
+      .replace(/\([^)]*\)/g, "")
+      .split(/[/+,]/)
+      .map((f) => f.trim())
+      .filter(Boolean);
+    templates.set(cells[1]!.toLowerCase(), {
+      level: level && LEVELS.includes(level) ? level : undefined,
+      fonts: [...new Set(fonts)],
+    });
+  }
+  return templates;
+}
+
+let inventory: Map<string, Inventoried> | undefined;
+
+/** What the inventory says of a template, by its name. */
+export function inventoried(name: string): Inventoried {
+  inventory ??= readInventory(readFileSync(resolve(process.cwd(), "../../docs/template-briefs/inventory.md"), "utf8"));
+  return inventory.get(name.toLowerCase()) ?? { fonts: [] };
 }

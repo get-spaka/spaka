@@ -1,0 +1,9 @@
+---
+import Search from "@astrojs/starlight/components/Search.astro";
+// The guides, with the help's search at their head (Q615) rather than in the
+// header, which is the site's.
+import Default from "@astrojs/starlight/components/Sidebar.astro";
+---
+
+<Search />
+<Default><slot /></Default>

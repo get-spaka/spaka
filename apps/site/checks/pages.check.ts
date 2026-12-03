@@ -4,7 +4,13 @@
 //   addresses and the sharing pictures included;
 // - in Chromium, each page at a computer's width and a phone's: its language,
 //   a title and a description, no error, nothing wider than the screen; the
-//   pages that follow the device's mode, in light and in dark.
+//   reading pages dark by default, even on a light device, and light once
+//   their visitor has picked the light theme (Q615);
+// - the header drawn at the same place on every page, the help's included, so
+//   nothing in it moves from one page to another, and the lit titles' letters
+//   whole, their tails ("g", "p") included (Q615);
+// - a template's phone picture beside its details on a computer (Q616);
+// - the globe's menu of the languages, each leading to the same page (Q617).
 // The site's own files only: an address elsewhere is answered with an empty
 // picture, never asked for.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -114,12 +120,13 @@ afterAll(async () => {
   await site?.close();
 });
 
-type Look = { width: number; height: number; scheme: "dark" | "light" };
+/** A visitor's screen, their device's mode, and the theme they have picked on the reading pages, if any. */
+type Look = { width: number; height: number; scheme: "dark" | "light"; picked?: "light" };
 const COMPUTER: Look = { width: 1280, height: 800, scheme: "dark" };
 const PHONE: Look = { width: 390, height: 844, scheme: "dark" };
 
 async function contextFor(look: Look): Promise<BrowserContext> {
-  const key = `${look.width}-${look.scheme}`;
+  const key = `${look.width}-${look.scheme}-${look.picked ?? ""}`;
   let context = contexts.get(key);
   if (!context) {
     context = await browser.newContext({
@@ -127,6 +134,9 @@ async function contextFor(look: Look): Promise<BrowserContext> {
       colorScheme: look.scheme,
       reducedMotion: "reduce",
     });
+    if (look.picked) {
+      await context.addInitScript((theme) => localStorage.setItem("starlight-theme", theme), look.picked);
+    }
     await context.route(
       (url) => url.origin !== site.url,
       (route) => route.fulfill({ status: 200, contentType: "image/png", body: PIXEL }),
@@ -144,6 +154,10 @@ type Visit = {
   description: string;
   overflow: number;
   background: string;
+  /** Where the header's logo, first and last sections, languages, Download and menu button are drawn. */
+  header: string;
+  /** The lit titles whose last line's letters hang below their box, so are cut. */
+  cut: string[];
 };
 
 /** A page opened as a visitor opens it, and what went wrong on it. */
@@ -170,6 +184,36 @@ async function visit(path: string, look: Look): Promise<Visit> {
       description: document.querySelector<HTMLMetaElement>('meta[name="description"]')?.content ?? "",
       overflow: document.documentElement.scrollWidth - window.innerWidth,
       background: getComputedStyle(document.body).backgroundColor,
+      header: (() => {
+        const bar = document.querySelector("header");
+        // The sections in the bar itself, not the copy in the site's folded menu.
+        const sections = [...(bar?.querySelector("nav")?.querySelectorAll(":scope > a") ?? [])];
+        const where = (element: Element | null | undefined) => {
+          const box = element?.getBoundingClientRect();
+          return !box
+            ? "none"
+            : box.width === 0
+              ? "hidden"
+              : [box.x, box.y, box.width, box.height].map(Math.round).join(",");
+        };
+        return [
+          `logo ${where(bar?.querySelector('a:has(img[src="/favicon.svg"])'))}`,
+          `first ${where(sections[0])}`,
+          `last ${where(sections.at(-1))}`,
+          `languages ${where(bar?.querySelector("details[data-languages] > summary"))}`,
+          // The Download button, not the other language's link of the download page.
+          `download ${where([...(bar?.querySelectorAll('a[href$="/download/"]') ?? [])].find((a) => !a.closest("nav")))}`,
+          `menu ${where(bar?.querySelector("details:not([data-languages]) > summary, button[popovertarget]"))}`,
+        ].join(" | ");
+      })(),
+      cut: [...document.querySelectorAll<HTMLElement>(".sp-lit-title, .sp-lit-text, h1#_top")]
+        .filter((title) => {
+          const letters = document.createRange();
+          letters.selectNodeContents(title);
+          const bottom = Math.max(...[...letters.getClientRects()].map((r) => r.bottom));
+          return title.getBoundingClientRect().bottom < bottom - 0.5;
+        })
+        .map((title) => title.textContent?.trim() ?? ""),
     }));
     return { status: response?.status() ?? 0, problems, ...seen };
   } finally {
@@ -178,8 +222,23 @@ async function visit(path: string, look: Look): Promise<Visit> {
 }
 
 const langOf = (path: string) => (/^\/fr(\/|$)/.test(path) ? "fr" : "en");
-// The pages following the device's mode (Q601): the help, the blog, the changelog, the legal pages.
-const FOLLOWS_DEVICE = /^(\/fr)?\/(docs|blog|changelog|privacy|legal)\//;
+// The reading pages, whose visitor may pick the light theme (Q615): the help, the blog, the changelog, the legal pages.
+const READING = /^(\/fr)?\/(docs|blog|changelog|privacy|legal)\//;
+const NIGHT = "rgb(5, 5, 7)";
+const DAY = "rgb(255, 255, 255)";
+
+/** The header as the home page of `path`'s language draws it, which every page's matches. */
+const homeHeaders = new Map<string, Promise<string>>();
+function homeHeader(path: string, look: Look): Promise<string> {
+  const home = langOf(path) === "fr" ? "/fr/" : "/";
+  const key = `${home}-${look.width}`;
+  let header = homeHeaders.get(key);
+  if (!header) {
+    header = visit(home, look).then((seen) => seen.header);
+    homeHeaders.set(key, header);
+  }
+  return header;
+}
 
 describe.concurrent("each page", () => {
   test.for(PAGES)("%s, on a computer and a phone", async (path) => {
@@ -191,14 +250,117 @@ describe.concurrent("each page", () => {
       expect(seen.title).not.toBe("");
       expect(seen.description).not.toBe("");
       expect(seen.overflow, `${path} is wider than ${look.width}px`).toBeLessThanOrEqual(0);
+      expect(seen.header, `${path}'s header at ${look.width}px`).toBe(await homeHeader(path, look));
+      expect(seen.cut, `${path}'s lit titles at ${look.width}px`).toEqual([]);
     }
   });
 
-  test.for(PAGES.filter((p) => FOLLOWS_DEVICE.test(p)))("%s follows the device's light mode", async (path) => {
-    const dark = await visit(path, COMPUTER);
-    const light = await visit(path, { ...COMPUTER, scheme: "light" });
-    expect(light.problems).toEqual([]);
-    expect(light.background).not.toBe(dark.background);
+  // Starlight folds the help at 50rem, and the site's header with it (Q615).
+  test.for([1440, 900, 800, 799, 700, 640, 639, 390])(
+    "the header is drawn the same on the home, the blog, the changelog and the help at %ipx",
+    async (width) => {
+      const look = { ...PHONE, width };
+      for (const path of ["/blog/", "/changelog/", "/docs/", "/docs/install/", "/fr/blog/", "/fr/docs/"]) {
+        expect((await visit(path, look)).header, `${path} at ${width}px`).toBe(await homeHeader(path, look));
+      }
+    },
+  );
+
+  test.for(PAGES.filter((p) => READING.test(p)))(
+    "%s is dark on a light device, and light once the light theme is picked",
+    async (path) => {
+      expect((await visit(path, { ...COMPUTER, scheme: "light" })).background).toBe(NIGHT);
+      const light = await visit(path, { ...COMPUTER, picked: "light" });
+      expect(light.problems).toEqual([]);
+      expect(light.background).toBe(DAY);
+    },
+  );
+
+  test.for(PAGES.filter((p) => !READING.test(p)))("%s stays dark, whatever theme was picked", async (path) => {
+    expect((await visit(path, { ...COMPUTER, scheme: "light", picked: "light" })).background).toBe(NIGHT);
+  });
+
+  test("the theme button picks the light theme on the blog, the help opens in it, and back", async () => {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    await context.route(
+      (url) => url.origin !== site.url,
+      (route) => route.fulfill({ status: 200, contentType: "image/png", body: PIXEL }),
+    );
+    const page = await context.newPage();
+    const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    try {
+      await page.goto(`${site.url}/blog/`);
+      await page.locator("[data-theme-toggle]").first().click();
+      expect(await background()).toBe(DAY);
+      await page.goto(`${site.url}/docs/install/`);
+      expect(await background()).toBe(DAY);
+      await page.locator("[data-theme-toggle]").first().click();
+      expect(await background()).toBe(NIGHT);
+      await page.goto(`${site.url}/fr/blog/`);
+      expect(await background()).toBe(NIGHT);
+    } finally {
+      await context.close();
+    }
+  });
+
+  // Q617: the globe opens the languages, each leading to the same page, the page's own ticked.
+  test.for(["/templates/spindle/", "/docs/install/", "/fr/blog/"])(
+    "the globe on %s opens the languages, and closes on Escape or a click elsewhere",
+    async (path) => {
+      const page = await (await contextFor(COMPUTER)).newPage();
+      try {
+        await page.goto(`${site.url}${path}`);
+        const globe = page.locator("header details[data-languages] > summary");
+        const menu = page.locator("header details[data-languages] > div");
+        await expect.poll(() => menu.isVisible()).toBe(false);
+        await globe.click();
+        const links = await menu.locator("a").evaluateAll((all) =>
+          all.map((a) => {
+            const box = a.getBoundingClientRect();
+            const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+            return {
+              href: a.getAttribute("href"),
+              lang: a.getAttribute("lang"),
+              current: a.getAttribute("aria-current"),
+              seen: a === top || a.contains(top),
+            };
+          }),
+        );
+        const bare = path.replace(/^\/fr\//, "/");
+        expect(links).toEqual([
+          { href: bare, lang: "en", current: langOf(path) === "en" ? "page" : null, seen: true },
+          { href: `/fr${bare}`, lang: "fr", current: langOf(path) === "fr" ? "page" : null, seen: true },
+        ]);
+        await page.keyboard.press("Escape");
+        expect(await menu.isVisible()).toBe(false);
+        await globe.click();
+        await page.mouse.click(10, 600);
+        expect(await menu.isVisible()).toBe(false);
+      } finally {
+        await page.close();
+      }
+    },
+  );
+
+  // Q616: the phone's picture beside the details on a computer, between them and the computer's on a phone.
+  test.for([COMPUTER, PHONE])("a template's page puts its phone beside its details at $width px", async (look) => {
+    const page = await (await contextFor(look)).newPage();
+    try {
+      await page.goto(`${site.url}/templates/spindle/`);
+      const box = (selector: string) => page.locator(selector).first().boundingBox();
+      const [details, phone, computer] = await Promise.all([box("dl"), box("figure"), box("[data-viewer]")]);
+      expect(details && phone && computer).toBeTruthy();
+      if (!details || !phone || !computer) return;
+      expect(phone.y + phone.height, "the phone ends above the computer").toBeLessThanOrEqual(computer.y);
+      if (look.width >= 1024) {
+        expect(phone.x, "the phone stands right of the details").toBeGreaterThanOrEqual(details.x + details.width);
+        expect(phone.y, "the phone starts above the details").toBeLessThan(details.y);
+      } else {
+        expect(phone.y, "the phone comes after the details").toBeGreaterThanOrEqual(details.y + details.height);
+      }
+    } finally {
+      await page.close();
+    }
   });
 
   test.for(["/no-such-page/", "/fr/no-such-page/"])(

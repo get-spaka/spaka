@@ -1,43 +1,6 @@
 @import "tailwindcss";
-
-/* Spotlight's values (Q605): the night, its text, the action violet and the
-   light it gives off. The home page stays dark (Q601). */
-@theme {
-  --color-night: #050507;
-  --color-panel: #0e0d12;
-  --color-snow: #f4f3f8;
-  --color-mist: #a6a4b3;
-  --color-dusk: #7a7889;
-  --color-rule: #16151b;
-  --color-edge: #2a2838;
-  --color-violet: #6e6cc0;
-  --color-violet-bright: #8a87f0;
-  --color-glow: #a9a6ff;
-  --color-glow-soft: #c7c5ff;
-  --color-online: #4ade80;
-  /* What is still to be completed, on the legal notice. */
-  --color-caution: #fbbf24;
-  --font-sans: "Inter Variable", system-ui, sans-serif;
-  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
-}
-
-/* The blog, the changelog and the legal pages follow the device's mode (Q601): in light mode,
-   the same names hold the light's values. */
-@media (prefers-color-scheme: light) {
-  :root[data-mode="device"] {
-    color-scheme: light;
-    --color-night: #ffffff;
-    --color-panel: #f4f3f8;
-    --color-snow: #121117;
-    --color-mist: #4f4d5c;
-    --color-dusk: #7a7889;
-    --color-rule: #ebe9f2;
-    --color-edge: #d8d6e2;
-    --color-glow: #5b58c9;
-    --color-glow-soft: #4a47b3;
-    --color-caution: #a16207;
-  }
-}
+@import "./fonts.css";
+@import "./tokens.css";
 
 @layer base {
   :root {
@@ -70,8 +33,10 @@
     mask-image: radial-gradient(ellipse 70% 60% at 50% 30%, #000 30%, transparent 75%);
   }
 
-  /* The violet beam falling from the top, swaying: a cone around 180deg, pointing down. */
+  /* The violet beam falling from the top, swaying: a cone around 180deg, pointing down.
+     It glides toward the mouse once the mouse rests, and holds still while it points (Q613, src/lib/beam.ts). */
   .sp-beam {
+    transition: rotate 1.1s cubic-bezier(0.45, 0, 0.25, 1);
     background: conic-gradient(
       at 50% 0%,
       transparent 158deg,
@@ -85,12 +50,31 @@
     transform-origin: 50% 0;
     animation: sp-beam 9s ease-in-out infinite;
   }
+  .sp-beam[data-aimed] {
+    animation-play-state: paused;
+  }
+
+  /* A lit title's letters are painted only within its box. Its lines are tight,
+     so the tails of its last line ("g", "p") would hang below the box and be cut:
+     the box reaches 0.15em lower, and gives that room back below. */
 
   /* The last line of a title, lit from above. */
   .sp-lit-text {
     background: linear-gradient(180deg, #fff 30%, var(--color-glow));
     background-clip: text;
     color: transparent;
+    padding-bottom: 0.15em;
+    margin-bottom: -0.15em;
+  }
+
+  /* The title of a reading page (the blog, the changelog, the legal pages), lit
+     from above in either theme (Q615). */
+  .sp-lit-title {
+    background: linear-gradient(180deg, var(--color-snow) 35%, var(--color-glow));
+    background-clip: text;
+    color: transparent;
+    padding-bottom: 0.15em;
+    margin-bottom: -0.15em;
   }
 
   /* The sheen crossing a violet button. */
@@ -112,14 +96,17 @@
   }
 }
 
+/* The sheen is two fifths of the button wide: it waits wholly outside, on the
+   left at -150% and on the right at 300% (its left edge a fifth of the button
+   past the end, its slant included), so its pause and its jump back are never seen. */
 @keyframes sp-sheen {
   0%,
-  60% {
-    transform: translateX(-120%) skewX(-20deg);
+  55% {
+    transform: translateX(-150%) skewX(-20deg);
   }
-  85%,
+  88%,
   100% {
-    transform: translateX(220%) skewX(-20deg);
+    transform: translateX(300%) skewX(-20deg);
   }
 }
 

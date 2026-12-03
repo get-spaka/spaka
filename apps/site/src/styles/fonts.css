@@ -1,0 +1,11 @@
+/* Arial (or Liberation Sans, its twin on Linux) sized to Inter's measures,
+   for the instant before Inter arrives: the lines break in the same places,
+   and nothing moves when it does. */
+@font-face {
+  font-family: "Inter Fallback";
+  src: local("Arial"), local("Liberation Sans"), local("Helvetica");
+  size-adjust: 107.12%;
+  ascent-override: 90.44%;
+  descent-override: 22.52%;
+  line-gap-override: 0%;
+}

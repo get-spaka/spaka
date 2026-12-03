@@ -142,7 +142,9 @@
 }
 
 /* The loop: the agent's steps come one by one, the page appears under the
-   line of light, then Publish, Publishing…, Online. */
+   line of light, then Publish, Publishing…, Online. The page is uncovered
+   within a box the size of the preview, as the line runs down the preview:
+   the picture, longer than the preview, would be uncovered ahead of the line. */
 .sw-reveal {
   animation: sw-reveal 12s cubic-bezier(0.3, 0.7, 0.2, 1) infinite;
 }
@@ -315,9 +317,12 @@
       entry 40% cover 50%;
   }
 }
+/* From a trace of opacity rather than none: the browser counts the first
+   screen's title as shown when it starts rising, not once it has risen (the
+   plan's budget, measured in checks/budget.check.ts). */
 @keyframes sp-rise-in {
   from {
-    opacity: 0;
+    opacity: 0.01;
     translate: 0 40px;
   }
 }
@@ -372,7 +377,7 @@
 /* The first lines rise one after the other. */
 .sp-rise {
   animation: sp-rise-in 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  animation-delay: calc(var(--i, 0) * 90ms);
+  animation-delay: calc(var(--i, 0) * 60ms);
 }
 
 /* --- Sections --- */

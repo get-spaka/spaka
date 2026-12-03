@@ -20,7 +20,7 @@ const rendered = await Promise.all(versions.map(async (v) => ({ version: v.id, .
 ---
 
 <section class="mx-auto max-w-[760px] px-4 pt-16 pb-28 sm:px-8">
-  <h1 class="text-[clamp(40px,5vw,60px)] leading-none font-semibold tracking-[-0.035em]">{w["changelog.title"]}</h1>
+  <h1 class="sp-lit-title text-[clamp(40px,5vw,60px)] leading-[1.05] font-semibold tracking-[-0.035em]">{w["changelog.title"]}</h1>
   <p class="mt-4 text-lg text-mist">{w["changelog.lead"]}</p>
   {lang !== "en" && <p class="mt-4 text-sm text-dusk">{w["changelog.english"]}</p>}
   {

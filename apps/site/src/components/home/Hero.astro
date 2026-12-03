@@ -1,8 +1,12 @@
 ---
 // The first screen (Q605, the plan's slice 2): the faded grid, the violet
-// beam and the AIs' tiles lighting up in turn; the promise (Q597), the
+// beam and the AIs' tiles, with their marks, lighting up in turn; the promise (Q597), the
 // download button and the code; Spaka's window with its beam of light, the
 // Publish popover and one of the agent's questions in relief.
+import claude from "../../assets/ai/claude.svg";
+import gemini from "../../assets/ai/gemini.svg";
+import openai from "../../assets/ai/openai.svg";
+import vertexAI from "../../assets/ai/vertex-ai.svg";
 import { fill, type Lang, pathIn, words } from "../../i18n";
 import { latestRelease } from "../../lib/release";
 import { REPOSITORY } from "../../site";
@@ -20,7 +24,7 @@ const release = await latestRelease();
 const tiles = [
   {
     name: "Claude",
-    color: "#D97757",
+    logo: claude,
     glow: "rgb(217 119 87 / .55)",
     text: "#E9C2B3",
     at: "left-[11%] top-[150px]",
@@ -31,7 +35,7 @@ const tiles = [
   },
   {
     name: "ChatGPT",
-    color: "#10A37F",
+    logo: openai,
     glow: "rgb(16 163 127 / .5)",
     text: "#B6E6D7",
     at: "right-[11%] top-[150px]",
@@ -42,7 +46,7 @@ const tiles = [
   },
   {
     name: "Gemini",
-    color: "#4F8CFF",
+    logo: gemini,
     glow: "rgb(79 140 255 / .5)",
     text: "#C2D6FF",
     at: "left-[20%] top-[30px]",
@@ -53,7 +57,7 @@ const tiles = [
   },
   {
     name: "Vertex AI",
-    color: "#34A853",
+    logo: vertexAI,
     glow: "rgb(52 168 83 / .45)",
     text: "#BFE5C8",
     at: "right-[20%] top-[36px]",
@@ -64,7 +68,7 @@ const tiles = [
   },
   {
     name: "OpenAI",
-    color: "#FFFFFF",
+    logo: openai,
     glow: "rgb(255 255 255 / .35)",
     text: "#E4E3EA",
     at: "left-[15%] top-[380px]",
@@ -87,7 +91,7 @@ const tiles = [
         style={`width:${t.size}px;height:${t.size}px;--r:${t.r};--g:${t.glow};--l:${t.l};--f:${t.f};color:${t.text}`}
         aria-hidden="true"
       >
-        <span class="size-3 rounded-full" style={`background:${t.color};box-shadow:0 0 14px ${t.color}`} />
+        <img src={t.logo.src} alt="" width={Math.round(t.size * 0.34)} height={Math.round(t.size * 0.34)} style={`filter:drop-shadow(0 0 10px ${t.glow})`} />
         {t.name}
       </div>
     ))
@@ -109,7 +113,7 @@ const tiles = [
     </h1>
     <p class="sp-rise max-w-[600px] text-lg leading-relaxed text-mist sm:text-[19px]" style="--i: 4">{w["hero.lead"]}</p>
     <div class="sp-rise mt-1 flex flex-wrap items-start justify-center gap-3" style="--i: 5">
-      <DownloadButton lang={lang} />
+      <DownloadButton lang={lang} soonNote={false} />
       <Button href={REPOSITORY} variant="quiet">
         <svg width="17" height="17" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
           <path

@@ -2,17 +2,13 @@
 title: Legal notice
 description: Who publishes spaka.app, who hosts it, and the licenses of Spaka and its templates.
 updated: 2026-12-02
-pending: The publisher's details are to be completed before the site goes online.
 ---
 
 ## Publisher
 
-spaka.app is published by **[to be completed: name or company, legal form]**.
+spaka.app is published by a private individual, on a non-professional basis. As French law allows (article 6 of the law of June 21, 2004 on confidence in the digital economy, the LCEN), the publisher's identity is not given here: it is known to the host, below.
 
-- Address: **[to be completed]**
-- Registration: **[to be completed: SIREN or RCS number]**
-- Director of publication: **[to be completed]**
-- Contact: **[to be completed: e-mail address]**
+Contact: [hello@spaka.app](mailto:hello@spaka.app)
 
 ## Host
 

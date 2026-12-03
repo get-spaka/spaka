@@ -1,0 +1,12 @@
+{/* Inlined, so that the help is drawn in its theme at once. */}
+<script is:inline>
+  // The help is dark until its visitor picks the light theme in the header
+  // (Q615), kept under Starlight's own name for it, as on the blog.
+  (() => {
+    let theme = "dark";
+    try {
+      if (localStorage.getItem("starlight-theme") === "light") theme = "light";
+    } catch {}
+    document.documentElement.dataset.theme = theme;
+  })();
+</script>
