@@ -6,19 +6,19 @@ Décidée avec Matt le 2026-12-03 (Q624-Q644, consignées dans `docs/v2.0-decisi
 
 | Tranche | Fait | Commits |
 |---|---|---|
-| 0. Le plan, les décisions, l'ADR 0020, le glossaire | ✅ | (cette PR) |
-| 1. La catégorie `product` et l'écran de départ B | ✅ | a1d1f62 ; templates a9602af (get-spaka/templates#9) |
-| 2. La limite par action | ✅ | (cette PR) |
-| 3. Les champs au maker et `data.set` | ✅ | (cette PR) |
-| 4. Les seeds de l'aperçu | ✅ | (cette PR) |
-| 5. Les tâches planifiées | ✅ | (cette PR) |
-| 6. Les plugins : le champ `spaka`, le scope `@get-spaka`, get-spaka/plugins | ✅ | (cette PR) ; get-spaka/plugins ac78763, `@get-spaka/hello` 0.1.0 publié avec provenance |
-| 7. Le plugin e-mail et les DNS de l'hébergement | ✅ construite | (cette PR) ; get-spaka/plugins 9477112 (#1), `@get-spaka/email` 0.1.0 publié avec provenance ; get-spaka/hosting 2289084 (#6, les DNS du site). Reste : la configuration Cloudflare de l'hébergement, l'essai sur un nom spaka.app de test, les envois réels avec les clés de Matt |
-| 8. Les tests des apps, `template:test` (au lieu de `template:flows`, Q666) | ✅ construite | (cette PR) ; templates 5ec3db0 (get-spaka/templates#10, la CI qui joue les tests) |
-| 9. making-templates apprend les apps | ✅ construite | (cette PR) ; templates 1ba801a (get-spaka/templates#12, FORMAT.md : seeds, tâches, le guide d'une app) |
-| 10. Les tendances et les six briefs | | |
-| 11. Lot 1 : Saddle, Tinker, Furrow | | |
-| 12. Lot 2 : Bunting, Ballot, Quorum | | |
+| 0. Le plan, les décisions, l'ADR 0020, le glossaire | ✅ | 5e75c5b (#71) |
+| 1. La catégorie `product` et l'écran de départ B | ✅ | e82515a (#72) ; templates a9602af (get-spaka/templates#9) |
+| 2. La limite par action | ✅ | 02867bf (#75) |
+| 3. Les champs au maker et `data.set` | ✅ | c1b806f (#76) |
+| 4. Les seeds de l'aperçu | ✅ | 5f047ba (#77) ; 3a29ad8 (#86, la remise à zéro sous Windows) |
+| 5. Les tâches planifiées | ✅ | cc089c3 (#78) ; get-spaka/hosting#5 (le cron du Worker dispatch) |
+| 6. Les plugins : le champ `spaka`, le scope `@get-spaka`, get-spaka/plugins | ✅ | 4624a1e (#79) ; get-spaka/plugins ac78763, `@get-spaka/hello` 0.1.0 publié avec provenance |
+| 7. Le plugin e-mail et les DNS de l'hébergement | ✅ construite | f1fc834 (#80) ; get-spaka/plugins 9477112 (#1), `@get-spaka/email` 0.1.0 publié avec provenance ; get-spaka/hosting 2289084 (#6, les DNS du site). Reste : la configuration Cloudflare de l'hébergement, l'essai sur un nom spaka.app de test, les envois réels avec les clés de Matt |
+| 8. Les tests des apps, `template:test` (au lieu de `template:flows`, Q666) | ✅ construite | 138bf7a (#83) ; ae4ea5a (#89, `site.clock` Q690 et le champ `status` Q691) ; templates 5ec3db0 (get-spaka/templates#10, la CI qui joue les tests) |
+| 9. making-templates apprend les apps | ✅ construite | b3e7181 (#84) ; templates 1ba801a (get-spaka/templates#12, FORMAT.md : seeds, tâches, le guide d'une app) |
+| 10. Les tendances et les six briefs | ✅ | 7e29740 (#82, Q680-Q682 : les noms définitifs, clair et sombre) |
+| 11. Lot 1 : Shim, Dowel, Fingerpost | ✅ | templates a39e17e (Shim, #15), 467cf54 (Dowel, #13), 53e16a2 (Fingerpost, #14), publiés sur R2 ; relus par Matt, corrigés après sa relecture |
+| 12. Lot 2 : Bunting, Corkboard, Calends | | |
 
 Les tranches 1 à 5 ne dépendent pas l'une de l'autre. La 6 vient avant la 7. La 8 suppose les 3, 4, 5 et 7. Les lots attendent les tranches 1 à 9 (Q643 : plugins et e-mail d'abord).
 
@@ -36,16 +36,16 @@ Les tranches 1 à 5 ne dépendent pas l'une de l'autre. La 6 vient avant la 7. L
 
 ## Ce que la vague fait
 
-**Six apps, deux lots de trois (Q625, Q628).** Les noms sont des noms de travail ; les briefs vérifient qu'aucun n'est déjà vendu comme template.
+**Six apps, deux lots de trois (Q625, Q628).** Les noms étaient des noms de travail ; les briefs ont choisi les noms définitifs (Q681), donnés ici avec l'ancien entre parenthèses.
 
 | App | Ce que c'est | Exemple de la fiche | Lot | Mouvement | Teinte de départ |
 |---|---|---|---|---|---|
-| Saddle | rendez-vous avec une personne | True Line Bike Fit, un studio d'étude posturale vélo | 1 | still | h 238, bleu acier |
-| Tinker | inscriptions à un événement, avec liste d'attente | Fix-it Saturday, l'atelier de réparation d'une bibliothèque | 1 | still | h 182, vert machine-outil |
-| Furrow | annuaire avec propositions | Hollis Farm Stands, les fermes en vente directe | 1 | gentle | h 116, vert pousse |
+| Shim (Saddle) | rendez-vous avec une personne | True Line Bike Fit, un studio d'étude posturale vélo | 1 | still | h 238, bleu acier |
+| Dowel (Tinker) | inscriptions à un événement, avec liste d'attente | Fix-it Saturday, l'atelier de réparation d'une bibliothèque | 1 | still | h 182, vert machine-outil |
+| Fingerpost (Furrow) | annuaire avec propositions | Hollis Farm Stands, les fermes en vente directe | 1 | gentle | h 116, vert pousse |
 | Bunting | tableau de créneaux | la fête de Maple Street | 2 | gentle | h 64, orange fanion |
-| Ballot | boîte à idées avec votes | la bibliothèque de Linden | 2 | still | h 312, violet tampon |
-| Quorum | trouver une date | Second Thursday, un club de lecture | 2 | gentle | h 325, framboise |
+| Corkboard (Ballot) | boîte à idées avec votes | la bibliothèque de Linden | 2 | still | h 312, violet tampon |
+| Calends (Quorum) | trouver une date | Second Thursday, un club de lecture | 2 | gentle | h 325, framboise |
 
 Le détail de chaque app (écrans, données, modules, e-mails, tâches, signature, parcours) est dans la fiche ; les briefs le reprennent.
 
