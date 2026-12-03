@@ -1,0 +1,69 @@
+---
+title: Content and forms
+description: Edit the lists your website shows, manage its images and files, and read what visitors send through its forms.
+sidebar:
+  order: 6
+---
+
+import AppPicture from "../../../components/AppPicture.astro";
+
+The **Content** tab (⌘4 on a Mac, Ctrl+4 on Windows) holds what your website shows that is not page layout: its lists of things, called datasources, and its media. It has two parts, **Datasources** and **Media**.
+
+## Datasources and records
+
+A datasource is a list of things the website shows: a team, blog posts, events, dishes, products, the questions of a FAQ. Each entry is a record. The agent creates a datasource when the website lists things, and a block from the **Blocks** tab brings its own.
+
+The **Datasources** part lists them:
+
+- first the website's collections, such as the team or the posts, which every page shares, and **Navigation**, the links of the header and the footer;
+- then **Sections**: the lists that belong to one section of one page, grouped under that page.
+
+To edit a record:
+
+1. Click a datasource, then a record.
+2. Change its fields in the form. Each change is saved as you type, and the preview follows it.
+
+You can also double-click a record's text in the preview and change it there.
+
+<AppPicture view="content" alt="The Content tab, beside the preview" />
+
+In a datasource's list:
+
+- **Add** creates a record. **Duplicate** and **Delete** act on one record.
+- Drag records to change their order, unless the datasource is sorted, for example posts by date, newest first.
+- Each record has an **Address**, which ends the address of its page when it has one, such as a blog post. **Change** edits it; Spaka warns when links to the old address will stop working.
+
+Only the agent changes a datasource's fields, or creates and deletes datasources: **Ask the agent to change the fields** starts that message for you. If a record's file cannot be read, the tab says what is wrong, and **Ask the agent to fix it** writes the request.
+
+## Media
+
+The **Media** part shows the website's images and files.
+
+- **Add files…**, or drop files onto it, adds images (JPEG, PNG, WebP, GIF, AVIF, SVG) and documents to link to, such as a PDF. A large image is scaled down when added. There is no video or audio player: link to a video or embed it from where it is hosted.
+- **Search free images** searches openly licensed photos that are free for commercial use (CC0, public domain, CC BY and CC BY-SA). Spaka keeps each image's author, license and source, and adds a credits page to the website, with a small "Image credits" link in the footer.
+- Each file shows where it is used. Give each image its **Alternative text**: what the image shows, for people who cannot see it.
+- **Rename** updates every page and record that uses the file. A file in use cannot be deleted until you replace it where it is used.
+
+Images the agent generates are marked **Generated**, with the model and the date; they have no credit to give.
+
+## Forms and what visitors send
+
+Ask the agent for the form you need, for example "add a contact form" or "let guests reply to the invitation". What visitors send goes into a datasource marked **Sent by visitors**. A form can ask for texts, choices, an e-mail address or a phone number; visitors cannot upload files.
+
+**In the preview**, try the form yourself: what you send becomes a test record, marked **Test**. **Add a test record** adds one by hand. Test records exist only in the preview and are never published.
+
+**Once the website is published**, open the datasource in the **Content** tab to read what visitors sent. Spaka reads it from the published website when you open it, and not before.
+
+- A record that waits for your approval before the website shows it, such as a guestbook entry, is marked **Waiting for review**. Approve it with its check button.
+- **Delete** removes a record from the published website, after a confirmation. This cannot be undone.
+- **CSV** downloads the records listed, the test records marked as such.
+
+Spaka's forms have a hidden trap for spam robots and a limit on how much one visitor can send. There is no captcha.
+
+## Where forms work
+
+Where you publish decides who keeps what visitors send (see [Publish your website](/docs/publish/)):
+
+- **Spaka's hosting** keeps it, with nothing to set up. The **Content** tab reads it by itself.
+- **Cloudflare or a server of your own** keeps it too. Give the website's address in its settings, under **Published site**, so that the **Content** tab can read it.
+- **GitHub Pages, or a folder of plain files for any web host**, cannot keep it. Each form then needs a form service, such as Formspree or Basin, which e-mails you what is sent: the Publish dialog asks for each form's address. GitHub Pages cannot take a website with a page that shows what visitors send, such as a guestbook.

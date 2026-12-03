@@ -1,0 +1,76 @@
+---
+title: Publish your website
+description: Put your website online at a spaka.app address in one click, or with GitHub Pages, Cloudflare, a server of your own or a folder of files.
+sidebar:
+  order: 8
+---
+
+import AppPicture from "../../../components/AppPicture.astro";
+
+Nothing you build in Spaka is online until you publish it. Click **Publish** in the preview bar (⇧⌘P on a Mac, Ctrl+Shift+P on Windows). The **Publish your website** dialog opens on the recommended way, Spaka's own hosting, with the other ways underneath.
+
+## Publish on Spaka
+
+Spaka's hosting puts your website online at an address of its own, `<name>.spaka.app`. It keeps what visitors send through your forms, with nothing to set up.
+
+1. In the **On Spaka** card, check the address. Spaka proposes one from your website's name and checks it as you type: "This address is free". An address uses 3 to 63 lowercase letters, digits and dashes, starting with a letter. When one is taken, Spaka suggests free ones.
+2. Click the **Publish to** button, which names the address, for example **Publish to field-and-fern.spaka.app**.
+3. The first time, sign in to your Spaka account: enter your e-mail address and click **Send link**. Open the link from the e-mail on any device within 15 minutes, then confirm on its page. There is no password. Publishing then starts by itself.
+
+<AppPicture view="publish-dialog" alt="The Publish dialog, with the website's address on spaka.app" />
+
+The dialog then shows the real steps: the pages made, the images made smaller, what changed being sent, the switch to the new version. Then **Your website is online**, with **Open the website**, **Copy link**, and a QR code under **See it on your phone**.
+
+Your Spaka account is separate from your AI accounts. It heads the settings' sidebar, where its page lists your websites on spaka.app. **Sign out** leaves them online.
+
+## Publish your changes
+
+Once your website is online on spaka.app or GitHub Pages, the **Publish** button says its state:
+
+- **Online**, with a green dot: everything is online.
+- **Online · 3 changes**: you changed things that are not online yet.
+- **Publishing…** while it goes online.
+- **Not published**, with a red dot: the last publishing failed. The website online is the one before, and your changes are kept.
+
+Click the button to open a small panel: the changes, page by page, and **Publish 3 changes**. Publishing runs right there; you can close the panel meanwhile. **Copy link** and **Open** are its icon buttons, and **More…** opens the whole dialog, with **Update the website**, **What visitors sent** and **Publish somewhere else**.
+
+For now, a website on Spaka's hosting keeps its spaka.app address: a domain name of your own cannot be connected to it yet.
+
+## Publish somewhere else
+
+Under the **On Spaka** card, **or put it online elsewhere** shows four other ways. Each has its own screen, with every step numbered from the start.
+
+| Way | What it keeps | What you need |
+|---|---|---|
+| **GitHub Pages** | Pages only | A GitHub account |
+| **Cloudflare** | Pages and what visitors send | A Cloudflare account, Node.js, a terminal |
+| **A server** | Pages and what visitors send | A server you can connect to, Docker or Node.js, a terminal |
+| **A folder** | Your website's files, for any web host | — |
+
+A way that cannot take your website says why, and offers Spaka's hosting instead. See [Content and forms](/docs/content-and-forms/#where-forms-work) for forms.
+
+### GitHub Pages
+
+Spaka publishes on GitHub Pages for you. It is free with a GitHub account, and takes about ten minutes.
+
+1. Click **Connect GitHub**. Step one, **Enter a code on GitHub**: click **Copy and open GitHub**, paste the code there and confirm.
+2. Step two, **Allow Spaka on your account**: click **Open GitHub**, then **Install**. If you already have repositories, choose **Only select repositories** and pick any one; if you have none, keep **All repositories**. Spaka only changes the repositories it creates.
+3. Check the repository's name, proposed from your website's, then click the **Publish to** button. The address is `<account>.github.io/<name>`.
+
+Spaka creates a public repository that holds the website's files, sends them, and waits while GitHub builds the website. Afterwards, **Update the website** puts your changes online, and **The repository on GitHub** opens it.
+
+### Cloudflare and a server
+
+Both are marked **Technical**. Spaka saves the website into a folder it proposes (Documents › Spaka › Exports, then the website's name; **Change…** picks another), then lists the commands to run in a terminal, each with **Copy**. The folder's `README.md` has the same steps and more. Once the website is online, give its address in the website's settings (the button before its name, above the conversation), under **Published site**, so that the **Content** tab can read what visitors send.
+
+### A folder
+
+**Save the website** writes its files into a folder. Upload what the folder holds to any web host, with the tool it gives you.
+
+## Your own domain name
+
+Spaka does not sell domain names for now: you buy one from a registrar. On the screens of GitHub Pages, Cloudflare and a server, **Your own domain name** explains how to connect it. With a domain name on GitHub Pages, set the website's **Base path** back to `/` in its settings, under **Advanced**.
+
+## During a template's adaptation
+
+If some pages of a website started from a template are not adapted yet, the dialog names them first, with **Continue the adaptation** or **Publish anyway**. See [Start from a template](/docs/start-from-a-template/).

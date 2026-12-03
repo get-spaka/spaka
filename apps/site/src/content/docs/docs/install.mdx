@@ -1,0 +1,68 @@
+---
+title: Install Spaka
+description: Download Spaka for macOS or Windows, open it for the first time, and let it keep itself up to date.
+sidebar:
+  order: 1
+---
+
+import AppPicture from "../../../components/AppPicture.astro";
+
+Spaka is a desktop app. It builds your websites on your own computer, with an AI agent that runs on your own AI account. It is free and open source, under the MIT license, and you need no Spaka account to build a website.
+
+## What you need
+
+- **A Mac with Apple silicon**, running macOS 13 or later.
+- Or **a Windows PC** (x64). Spaka for Windows is a beta.
+- **An AI account**: a Claude or ChatGPT plan, or an API key from Anthropic, OpenAI or Google. See [Connect your AI](/docs/connect-your-ai/).
+- **An internet connection**, since the agent works through your AI account.
+
+There is no version for Linux yet, and none for Macs with an Intel processor.
+
+## Download
+
+Spaka's files are published on [GitHub Releases](https://github.com/get-spaka/spaka/releases/latest). Take the one for your computer:
+
+- On a Mac: the `.dmg` file, for example `Spaka-0.2.0-arm64.dmg`.
+- On Windows: the installer, for example `Spaka-Setup-0.2.0-x64.exe`.
+
+## Install on a Mac
+
+1. Open the `.dmg` file you downloaded.
+2. Drag **Spaka** to the **Applications** folder.
+3. Open Spaka from Applications.
+
+## Install on Windows
+
+1. Run the installer. It is not signed yet, so Windows SmartScreen warns of an unknown publisher. Choose **More info**, then **Run anyway**.
+2. The installer puts Spaka in your Windows account only, without asking for administrator rights.
+3. At its first launch, Spaka shows **Spaka needs Git for Windows**. The agent runs its commands in Git Bash, which comes with Git for Windows. Click **Download Git for Windows**, run its installer with its default choices, then come back and click **Check again**.
+
+Spaka for Windows works a little differently from the Mac version, mainly in how the agent's commands are kept in check. Read [Windows and security](/docs/windows-and-security/) before you start.
+
+## The first launch
+
+Spaka opens on the start screen, **Start a new website**, with two ways to begin:
+
+- **Start from scratch**: you describe the website and the agent designs it.
+- **Start from a template**: you pick a design, and the agent rewrites its texts and images for you.
+
+As long as no AI account is connected, a **Connect an account** panel sits above the message box. Connect one there (see [Connect your AI](/docs/connect-your-ai/)), and you are ready to write your first message.
+
+<AppPicture view="start" alt="Spaka's start screen, with its templates" />
+
+Each website is one folder of plain files on your computer. New websites go into **Documents › Spaka**. To see that folder, open the settings (the **Settings** button at the foot of the sidebar, or ⌘, on a Mac and Ctrl+, on Windows), choose **General**, then click **Show in Finder** (**Show in File Explorer** on Windows). Nothing is put online until you publish.
+
+## Updates
+
+Spaka updates itself:
+
+1. It checks for a new version when it starts, then every few hours, and downloads it without interrupting you.
+2. When the update is ready, **Update ready** shows at the foot of the sidebar, with a **Restart** button.
+3. Click **Restart** to switch to the new version now. Otherwise it installs when you quit Spaka.
+
+**Settings › About Spaka** shows the version you have, and the one waiting to be installed.
+
+## Next steps
+
+- [Connect your AI](/docs/connect-your-ai/)
+- [Start from a template](/docs/start-from-a-template/), or [describe a website from scratch](/docs/describe-a-website/)
