@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from "react";
 import { isWaiting, isWorking } from "../shared/conversation";
 import type { SettingsPage } from "../shared/ipc";
 import { Conversation } from "./components/Conversation";
-import { GitForWindows, useGitBash } from "./components/GitForWindows";
 import { MediaPicker } from "./components/MediaPicker";
 import { PreviewPane } from "./components/PreviewPane";
 import { ShortcutsDialog } from "./components/ShortcutsDialog";
@@ -43,8 +42,6 @@ export function App() {
   const collapseSidebar = () => (docked ? setSidebarOpen(false) : setDrawerOpen(false));
   // The page alone, at the window's whole width: the sidebar and the conversation are hidden.
   const [previewOnly, setPreviewOnly] = useState(false);
-  // Windows: Git for Windows first (Q375).
-  const [gitBash, setGitBash] = useGitBash();
   const { projects, current, loaded } = useProjects();
   const preview = usePreviewState();
   const items = useConversation(current?.id);
@@ -140,13 +137,7 @@ export function App() {
   }, [previewOnly]);
   const fullWidth = previewOnly && !!current;
 
-  if (!loaded || !gitBash) return <Startup />;
-  if (gitBash.needed)
-    return (
-      <TipProvider>
-        <GitForWindows state={gitBash} onChange={setGitBash} />
-      </TipProvider>
-    );
+  if (!loaded) return <Startup />;
   return (
     <TipProvider>
       <div className="relative flex h-full">

@@ -16,6 +16,7 @@ import {
   templateTextsLeft,
 } from "../templates/adapt";
 import { adaptationScope, readAdaptation } from "../templates/adaptation";
+import { isShellTool } from "./confinement";
 import { dataProblemsAfter } from "./data-check";
 
 export class TurnChecks {
@@ -43,7 +44,7 @@ export class TurnChecks {
 
   /** After a tool call (canonical name and input): a note for the agent, with the tool's answer. */
   afterTool(tool: string, input: unknown): string | undefined {
-    if (tool !== "Write" && tool !== "Edit" && tool !== "Append" && tool !== "Bash") return undefined;
+    if (tool !== "Write" && tool !== "Edit" && tool !== "Append" && !isShellTool(tool)) return undefined;
     const notes = [
       dataProblemsAfter(this.root, tool, input),
       this.packagesAfter(tool, input),
@@ -61,7 +62,7 @@ export class TurnChecks {
 
   /** A script it wrote imports a package not installed, or a name that is none (ADR 0013). */
   private importsAfter(tool: string, input: unknown): string | undefined {
-    if (tool === "Bash") return undefined;
+    if (isShellTool(tool)) return undefined;
     const rel = this.written(input);
     if (!rel || !/^scripts\/.+\.m?js$/.test(rel)) return undefined;
     const { notes } = packageImports(diskSource(this.root), [rel]);
@@ -70,7 +71,7 @@ export class TurnChecks {
 
   private packagesAfter(tool: string, input: unknown): string | undefined {
     if (!this.putBackPackages) return undefined;
-    if (tool !== "Bash" && this.written(input) !== "package.json") return undefined;
+    if (!isShellTool(tool) && this.written(input) !== "package.json") return undefined;
     return this.putBackPackages();
   }
 

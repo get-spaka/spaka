@@ -66,6 +66,11 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
+      # zig builds Spaka's sandbox launcher for Windows (ADR 0019, scripts/build-sandbox.mjs).
+      - uses: mlugg/setup-zig@v2
+        if: runner.os == 'Windows'
+        with:
+          version: 0.17.0
       - run: pnpm install --frozen-lockfile
       # Electron fetches its program the first time it is asked for: asked by two
       # test files at once, it was written twice into one folder, and one of them
@@ -73,6 +78,9 @@ jobs:
       - name: Fetch Electron's program
         shell: bash
         run: pnpm --filter @spaka/desktop exec node -e "require('electron')"
+      - name: Build Spaka's sandbox launcher
+        if: runner.os == 'Windows'
+        run: node apps/desktop/scripts/build-sandbox.mjs --required
       - run: pnpm exec vitest run --bail 1
       - name: Package the app, unsigned
         if: runner.os != 'Linux'
@@ -111,6 +119,11 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
+      # zig builds Spaka's sandbox launcher for Windows (ADR 0019, scripts/build-sandbox.mjs).
+      - uses: mlugg/setup-zig@v2
+        if: runner.os == 'Windows'
+        with:
+          version: 0.17.0
       - run: pnpm install --frozen-lockfile
       - name: Build the app
         run: pnpm --filter @spaka/desktop build && pnpm background-electron

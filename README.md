@@ -9,7 +9,7 @@ A website is a folder of plain files (Liquid templates, records in Markdown and 
 Get the latest version from the [releases page](https://github.com/get-spaka/spaka/releases/latest):
 
 - **macOS**, Apple silicon: the `.dmg`, signed and notarized.
-- **Windows**, x64, beta: the `.exe` installer. It is not signed yet, so Windows SmartScreen warns of an unknown publisher at the first launch: choose "More info", then "Run anyway". Spaka needs [Git for Windows](https://git-scm.com/downloads/win), which gives the agent its shell; it asks for it at the first launch.
+- **Windows**, x64, beta: the `.exe` installer. It is not signed yet, so Windows SmartScreen warns of an unknown publisher at the first launch: choose "More info", then "Run anyway".
 
 The app updates itself.
 
@@ -24,11 +24,11 @@ The app updates itself.
 - Export as a static site, a Node app or a Cloudflare Worker, each with a guide to putting it online.
 - Skills and connectors to extend the agent.
 
-On macOS the agent runs its shell inside the operating system's sandbox: it writes only in the website's folder and the system's temporary folder, and never asks for permissions, since what it may not do is refused. On Windows, which has no such sandbox, Claude runs in its auto mode, which judges each risky command; with the other models, plain file commands on the website's files (deleting, moving, copying) run at once, and any other command is asked of you on a card first.
+The agent runs its shell inside a sandbox: it writes only in your websites' folder and its temporary folder, reads none of your other files, and never asks for permissions, since what it may not do is refused. On macOS that is the operating system's own sandbox, with bash; on Windows, a restricted token of Spaka's own, with Windows PowerShell. The websites' server modules run inside it too.
 
 ## Working on it
 
-Requires Node 24 and pnpm 10, on macOS (Apple silicon) or Windows.
+Requires Node 24 and pnpm 10, on macOS (Apple silicon) or Windows, and [zig](https://ziglang.org/download/) to build the Windows app, whose sandbox launcher is written in C.
 
 ```bash
 pnpm install

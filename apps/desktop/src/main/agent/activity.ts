@@ -114,7 +114,8 @@ export function activityLabel(name: string, input: Record<string, unknown>, proj
     case "Glob":
     case "Grep":
       return en.activity.search;
-    case "Bash": {
+    case "Bash":
+    case "PowerShell": {
       const what =
         typeof input.description === "string" && input.description
           ? input.description
@@ -208,6 +209,7 @@ export function activityDetail(name: string, input: Record<string, unknown>): st
   const text = (value: unknown) => (typeof value === "string" && value.trim() ? value.trim() : undefined);
   switch (name) {
     case "Bash":
+    case "PowerShell":
       return text(input.command) && clip(text(input.command)!, 400);
     case "Grep": {
       const pattern = text(input.pattern);
