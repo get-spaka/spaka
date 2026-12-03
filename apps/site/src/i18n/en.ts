@@ -150,6 +150,7 @@ export const en = {
   "templates.blog": "Blog",
   "templates.launch": "Launch",
   "templates.event": "Event",
+  "templates.product": "Product",
   "templates.app": "App",
   "templates.back": "All templates",
   "templates.pages": "Its pages",

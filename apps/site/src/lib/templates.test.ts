@@ -33,6 +33,24 @@ test("the catalogue's templates, each at its latest version, by name, pictures o
   expect(() => readCatalogue({ format: 1, templates: [] })).toThrow("format 2");
 });
 
+test("the product sites keep their own category, one the site doesn't know is shown as business (Q629)", () => {
+  const entry = (id: string, category: string) => ({
+    id,
+    version: "1.0.0",
+    category,
+    cover: `templates/${id}/1.0.0/cover.webp`,
+  });
+  const list = readCatalogue({
+    format: 2,
+    templates: [entry("pocket", "product"), entry("ledger", "app"), entry("later", "kiosk")],
+  });
+  expect(Object.fromEntries(list.map((t) => [t.id, t.category]))).toEqual({
+    pocket: "product",
+    ledger: "app",
+    later: "business",
+  });
+});
+
 test("each template's fonts and movement level, read from the inventory's table by its name (Q603)", () => {
   const inventory = [
     "# Templates inventory",
