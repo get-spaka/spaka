@@ -12,7 +12,7 @@ import { query } from "@anthropic-ai/claude-agent-sdk";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { agentBinary, cleanEnv, confinement, grantedInSandbox, withPathFirst } from "./confinement";
 import { builtSandbox } from "./sandbox-for-tests";
-import { standInEnv, windowsConfine } from "./windows-sandbox";
+import { longPath, standInEnv, windowsConfine } from "./windows-sandbox";
 
 /** A Messages API that asks for `command` with `tool`, then keeps the tool's result. */
 function fakeApi(tool: string, command: string) {
@@ -88,7 +88,8 @@ describe.runIf(process.platform === "win32")("Claude's PowerShell tool under Spa
   let server: Server | undefined;
 
   beforeAll(() => {
-    base = mkdtempSync(join(tmpdir(), "claude-windows-"));
+    // By its long name, as the app gives its folders: the runner's temporary folder comes as a short one.
+    base = longPath(mkdtempSync(join(tmpdir(), "claude-windows-")));
   });
   afterAll(() => {
     server?.close();

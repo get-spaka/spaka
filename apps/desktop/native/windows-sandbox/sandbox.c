@@ -145,11 +145,12 @@ static HANDLE restricted_token(void) {
   for (DWORD i = 0; i < groups->GroupCount; i++)
     if ((groups->Groups[i].Attributes & SE_GROUP_LOGON_ID) == SE_GROUP_LOGON_ID) logon = groups->Groups[i].Sid;
   PSID spaka = sid_of(SPAKA_SID);
-  // Users lets in the system's files; Everyone what is open to all; the logon
-  // session's SID the session's named objects. RESTRICTED stays out: the
-  // maker's registry grants it reading.
-  SID_AND_ATTRIBUTES restricting[4] = {{spaka, 0}, {sid_of(L"S-1-1-0"), 0}, {sid_of(L"S-1-5-32-545"), 0}, {logon, 0}};
-  DWORD count = logon ? 4 : 3;
+  // Users lets in the system's files; Everyone what is open to all; RESTRICTED
+  // the maker's registry, read only, which PowerShell and .NET read as they
+  // start; the logon session's SID the session's named objects.
+  SID_AND_ATTRIBUTES restricting[5] = {
+      {spaka, 0}, {sid_of(L"S-1-1-0"), 0}, {sid_of(L"S-1-5-32-545"), 0}, {sid_of(L"S-1-5-12"), 0}, {logon, 0}};
+  DWORD count = logon ? 5 : 4;
   // An administrator's token, where Windows does not ask before elevating, keeps Administrators deny-only.
   SID_AND_ATTRIBUTES disabled[1] = {{sid_of(L"S-1-5-32-544"), 0}};
   HANDLE out;
@@ -264,6 +265,19 @@ int wmain(int argc, wchar_t **argv) {
   // No console of its own when this one has none: no window shows.
   DWORD flags = CREATE_SUSPENDED | CREATE_UNICODE_ENVIRONMENT | (GetConsoleWindow() ? 0 : CREATE_NO_WINDOW);
 
+  // Inside, the outer launcher's job holds the program already, and stops it
+  // with the rest: a job of this one's would not nest under its UI limits.
+  if (inside) {
+    PROCESS_INFORMATION pi;
+    if (!CreateProcessW(NULL, command, NULL, NULL, TRUE, flags & ~CREATE_SUSPENDED, NULL, NULL, &si, &pi))
+      fail("CreateProcess");
+    CloseHandle(pi.hThread);
+    WaitForSingleObject(pi.hProcess, INFINITE);
+    DWORD code = FAILED_TO_START;
+    GetExitCodeProcess(pi.hProcess, &code);
+    return (int)code;
+  }
+
   HANDLE job = CreateJobObjectW(NULL, NULL);
   JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits = {0};
   limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION;
@@ -275,10 +289,8 @@ int wmain(int argc, wchar_t **argv) {
   SetInformationJobObject(job, JobObjectBasicUIRestrictions, &ui, sizeof ui);
 
   PROCESS_INFORMATION pi;
-  BOOL ok = inside ? CreateProcessW(NULL, command, NULL, NULL, TRUE, flags, NULL, NULL, &si, &pi)
-                   : CreateProcessAsUserW(restricted_token(), NULL, command, NULL, NULL, TRUE, flags, NULL, NULL, &si,
-                                          &pi);
-  if (!ok) fail("CreateProcess");
+  if (!CreateProcessAsUserW(restricted_token(), NULL, command, NULL, NULL, TRUE, flags, NULL, NULL, &si, &pi))
+    fail("CreateProcess");
   if (!AssignProcessToJobObject(job, pi.hProcess)) {
     TerminateProcess(pi.hProcess, FAILED_TO_START);
     fail("AssignProcessToJobObject");

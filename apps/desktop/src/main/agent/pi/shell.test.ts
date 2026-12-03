@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -131,6 +131,14 @@ describe.runIf(process.platform === "win32")("on Windows, PowerShell under Spaka
     expect(ran.output).not.toContain("CLIXML");
     expect(existsSync(join(base, "outside.txt"))).toBe(false);
     expect(readFileSync(join(windows.tmp, "kept.txt"), "utf8").trim()).toBe("kept");
+  }, 60_000);
+
+  test("ends with the code of its last command, and leaves no script behind", async () => {
+    const place = { projectDir: project(), readable: [], windows };
+    expect((await runShell('node -e "process.exit(3)"', place, winEnv())).code).toBe(3);
+    expect((await runShell("Get-Item -Path nothing-here", place, winEnv())).code).toBe(1);
+    expect((await runShell("Get-Item -Path nothing-here; 'then'", place, winEnv())).code).toBe(0);
+    expect(readdirSync(windows.tmp).filter((f) => f.endsWith(".ps1"))).toEqual([]);
   }, 60_000);
 
   test("stops a command that takes too long, with what it started", async () => {

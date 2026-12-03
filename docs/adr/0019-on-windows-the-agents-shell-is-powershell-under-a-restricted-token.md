@@ -1,5 +1,5 @@
 ---
-status: accepted (2026-12-02, Q606-Q611); amends ADR 0007 and ADR 0014 on Windows
+status: accepted (2026-12-02, Q606-Q611, Q614; held on the Windows CI); amends ADR 0007 and ADR 0014 on Windows
 ---
 
 # On Windows, the agent's shell is PowerShell under a restricted token of Spaka's own
@@ -8,7 +8,7 @@ ADR 0007 gives the agent a shell inside the operating system's sandbox, and ADR 
 
 Spaka's Windows build is installed per user, without administrator rights, and is not signed. A spike on GitHub's Windows runner ([report](../spikes/windows-sandbox.md)) found one mechanism that confines without administrator rights and lets Spaka's programs run: a **restricted token**.
 
-- A launcher of Spaka's own, a small program in C, starts the program to confine under a restricted version of the maker's own token. Every access is checked a second time against a short list of SIDs: one of Spaka's own, Everyone, Users, the logon session's. A file of the maker's grants none of them, so the program neither reads nor writes it. The system's files grant Users, so the program reads them.
+- A launcher of Spaka's own, a small program in C, starts the program to confine under a restricted version of the maker's own token. Every access is checked a second time against a short list of SIDs: one of Spaka's own, Everyone, Users, RESTRICTED, the logon session's. A file of the maker's grants none of them, so the program neither reads nor writes it. The system's files grant Users, so the program reads them.
 - Spaka grants its SID the projects' folder, the agent's temporary folder and the app's own folder, by an inherited entry in their access lists, and the attributes alone of the folders above them inside the maker's folder. It takes no privilege.
 - The launcher passes on the standard handles and Node's IPC channel, and puts the program in a job that dies with it.
 
@@ -29,7 +29,7 @@ Spaka's Windows build is installed per user, without administrator rights, and i
 
 - One SID for all of Spaka (Q609): the agent of one website could read and write another website's files, which macOS refuses. Node's permission model still keeps a server module to its own project.
 - Windows's own TLS refuses a restricted token, so Invoke-WebRequest and curl.exe fail on https; plain http works, and Node's `fetch` works. The agent's instructions on Windows tell it to download with node (Q611).
-- Anything the Users group or Everyone may read stays readable: the system, the programs, other disks and folders at the root of `C:\` that grant them. macOS's profile also refuses `/Volumes`. Registry keys of the maker's that grant RESTRICTED, HKEY_CURRENT_USER among them, stay readable unless RESTRICTED is left out of the token, which the build checks.
+- Anything the Users group or Everyone may read stays readable: the system, the programs, other disks and folders at the root of `C:\` that grant them. macOS's profile also refuses `/Volumes`. The maker's registry keys that grant RESTRICTED, HKEY_CURRENT_USER among them, are readable too, never writable: PowerShell and .NET do not start without reading them (Q614).
 - The network stays open to the shell and the modules, as on macOS: a restricted token cannot be fenced by the firewall without a dedicated user.
 - Granting the projects' folder walks it once, about 1.4 s for 5,000 files. Files made later inherit the grant. The entries stay in the access lists. They let in only a program that holds Spaka's SID, so they are left in place, and nothing undoes them on uninstall.
 - The agent's shell differs between systems: bash on macOS, PowerShell on Windows. The models know both, and PowerShell names `rm`, `mv`, `cp`, `ls` and `cat` too, with its own options.

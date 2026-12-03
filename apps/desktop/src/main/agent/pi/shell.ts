@@ -6,10 +6,11 @@
 // runs Windows PowerShell under Spaka's restricted token, the same as Claude's
 // PowerShell tool there (ADR 0019, Q606).
 import { spawn } from "node:child_process";
-import { realpathSync } from "node:fs";
-import { dirname } from "node:path";
+import { randomUUID } from "node:crypto";
+import { realpathSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { systemTmp } from "../confinement";
-import type { Confine } from "../windows-sandbox";
+import { type Confine, longPath } from "../windows-sandbox";
 
 export type ShellPlace = {
   projectDir: string;
@@ -105,14 +106,30 @@ export function confinedProfile({ readable, writable, readOnly = [], executables
 
 export type ShellResult = { code: number | null; output: string; timedOut: boolean };
 
-/** Put before each PowerShell command: no progress records, and output in UTF-8. */
+/**
+ * Put before each PowerShell command: no progress records, output in UTF-8,
+ * and files read and written in UTF-8, where Windows PowerShell's own are the
+ * system's code page (Set-Content) and UTF-16 (>).
+ */
 const POWERSHELL_PRELUDE =
-  "$ProgressPreference = 'SilentlyContinue'; try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}; $OutputEncoding = [System.Text.Encoding]::UTF8\n";
+  "$ProgressPreference = 'SilentlyContinue'; try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}; $OutputEncoding = [System.Text.Encoding]::UTF8; $PSDefaultParameterValues['*:Encoding'] = 'utf8'\n";
 
-/** PowerShell's arguments for one command, encoded, so that no quoting of Windows's can change it. */
-export function powershellArgs(command: string): string[] {
-  const encoded = Buffer.from(POWERSHELL_PRELUDE + command, "utf16le").toString("base64");
-  return ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded];
+/**
+ * The script that runs one command in PowerShell: the prelude, the command as
+ * it is, and its exit code as `-Command` gives it (the native program's, or 1
+ * when its last statement failed). Read as UTF-8 for its byte order mark.
+ */
+export function powershellScript(command: string): string {
+  return `\uFEFF${POWERSHELL_PRELUDE}${command}\n$spakaOk = $?; if (-not $spakaOk) { if ($LASTEXITCODE) { exit $LASTEXITCODE } else { exit 1 } }\n`;
+}
+
+/**
+ * PowerShell's arguments for a script file. A file, rather than the command
+ * on the command line, so that no quoting of Windows's can change it, and not
+ * `-EncodedCommand`, with which PowerShell writes its errors as CLIXML.
+ */
+export function powershellArgs(script: string): string[] {
+  return ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script];
 }
 
 /** The program, arguments and environment that run a command, confined. */
@@ -120,7 +137,7 @@ async function shellCommand(
   command: string,
   place: ShellPlace,
   env: Record<string, string>,
-): Promise<{ file: string; args: string[]; env: Record<string, string> }> {
+): Promise<{ file: string; args: string[]; env: Record<string, string>; script?: string }> {
   const { windows } = place;
   if (!windows)
     return {
@@ -128,11 +145,15 @@ async function shellCommand(
       args: ["-p", sandboxProfile(place), "/bin/bash", "-c", command],
       env: { ...env, PWD: real(place.projectDir) },
     };
-  const [file, args] = await windows.confine(windows.powershell, powershellArgs(command), {
+  const tmp = longPath(windows.tmp);
+  // In the agent's temporary folder, which the sandbox lets PowerShell read; removed once it ran.
+  const script = join(tmp, `spaka-command-${randomUUID()}.ps1`);
+  const [file, args] = await windows.confine(windows.powershell, powershellArgs(script), {
     write: [place.projectDir, windows.tmp],
     read: [...place.readable, ...(place.skillsDir ? [place.skillsDir] : [])],
   });
-  return { file, args, env: { ...env, TEMP: windows.tmp, TMP: windows.tmp } };
+  writeFileSync(script, powershellScript(command));
+  return { file, args, env: { ...env, TEMP: tmp, TMP: tmp }, script };
 }
 
 /**
@@ -154,7 +175,9 @@ export async function runShell(
   }
   return new Promise((resolve) => {
     const child = spawn(run.file, run.args, {
-      cwd: real(place.projectDir),
+      // On Windows by its long name: PowerShell would expand a short one by
+      // listing the folders above, which the sandbox does not let it.
+      cwd: place.windows ? longPath(place.projectDir) : real(place.projectDir),
       env: run.env,
       stdio: ["ignore", "pipe", "pipe"],
       windowsHide: true,
@@ -178,12 +201,17 @@ export async function runShell(
     }, timeoutMs);
     const abort = () => stop();
     signal?.addEventListener("abort", abort, { once: true });
+    const removeScript = () => {
+      if (run.script) rmSync(run.script, { force: true });
+    };
     child.on("close", (code) => {
+      removeScript();
       clearTimeout(timer);
       signal?.removeEventListener("abort", abort);
       resolve({ code, output, timedOut });
     });
     child.on("error", (e) => {
+      removeScript();
       clearTimeout(timer);
       resolve({ code: null, output: String(e.message), timedOut: false });
     });

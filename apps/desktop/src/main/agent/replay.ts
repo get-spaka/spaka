@@ -123,7 +123,10 @@ export function replayQuery(file: string, speed = 1) {
             yield { type: "result", subtype: "error_during_execution", is_error: true, result: "" };
             break;
           }
-          const m = from ? (relocated(line.m, from, cwd) as Line["m"]) : line.m;
+          const m = withShellTool(
+            from ? (relocated(line.m, from, cwd) as Line["m"]) : line.m,
+            params.options.tools as string[] | undefined,
+          );
           applyWrites(m);
           // A look runs for real, and its answer replaces the recorded one: the page is this check's.
           const look = toolCall(m, LOOK_TOOL);
@@ -293,6 +296,22 @@ export function relocated(value: unknown, from: string, to: string, key?: string
   if (value && typeof value === "object")
     return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, relocated(v, from, to, k)]));
   return value;
+}
+
+/**
+ * A recording's `init` with the shell tool this check's agent was given: one
+ * made on macOS lists Bash, which the binary on Windows replaces by
+ * PowerShell (ADR 0019), as Spaka asks it to.
+ */
+export function withShellTool<M extends { type?: unknown; subtype?: unknown; tools?: unknown }>(
+  m: M,
+  given: string[] | undefined,
+): M {
+  if (m.type !== "system" || m.subtype !== "init" || !Array.isArray(m.tools) || !given) return m;
+  const shell = given.includes("PowerShell") ? "PowerShell" : given.includes("Bash") ? "Bash" : undefined;
+  const recorded = shell === "PowerShell" ? "Bash" : "PowerShell";
+  if (!shell || given.includes(recorded) || !m.tools.includes(recorded)) return m;
+  return { ...m, tools: m.tools.map((t) => (t === recorded ? shell : t)) };
 }
 
 function recordedCwd(turns: Line[][]): string | undefined {
