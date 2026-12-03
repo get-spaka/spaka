@@ -83,6 +83,12 @@ async function load(launched: LaunchedApp, url: string) {
 
 // Run after `pnpm --filter @spaka/desktop package`.
 describe.runIf(built && (process.platform === "darwin" || process.platform === "win32"))("the packaged app", () => {
+  test.runIf(process.platform === "win32")("ships Spaka's sandbox launcher and its stand-ins (ADR 0019)", () => {
+    const sandbox = join(import.meta.dirname, "../apps/desktop/dist/win-unpacked/resources/sandbox");
+    for (const file of ["spaka-sandbox.exe", "shell/powershell.exe", "shell/pwsh.exe"])
+      expect(existsSync(join(sandbox, file)), file).toBe(true);
+  });
+
   test(
     "starts in the background, with Spaka's skills, and exports a website",
     async () => {
