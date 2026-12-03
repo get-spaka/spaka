@@ -32,10 +32,7 @@ One button puts your website at `<name>.spaka.app`, on Spaka's own hosting; the 
 ## What it doesn't do yet
 
 - Run on Linux. Spaka is for Macs with Apple silicon (macOS 13 or later), and for Windows x64 as a beta.
-- Speak French. The interface is in English, and French comes next. Your websites are written in the language you write to the agent in.
-- Serve a team. There are no collaboration features.
 - Sell domain names. You buy one from a registrar and connect it to GitHub Pages, Cloudflare or your server; a website on spaka.app keeps its spaka.app address for now.
-- Move a website to another template. A template is where a website starts; after that, the theme, the blocks and the agent change its look.
 
 ## Where things stand
 

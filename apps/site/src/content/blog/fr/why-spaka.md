@@ -32,10 +32,7 @@ Un bouton met votre site en ligne à l'adresse `<name>.spaka.app`, sur l'héberg
 ## Ce qu'elle ne fait pas encore
 
 - Tourner sous Linux. Spaka est faite pour les Mac avec Apple silicon (macOS 13 ou plus récent), et pour Windows x64 en bêta.
-- Parler français. Son interface est en anglais, et le français vient ensuite. Vos sites, eux, sont écrits dans la langue dans laquelle vous écrivez à l'agent.
-- Servir une équipe. Il n'y a pas de fonctions de collaboration.
 - Vendre des noms de domaine. Vous en achetez un chez un registrar et vous le reliez à GitHub Pages, à Cloudflare ou à votre serveur ; un site sur spaka.app garde son adresse spaka.app pour l'instant.
-- Faire passer un site à un autre template. Un template est le point de départ d'un site ; ensuite, ce sont le thème, les blocs et l'agent qui changent son allure.
 
 ## Où en est Spaka
 
