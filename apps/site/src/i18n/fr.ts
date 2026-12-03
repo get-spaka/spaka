@@ -21,6 +21,7 @@ export const fr: Words = {
   "nav.blog": "Blog",
   "nav.changelog": "Nouveautés",
   "nav.github": "GitHub",
+  "nav.language": "Langue",
   "nav.download": "Télécharger",
 
   "hero.title1": "Votre ordinateur.",

@@ -19,6 +19,7 @@ export const en = {
   "nav.blog": "Blog",
   "nav.changelog": "Changelog",
   "nav.github": "GitHub",
+  "nav.language": "Language",
   "nav.download": "Download",
 
   "hero.title1": "Your computer.",

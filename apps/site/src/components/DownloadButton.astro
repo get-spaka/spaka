@@ -11,11 +11,15 @@ import Button from "./Button.astro";
 interface Props {
   lang: Lang;
   size?: "small" | "large";
-  /** The line under the button: what it downloads, and the other systems. */
-  note?: boolean;
+  /**
+   * The line under the button while it says "Coming soon", which the home does
+   * without (Q618). Once a version is out, the line, what it downloads and the
+   * other systems, is always there.
+   */
+  soonNote?: boolean;
 }
 
-const { lang, size = "large", note = true } = Astro.props;
+const { lang, size = "large", soonNote = true } = Astro.props;
 const w = words(lang);
 const release = await latestRelease();
 const page = pathIn(lang, "/download/");
@@ -39,7 +43,7 @@ const first = variants?.mac ?? { href: REPOSITORY, label: w["download.soon"], no
     <span data-download-label>{first.label}</span>
   </Button>
   {
-    note && (
+    (variants || soonNote) && (
       <p class="text-[13px] text-dusk">
         <span data-download-note>{first.note}</span> ·{" "}
         <a href={page} class="text-mist underline decoration-edge underline-offset-4 hover:text-snow">

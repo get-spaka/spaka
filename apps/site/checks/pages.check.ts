@@ -9,7 +9,8 @@
 // - the header drawn at the same place on every page, the help's included, so
 //   nothing in it moves from one page to another, and the lit titles' letters
 //   whole, their tails ("g", "p") included (Q615);
-// - a template's phone picture beside its details on a computer (Q616).
+// - a template's phone picture beside its details on a computer (Q616);
+// - the globe's menu of the languages, each leading to the same page (Q617).
 // The site's own files only: an address elsewhere is answered with an empty
 // picture, never asked for.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -153,7 +154,7 @@ type Visit = {
   description: string;
   overflow: number;
   background: string;
-  /** Where the header's logo, first and last sections, Download and menu button are drawn. */
+  /** Where the header's logo, first and last sections, languages, Download and menu button are drawn. */
   header: string;
   /** The lit titles whose last line's letters hang below their box, so are cut. */
   cut: string[];
@@ -186,7 +187,7 @@ async function visit(path: string, look: Look): Promise<Visit> {
       header: (() => {
         const bar = document.querySelector("header");
         // The sections in the bar itself, not the copy in the site's folded menu.
-        const sections = [...(bar?.querySelector("nav")?.querySelectorAll("a") ?? [])];
+        const sections = [...(bar?.querySelector("nav")?.querySelectorAll(":scope > a") ?? [])];
         const where = (element: Element | null | undefined) => {
           const box = element?.getBoundingClientRect();
           return !box
@@ -199,9 +200,10 @@ async function visit(path: string, look: Look): Promise<Visit> {
           `logo ${where(bar?.querySelector('a:has(img[src="/favicon.svg"])'))}`,
           `first ${where(sections[0])}`,
           `last ${where(sections.at(-1))}`,
+          `languages ${where(bar?.querySelector("details[data-languages] > summary"))}`,
           // The Download button, not the other language's link of the download page.
           `download ${where([...(bar?.querySelectorAll('a[href$="/download/"]') ?? [])].find((a) => !a.closest("nav")))}`,
-          `menu ${where(bar?.querySelector("summary, button[popovertarget]"))}`,
+          `menu ${where(bar?.querySelector("details:not([data-languages]) > summary, button[popovertarget]"))}`,
         ].join(" | ");
       })(),
       cut: [...document.querySelectorAll<HTMLElement>(".sp-lit-title, .sp-lit-text, h1#_top")]
@@ -300,6 +302,45 @@ describe.concurrent("each page", () => {
       await context.close();
     }
   });
+
+  // Q617: the globe opens the languages, each leading to the same page, the page's own ticked.
+  test.for(["/templates/spindle/", "/docs/install/", "/fr/blog/"])(
+    "the globe on %s opens the languages, and closes on Escape or a click elsewhere",
+    async (path) => {
+      const page = await (await contextFor(COMPUTER)).newPage();
+      try {
+        await page.goto(`${site.url}${path}`);
+        const globe = page.locator("header details[data-languages] > summary");
+        const menu = page.locator("header details[data-languages] > div");
+        await expect.poll(() => menu.isVisible()).toBe(false);
+        await globe.click();
+        const links = await menu.locator("a").evaluateAll((all) =>
+          all.map((a) => {
+            const box = a.getBoundingClientRect();
+            const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+            return {
+              href: a.getAttribute("href"),
+              lang: a.getAttribute("lang"),
+              current: a.getAttribute("aria-current"),
+              seen: a === top || a.contains(top),
+            };
+          }),
+        );
+        const bare = path.replace(/^\/fr\//, "/");
+        expect(links).toEqual([
+          { href: bare, lang: "en", current: langOf(path) === "en" ? "page" : null, seen: true },
+          { href: `/fr${bare}`, lang: "fr", current: langOf(path) === "fr" ? "page" : null, seen: true },
+        ]);
+        await page.keyboard.press("Escape");
+        expect(await menu.isVisible()).toBe(false);
+        await globe.click();
+        await page.mouse.click(10, 600);
+        expect(await menu.isVisible()).toBe(false);
+      } finally {
+        await page.close();
+      }
+    },
+  );
 
   // Q616: the phone's picture beside the details on a computer, between them and the computer's on a phone.
   test.for([COMPUTER, PHONE])("a template's page puts its phone beside its details at $width px", async (look) => {
