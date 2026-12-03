@@ -10,6 +10,7 @@ Every change to what the maker sees (a component, an indicator, a dialog, a colo
 - A hard-to-reverse choice with real alternatives gets an ADR in `docs/adr/`.
 - A build plan lives in `docs/plans/` with a status table, updated at each slice with its commits, and a row in `docs/plans/README.md`.
 - The product's words are the ones in `GLOSSARY.md`; its English is American ("colorful").
+- Every text the public reads (the site, the blog, the help, the release notes, the app's words) is written in the voice of `VOICE.md`.
 
 ## Checking
 
