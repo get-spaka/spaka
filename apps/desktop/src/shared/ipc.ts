@@ -747,8 +747,11 @@ export type MediaFound = {
   thumb?: string;
 };
 
-/** What the start screen's chips filter by (Q249, Q263). */
-export const TEMPLATE_CATEGORIES = ["business", "portfolio", "blog", "launch", "event", "app"] as const;
+/**
+ * What the start screen's chips filter by (Q249, Q263), in their order: a
+ * product's own site is `product`, an app template `app` (Q629, Q630).
+ */
+export const TEMPLATE_CATEGORIES = ["business", "portfolio", "blog", "launch", "event", "product", "app"] as const;
 export type TemplateCategory = (typeof TEMPLATE_CATEGORIES)[number];
 
 /** A template as the start screen lists it (Q249). */

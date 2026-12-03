@@ -251,7 +251,9 @@ describe("the version of a template an app takes (Q368)", () => {
    * needs app 0.2.0; and Tomorrow, which no app of today opens. The app ships
    * the catalogue alone, its pictures downloaded when shown.
    */
-  function catalogueOfAspect() {
+  function catalogueOfAspect(
+    later: (version: (id: string, v: string, app?: string) => PublishedEntry) => PublishedEntry[] = () => [],
+  ) {
     const files = readTemplateFolder(join(BUILT_IN, "aspect"));
     const { app: _, ...manifest } = JSON.parse(files.get(MANIFEST)!.toString("utf8"));
     const out = scratch();
@@ -282,6 +284,7 @@ describe("the version of a template an app takes (Q368)", () => {
     const catalogue: PublishedCatalogue = {
       format: PUBLISHED_FORMAT,
       templates: [
+        ...later(version),
         version("aspect", "1.1.0", "0.2.0"),
         version("aspect", "1.0.0"),
         { ...version("tomorrow", "3.0.0", "9.0.0"), name: "Tomorrow" },
@@ -327,6 +330,18 @@ describe("the version of a template an app takes (Q368)", () => {
     expect(app.get("tomorrow")).toBeUndefined();
     await expect(app.dir("tomorrow")).rejects.toThrow(/no such template/);
     expect(await app.picture("tomorrow", "cover")).toBeNull();
+  });
+
+  test("a version of a category the app does not know is passed over: it takes the one before (Q629)", async () => {
+    // As Pocket, Covered and Heats in `product` are to the apps before it: their catalogue still read.
+    const { library, asked } = catalogueOfAspect((version) => [
+      { ...version("aspect", "1.2.0", "0.2.0"), category: "a-later-category" as never },
+    ]);
+    const app = library("0.2.0");
+    await app.refresh();
+    expect(app.list().map((t) => `${t.id}@${t.version}`)).toEqual(["aspect@1.1.0"]);
+    expect(JSON.parse(readFileSync(join(await app.dir("aspect"), MANIFEST), "utf8")).version).toBe("1.1.0");
+    expect(asked.filter((u) => u.endsWith(".zip"))).toEqual([`${URL}/templates/aspect/1.1.0/template.zip`]);
   });
 
   test("a template that uses the images field kind says it needs app 0.2.0", async () => {

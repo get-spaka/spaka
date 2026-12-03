@@ -527,7 +527,16 @@ function TemplateCard({
       <div className="space-y-0.5 px-0.5">
         <div className="flex items-baseline gap-2">
           <h2 className="text-sm font-medium">{template.name}</h2>
-          <span className="text-xs text-muted-foreground">{t.start.categories[template.category]}</span>
+          {/* An app template says so in the accent, among the websites (Q630). */}
+          <span
+            data-testid="template-category"
+            className={cn(
+              "text-xs",
+              template.category === "app" ? "font-medium text-primary" : "text-muted-foreground",
+            )}
+          >
+            {t.start.categories[template.category]}
+          </span>
         </div>
         <p className="line-clamp-2 text-xs text-muted-foreground">{template.description}</p>
       </div>

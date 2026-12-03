@@ -252,6 +252,7 @@ export const en = {
       blog: "Blog",
       launch: "Launch",
       event: "Event",
+      product: "Product",
       app: "App",
     },
     imported: "Imported",
