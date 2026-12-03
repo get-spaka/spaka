@@ -7,6 +7,8 @@ description: How to write a post for Spaka's blog, in English and French: find t
 
 The blog is at `spaka.app/blog`. Its readers are makers deciding whether Spaka is for them, or learning what a new version changes for them. A post earns its place with something the reader couldn't learn from the home page and would act on: what changed and how to use it, a choice we made and what it means for them, a measurement they'd feel, a limit they should know. A developer curious about how Spaka is built reads the repository, which the post links to; the post doesn't retell it.
 
+A post tells a story: a problem the reader recognizes, what we tried and what didn't work, what we chose, and what it changes for them. A post that only lists what Spaka does is the home page again, longer.
+
 Read `VOICE.md` first and keep it open: the voice, who speaks (**we**), the revision pass and the French. This skill adds only what is the blog's own.
 
 Work through the steps in order. Each ends on a condition; move on only once it holds.
@@ -23,21 +25,27 @@ The repository is the source, never memory: a post's facts come from where they 
 - The code, the tests, and `git log`, for how it really works today.
 - `apps/site/src/i18n/en.ts` and `apps/desktop/src/shared/strings/en.ts`: the words the site and the app already use, for anything the post quotes or names.
 
-The records are sources, not the subject: a fact goes into the post only if a maker would miss it, never because it was hard to get. Write down the post's **promise**: one sentence saying what the reader knows or can do after reading it. Then the facts that keep it, each with the place it comes from. A number goes with its conditions (the model, the machine, the median of how many runs). Something that didn't work, or that we're still unsure of, belongs in the list: a post with no friction in it reads like an advertisement.
+The records are sources, not the subject: a fact goes into the post only if a maker would miss it, never because it was hard to get. Write down the post's **promise**: one sentence saying what the reader knows or can do after reading it. Then its **story**, a sentence each:
+
+- the **problem**, as the reader lives it ("you already pay for Claude, and the website builder charges you for AI again");
+- the **turn**: what we tried, saw or measured, and what didn't work ("a classifier judging each command let a downloaded script run four times out of six");
+- the **outcome**: what we chose, what the reader gets, and what's still open.
+
+The records hold most turns: a decision's reasons, an ADR's alternatives, a spike's measurements, a maker's trial that changed the design. Then list the facts that keep the promise, each with the place it comes from. A number goes with its conditions (the model, the machine, the median of how many runs). Something that didn't work, or that we're still unsure of, belongs in the list: a post with no friction in it reads like an advertisement.
 
 - A fact the post needs that no record settles (was the request sent, was it tried on a real PC) is asked of the person who signs the post now, before drafting, not guessed or hedged into the text.
 - Other tools come in only as the reader already knows them ("website builders that run in the browser"), never with a claim about a named product that no record supports.
 - When the records and an older post disagree, the records win, and the older post goes on the list of things to fix.
 
-**Done when** the promise is one sentence, every fact the post will state has its source next to it, and every open fact has its answer.
+**Done when** the promise is one sentence, the problem, the turn and the outcome are a sentence each, every fact the post will state has its source next to it, and every open fact has its answer.
 
 ## 2. Shape it
 
 - **Title**: what the post holds, in sentence case, three to eight words, a promise the post keeps ("How we made 38 templates", "An agent on your computer, with your AI"). A title recorded in a decision stays as recorded.
 - **Description**: one or two sentences with the post's facts, shown in the list of posts and when the post is shared. It informs; it doesn't tease.
-- **Opening**: the news or the situation in the first two sentences, as the post's first facts ("Spaka 0.2.0 is out, for macOS and as a beta on Windows. You describe a website, and the agent builds it on your computer with the AI you already use."). The reader knows within a paragraph what the post is about and whether it is for them.
-- **Depth**: makers only. Each section is about what changes for the person building a website. A mechanism gets one sentence at most, and only where it explains something the maker sees ("the page appears while the agent writes it") or decides on ("the agent of one website can reach your other websites"). Out: how the work was organized (decision numbers, records, trials, branches, worktrees, CI, reviews, release mechanics), the trials told as a story, and internal names (libraries, protocols, file formats, tokens, launchers) the maker never sees.
-- **Sections**: a heading that says what the section holds. Concrete before abstract: the moment, the measurement or the example first, the lesson after, if one is still needed.
+- **Opening**: the problem, or for a release the news, in the first two sentences, in the reader's terms ("Ask an AI agent for six websites, a pâtisserie's and a notary's among them, and you may get the same one six times."). The reader knows within a paragraph what the post is about and whether it is for them.
+- **Depth**: makers only. Each section is about what changes for the person building a website. A mechanism gets one sentence at most, and only where it explains something the maker sees ("the page appears while the agent writes it") or decides on ("the agent of one website can reach your other websites"). A trial is in when it is the story's turn, told by what anyone would have seen ("the page stayed blank for nine minutes"). Out: how the work was organized (decision numbers, records, branches, worktrees, CI, reviews, release mechanics), a trial's tooling, and internal names (libraries, protocols, file formats, tokens, launchers) the maker never sees.
+- **Sections**: they follow the story, from the problem through the turn to what it changes for the reader, each with a heading that says what it holds. Concrete before abstract: the moment, the measurement or the example first, the lesson after, if one is still needed.
 - **Ending**: on the last useful fact, the next step (the link to the guide, the download, what comes in the next version), or the question we still have.
 - **Length**: what the promise needs, most often 400 to 800 words, sections of two or three short paragraphs. Shorter wins when it says the same; a post that runs longer is two posts, or a post and a guide.
 
@@ -45,7 +53,7 @@ The records are sources, not the subject: a fact goes into the post only if a ma
 
 ## 3. Draft and revise in English
 
-Draft in the voice of `VOICE.md`, as **we**. Then run its revision pass over the whole draft, sentence by sentence, and read it aloud once. Then a cutting pass, paragraph by paragraph: would a maker deciding whether to use Spaka miss this paragraph if it went? If not, it goes; the same question for each sentence that's left. Check every number, name and date against the sources of step 1 a second time: rewriting moves facts around.
+Draft in the voice of `VOICE.md`, as **we**. Then run its revision pass over the whole draft, sentence by sentence, and read it aloud once. Then a cutting pass, paragraph by paragraph: would a maker deciding whether to use Spaka miss this paragraph if it went, and does it move the story on? If not, it goes; the same question for each sentence that's left. Check every number, name and date against the sources of step 1 a second time: rewriting moves facts around.
 
 **Done when** no tell of the revision pass is left, every paragraph passed the cutting pass, and every fact still matches its source.
 
