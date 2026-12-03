@@ -40,6 +40,7 @@ export default defineConfig({
       customCss: ["@fontsource-variable/inter", "@fontsource-variable/geist-mono", "./src/styles/starlight.css"],
       sidebar: [{ label: "Guides", translations: { fr: "Guides" }, items: [{ autogenerate: { directory: "docs" } }] }],
       disable404Route: true,
+      routeMiddleware: "./src/help-route.ts",
     }),
     frenchNotFound,
   ],

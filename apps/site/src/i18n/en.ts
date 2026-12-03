@@ -173,6 +173,8 @@ export const en = {
   "changelog.coming": "Coming soon",
   "changelog.english": "The notes are in English.",
 
+  "legal.updated": "Updated",
+
   "footer.label": "Site",
   "footer.tagline": "Build websites by talking to an agent, on your own machine.",
   "footer.license": "Free and open source, under the MIT license.",

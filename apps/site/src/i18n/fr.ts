@@ -177,6 +177,8 @@ export const fr: Words = {
   "changelog.coming": "Bientôt",
   "changelog.english": "Les notes sont en anglais.",
 
+  "legal.updated": "Mise à jour le",
+
   "footer.label": "Site",
   "footer.tagline": "Créez des sites web en parlant à un agent, sur votre ordinateur.",
   "footer.license": "Gratuit et open source, sous licence MIT.",

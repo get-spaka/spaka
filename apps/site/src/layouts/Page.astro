@@ -1,6 +1,7 @@
 ---
 // Every page of the site: its head (title, description, the same page in the
-// other language), the header, the footer, and the other language's offer.
+// other language, its sharing picture, the visits' counter), the header, the
+// footer, and the other language's offer.
 import "@fontsource-variable/inter";
 import "@fontsource-variable/geist-mono";
 import "../styles/global.css";
@@ -8,6 +9,8 @@ import Footer from "../components/Footer.astro";
 import Header from "../components/Header.astro";
 import LanguageBanner from "../components/LanguageBanner.astro";
 import { LANGS, type Lang, pathIn, words } from "../i18n";
+import { SHARE_HEIGHT, SHARE_WIDTH, shareImage } from "../lib/share";
+import { WEB_ANALYTICS_TOKEN } from "../site";
 
 interface Props {
   lang: Lang;
@@ -19,7 +22,13 @@ interface Props {
   mode?: "dark" | "device";
 }
 
-const { lang, title, description, indexed = true, mode = "dark" } = Astro.props;
+const {
+  lang,
+  title = words(lang)["meta.title"],
+  description = words(lang)["meta.description"],
+  indexed = true,
+  mode = "dark",
+} = Astro.props;
 const w = words(lang);
 const path = Astro.url.pathname;
 const address = (l: Lang) => new URL(pathIn(l, path), Astro.site).href;
@@ -30,8 +39,8 @@ const address = (l: Lang) => new URL(pathIn(l, path), Astro.site).href;
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{title ?? w["meta.title"]}</title>
-    <meta name="description" content={description ?? w["meta.description"]} />
+    <title>{title}</title>
+    <meta name="description" content={description} />
     {
       mode === "device" ? (
         <>
@@ -49,9 +58,30 @@ const address = (l: Lang) => new URL(pathIn(l, path), Astro.site).href;
           <link rel="canonical" href={address(lang)} />
           {LANGS.map((l) => <link rel="alternate" hreflang={l} href={address(l)} />)}
           <link rel="alternate" hreflang="x-default" href={address("en")} />
+          <meta property="og:type" content="website" />
+          <meta property="og:site_name" content="Spaka" />
+          <meta property="og:locale" content={lang === "en" ? "en_US" : "fr_FR"} />
+          <meta property="og:url" content={address(lang)} />
+          <meta property="og:title" content={title} />
+          <meta property="og:description" content={description} />
+          <meta property="og:image" content={new URL(shareImage(path), Astro.site).href} />
+          <meta property="og:image:width" content={String(SHARE_WIDTH)} />
+          <meta property="og:image:height" content={String(SHARE_HEIGHT)} />
+          <meta name="twitter:card" content="summary_large_image" />
         </>
       ) : (
         <meta name="robots" content="noindex" />
+      )
+    }
+    <slot name="head" />
+    {
+      WEB_ANALYTICS_TOKEN && (
+        <script
+          is:inline
+          defer
+          src="https://static.cloudflareinsights.com/beacon.min.js"
+          data-cf-beacon={JSON.stringify({ token: WEB_ANALYTICS_TOKEN })}
+        ></script>
       )
     }
   </head>
