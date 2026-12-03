@@ -4,7 +4,7 @@
 export const en = {
   "meta.title": "Spaka · Your computer. Your favorite model. Free and open source.",
   "meta.description":
-    "Spaka builds your website with an AI agent, right on your desktop. Describe it, watch it take shape, change anything by hand, publish in one click.",
+    "Spaka builds your website or app with an AI agent, right on your desktop. Describe it, watch it take shape, change anything by hand, publish in one click.",
   "lang.name": "English",
   skip: "Skip to content",
   "nav.label": "Main",
@@ -26,7 +26,7 @@ export const en = {
   "hero.title2": "Your favorite model.",
   "hero.title3": "Free and open source.",
   "hero.lead":
-    "Spaka builds your website with an AI agent, right on your desktop. Describe it, watch it take shape, change anything by hand, publish in one click.",
+    "Spaka builds your website or app with an AI agent, right on your desktop. Describe it, watch it take shape, change anything by hand, publish in one click.",
   "hero.code": "View the code",
   "hero.pillSoon": "Spaka 0.2.0 is almost here",
   "hero.pillSoonLink": "See what's in it",
@@ -49,22 +49,22 @@ export const en = {
   "download.other": "Other systems",
 
   "home.computer.eyebrow": "Your computer",
-  "home.computer.title": "Your website is a folder on your disk.",
+  "home.computer.title": "Your website or app is a folder on your disk.",
   "home.computer.lead":
-    "Spaka is an app, not a website builder in someone else's cloud. Each website lives in a folder of plain files that you can open, copy and keep. The agent works on your computer, and nothing goes online until you publish.",
+    "Spaka is an app, not a website builder in someone else's cloud. Each website or app lives in a folder of plain files that you can open, copy and keep. The agent works on your computer, and nothing goes online until you publish.",
   "home.computer.files": "Plain files",
   "home.computer.filesText":
     "Pages, content, pictures and theme in a folder you choose. Open it in any editor, put it in Git, keep it forever.",
   "home.computer.sandbox": "Confined on a Mac",
   "home.computer.sandboxText":
-    "On macOS, the agent's commands run in the system's sandbox: they can write only in the website's folder and in temporary files.",
+    "On macOS, the agent's commands run in the system's sandbox: they can write only in the folder of your website or app and in temporary files.",
   "home.computer.private": "Yours until you publish",
   "home.computer.privateText":
     "The preview runs on your computer. Your drafts and your pictures stay in your folder until you click Publish.",
   "home.ai.eyebrow": "Bring your own AI",
   "home.ai.title": "Use the AI you already have.",
   "home.ai.lead":
-    "Spaka is free. Sign in with your Claude or ChatGPT plan, or paste an API key, and choose the model for each website.",
+    "Spaka is free. Sign in with your Claude or ChatGPT plan, or paste an API key, and choose the model for each website or app.",
   "home.ai.claude": "Claude subscription or API key",
   "home.ai.chatgpt": "Your ChatGPT plan",
   "home.ai.openai": "API key",
@@ -93,9 +93,9 @@ export const en = {
     "Publish at your own address on spaka.app, or on Cloudflare, GitHub Pages, your own server or in a folder. Then the Publish button tells you what changed since.",
   "home.open.title": "Open source, for real.",
   "home.open.lead":
-    "MIT licensed. Read the code, change it, build Spaka yourself. No Spaka account is needed to make a website.",
+    "MIT licensed. Read the code, change it, build Spaka yourself. No Spaka account is needed to make a website or app.",
   "home.open.button": "View on GitHub",
-  "home.final.title1": "Your next website",
+  "home.final.title1": "Your next website or app",
   "home.final.title2": "starts on your desktop.",
   "home.final.note": "Free · MIT license · updates itself",
 
@@ -120,10 +120,9 @@ export const en = {
   "downloadPage.windowsTitle": "On Windows",
   "downloadPage.smartscreen":
     "Spaka for Windows isn't signed yet: at the first launch, SmartScreen warns of an unknown publisher. Choose More info, then Run anyway.",
-  "downloadPage.git":
-    "Spaka needs Git for Windows, which gives the agent its shell. Spaka asks for it at the first launch.",
+  "downloadPage.shell": "Nothing else to install: the agent's shell is Windows PowerShell, which every Windows has.",
   "downloadPage.sandbox":
-    "On Windows, the agent's commands are not confined by a sandbox. With Claude, auto mode judges each risky one; with the other models, any command other than plain file commands on the website is asked of you first.",
+    "The agent's commands run inside Spaka's own sandbox: they write only in the folder of your websites and apps and a temporary folder, and read nothing else in your user folder. Unlike on a Mac, the agent of one website or app can reach your others.",
   "downloadPage.needTitle": "What you need",
   "downloadPage.need":
     "An AI: a Claude subscription or API key, a ChatGPT plan, or an OpenAI, Gemini or Vertex AI key.",
@@ -133,7 +132,7 @@ export const en = {
   "downloadPage.step2": "Install",
   "downloadPage.step2Text": "On a Mac, drag Spaka to Applications. On Windows, run the installer.",
   "downloadPage.step3": "Connect your AI",
-  "downloadPage.step3Text": "Sign in with Claude or ChatGPT, or paste a key, then describe your first website.",
+  "downloadPage.step3Text": "Sign in with Claude or ChatGPT, or paste a key, then describe your first website or app.",
   "downloadPage.updates": "Spaka updates itself.",
   "downloadPage.source": "Build it from the code",
   "downloadPage.help": "Help with installing",
@@ -178,7 +177,7 @@ export const en = {
 
   "blog.meta": "Blog · Spaka",
   "blog.title": "Blog",
-  "blog.lead": "Notes on making Spaka, and on making websites with an agent.",
+  "blog.lead": "Notes on making Spaka, and on making websites and apps with an agent.",
   "blog.by": "By {author}",
   "blog.rss": "RSS feed",
   "blog.back": "All posts",
@@ -192,7 +191,7 @@ export const en = {
   "legal.updated": "Updated",
 
   "footer.label": "Site",
-  "footer.tagline": "Build websites by talking to an agent, on your own machine.",
+  "footer.tagline": "Build websites and apps by talking to an agent, on your own machine.",
   "footer.license": "Free and open source, under the MIT license.",
   "footer.product": "Product",
   "footer.resources": "Resources",

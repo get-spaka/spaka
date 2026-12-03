@@ -1,16 +1,17 @@
 # Spaka's voice
 
-How Spaka writes every text the public reads: the public site's pages, the blog, the help, the release notes, the app's own words. The things themselves are named in `GLOSSARY.md`, and the public reads them as the app writes them: a project is *your website*, the maker is *you*. This is how the words are put together (Q619).
+How Spaka writes every text the public reads: the public site's pages, the blog, the help, the release notes, the app's own words. The things themselves are named in `GLOSSARY.md`, and the public reads them as the app writes them: a project is *your website or app* (Q622), the maker is *you*. This is how the words are put together (Q619).
 
 The voice is **direct and warm**: someone who built the thing, explaining it across a desk to one person who wants to use it. The register is the one of Linear's or Raycast's changelogs and blogs: plain, concrete, a little dry, never selling.
 
 ## Writing it
 
 - **Start with the point.** The news, the answer or the task comes in the first sentence of the page and of each section. The reader learns why it matters from the facts that follow.
-- **Concrete first.** The label on the button, the number and what it was measured on, the file, the model, the template's name. A sentence that would still be true of any other product once its name is swapped gets rewritten around a fact only Spaka has.
+- **The reader's side of things.** Write about what the reader sees, does, chooses and gets. How Spaka is built inside (its libraries, protocols, file formats, processes and tokens) and how the work was organized (decision numbers, records, trials, branches, CI, reviews) stay out, unless one sentence of it changes what the reader does or trusts. The records are where the facts come from, not what the text is about.
+- **Concrete first.** The label on the button, the number and what it was measured on, the model, the template's name. A sentence that would still be true of any other product once its name is swapped gets rewritten around a fact only Spaka has.
 - **Plain verbs.** Spaka *is*, *has*, *does*, *writes*, *keeps*. People do things: name who acts ("the agent rewrites the texts", "you click **Publish**", "we measured").
 - **Spoken English.** Contractions as people say them (don't, it's, you'll), present tense, American spelling, sentence case for titles and headings.
-- **Measured confidence.** Say what Spaka does and what it doesn't do yet, as plainly. A number carries its conditions (which model, which machine, the median of how many runs). When something is a guess or still open, say so in those words, once, where it applies.
+- **Measured confidence.** Say what Spaka does and what it doesn't do yet, as plainly. "Yet" means it's coming: what isn't planned, and limits most software shares (an interface in one language), aren't listed as missing. A number carries its conditions (which model, which machine, the median of how many runs). When something is a guess or still open, say so in those words, once, where it applies.
 - **Warmth is attention.** It comes from answering the question the reader is about to ask, warning about the step that trips people up, and the occasional dry aside, in place of exclamation marks and enthusiasm.
 - **Rhythm follows meaning.** A short sentence for a point that stands alone, a longer one to hold a cause and its effect together. One idea per paragraph, rarely more than four sentences.
 - **Lists for parallel things**: steps, options, limits. Prose for reasons, causes and trade-offs, where the *because* matters.

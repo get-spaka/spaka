@@ -6,7 +6,7 @@ import type { Words } from "./en";
 export const fr: Words = {
   "meta.title": "Spaka · Votre ordinateur. Votre IA préférée. Gratuit et open source.",
   "meta.description":
-    "Spaka crée votre site web avec un agent d'IA, directement sur votre ordinateur. Décrivez-le, regardez-le prendre forme, modifiez ce que vous voulez à la main, publiez en un clic.",
+    "Spaka crée votre site ou votre app avec un agent d'IA, directement sur votre ordinateur. Décrivez votre idée, regardez-la prendre forme, modifiez ce que vous voulez à la main, publiez en un clic.",
   "lang.name": "Français",
   skip: "Aller au contenu",
   "nav.label": "Principale",
@@ -28,7 +28,7 @@ export const fr: Words = {
   "hero.title2": "Votre IA préférée.",
   "hero.title3": "Gratuit et open source.",
   "hero.lead":
-    "Spaka crée votre site web avec un agent d'IA, directement sur votre ordinateur. Décrivez-le, regardez-le prendre forme, modifiez ce que vous voulez à la main, publiez en un clic.",
+    "Spaka crée votre site ou votre app avec un agent d'IA, directement sur votre ordinateur. Décrivez votre idée, regardez-la prendre forme, modifiez ce que vous voulez à la main, publiez en un clic.",
   "hero.code": "Voir le code",
   "hero.pillSoon": "Spaka 0.2.0 arrive bientôt",
   "hero.pillSoonLink": "Voir ce qu'elle contient",
@@ -51,22 +51,22 @@ export const fr: Words = {
   "download.other": "Autres systèmes",
 
   "home.computer.eyebrow": "Votre ordinateur",
-  "home.computer.title": "Votre site est un dossier sur votre disque.",
+  "home.computer.title": "Votre site ou votre app est un dossier sur votre disque.",
   "home.computer.lead":
-    "Spaka est une app, pas un outil de création de sites dans le cloud de quelqu'un d'autre. Chaque site vit dans un dossier de fichiers ordinaires que vous pouvez ouvrir, copier et garder. L'agent travaille sur votre ordinateur, et rien n'est en ligne avant que vous publiiez.",
+    "Spaka est une app, pas un outil de création de sites dans le cloud de quelqu'un d'autre. Chaque site ou app vit dans un dossier de fichiers ordinaires que vous pouvez ouvrir, copier et garder. L'agent travaille sur votre ordinateur, et rien n'est en ligne avant que vous publiiez.",
   "home.computer.files": "Des fichiers ordinaires",
   "home.computer.filesText":
     "Les pages, les contenus, les images et le thème, dans un dossier que vous choisissez. Ouvrez-le dans n'importe quel éditeur, mettez-le dans Git, gardez-le pour toujours.",
   "home.computer.sandbox": "Confiné sur Mac",
   "home.computer.sandboxText":
-    "Sur macOS, les commandes de l'agent tournent dans le bac à sable du système : elles ne peuvent écrire que dans le dossier du site et dans des fichiers temporaires.",
+    "Sur macOS, les commandes de l'agent tournent dans le bac à sable du système : elles ne peuvent écrire que dans le dossier de votre site ou de votre app et dans des fichiers temporaires.",
   "home.computer.private": "À vous jusqu'à la publication",
   "home.computer.privateText":
     "L'aperçu tourne sur votre ordinateur. Vos brouillons et vos images restent dans votre dossier jusqu'à ce que vous cliquiez sur Publish.",
   "home.ai.eyebrow": "Votre IA",
   "home.ai.title": "Utilisez l'IA que vous avez déjà.",
   "home.ai.lead":
-    "Spaka est gratuit. Connectez-vous avec votre abonnement Claude ou ChatGPT, ou collez une clé d'API, et choisissez le modèle d'IA de chaque site.",
+    "Spaka est gratuit. Connectez-vous avec votre abonnement Claude ou ChatGPT, ou collez une clé d'API, et choisissez le modèle d'IA de chaque site ou app.",
   "home.ai.claude": "Abonnement Claude ou clé d'API",
   "home.ai.chatgpt": "Votre abonnement ChatGPT",
   "home.ai.openai": "Clé d'API",
@@ -95,9 +95,9 @@ export const fr: Words = {
     "Publiez à votre adresse sur spaka.app, ou sur Cloudflare, GitHub Pages, votre propre serveur ou dans un dossier. Ensuite, le bouton Publish vous dit ce qui a changé depuis.",
   "home.open.title": "Vraiment open source.",
   "home.open.lead":
-    "Sous licence MIT. Lisez le code, modifiez-le, compilez Spaka vous-même. Aucun compte Spaka n'est nécessaire pour faire un site.",
+    "Sous licence MIT. Lisez le code, modifiez-le, compilez Spaka vous-même. Aucun compte Spaka n'est nécessaire pour faire un site ou une app.",
   "home.open.button": "Voir sur GitHub",
-  "home.final.title1": "Votre prochain site",
+  "home.final.title1": "Votre prochain site ou app",
   "home.final.title2": "commence sur votre ordinateur.",
   "home.final.note": "Gratuit · licence MIT · se met à jour tout seul",
 
@@ -123,10 +123,10 @@ export const fr: Words = {
   "downloadPage.windowsTitle": "Sur Windows",
   "downloadPage.smartscreen":
     "Spaka pour Windows n'est pas encore signé : au premier lancement, SmartScreen avertit d'un éditeur inconnu. Choisissez « Informations complémentaires », puis « Exécuter quand même ».",
-  "downloadPage.git":
-    "Spaka a besoin de Git for Windows, qui donne son shell à l'agent. Spaka vous le demande au premier lancement.",
+  "downloadPage.shell":
+    "Rien d'autre à installer : le shell de l'agent est Windows PowerShell, présent sur tous les Windows.",
   "downloadPage.sandbox":
-    "Sur Windows, les commandes de l'agent ne sont pas confinées par un bac à sable. Avec Claude, le mode auto juge chaque commande risquée ; avec les autres modèles d'IA, toute commande autre que les simples commandes de fichiers sur le site vous est d'abord demandée.",
+    "Les commandes de l'agent tournent dans le bac à sable de Spaka : elles n'écrivent que dans le dossier de vos sites et de vos apps et dans un dossier temporaire, et ne lisent rien d'autre de votre dossier personnel. Contrairement au Mac, l'agent d'un site ou d'une app peut atteindre tous les autres.",
   "downloadPage.needTitle": "Ce qu'il vous faut",
   "downloadPage.need":
     "Une IA : un abonnement Claude ou une clé d'API, un abonnement ChatGPT, ou une clé OpenAI, Gemini ou Vertex AI.",
@@ -137,7 +137,7 @@ export const fr: Words = {
   "downloadPage.step2Text": "Sur Mac, glissez Spaka dans Applications. Sur Windows, lancez l'installeur.",
   "downloadPage.step3": "Connecter votre IA",
   "downloadPage.step3Text":
-    "Connectez-vous avec Claude ou ChatGPT, ou collez une clé, puis décrivez votre premier site.",
+    "Connectez-vous avec Claude ou ChatGPT, ou collez une clé, puis décrivez votre premier site ou votre première app.",
   "downloadPage.updates": "Spaka se met à jour tout seul.",
   "downloadPage.source": "Le compiler depuis le code",
   "downloadPage.help": "De l'aide pour l'installer",
@@ -182,7 +182,7 @@ export const fr: Words = {
 
   "blog.meta": "Blog · Spaka",
   "blog.title": "Blog",
-  "blog.lead": "Des notes sur la fabrication de Spaka, et sur les sites faits avec un agent.",
+  "blog.lead": "Des notes sur la fabrication de Spaka, et sur les sites et les apps faits avec un agent.",
   "blog.by": "Par {author}",
   "blog.rss": "Flux RSS",
   "blog.back": "Tous les billets",
@@ -196,7 +196,7 @@ export const fr: Words = {
   "legal.updated": "Mise à jour le",
 
   "footer.label": "Site",
-  "footer.tagline": "Créez des sites web en parlant à un agent, sur votre ordinateur.",
+  "footer.tagline": "Créez des sites et des apps en parlant à un agent, sur votre ordinateur.",
   "footer.license": "Gratuit et open source, sous licence MIT.",
   "footer.product": "Produit",
   "footer.resources": "Ressources",

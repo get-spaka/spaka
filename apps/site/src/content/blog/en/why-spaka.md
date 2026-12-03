@@ -1,68 +1,39 @@
 ---
 title: Why Spaka
-description: Spaka is a free, open-source desktop app that builds websites with an AI agent on your own computer, with the AI you already use. Here is why I made it that way, and what it is not.
+description: Making a website or an app with AI still means going from one tool to the next, from the builder to the host. Spaka takes you from your first sentence to your website or app online, on your computer and with the AI you already use.
 date: 2026-12-02
 author: Matt
 ---
 
-Spaka is a desktop app that builds websites with an AI agent. You describe the website, or pick one of 38 templates, and the agent writes it while you watch the page take shape. Then you change it, by talking to the agent or by hand in the page itself, and you publish it.
+Making a website or an app with AI still means going from one tool to the next. A builder in the browser keeps your work on its servers and charges for AI on top of the subscription you may already pay. A coding agent writes the files and leaves you the rest: running them, hosting them, giving them an address. For someone at ease with a computer but not with code, each of those handoffs is where things stop.
 
-The first screen of this site says it in three short sentences: your computer, your favorite model, free and open source. I didn't choose them for how they sound. Each one is a decision I made early, and each one closed some doors. This post is about why.
+Spaka is a desktop app that takes you the whole way, from your first sentence to your website or app online. The first screen of this site sums it up in three sentences Matt wrote: "Your computer. Your favorite model. Free and open source."
 
-## Why a desktop app
+## From a sentence to a page
 
-Website builders with AI in them usually run in a browser and keep your website on their servers. I went the other way, for three reasons.
+You describe the website or app, or pick one of 38 templates, and the agent writes it while you watch the page take shape, section by section. It can be a one-page website or a small web app, with forms, lists of records and code on its server, such as a surf school's bookings. Then you change it by asking the agent, or by hand in the page itself: the texts, the images, the sections, the theme. Every change, the agent's or yours, can be undone.
 
-The first is the AI you already pay for. If you have a Claude or ChatGPT subscription, a builder that runs the model on its own servers makes you pay for that work a second time, through its own plan. A desktop app can run the agent under the subscription or the API key you already have. Of the three reasons, that one weighed the most, and it is written that way in the decision record.
+The agent runs on the AI you already have: a Claude subscription or API key, a ChatGPT Plus or Pro plan, or an OpenAI, Gemini or Vertex AI key. Spaka sells no AI, so you don't pay for it twice. That reason, more than any other, made Spaka a desktop app.
 
-The second is the agent's tools. A good coding agent needs a shell: to convert images, to run a script over fifty files, to fetch a library. On a server, that means a sandbox for every person who uses the service. On your Mac, the operating system already has one. Spaka's agent runs its commands inside the macOS sandbox: it writes only in the website's folder and the system's temporary folder, and it can't read the rest of your home folder.
+## The last step was the hardest
 
-The third is ownership. A website in Spaka is a folder of plain files, created in Documents/Spaka: Liquid templates for the pages, records in Markdown and YAML, a theme file, Tailwind and daisyUI classes, htmx 4 for what updates in place. There is no database that the app owns and no JSON tree of components. Coding agents are good at editing files, and you can open that folder in any editor, copy it, or keep it under version control. It's yours, in a form that doesn't depend on Spaka.
+Publishing is where we had the most left to fix. In our first versions, it meant saving your work to a folder, then dragging that folder onto a host's page. It worked, and it was exactly the kind of handoff we meant to remove.
 
-## Your computer
+So Spaka now hosts websites and apps itself. One button puts yours at `<name>.spaka.app`; the first time, you sign in to a Spaka account with a link sent by e-mail, without a password. GitHub Pages works with one button too, once your GitHub account is connected. Your own Cloudflare account, a server, or a folder for any host are still there, with the steps shown in the app.
 
-Your computer does more than store the files. The preview is a real browser view, Electron's Chromium, the same on every system, fed by a small server that listens on your machine only. When the agent writes a file, Spaka doesn't wait for it to reach the disk: it reads the content while the model streams it, closes whatever is still open, renders it and updates the preview, at most every 60 ms. In the first measurements, with Sonnet 5.5, the page changed for the first time after a median of 1.9 seconds, and the home page was complete after a median of 21.4 seconds, never standing still for more than about two seconds. Watching a page appear section by section is the moment Spaka is built around.
+## It stays yours
 
-Every agent turn and every edit you make by hand takes a snapshot, so you can go back to any of them. When a website needs a secret, such as a payment service's key, the app keeps it, encrypted by your system's keychain, and never writes it into the website's files. The agent knows the secret's name, never its value.
+Until you publish, everything happens on your computer. Your website or app is a folder of plain files in Documents/Spaka, which you can open in any editor, copy or back up, and which doesn't need Spaka to stay yours. The agent's commands run in a sandbox: they can change its files, and they can't read the rest of your home folder.
 
-Apart from what the agent sends to your AI provider to do its work, nothing of your website leaves your computer until you publish it.
+The app is free and MIT licensed, and you need no account to build with it. Its code is [on GitHub](https://github.com/get-spaka/spaka).
 
-## Your favorite model
+## What it doesn't do yet
 
-Spaka works with Claude, through a Claude subscription or an API key, and with ChatGPT (Plus or Pro, through Sign in with ChatGPT), an OpenAI API key, a Gemini API key, or Vertex AI. Claude runs through Anthropic's Claude Agent SDK and the official binary, unmodified. The others run in a harness of Spaka's own, built on Pi's open-source libraries. You can connect several accounts and switch models in the middle of a website: its state is in its files, so the next model picks up from them.
+- Run on Linux. Spaka is for Macs with Apple silicon (macOS 13 or later), and for Windows x64 as a beta.
+- Sell domain names. You buy one from a registrar and connect it to GitHub Pages, Cloudflare or your server; a website or app on spaka.app keeps its spaka.app address for now.
 
-I didn't want to pick a winner for you. Models change every few months, and the right one for your budget may not be the right one for mine. Before choosing how to drive each provider, I measured how the candidates build a page in Spaka; the numbers are in the third post.
+## Where things stand
 
-Spaka sells no AI. What the agent does counts against your plan or your key, and the conversation goes to the provider you chose, under your own account.
+The first public version is 0.2.0, free to [download](/download/). On Windows it's a beta: the app isn't signed there yet, so SmartScreen warns of an unknown publisher at the first launch, and the agent of one website or app can reach your others, where a Mac keeps it to its own.
 
-## Free and open source
-
-The app is free and MIT licensed. You need no account to use it.
-
-The work is open too. Next to the code, the repository keeps the reasons behind it. Product decisions are numbered in a running list (the numbers are past six hundred), the hard-to-reverse ones have an architecture decision record each, and the trials I ran before choosing (the agent harnesses, the desktop shell, the live preview) are kept as reports, with their measurements. If you want to know why something works the way it does, the answer is usually written down.
-
-There are several ways to publish. The simplest is one button that puts your website at `<name>.spaka.app`, on Spaka's own hosting, with a Spaka account you sign in to by a link sent by e-mail, without a password. The others are GitHub Pages, your own Cloudflare account, a server of yours, or a folder on your computer that you put online yourself. An export to a folder stays possible for every website, as a static site, a Node app or a Cloudflare Worker. Spaka's hosting is the one part whose code isn't public: it lives in a private repository, because that's where the rules against abuse and the quotas are.
-
-## What Spaka is
-
-- A desktop app for macOS on Apple silicon (macOS 13 or later), with a beta for Windows on x64.
-- Made for people I'd call semi-technical: at ease with a computer, not necessarily with code.
-- Good for a static website and for a small dynamic one: forms whose answers stay in the website, collections of records with a page for each, code that runs on the website's server.
-- A conversation with an agent that can ask you questions, hand in a plan before writing anything when you ask for one, and look at the pages it builds on a desktop, tablet or phone screen.
-- An editor in the page itself: texts, links, images, sections, comments you pin on elements for the agent, a theme with contrast warnings.
-- 38 templates, adapted to your business page by page, and a gallery of nearly two hundred ready-made sections.
-
-## What it isn't
-
-- It isn't a website builder in the cloud. The website you work on lives in a folder on your disk, not in my database; publishing puts it online where you choose.
-- It isn't a team tool. There are no collaboration features, and the app has no plugin system. The agent is extended instead, with skills and connectors, for all your websites or for one.
-- It isn't on Linux yet. On Windows it's a beta, and there the agent's commands aren't confined by a sandbox; the release notes say so plainly.
-- Its interface isn't translated yet. It is in English, and French comes next. The websites themselves are written in the language you write to the agent in.
-- It doesn't sell domain names. If you want your own, you buy it from a registrar.
-- It doesn't switch a website from one template to another. A template is where a website starts; after that, the theme, the blocks and the agent change its look.
-
-## Where this leaves things
-
-The first public version is 0.2.0. The parts I'm surest of are the ones I measured: the live preview, the sandbox on macOS, the way each provider is driven. The parts I'm least sure of are on Windows, which is a beta for good reason.
-
-The two other launch posts go deeper: "How we made 38 templates" on the templates, and "An agent on your computer, with your AI" on the agent, how it is confined, and what stays on your computer until you publish.
+Two more posts go further: [How we made 38 templates](/blog/38-templates/), on websites that all look alike, and [An agent on your computer, with your AI](/blog/your-computer-your-ai/), on an agent that runs commands without asking you.
