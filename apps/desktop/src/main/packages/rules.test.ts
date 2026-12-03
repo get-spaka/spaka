@@ -217,6 +217,49 @@ test("the version chosen: within a range or a tag, never younger than seven days
   expect(chooseVersion(deprecated, "^6", NOW)).toEqual({ problem: "nanoid 6.0.2 is deprecated: Use 7" });
 });
 
+/** A plugin's packument: its placeholder, a version from get-spaka/plugins, one from elsewhere, all an hour old. */
+function pluginDoc(name: string): Packument {
+  const at = new Date(NOW - 3600_000).toISOString();
+  const provenance = { dist: { attestations: { provenance: { predicateType: "https://slsa.dev/provenance/v1" } } } };
+  const ours = { url: "git+https://github.com/get-spaka/plugins.git", directory: "plugins/hello" };
+  return {
+    name,
+    "dist-tags": { latest: "0.2.0" },
+    versions: {
+      "0.0.0": { version: "0.0.0", license: "MIT", repository: ours },
+      "0.1.0": { version: "0.1.0", license: "MIT", repository: ours, ...provenance },
+      "0.2.0": { version: "0.2.0", license: "MIT", repository: "github:someone/plugins", ...provenance },
+    },
+    time: { created: at, "0.0.0": at, "0.1.0": at, "0.2.0": at },
+  };
+}
+
+test("a plugin of Spaka's: only a version published with provenance from get-spaka/plugins, at once (Q638, Q657)", async () => {
+  const hello = pluginDoc("@get-spaka/hello");
+  expect(chooseVersion(hello, undefined, NOW)).toEqual({ version: "0.1.0" });
+  expect(chooseVersion(hello, "0.2.0", NOW)).toMatchObject({ problem: expect.stringMatching(/7 days old/) });
+  const signals = await signalsOf("@get-spaka/hello", undefined, {
+    "https://registry.npmjs.org/@get-spaka%2Fhello": hello,
+    "https://api.npmjs.org/downloads/point/last-week/@get-spaka/hello": { downloads: 0 },
+  });
+  expect(signals).toMatchObject({ version: "0.1.0", spakaPlugin: true, weeklyDownloads: 0 });
+  expect(judge(signals, NOW)).toEqual({ kind: "accepted" });
+  // The same versions under another scope wait their seven days, and then are put to the maker.
+  const other = pluginDoc("@someone/hello");
+  expect(chooseVersion(other, undefined, NOW)).toMatchObject({ problem: expect.stringMatching(/7 days old/) });
+  const later = NOW + 8 * DAY;
+  const read = await readSignals("@someone/hello", undefined, {
+    fetch: recorded({
+      "https://registry.npmjs.org/@someone%2Fhello": other,
+      "https://api.npmjs.org/downloads/point/last-week/@someone/hello": { downloads: 0 },
+    }).fetcher,
+    now: later,
+  });
+  if ("problem" in read) throw new Error(read.problem);
+  expect(read.signals.spakaPlugin).toBeUndefined();
+  expect(judge(read.signals, later).kind).toBe("ask");
+});
+
 test("a repository's address as a person opens it", () => {
   expect(repositoryUrl({ url: "git+https://github.com/ai/nanoid.git" })).toBe("https://github.com/ai/nanoid");
   expect(repositoryUrl("git://github.com/WiseLibs/better-sqlite3.git")).toBe(

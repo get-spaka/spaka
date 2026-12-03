@@ -7,6 +7,10 @@
 // assembles that folder itself, one plugin per origin, copying in nothing but
 // skill folders (regular files, no links): a received project cannot bring
 // anything else in that way.
+//
+// A website's plugins (ADR 0020) bring a fourth origin, "plugin": the note
+// each gives for the agent, made a skill when the folder is assembled and
+// never listed among the maker's skills, which the Plugins group shows.
 import { createHash } from "node:crypto";
 import {
   copyFileSync,
@@ -20,6 +24,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import type { SkillInfo, SkillOrigin } from "../../shared/ipc";
+import { installedPlugins, pluginSkill } from "../packages/plugins";
 
 /** Where a project keeps its skills. */
 export const PROJECT_SKILLS = ".spaka/skills";
@@ -110,6 +115,8 @@ export class Skills {
       hash.update(`\0${origin}`);
       walk(dir, (path, size, mtime) => hash.update(`${path}:${size}:${mtime}\n`));
     }
+    hash.update("\0plugin");
+    for (const skill of pluginSkills(projectDir)) hash.update(`${skill.name}\n${skill.text}\n`);
     return hash.digest("hex");
   }
 
@@ -138,6 +145,22 @@ export class Skills {
       }
       plugins.push({ type: "local", path: plugin, skipMcpDiscovery: true });
     }
+    // The website's plugins' notes (ADR 0020), written from what Spaka read of them.
+    const fromPlugins = pluginSkills(projectDir);
+    if (fromPlugins.length) {
+      const plugin = join(outDir, "plugin");
+      mkdirSync(join(plugin, ".claude-plugin"), { recursive: true });
+      writeFileSync(
+        join(plugin, ".claude-plugin", "plugin.json"),
+        JSON.stringify({ name: "plugin", description: "Skills: the website's plugins" }),
+      );
+      for (const skill of fromPlugins) {
+        mkdirSync(join(plugin, "skills", skill.name), { recursive: true });
+        writeFileSync(join(plugin, "skills", skill.name, "SKILL.md"), skill.text);
+        enabled.push(`plugin:${skill.name}`);
+      }
+      plugins.push({ type: "local", path: plugin, skipMcpDiscovery: true });
+    }
     return { dir: outDir, plugins, enabled };
   }
 
@@ -154,6 +177,11 @@ export class Skills {
     if (!projectDir) throw new Error("No project is open.");
     return join(projectDir, PROJECT_SKILLS);
   }
+}
+
+/** The skills the website's plugins' notes make, those with a note. */
+function pluginSkills(projectDir: string) {
+  return installedPlugins(projectDir).flatMap((plugin) => pluginSkill(plugin) ?? []);
 }
 
 function listIn(dir: string): Omit<SkillInfo, "origin">[] {

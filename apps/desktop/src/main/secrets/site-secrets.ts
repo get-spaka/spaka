@@ -24,7 +24,12 @@ export type SecretInfo = {
   at?: string;
   /** The modules that read it, server/book.ts. */
   readBy: string[];
+  /** The plugin that declares it (Q658), @get-spaka/email. */
+  plugin?: string;
 };
+
+/** A secret a website's plugin declares (Q658), and the plugin's name. */
+export type DeclaredSecret = { plugin: string; name: string; purpose: string; optional?: boolean };
 
 export class SiteSecrets {
   private readonly file: string;
@@ -45,19 +50,27 @@ export class SiteSecrets {
     return Object.hasOwn(this.read()[projectId] ?? {}, name);
   }
 
-  /** The website's secrets, and those its modules read without a value, in the order of their names. */
-  list(projectId: string, projectDir: string): SecretInfo[] {
+  /**
+   * The website's secrets, those its modules read without a value, and those
+   * its plugins need (Q658), in the order of their names. A plugin's optional
+   * secret is listed once given.
+   */
+  list(projectId: string, projectDir: string, declared: DeclaredSecret[] = []): SecretInfo[] {
     const kept = this.read()[projectId] ?? {};
     const readers = secretsReadBy(projectDir);
-    const names = [...new Set([...Object.keys(kept), ...Object.keys(readers)])].sort();
+    const wanted = declared.filter((d) => !d.optional || kept[d.name]);
+    const names = [...new Set([...Object.keys(kept), ...Object.keys(readers), ...wanted.map((d) => d.name)])].sort();
     return names.map((name) => {
       const secret = kept[name];
+      const plugin = declared.find((d) => d.name === name);
+      const purpose = secret?.purpose ?? plugin?.purpose;
       return {
         name,
         set: !!secret,
-        ...(secret?.purpose ? { purpose: secret.purpose } : {}),
+        ...(purpose ? { purpose } : {}),
         ...(secret ? { at: secret.at } : {}),
         readBy: readers[name] ?? [],
+        ...(plugin ? { plugin: plugin.plugin } : {}),
       };
     });
   }

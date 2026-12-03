@@ -1,7 +1,7 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { beforeEach, expect, test } from "vitest";
+import { afterEach, beforeEach, expect, test } from "vitest";
 import { PROJECT_SKILLS, readSkill, Skills } from "./skills";
 
 let root: string;
@@ -27,6 +27,7 @@ beforeEach(() => {
   mkdirSync(project, { recursive: true });
   skill(bundled, "spaka-help");
 });
+afterEach(() => rmSync(root, { recursive: true, force: true }));
 
 test("a skill's name and description come from its front matter", () => {
   const folded = join(root, "folded");
@@ -94,5 +95,41 @@ test("the fingerprint changes when a project skill is written or edited", () => 
   const added = skills.fingerprint(project);
   expect(added).not.toBe(before);
   writeFileSync(join(dir, "SKILL.md"), "---\nname: new-one\ndescription: Changed, and longer.\n---\n");
+  expect(skills.fingerprint(project)).not.toBe(added);
+});
+
+/** A plugin of Spaka's installed in the project, with its note for the agent (ADR 0020). */
+const plugin = (name: string, note: string) => {
+  const dir = join(project, "node_modules", ...name.split("/"));
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(
+    join(dir, "package.json"),
+    JSON.stringify({ name, version: "0.1.0", spaka: { gives: "A greeting.", agent: "AGENT.md" } }),
+  );
+  writeFileSync(join(dir, "AGENT.md"), note);
+  writeFileSync(join(project, "package.json"), JSON.stringify({ dependencies: { [name]: "0.1.0" } }));
+};
+
+test("a plugin's note is a skill of the agent, never listed among the maker's (ADR 0020)", () => {
+  const skills = new Skills(bundled, app);
+  const before = skills.fingerprint(project);
+  plugin("@get-spaka/hello", "Use greet(name).");
+  const added = skills.fingerprint(project);
+  expect(added).not.toBe(before);
+  const out = join(root, "assembled");
+  const result = skills.assemble(project, out);
+  expect(result.enabled).toEqual(["spaka:spaka-help", "plugin:get-spaka-hello"]);
+  expect(result.plugins.at(-1)?.path).toBe(join(out, "plugin"));
+  const read = readSkill(join(out, "plugin", "skills", "get-spaka-hello"));
+  expect(read).toEqual({
+    name: "get-spaka-hello",
+    description:
+      "How to use the plugin @get-spaka/hello, installed in this website: A greeting. Read it before writing a server module that uses it.",
+  });
+  expect(readFileSync(join(out, "plugin", "skills", "get-spaka-hello", "SKILL.md"), "utf8")).toContain(
+    "Use greet(name).",
+  );
+  expect(skills.list(project).map((s) => s.name)).toEqual(["spaka-help"]);
+  plugin("@get-spaka/hello", "Use greet(name, env).");
   expect(skills.fingerprint(project)).not.toBe(added);
 });

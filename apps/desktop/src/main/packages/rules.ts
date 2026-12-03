@@ -2,10 +2,13 @@
 // signals: npm's registry (its dates, the version's install scripts and
 // provenance), npm's weekly downloads, OSV's known flaws, deps.dev's licence
 // and source repository, and the name against the most downloaded packages.
-// Spaka picks the version: the newest its rules allow.
+// Spaka picks the version: the newest its rules allow. Spaka's own plugins,
+// published with provenance from get-spaka/plugins, are taken whatever their
+// age and downloads, without the seven days (Q638, Q657).
 import semver from "semver";
 import { similarName } from "./names";
 import { type Flaw, flawOf, vulnsOf } from "./osv";
+import { isSpakaRelease } from "./plugins";
 
 const REGISTRY = "https://registry.npmjs.org";
 const DOWNLOADS = "https://api.npmjs.org/downloads/point/last-week";
@@ -59,6 +62,8 @@ export type Signals = {
   installScripts: Record<string, string>;
   /** What compiles native code when it is installed, if anything (Q539). */
   compiles?: string;
+  /** One of Spaka's plugins, published with provenance from get-spaka/plugins (Q638). */
+  spakaPlugin?: boolean;
   flaws: Flaw[];
   /** The well-known package its name looks like. */
   similarTo?: string;
@@ -83,7 +88,8 @@ const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 /**
  * The newest version Spaka may install: within the range asked for, or no
  * newer than the one tagged latest; neither a pre-release (unless the range
- * names one) nor deprecated; published at least seven days ago.
+ * names one) nor deprecated; published at least seven days ago, unless it is
+ * one of Spaka's plugins as published from get-spaka/plugins (Q657).
  */
 export function chooseVersion(
   doc: Packument,
@@ -112,7 +118,9 @@ export function chooseVersion(
     return { problem: `${doc.name} ${newest} is deprecated: ${versions[newest]?.deprecated}` };
   }
   const published = (v: string) => Date.parse(doc.time?.[v] ?? "");
-  const old = current.filter((v) => published(v) <= now - MINIMUM_AGE_DAYS * DAY);
+  const old = current.filter(
+    (v) => published(v) <= now - MINIMUM_AGE_DAYS * DAY || isSpakaRelease(doc.name, versions[v]),
+  );
   if (!old.length) {
     const newest = semver.rsort(current)[0]!;
     const at = published(newest);
@@ -256,19 +264,21 @@ export async function readSignals(
       provenance: !!manifest.dist?.attestations?.provenance,
       installScripts,
       ...(compiles ? { compiles } : {}),
+      ...(isSpakaRelease(name, manifest) ? { spakaPlugin: true } : {}),
       flaws: vulns.flatMap((vuln) => flawOf(vuln, name, version) ?? []),
       ...(similarTo ? { similarTo } : {}),
     },
   };
 }
 
-/** Refused, put to the maker, or accepted (Q500, Q539). */
+/** Refused, put to the maker, or accepted (Q500, Q539); Spaka's own plugins without doubts (Q638). */
 export function judge(signals: Signals, now = Date.now()): Verdict {
   const refusals: Refusal[] = [
     ...signals.flaws.map((flaw): Refusal => ({ kind: "flaw", flaw })),
     ...(signals.compiles ? [{ kind: "compiles", script: signals.compiles } as const] : []),
   ];
   if (refusals.length) return { kind: "refused", refusals };
+  if (signals.spakaPlugin) return { kind: "accepted" };
   const days = Math.floor((now - Date.parse(signals.created)) / DAY);
   const doubts: Doubt[] = [
     ...(Number.isNaN(days) || days < YOUNG_DAYS

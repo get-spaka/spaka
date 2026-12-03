@@ -11,6 +11,7 @@ import { chmodSync, existsSync, mkdirSync, renameSync, rmSync, writeFileSync } f
 import { dirname, join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { cleanEnv } from "../agent/confinement";
+import { PLUGIN_SCOPE } from "./plugins";
 import pinned from "./pnpm.json";
 import { prepareProject } from "./project";
 
@@ -164,6 +165,8 @@ export function pnpmFlags(projectDir: string, folders: PnpmFolders, { tools = fa
     "pm-on-fail": "ignore",
     runtime: false,
     "minimum-release-age": MINIMUM_RELEASE_AGE,
+    // Spaka's plugins, whose versions its rules take only with their provenance from get-spaka/plugins (Q657).
+    "minimum-release-age-exclude": `${PLUGIN_SCOPE}*`,
     // Without a terminal, a version too young asked for by name is refused.
     "minimum-release-age-strict": true,
     "minimum-release-age-ignore-missing-time": false,

@@ -10,6 +10,7 @@ import semver from "semver";
 import type { PackageInfo } from "../../shared/ipc";
 import { DEPENDENCY_FIELDS, type DependencyField, type Direct, installedAsLocked, readLockfile } from "./lockfile";
 import { type Flaw, scanFlaws } from "./osv";
+import { installedPlugin, type Plugin } from "./plugins";
 import { type DownloadOptions, type PnpmFolders, type PnpmRun, packageSpec, pnpmInProject } from "./pnpm";
 import {
   type Doubt,
@@ -37,6 +38,11 @@ export type GreyPackage = { name: string; version: string; description?: string;
 /** The maker's answer: install it or not, with their own words if they wrote some; nothing if the turn ended first. */
 export type MakerAnswer = { install: boolean; words?: string } | undefined;
 export type AskMaker = (grey: GreyPackage, signal?: AbortSignal) => Promise<MakerAnswer>;
+/**
+ * A plugin just added (Q658): its required secrets asked of the maker, and
+ * what the agent should know of it, said after the install.
+ */
+export type PluginAdded = (plugin: Plugin, signal?: AbortSignal) => Promise<string>;
 
 /** What installing a package.json changed by hand did (Q536, Q540), for the notices. */
 export type SyncReport = {
@@ -167,6 +173,7 @@ export class Packages {
     wanted: string | undefined,
     ask: AskMaker,
     signal?: AbortSignal,
+    pluginAdded?: PluginAdded,
   ): Promise<string> {
     try {
       packageSpec(name);
@@ -205,7 +212,10 @@ export class Packages {
       this.pnpm(projectDir, "add", [packageSpec(name, signals.version)], signal),
     );
     if (!run.ok) return `pnpm could not install ${name} ${signals.version}: ${pnpmError(run)}`;
-    return installedAnswer(signals, before, run, verdict.kind === "ask" ? verdict.doubts : []);
+    const answer = installedAnswer(signals, before, run, verdict.kind === "ask" ? verdict.doubts : []);
+    // One of Spaka's plugins: its secrets asked, its note told (Q639, Q658).
+    const plugin = signals.spakaPlugin ? installedPlugin(projectDir, name) : undefined;
+    return plugin && pluginAdded ? `${answer}\n\n${await pluginAdded(plugin, signal)}` : answer;
   }
 
   /** remove_package and the settings' Remove (Q491, Q520): the package out of package.json and node_modules. */
@@ -328,7 +338,7 @@ export class Packages {
     });
   }
 
-  /** The site's packages for its settings (Q520): name, version, licence, source and side. */
+  /** The site's packages for its settings (Q520): name, version, licence, source and side; a plugin says so (Q656). */
   list(projectDir: string): PackageInfo[] {
     const json = readManifest(projectDir);
     if (!json) return [];
@@ -343,6 +353,7 @@ export class Packages {
           const manifest = JSON.parse(readFileSync(join(projectDir, "node_modules", name, "package.json"), "utf8"));
           license = typeof manifest.license === "string" ? manifest.license : manifest.license?.type;
         } catch {}
+        const plugin = installedPlugin(projectDir, name);
         return {
           name,
           specifier,
@@ -350,6 +361,14 @@ export class Packages {
           ...(license ? { license } : {}),
           source: "npm",
           sides: [...(browser.has(name) ? ["browser" as const] : []), ...(server.has(name) ? ["server" as const] : [])],
+          ...(plugin
+            ? {
+                plugin: {
+                  gives: plugin.gives,
+                  secrets: plugin.secrets.map((s) => ({ name: s.name, ...(s.optional ? { optional: true } : {}) })),
+                },
+              }
+            : {}),
         };
       })
       .sort((a, b) => a.name.localeCompare(b.name));

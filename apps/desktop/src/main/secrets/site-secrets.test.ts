@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
@@ -59,6 +59,51 @@ describe("a website's secrets (Q501, Q558)", () => {
     expect(() => secrets.set("p1", "payment-key", "x")).toThrow(/capitals/);
     expect(() => secrets.set("p1", "KEY", "  ")).toThrow(/no value/);
     expect(secretsReadBy(site())).toEqual({});
+  });
+
+  test("a plugin's required secrets are listed, missing or given, with the plugin that needs them (Q658)", () => {
+    const data = site();
+    const project = site({ "server/hello.ts": "export function load(a, { env }) { return greet(a.name, env); }" });
+    try {
+      const secrets = new SiteSecrets(data, vault);
+      const declared = [
+        { plugin: "@get-spaka/hello", name: "HELLO_GREETING", purpose: "The word the website greets with." },
+        { plugin: "@get-spaka/email", name: "RESEND_API_KEY", purpose: "Resend's API key.", optional: true },
+      ];
+      expect(secrets.list("p1", project, declared)).toEqual([
+        {
+          name: "HELLO_GREETING",
+          set: false,
+          purpose: "The word the website greets with.",
+          readBy: [],
+          plugin: "@get-spaka/hello",
+        },
+      ]);
+      // An optional one shows once given; what the maker or the agent said of a secret comes first.
+      secrets.set("p1", "RESEND_API_KEY", "re_123");
+      secrets.set("p1", "HELLO_GREETING", "Bonjour", { purpose: "A greeting" });
+      expect(secrets.list("p1", project, declared)).toEqual([
+        {
+          name: "HELLO_GREETING",
+          set: true,
+          purpose: "A greeting",
+          at: expect.any(String),
+          readBy: [],
+          plugin: "@get-spaka/hello",
+        },
+        {
+          name: "RESEND_API_KEY",
+          set: true,
+          purpose: "Resend's API key.",
+          at: expect.any(String),
+          readBy: [],
+          plugin: "@get-spaka/email",
+        },
+      ]);
+    } finally {
+      rmSync(data, { recursive: true, force: true });
+      rmSync(project, { recursive: true, force: true });
+    }
   });
 
   test("the agent's card holds the name, purpose and where to find it, and settles to given, never a value", () => {

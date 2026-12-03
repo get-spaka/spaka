@@ -213,6 +213,8 @@ export type SecretInfo = {
   at?: string;
   /** The server modules that read it, server/book.ts. */
   readBy: string[];
+  /** The plugin that declares it (Q658), @get-spaka/email. */
+  plugin?: string;
 };
 
 export type PackageInfo = {
@@ -228,6 +230,8 @@ export type PackageInfo = {
   sides: ("browser" | "server")[];
   /** What visitors' browsers download of it, compressed, once its modules are made (ADR 0013). */
   weight?: number;
+  /** One of Spaka's plugins (ADR 0020): what it gives, and its secrets, given or not (Q656). */
+  plugin?: { gives: string; secrets: { name: string; optional?: boolean; set?: boolean }[] };
 };
 export type ExportResult = {
   folder: string;

@@ -1299,6 +1299,14 @@ export const en = {
     source: "npm",
     /** What visitors' browsers download of it, compressed, once its module is made (Q520). */
     weight: (size: string) => `${size} for visitors`,
+    /** Spaka's own plugins, in a group before the other packages (Q656). */
+    plugins: {
+      title: "Plugins",
+      caption: "Packages published by Spaka that add what a website can do. Their secrets are in Secrets.",
+      secrets: (secrets: { name: string; set: boolean }[]) =>
+        `${secrets.length === 1 ? "Its secret" : "Its secrets"}: ${secrets.map((s) => `${s.name}, ${s.set ? "given" : "missing"}`).join("; ")}`,
+      publisher: "Published by Spaka",
+    },
   },
   secrets: {
     // In the website's settings (Q558): never a value, once given.
@@ -1311,6 +1319,8 @@ export const en = {
     setOn: (date: string) => `set on ${date}`,
     readBy: (files: string[]) => `Read by ${files.join(", ")}`,
     noValue: "with no value",
+    /** A secret a plugin needs (Q658). */
+    askedBy: (plugin: string) => `Asked by ${plugin}`,
     replace: "Replace…",
     replaceTip: (name: string) => `Give ${name} a new value`,
     remove: "Remove",

@@ -34,7 +34,8 @@ function site() {
       type: "module",
       exports: { ".": "./dist/index.js", "./autoplay": "./dist/autoplay.js" },
     }),
-    "node_modules/slides/LICENSE": "MIT License\n\nCopyright (c) Someone */ of slides",
+    // Windows line endings and a blank line holding a space, as some licences have.
+    "node_modules/slides/LICENSE": "MIT License\r\n \r\nCopyright (c) Someone */ of slides",
     "node_modules/slides/dist/package.json": JSON.stringify({ type: "module" }),
     "node_modules/slides/dist/index.js":
       'import { clamp } from "./util.js";\nexport default function Slides(root) { return { root, at: clamp(0) }; }\nexport const version = "2.1.0";\n',

@@ -140,6 +140,8 @@ test("every call carries Spaka's folders and settings, as the probe ran them", (
       "--config.runtime=false",
       "--config.minimum-release-age=10080",
       "--config.minimum-release-age-strict=true",
+      // Spaka's plugins, only with their provenance (Q657): pnpm takes one pattern so, checked on pnpm 12.23.
+      "--config.minimum-release-age-exclude=@get-spaka/*",
       "--config.trust-policy=no-downgrade",
       "--config.node-linker=isolated",
       "--config.package-import-method=clone-or-copy",
