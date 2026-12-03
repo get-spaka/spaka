@@ -14,7 +14,8 @@ import { previewDriver } from "./preview-driver.ts";
 // place in a table its migration made, the trap field and the answer fragment
 // as a datasource's form has them; a route serves a calendar; and a module's
 // errors and what it prints reach the agent's look at the page. A module
-// changed is run again at once.
+// changed is run again at once. An action's limit per visitor is counted as
+// once published (Q633).
 const PAGE = `<!doctype html><html lang="en"><head><title>Surf</title></head><body><main>
 {% load weather city: "Biarritz" %}
 <p id="weather">{% if weather %}{{ weather.city }}: {{ weather.swell }} m{% else %}No forecast{% endif %}</p>
@@ -185,5 +186,29 @@ describe("a site's server modules in the preview", () => {
     write("server/weather.ts", weather("* 2").replace("ORIGIN", origin));
     await invoke("preview:navigate", "/");
     await until(() => page("document.querySelector('#weather')?.textContent === 'Biarritz: 3 m'"), 20_000);
+  });
+
+  test("an action says its own limit per visitor, which the preview counts as once published (Q633)", async () => {
+    write("server/vote.ts", `export const limit = "3/1m";\nexport function action() { return "Voted."; }`);
+    // Known once its process started again: an action alone answers a GET with 405.
+    await until(() => page(`fetch("/_server/vote").then((r) => r.status === 405)`), 20_000);
+    const votes = [];
+    for (let i = 0; i < 4; i++) votes.push(await send("/_server/vote", "idea=1"));
+    expect(votes.map((v) => v.status)).toEqual([200, 200, 200, 429]);
+    expect(votes[3]!.text).toContain("Too many messages were sent from here.");
+    // A limit Spaka cannot read is the module's error, said where the agent's look reads the server's.
+    write("server/vote.ts", `export const limit = "lots";\nexport function action() { return "Voted."; }`);
+    const said = () =>
+      launched.app.evaluate(() =>
+        // biome-ignore lint/suspicious/noExplicitAny: the main process's globals, set for checks
+        ((globalThis as any).spaka.preview.site.said as { source: string; message: string }[]).map(
+          (s) => `${s.source}: ${s.message}`,
+        ),
+      );
+    const unreadable = /^server\/vote: server\/vote exports limit = "lots", which Spaka cannot read/;
+    await until(async () => {
+      const sent = await send("/_server/vote", "idea=1");
+      return sent.status === 500 && (await said()).some((s) => unreadable.test(s));
+    }, 20_000);
   });
 });

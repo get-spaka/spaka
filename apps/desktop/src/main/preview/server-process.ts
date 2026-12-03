@@ -9,7 +9,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { mkdirSync, realpathSync } from "node:fs";
 import { dirname, join } from "node:path";
-import type { ActionAnswer, DataApi, ModuleKind, ServerHost } from "@spaka/runtime";
+import type { ActionAnswer, ActionLimit, DataApi, ModuleKind, ServerHost } from "@spaka/runtime";
 import {
   type DataAnswer,
   fromWireResponse,
@@ -101,6 +101,13 @@ export class ServerProcess implements ServerHost {
     return answer.action;
   }
 
+  async limit(name: string): Promise<ActionLimit> {
+    this.known(name);
+    const answer = await this.again(() => this.call({ op: "limit", name }));
+    if (!("limit" in answer) || !answer.limit) throw new Error(`server/${name} gave no limit`);
+    return answer.limit;
+  }
+
   async route(name: string, request: Request): Promise<Response> {
     this.known(name);
     const answer = await this.call({ op: "route", name, request: await wireRequest(request) });
@@ -129,7 +136,7 @@ export class ServerProcess implements ServerHost {
   }
 
   /**
-   * A call that reads only (kinds, load), made once more when a restart cut it
+   * A call that reads only (kinds, limit, load), made once more when a restart cut it
    * short: the modules changed under it, as when the agent writes one and a
    * page is drawn at once. An action or a route is never made twice.
    */

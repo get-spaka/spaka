@@ -113,8 +113,11 @@ export {
 } from "./scripts.ts";
 export {
   type ActionAnswer,
+  type ActionLimit,
   type DataApi,
+  DEFAULT_ACTION_LIMIT,
   durationMs,
+  limitProblem,
   MODULE_NAME,
   type ModuleHostOptions,
   type ModuleKind,
@@ -122,6 +125,7 @@ export {
   modulesAmong,
   type PublishedServer,
   plain,
+  readLimit,
   SERVER_ROUTE,
   type ServerContext,
   type ServerHost,

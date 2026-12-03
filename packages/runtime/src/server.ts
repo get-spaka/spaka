@@ -4,7 +4,8 @@
 //   action(fields, context) what answers a form posted to /_server/<name>;
 //   route(request, context) what answers another service's call there;
 //   cache = "10m"          how long its load's results are kept, by arguments;
-//   answer = "fragment"    the fragment an action's result is shown with.
+//   answer = "fragment"    the fragment an action's result is shown with;
+//   limit = "30/10m"       how many times a visitor may send its action (Q633).
 // The runtime reaches them through a ServerHost: in the preview a process of
 // its own (Spaka's Node under its permissions), once published the server or
 // the Worker itself, both through moduleHost below.
@@ -52,6 +53,7 @@ export type ServerModule = {
   route?: (request: Request, context: ServerContext) => Response | Promise<Response>;
   cache?: string;
   answer?: string;
+  limit?: string;
 };
 
 /** What an action answered: its result and the fragment to show it with, or the problems found. */
@@ -82,6 +84,37 @@ export interface ServerHost {
   action(name: string, fields: Record<string, string | string[]>, request: Request): Promise<ActionAnswer>;
   /** A module's route. */
   route(name: string, request: Request): Promise<Response>;
+  /** How many times a visitor may send a module's action (Q633); an error when its `limit` is unreadable. */
+  limit(name: string): Promise<ActionLimit>;
+}
+
+/** How many sends of an action a visitor may make in a window of time (Q532, Q633). */
+export type ActionLimit = { sends: number; windowMs: number };
+
+/** An action's limit when its module says none: 5 sends in 10 minutes, as a datasource's form (Q532). */
+export const DEFAULT_ACTION_LIMIT: ActionLimit = { sends: 5, windowMs: 10 * 60 * 1000 };
+
+/** The most an action's limit may allow: a visitor's sends are kept in memory for its window. */
+export const MOST_SENDS = 1000;
+export const LONGEST_WINDOW_MS = 24 * 3_600_000;
+
+/**
+ * An action's limit as its module writes it, sends/window: "30/10m", "200/1h"
+ * (Q633). Undefined when it cannot be read, or allows more than Spaka keeps.
+ */
+export function readLimit(text: unknown): ActionLimit | undefined {
+  if (typeof text !== "string") return undefined;
+  const m = /^\s*(\d+)\s*\/\s*(\d+)\s*(m|h)\s*$/i.exec(text);
+  if (!m) return undefined;
+  const sends = Number(m[1]);
+  const windowMs = Number(m[2]) * (m[3]!.toLowerCase() === "h" ? 3_600_000 : 60_000);
+  if (sends < 1 || sends > MOST_SENDS || windowMs < 60_000 || windowMs > LONGEST_WINDOW_MS) return undefined;
+  return { sends, windowMs };
+}
+
+/** What the agent reads when a module's limit cannot be read. */
+export function limitProblem(name: string, text: unknown): string {
+  return `server/${name} exports limit = ${JSON.stringify(text) ?? String(text)}, which Spaka cannot read: write it as sends/time, such as "30/10m" or "200/1h", at most ${MOST_SENDS} sends in at most 24 hours`;
 }
 
 /** A duration as a module writes it ("30s", "10m", "2h", "1d"), in milliseconds; undefined if unreadable. */
@@ -162,6 +195,13 @@ export function moduleHost({ modules, context, now = Date.now }: ModuleHostOptio
         return { problems: (value as { problems: unknown[] }).problems.map(String) };
       return { value: plain(value), ...(typeof exports.answer === "string" ? { answer: exports.answer } : {}) };
     },
+    async limit(name) {
+      const exports = await needed(name, "action");
+      if (exports.limit === undefined) return DEFAULT_ACTION_LIMIT;
+      const limit = readLimit(exports.limit);
+      if (!limit) throw new Error(limitProblem(name, exports.limit));
+      return limit;
+    },
     async route(name, request) {
       const exports = await needed(name, "route");
       const response = await exports.route!(request, { ...context(), request });
@@ -204,17 +244,17 @@ export type PublishedServer = {
   migrations: { name: string; sql: string }[];
 };
 
-/** At most `limit` requests per visitor and module in a window, kept in memory (Q532). */
+/**
+ * At most so many requests per visitor and module in a window, as each
+ * module says (Q532, Q633), kept in memory: the same in the preview, the Node
+ * server and the Worker.
+ */
 export class VisitorLimiter {
   private readonly seen = new Map<string, number[]>();
-  constructor(
-    private readonly limit: number,
-    private readonly windowMs: number,
-  ) {}
   /** Counts a request; false when the visitor already sent the limit. */
-  take(key: string, at: number): boolean {
-    const recent = (this.seen.get(key) ?? []).filter((t) => t > at - this.windowMs);
-    if (recent.length >= this.limit) {
+  take(key: string, at: number, limit: ActionLimit = DEFAULT_ACTION_LIMIT): boolean {
+    const recent = (this.seen.get(key) ?? []).filter((t) => t > at - limit.windowMs);
+    if (recent.length >= limit.sends) {
       this.seen.set(key, recent);
       return false;
     }

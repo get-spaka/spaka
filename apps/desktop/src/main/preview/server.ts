@@ -179,7 +179,9 @@ export class PreviewServer {
     // A form tried in the preview sends its fields (Q172).
     const body = method === "GET" || method === "HEAD" ? undefined : new Uint8Array(await readBody(req));
     const request = new Request(url, { method, headers: req.headers as Record<string, string>, body });
-    const response = await site.runtime.fetch(request);
+    // The maker counts as a visitor: an action's limit holds here as once published (Q633). A
+    // datasource's form keeps none, the test records' store counting nothing (Q172).
+    const response = await site.runtime.fetch(request, { visitor: req.socket.remoteAddress ?? "preview" });
     res.writeHead(response.status, Object.fromEntries(response.headers));
     const sent = Buffer.from(await response.arrayBuffer());
     if (method === "GET" && response.status === 200 && response.headers.get("content-type")?.startsWith("text/html"))

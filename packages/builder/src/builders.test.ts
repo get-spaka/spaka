@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { memorySource } from "@spaka/runtime";
+import { DEFAULT_ACTION_LIMIT, memorySource } from "@spaka/runtime";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import {
   analyse,
@@ -504,6 +504,7 @@ describe("a site's server modules (ADR 0014)", () => {
       load: async () => ({ temperature: 23 }),
       action: async () => ({ value: "ok" }),
       route: async () => new Response("ok"),
+      limit: async () => DEFAULT_ACTION_LIMIT,
     };
     const result = await builderById("static")!.build(
       withModules({ "server/book.ts": "export function action() {}" }),
@@ -524,6 +525,7 @@ describe("a site's server modules (ADR 0014)", () => {
       load: async () => ({ temperature: 23 }),
       action: async () => ({ value: "ok" }),
       route: async () => new Response("ok"),
+      limit: async () => DEFAULT_ACTION_LIMIT,
     };
     const site = withModules({
       "server/book.ts": "export function action() {}",
