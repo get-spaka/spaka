@@ -15,7 +15,9 @@ export type HostCall =
   | { id: number; op: "action"; name: string; fields: Record<string, string | string[]>; request: WireRequest }
   | { id: number; op: "route"; name: string; request: WireRequest }
   | { id: number; op: "task"; name: string }
-  | { id: number; op: "schedule"; name: string };
+  | { id: number; op: "schedule"; name: string }
+  /** For template:test (Q690): the clock the modules see, an instant in ms, or null for the real time. */
+  | { id: number; op: "clock"; at: number | null };
 
 /**
  * An e-mail a server module sent in the preview (Q660): Spaka keeps it and

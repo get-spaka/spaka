@@ -272,7 +272,7 @@ Un pain sans gluten, ce serait possible ?
 
 - When a page shows the records (a guestbook, reviews), write three realistic ones, in the site's language, after the definition, so the page shows its layout. For a form whose records no page shows (contact), write none.
 - Name each file after when it was sent and four letters or digits: `2026-11-12-0931-a7f3.md`.
-- `status: pending` marks one still waiting for review: it is not shown.
+- `status: pending` marks one still waiting for review: it is not shown. When the datasource has a field of its own named `status` (a maker's field), `status` is that field, and `review: pending` marks one waiting for review.
 - The maker tries a form in the preview's visitor view; what they send there becomes a test record too.
 
 Once the site is published, its own records start empty; test records stay in the preview.

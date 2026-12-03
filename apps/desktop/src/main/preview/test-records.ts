@@ -11,6 +11,7 @@ import {
   type Overlay,
   type ProjectSource,
   readRecordFile,
+  reviewKey,
   type StoredRecord,
   setRecordValue,
   TEST_RECORDS_DIR,
@@ -59,8 +60,9 @@ export class TestRecordStore implements CollectedStore {
       .list(datasource)
       .map((path) => {
         const { values, body } = readRecordFile(source.read(path) ?? "");
-        const { submitted, status, ...fields } = values;
-        const bodyField = this.data().definition(datasource).definition?.body;
+        const definition = this.data().definition(datasource).definition;
+        const { submitted, [reviewKey(definition)]: status, ...fields } = values;
+        const bodyField = definition?.body;
         if (bodyField && body.trim()) fields[bodyField] = body;
         return {
           id: path.slice(datasource.length + 1, -3),
@@ -74,10 +76,10 @@ export class TestRecordStore implements CollectedStore {
   }
 
   async add(datasource: string, record: StoredRecord): Promise<void> {
-    const bodyField = this.data().definition(datasource).definition?.body;
-    const { [bodyField ?? ""]: body, ...fields } = record.fields;
+    const definition = this.data().definition(datasource).definition;
+    const { [definition?.body ?? ""]: body, ...fields } = record.fields;
     const values: Record<string, unknown> = { ...fields, submitted: record.submitted };
-    if (record.status === "pending") values.status = "pending";
+    if (record.status === "pending") values[reviewKey(definition)] = "pending";
     const file = testRecordFile(datasource, record.id);
     const abs = join(this.root, file);
     mkdirSync(dirname(abs), { recursive: true });

@@ -591,9 +591,17 @@ function standInProxy(base: DataRecord, i: number): DataRecord {
   });
 }
 
-/** A test record's file as a stored record: `submitted` and `status` among its fields, the long text below (Q172). */
+/**
+ * Where a test record's file says it waits for review (Q172): `status: pending`, or `review: pending` when
+ * the datasource has a field of its own named status, a maker's field most often (Q691), which `status` is then.
+ */
+export function reviewKey(definition: Pick<Definition, "fields"> | undefined): "status" | "review" {
+  return definition?.fields.some((f) => f.name === "status") ? "review" : "status";
+}
+
+/** A test record's file as a stored record: `submitted` and its review among its fields, the long text below (Q172). */
 function testRecordOf(id: string, values: Record<string, unknown>, body: string, definition: Definition): StoredRecord {
-  const { submitted, status, ...fields } = values;
+  const { submitted, [reviewKey(definition)]: status, ...fields } = values;
   if (definition.body && body.trim()) fields[definition.body] = body;
   const when = submitted instanceof Date ? submitted.toISOString() : typeof submitted === "string" ? submitted : "";
   return { id, submitted: when, status: status === "pending" ? "pending" : "published", fields };

@@ -47,4 +47,11 @@ describe("the sign-up sheet", () => {
     await site.task("remind");
     if (site.keepsMail) expect((await site.mails()).filter((m) => m.subject === "Tomorrow")).toHaveLength(3);
   });
+
+  test("the clock a test sets is the site's, until it gives the real time back (Q690)", async () => {
+    await site.clock("2031-07-04T23:30:00-05:00");
+    expect((await site.page("/")).text).toContain("Today is 2031-07-05.");
+    await site.clock();
+    expect((await site.page("/")).text).toContain(`Today is ${new Date().toISOString().slice(0, 10)}.`);
+  });
 });

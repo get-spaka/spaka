@@ -6,7 +6,9 @@
 // tests reach it over HTTP through `@spaka/test` (test-site.ts), and run its
 // tasks and read the preview's kept e-mails through a small server of this
 // runner's, which only they know the key of. Nothing is sent: no e-mail
-// service's key is given (Q667).
+// service's key is given (Q667). A test can set the site's clock (Q690): the
+// preview's server process is told, the Node export imports a clock before its
+// server, and the Cloudflare export runs inside an entry that holds one.
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -15,8 +17,18 @@ import { createServer as createNetServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { pathToFileURL } from "node:url";
 import { RECORDS_SCHEMA, type Runtime } from "@spaka/runtime";
-import { applyMigrations, applySeeds, migrationsIn, type OutboxMail, seedsIn } from "@spaka/runtime/node";
+import {
+  applyMigrations,
+  applySeeds,
+  CLOCK_KEY,
+  CLOCK_SOURCE,
+  migrationsIn,
+  type OutboxMail,
+  seedsIn,
+  setClock,
+} from "@spaka/runtime/node";
 import { PackageModules } from "../packages/modules";
 import { settingValues } from "../packages/plugin-settings";
 import { pnpmFolders, pnpmInProject } from "../packages/pnpm";
@@ -43,6 +55,8 @@ export type TestRunner = { root: string; hostsDir: string; dataDir: string };
 type Started = {
   url: string;
   task: (name: string) => Promise<void>;
+  /** Sets the clock its modules, pages and tasks see (Q690): an instant in ms, null for the real time. */
+  clock: (at: number | null) => Promise<void>;
   mails?: () => (OutboxMail & { at: string })[];
   stop: () => Promise<void>;
 };
@@ -113,6 +127,8 @@ export async function testMain(args: string[], runner: TestRunner): Promise<numb
         failed.push(place);
       } finally {
         control.serve(undefined);
+        // The next place starts at the real time, as does this runner's own clock.
+        setClock(null);
         await started?.stop();
       }
     }
@@ -171,6 +187,11 @@ async function previewPlace(preview: ReturnType<typeof startPreview>): Promise<S
     task: async (name) => {
       if (!preview.server) throw new Error("The site has no server modules.");
       await preview.server.task(name);
+    },
+    clock: async (at) => {
+      // The preview's runtime runs here (its pages, its limits), its modules in their own process.
+      setClock(at);
+      await preview.server?.clock(at);
     },
     mails: () => preview.kept,
     stop: async () => {},
@@ -231,10 +252,23 @@ async function exportPlace(
     } finally {
       db.close();
     }
-    child = spawn(process.execPath, ["server.mjs"], {
+    // A clock imported before the server, set over the IPC channel (Q690).
+    const clock = join(work, "node-clock.mjs");
+    writeFileSync(
+      clock,
+      `${CLOCK_SOURCE}
+process.on("message", (message) => {
+  if (!message || message.spakaClock === undefined) return;
+  globalThis[Symbol.for(${JSON.stringify(CLOCK_KEY)})](message.at);
+  process.send?.({ spakaClock: message.spakaClock });
+});
+process.channel?.unref();
+`,
+    );
+    child = spawn(process.execPath, ["--import", pathToFileURL(clock).href, "server.mjs"], {
       cwd: out,
       env: { ...bareEnv(), PORT: String(port), HOST: "127.0.0.1", SPAKA_DATA: dataDir },
-      stdio: ["ignore", "pipe", "pipe"],
+      stdio: ["ignore", "pipe", "pipe", "ipc"],
     });
   } else {
     const wrangler = join(
@@ -254,7 +288,27 @@ async function exportPlace(
       writeFileSync(file, seeds.map((s) => s.sql).join("\n;\n"));
       run(["d1", "execute", "DB", "--local", `--file=${file}`, "--yes"]);
     }
-    child = spawn(wrangler, ["dev", "--port", String(port), "--ip", "127.0.0.1"], {
+    // The Worker inside an entry that holds a clock, set at /_spaka/test-clock with the management token (Q690).
+    writeFileSync(join(out, "_spaka-test-clock.mjs"), CLOCK_SOURCE);
+    writeFileSync(
+      join(out, "_spaka-test.mjs"),
+      `import "./_spaka-test-clock.mjs";
+import worker from "./worker.mjs";
+
+export default {
+  ...worker,
+  async fetch(request, env, ctx) {
+    if (new URL(request.url).pathname !== "/_spaka/test-clock") return worker.fetch(request, env, ctx);
+    if (request.method !== "POST" || !env.SPAKA_TOKEN || request.headers.get("authorization") !== \`Bearer \${env.SPAKA_TOKEN}\`)
+      return new Response("{}", { status: 401 });
+    const { at } = await request.json();
+    globalThis[Symbol.for(${JSON.stringify(CLOCK_KEY)})](at);
+    return new Response("{}", { headers: { "content-type": "application/json" } });
+  },
+};
+`,
+    );
+    child = spawn(wrangler, ["dev", "_spaka-test.mjs", "--port", String(port), "--ip", "127.0.0.1"], {
       cwd: out,
       env,
       stdio: ["ignore", "pipe", "pipe"],
@@ -288,9 +342,34 @@ async function exportPlace(
       if (!response.ok) throw new Error(answer.error ?? `the tasks answered ${response.status}`);
       if (answer.failed?.length) throw new Error(answer.failed.map((f) => f.message).join("; "));
     },
+    clock: async (at) => {
+      if (place === "node") {
+        const asked = ++clockCalls;
+        await new Promise<void>((done, fail) => {
+          const timer = setTimeout(() => fail(new Error("The Node export did not set its clock.")), 5_000);
+          const heard = (message: { spakaClock?: number }) => {
+            if (message?.spakaClock !== asked) return;
+            clearTimeout(timer);
+            child.off("message", heard);
+            done();
+          };
+          child.on("message", heard);
+          child.send({ spakaClock: asked, at });
+        });
+        return;
+      }
+      const response = await fetch(`${url}/_spaka/test-clock`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+        body: JSON.stringify({ at }),
+      });
+      if (!response.ok) throw new Error(`The Cloudflare export did not set its clock (${response.status}).`);
+    },
     stop,
   };
 }
+
+let clockCalls = 0;
 
 /** The environment a started export gets: none of Spaka's, nor a key of the terminal's. */
 function bareEnv(): NodeJS.ProcessEnv {
@@ -346,7 +425,7 @@ function freePort(): Promise<number> {
   });
 }
 
-/** The runner's own small server, for the tests: a task run now, and the preview's kept e-mails. */
+/** The runner's own small server, for the tests: a task run now, the clock set, and the preview's kept e-mails. */
 async function controlServer() {
   const key = randomBytes(24).toString("hex");
   let place: Started | undefined;
@@ -361,6 +440,15 @@ async function controlServer() {
       if (req.method === "GET" && req.url === "/mails") {
         if (!place.mails) return answer(404, { error: "E-mails are read in Spaka's preview alone (Q667)." });
         return answer(200, place.mails());
+      }
+      if (req.method === "POST" && req.url === "/clock") {
+        const chunks: Buffer[] = [];
+        for await (const chunk of req) chunks.push(chunk as Buffer);
+        const { at } = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}") as { at?: number | null };
+        if (at !== null && (typeof at !== "number" || !Number.isFinite(at)))
+          return answer(400, { error: "Which instant?" });
+        await place.clock(at);
+        return answer(200, {});
       }
       if (req.method === "POST" && req.url === "/task") {
         const chunks: Buffer[] = [];
