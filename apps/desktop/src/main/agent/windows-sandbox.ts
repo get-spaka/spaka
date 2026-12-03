@@ -109,7 +109,7 @@ export function windowsConfine(
   sandbox: WindowsSandbox,
   home: string,
   always: Grants,
-): Confine & { ready: Promise<void> } {
+): Confine & { ready: Promise<void>; grant: (grants: Grants) => Promise<void> } {
   const granted = new Set<string>();
   let queue = Promise.resolve();
   const ensure = (grants: Grants) => {
@@ -142,5 +142,5 @@ export function windowsConfine(
     await ensure(needs);
     return confined(sandbox, file, args);
   };
-  return Object.assign(confine, { ready });
+  return Object.assign(confine, { ready, grant: ensure });
 }

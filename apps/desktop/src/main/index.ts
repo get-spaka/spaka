@@ -72,7 +72,7 @@ import { Agent, projectNameFrom } from "./agent/agent";
 import { AgentAuth } from "./agent/auth";
 import { claudeModelName, claudeReplacement } from "./agent/claude-models";
 import { agentBinary, appBundle, cleanEnv, nodeLauncher, withPathFirst } from "./agent/confinement";
-import { findGitBash, GIT_FOR_WINDOWS_URL, gitBashEnv } from "./agent/git-bash";
+import { findGitBash, GIT_FOR_WINDOWS_URL } from "./agent/git-bash";
 import { instructionsFor } from "./agent/instructions";
 import { namingModelFor } from "./agent/naming";
 import { PiAccounts } from "./agent/pi/accounts";
@@ -85,7 +85,7 @@ import { NOT_ANSWERED } from "./agent/questions";
 import { Recorder, replayed, replayQuery } from "./agent/replay";
 import type { AgentKit } from "./agent/runner";
 import { TurnChecks } from "./agent/turn-checks";
-import { windowsConfine, windowsPowerShell, windowsSandbox } from "./agent/windows-sandbox";
+import { type Grants, standInEnv, windowsConfine, windowsPowerShell, windowsSandbox } from "./agent/windows-sandbox";
 import { AppSettingsStore, zoomFor } from "./app-settings";
 import { Connectors, type Vault } from "./connectors/connectors";
 import { Comments, commentsMessage } from "./editing/comments";
@@ -533,9 +533,17 @@ async function main() {
   const agentEnv = () => {
     const base = cleanEnv();
     return {
-      ...withPathFirst(base, launcher.binDir),
-      // Windows: Git Bash is the agent's shell (Q375).
-      ...gitBashEnv(gitBash.path),
+      ...(sandbox
+        ? {
+            // Windows: the shell is PowerShell under Spaka's sandbox (Q606), its
+            // stand-ins first on the PATH, in the agent's own temporary folder.
+            ...withPathFirst(withPathFirst(base, launcher.binDir), sandbox.tools.shellDir),
+            ...standInEnv(),
+            CLAUDE_CODE_USE_POWERSHELL_TOOL: "1",
+            TEMP: sandbox.agentTmp,
+            TMP: sandbox.agentTmp,
+          }
+        : withPathFirst(base, launcher.binDir)),
       CLAUDE_CONFIG_DIR: env.agentConfigDir ?? join(userData, "agent"),
       // Back to the project folder after each shell command: a cd the agent
       // leaves behind would send its next relative paths astray (Q220).
@@ -780,6 +788,8 @@ async function main() {
     session: {
       binary,
       readable: launcher.readable,
+      // On Windows, Claude's PowerShell tool runs under Spaka's sandbox (Q606).
+      ...(sandbox ? { tmpDir: sandbox.agentTmp, sandboxGrant: (grants: Grants) => sandbox.confine.grant(grants) } : {}),
       instructions: () => instructionsFor(settings.get().replyStyle),
       extraOptions: (project) => claudeExtras(kitFor(project)),
       connectors: [SPAKA_SERVER],
