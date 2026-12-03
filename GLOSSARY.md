@@ -109,7 +109,15 @@ _Avoid_: Placeholder, sample data
 
 **Test record**:
 A record of a collected datasource that exists only in the preview, written by the agent or by trying a form there. Test records are never published.
-_Avoid_: Sample data, seed, fixture
+_Avoid_: Sample data, seed (a seed fills SQL tables), fixture
+
+**Maker's field**:
+A field of a collected datasource that its form never shows, saying where a record stands: a status, a time, a reply. The maker changes it in the Content tab, and the site's server modules change it too; what the visitor wrote never changes.
+_Avoid_: Admin field, internal field, metadata
+
+**Private link**:
+The address that lets a visitor see, move or cancel what they sent, without an account. It carries a random token, and is shown once they send it and e-mailed to them.
+_Avoid_: Magic link, edit link, token URL
 
 **Media**:
 An image or other file that a project's pages display or link to.
@@ -121,11 +129,23 @@ _Avoid_: Attribution, copyright notice
 
 **Package**:
 Code published by others that a project uses, in its pages or on its server, added by the agent through Spaka, which checks it first, and installed into the project.
-_Avoid_: Dependency, npm module, plugin
+_Avoid_: Dependency, npm module, plugin (a plugin is one kind of package)
+
+**Plugin**:
+A package that describes itself to Spaka: what it gives a website, such as sending e-mail, the secrets it needs and what the agent should know. Published by Spaka under `@get-spaka`, later by others. It extends what a website can do, never the app.
+_Avoid_: Extension, add-on, integration
 
 **Server module**:
 A file of a project's own code that runs on the server rather than in the visitor's browser: it gives data to pages and fragments, answers forms, and answers other services' calls such as a payment confirmation. The pages' HTML stays in their templates.
 _Avoid_: Handler, endpoint, backend, serverless function
+
+**Scheduled task**:
+What a server module does on its own at set times, with no visitor asking: a reminder the day before, the announcement of a chosen date.
+_Avoid_: Cron job, background job, worker
+
+**Seed**:
+SQL that fills a site's own tables with examples in the preview only, so that an app opens in working order. Never published.
+_Avoid_: Sample data, fixture, test record (a test record is a collected datasource's)
 
 **Theme**:
 The set of named design values (colours, fonts, radii, spacing…) that gives a project its look. A small core of values exists in every project, so palettes and blocks carry over from one project to another; beyond that core a project may declare as many values as it needs. Every styling choice in a project draws from the theme, so changing it restyles the whole project.
@@ -162,6 +182,10 @@ _Avoid_: Library, marketplace
 A complete, ready-made project that a maker can start a new project from, with its own design, its own blocks, a guide for the agent that adapts it and notes on its design. Made by Spaka or by an outside author.
 _Avoid_: Starter, theme; also avoid "template" for the source of a page
 
+**App template**:
+A template that is a tool rather than a website to read: its home page is the tool (bookings, registrations, votes), it keeps what visitors send, and it needs a server to be published.
+_Avoid_: Web app template, SaaS template
+
 **Template guide**:
 What a template tells the agent that adapts it: what the template is and suits, how it is made, how to adapt it, and the choices that vary, page type by page type, which the agent asks before adapting each when the maker's messages leave them open. Read during the adaptation only.
 _Avoid_: Template questions, readme
@@ -181,7 +205,7 @@ _Avoid_: Style guide, template guide
 ### Making templates
 
 **Category**:
-The kind of website a template is listed under on the start screen: business, portfolio, blog, launch, event or app.
+The kind of website a template is listed under on the start screen: business, portfolio, blog, launch, event, product (a product's own site) or app (an app template).
 
 **Wave**:
 A set of templates briefed and approved together, then built, so that no two of them share a subject, a font, a signature effect or a move.
