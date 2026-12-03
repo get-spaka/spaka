@@ -48,7 +48,7 @@ export const fr: Words = {
   "home.computer.eyebrow": "Votre ordinateur",
   "home.computer.title": "Votre site est un dossier sur votre disque.",
   "home.computer.lead":
-    "Spaka est une app, pas un créateur de sites dans le cloud de quelqu'un d'autre. Chaque site vit dans un dossier de fichiers ordinaires que vous pouvez ouvrir, copier et garder. L'agent travaille sur votre ordinateur, et rien n'est en ligne avant que vous publiiez.",
+    "Spaka est une app, pas un outil de création de sites dans le cloud de quelqu'un d'autre. Chaque site vit dans un dossier de fichiers ordinaires que vous pouvez ouvrir, copier et garder. L'agent travaille sur votre ordinateur, et rien n'est en ligne avant que vous publiiez.",
   "home.computer.files": "Des fichiers ordinaires",
   "home.computer.filesText":
     "Les pages, les contenus, les images et le thème, dans un dossier que vous choisissez. Ouvrez-le dans n'importe quel éditeur, mettez-le dans Git, gardez-le pour toujours.",

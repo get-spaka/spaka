@@ -1,0 +1,65 @@
+---
+title: Changer le thème
+description: Changez les couleurs, les polices et les formes de votre site en un seul endroit, et donnez-lui un mode clair et un mode sombre.
+sidebar:
+  order: 7
+---
+
+import AppPicture from "../../../../components/AppPicture.astro";
+
+Le thème est l'ensemble des couleurs, des polices et des formes qui donne à votre site son allure. Chaque page y puise : un changement du thème redessine donc tout le site d'un coup. Vous le changez dans l'onglet **Theme**, à côté de **Conversation** (⌘3 sur Mac, Ctrl+3 sur Windows), et l'aperçu suit chaque changement à mesure que vous le faites.
+
+L'onglet a cinq groupes, de haut en bas : **Modes**, **Palettes**, **Colors**, **Shape** et **Fonts**.
+
+<AppPicture view="theme" alt="L'onglet Theme, à côté de l'aperçu" />
+
+## Palettes
+
+Une palette est un ensemble de couleurs. Cliquez sur l'une d'elles pour l'appliquer.
+
+- Les palettes **This website's** viennent en premier. **Site's own** contient les couleurs que l'agent a d'abord choisies pour votre site ; cliquez dessus pour y revenir. Les palettes que l'agent crée pour ce site suivent, la plus récente en premier. Elles ne sont proposées à aucun autre site.
+- Viennent ensuite les douze palettes prêtes à l'emploi de **Spaka's**. Une lune signale les palettes sombres.
+
+Une palette ne change que les couleurs : la forme et les polices restent telles quelles.
+
+## Couleurs
+
+Le groupe **Colors** liste les douze couleurs du thème : **Primary**, **Secondary**, **Accent** et **Neutral**, chacune avec la couleur du texte écrit dessus, puis **Background**, **Alternate background**, **Borders** et **Text**. Cliquez sur une couleur pour la changer.
+
+Quand une couleur de texte se lit mal sur son fond, Spaka vous avertit en dessous : « Hard to read on its background », avec le rapport de contraste. Changez l'une des deux couleurs jusqu'à ce que l'avertissement disparaisse.
+
+Changer une couleur de l'une des palettes de ce site change cette palette. Si vous partez de l'une des palettes de Spaka, gardez vos changements avec **Save as a palette**, à côté du titre **Colors** : ils rejoignent les palettes de ce site, sous le nom de la palette d'origine, par exemple « Forest, edited ». Si vous choisissez une autre palette avant de les enregistrer, vos changements sont remplacés, avec un **Undo** dans la notification qui suit.
+
+## Forme
+
+- **Roundness** : l'arrondi des coins dans tout le site.
+- **Buttons** : les coins des boutons, des champs de formulaire et des badges : **Square**, **Like the rest** ou **Pill**.
+- **Relief** : **Flat**, ou **Raised**, avec une légère ombre et un léger reflet sur les boutons et les champs.
+- **Density** : la taille des boutons, des champs et des cases à cocher : **Compact**, **Normal** ou **Spacious**.
+- **Borders** : l'épaisseur des bordures des boutons, des champs et des cartes : **Fine** ou **Bold**.
+
+## Polices
+
+Choisissez une police pour **Headings** et une pour **Text**. La liste propose des polices **On every computer**, et vingt polices libres **Shipped with Spaka, copied into the website**. Une police fournie avec Spaka est copiée dans le dossier de votre site quand vous la choisissez : le site publié la charge ainsi depuis lui-même, sans service de polices.
+
+## Clair et sombre
+
+Un site a un seul mode, clair ou sombre, sauf si vous lui donnez les deux.
+
+**Avec un seul mode**, le groupe **Modes** indique « This website has one mode. » Sous les palettes, **Ask for a light palette** et **Ask for a dark palette** demandent à l'agent une nouvelle palette dans ce mode, dans l'esprit de votre site. Elle remplace la palette actuelle, et rejoint les palettes de ce site.
+
+**Pour donner les deux modes au site :**
+
+1. Cliquez sur **Give the website light & dark**.
+2. L'agent garde votre palette pour son propre mode et crée l'autre, dans le même esprit, avec des textes tous faciles à lire.
+3. Il vous demande ensuite comment les visiteurs obtiennent l'un ou l'autre mode : selon le réglage de leur appareil, ou avec un interrupteur ou un menu, dans l'en-tête ou le pied de page. Le choix d'un visiteur est gardé dans son navigateur.
+
+**Avec clair et sombre**, le groupe **Modes** a un sélecteur **Light** et **Dark** : il choisit le mode que vous réglez, et l'aperçu montre ce mode. Les palettes et les couleurs en dessous sont celles de ce mode. Sous **Both modes**, la forme et les polices s'appliquent aux deux. Pour revenir à un seul mode, demandez-le dans la conversation.
+
+## Changer l'allure avec l'agent
+
+Vous pouvez aussi le demander avec vos mots : « des couleurs plus chaudes », « une police plus sérieuse pour les titres », « des boutons plus arrondis ». L'agent change le même thème, et l'onglet **Theme** montre ce qu'il a choisi.
+
+Un site parti d'un template garde les mises en page et les effets propres au template, mais prend ses couleurs, ses polices et ses arrondis dans le thème : l'onglet **Theme** le change comme n'importe quel autre site.
+
+Le thème ne peut pas être changé pendant que l'agent travaille. Chaque changement est enregistré dans l'historique du site : vous pouvez donc l'annuler (voir [Modifier à la main et commenter](/fr/docs/edit-by-hand/#annuler-et-historique)).

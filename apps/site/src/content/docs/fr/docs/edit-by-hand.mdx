@@ -1,0 +1,74 @@
+---
+title: Modifier à la main et commenter
+description: Changez les textes, les images, les liens et les sections directement dans la page, ajoutez des blocs, et laissez des commentaires pour l'agent.
+sidebar:
+  order: 5
+---
+
+import AppPicture from "../../../../components/AppPicture.astro";
+
+Vous n'avez pas à demander chaque changement à l'agent. Dans l'aperçu, vous pouvez réécrire un texte, remplacer une image ou déplacer une section vous-même, et désigner des éléments pour dire à l'agent quoi changer. Spaka écrit vos changements dans les fichiers du site, et l'agent apprend ce que vous avez changé à votre message suivant.
+
+## Les trois modes de l'aperçu
+
+La barre de l'aperçu, au-dessus de la page, a trois boutons de mode :
+
+- **Visitor mode** (l'œil) : la page se comporte comme elle le fera en ligne. Les liens, les boutons, les formulaires et les animations fonctionnent. Un site s'ouvre dans ce mode.
+- **Edit mode** (le pointeur) : cliquez pour sélectionner, double-cliquez sur un texte pour le modifier. La page montre son état final, sans animations.
+- **Comment mode** (la bulle) : cliquez sur un élément pour dire à l'agent quoi y changer.
+
+La même barre règle la largeur : **Fit to width**, **Computer**, **Tablet** ou **Phone**, que l'on peut faire pivoter. Sur Mac, **View › Preview** dans la barre des menus les propose aussi, avec leurs raccourcis clavier.
+
+## Modifier dans la page
+
+En **Edit mode**, un clic sélectionne un élément : un contour apparaît, avec une petite barre d'actions.
+
+- **Texte** : double-cliquez dessus et tapez. Un repère vous avertit d'abord quand le texte appartient à une partie commune, comme un en-tête ou un pied de page : le modifier modifie toutes les pages qui l'utilisent. Un texte qui vient d'une liste (un plat, un billet) modifie cette fiche partout où elle apparaît.
+- **Image** : **Replace the image…** ouvre le sélecteur de médias : les images du site, une recherche d'images gratuites, ou **From your computer…**. Vous pouvez aussi déposer un fichier image de votre ordinateur sur une image.
+- **Cadrer une image** : **Adjust the image** ouvre un petit panneau avec **Zoom**, **Position** et **Shape** (de 16:9 à 9:16, ou **Auto**). **For** choisit les écrans concernés : **Desktop**, **Tablet** et **Phone**. Faites glisser l'image pour la déplacer dans son cadre, puis **Save**. **Reset** la remet comme le design l'avait prévue.
+- **Lien** : **Change the link**, puis tapez une adresse comme `/menu` ou `https://…`, et **Save**.
+- **Sections** : faites glisser une section par sa poignée, ou montez-la et descendez-la avec les flèches. **Duplicate** en fait une copie indépendante ; **Delete** la supprime.
+
+<AppPicture view="editing" alt="Un titre sélectionné dans la page, avec sa barre de modification" />
+
+Certains textes sont calculés par le site, comme une date ou un nombre. Spaka vous invite alors à le demander plutôt à l'agent.
+
+## Ajouter une section depuis les blocs
+
+L'onglet **Blocks**, à côté de **Conversation** (⌘2 sur Mac, Ctrl+2 sur Windows), contient près de deux cents sections prêtes à l'emploi, de 24 genres : bandeaux d'accueil, fonctionnalités, menus, tarifs, formulaires, pieds de page, et bien d'autres.
+
+1. Cherchez avec **Search blocks**, ou filtrez la liste avec l'étiquette d'un genre.
+2. Laissez le pointeur sur un bloc pour le voir en grand, dessiné avec le thème de votre site.
+3. Faites-le glisser dans la page. Une ligne montre où il se placera.
+
+L'aperçu passe de lui-même en **Edit mode**. Un bloc qui liste des choses, comme une équipe ou une carte, apporte des fiches d'exemple en faux texte, que vous modifiez dans l'onglet **Content** (voir [Contenus et formulaires](/fr/docs/content-and-forms/)). Un site parti d'un template montre d'abord les blocs propres à ce template, sous **This design**.
+
+## Pages
+
+Dès que le site a deux pages, un sélecteur de la barre de l'aperçu montre une seule page ou toutes côte à côte. Faites un clic droit sur l'image d'une page pour **Open**, **Duplicate**, **Delete**, **Ask the agent about it**, **Open in Browser** et **Show in Finder** (**Show in File Explorer** sur Windows). Une page est supprimée aussitôt, avec **Undo** dans la notification qui suit ; la page d'accueil ne peut pas être supprimée.
+
+## Commenter pour l'agent
+
+Quand un changement est plus facile à dire qu'à faire, commentez la page elle-même :
+
+1. Activez **Comment mode**.
+2. Cliquez sur un élément. Dans la carte qui s'ouvre, écrivez ce que l'agent doit changer, par exemple « à raccourcir », puis cliquez sur **Comment**.
+3. Recommencez sur d'autres éléments. Chaque commentaire reste épinglé là où vous l'avez placé.
+4. Cliquez sur **Send** dans la barre qui flotte sur la page (à la largeur d'un téléphone, **Send 2 comments** dans la barre de l'aperçu). Les commentaires parviennent à l'agent en un seul message, chacun avec l'élément qu'il concerne.
+
+**Discard** les supprime tous sans les envoyer.
+
+<AppPicture view="comments" alt="Un commentaire placé sur la page, avec la barre qui envoie les commentaires" />
+
+## Annuler et historique
+
+Chaque tour de l'agent et chaque changement que vous faites est enregistré comme une version du site.
+
+- Le bouton d'annulation de la barre de l'aperçu, ou ⌘Z (Ctrl+Z sur Windows), annule le dernier changement.
+- Le bouton d'historique, à côté, liste les versions. Vos changements successifs sont regroupés en une ligne, comme « 3 changes by you », qui se déplie. **Go back to this version** remet le site dans l'état où il était alors.
+
+L'historique est conservé par Spaka, hors du dossier du site.
+
+## Pendant que l'agent travaille
+
+La modification à la main est suspendue pendant que l'agent travaille, pour que l'agent et vous ne changiez jamais le même fichier en même temps. Une pastille en bas de la page indique **Agent working · editing paused**, avec **Stop**. Vous pouvez toujours faire défiler la page, et changer de page et de largeur. En **Comment mode**, vous pouvez continuer à écrire des commentaires ; **Send** attend que l'agent ait fini.
