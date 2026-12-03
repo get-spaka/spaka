@@ -135,6 +135,14 @@ _Avoid_: Dependency, npm module, plugin (a plugin is one kind of package)
 A package that describes itself to Spaka: what it gives a website, such as sending e-mail, the secrets it needs and what the agent should know. Published by Spaka under `@get-spaka`, later by others. It extends what a website can do, never the app.
 _Avoid_: Extension, add-on, integration
 
+**Plugin setting**:
+A value a plugin asks the maker for that is not secret, such as the address its e-mails come from. Kept in the website's folder; its server modules read it beside the secrets.
+_Avoid_: Option, config, environment variable
+
+**Plugin setup**:
+What a plugin does from the maker's computer so that it works, such as setting up the website's domain at an e-mail service and its DNS records. The plugin's page in the website's settings says where it stands.
+_Avoid_: Onboarding, installation, configuration
+
 **Server module**:
 A file of a project's own code that runs on the server rather than in the visitor's browser: it gives data to pages and fragments, answers forms, and answers other services' calls such as a payment confirmation. The pages' HTML stays in their templates.
 _Avoid_: Handler, endpoint, backend, serverless function
@@ -248,7 +256,7 @@ A project once a builder's bundle has been put online, by the maker from an expo
 _Avoid_: Production, live site, deployment
 
 **Secret**:
-A value the maker gives the app for one project's server modules, such as a key to a payment or e-mail service. The app keeps it and hands it to the server; it is never written in the project's files and the agent never sees it.
+A value the maker gives the app for one project's server modules, such as a key to a payment or e-mail service. The app keeps it and hands it to the server; it is never written in the project's files and the agent never sees it. A plugin's secret may be kept by Spaka: given to the plugin's setup only, never to the server.
 _Avoid_: Environment variable, credential, API key (when meaning any of them)
 
 **Management token**:

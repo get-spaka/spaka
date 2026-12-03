@@ -45,6 +45,7 @@ afterAll(() => {
 
 /** A site with these files, and its server process run by this Node. */
 function site(files: Record<string, string>, options: { secrets?: Record<string, string>; timeoutMs?: number } = {}) {
+  const mails: unknown[] = [];
   const root = mkdtempSync(join(scratch, "site-"));
   for (const [path, text] of Object.entries(files)) {
     mkdirSync(dirname(join(root, path)), { recursive: true });
@@ -72,11 +73,12 @@ function site(files: Record<string, string>, options: { secrets?: Record<string,
     }),
     ...(options.secrets ? { secrets: () => options.secrets! } : {}),
     onSaid: (s) => said.push(s),
+    onMail: (mail) => mails.push(mail),
     ...(options.timeoutMs ? { timeoutMs: options.timeoutMs } : {}),
     ...(confine ? { confine } : {}),
   });
   processes.push(server);
-  return { root, server, said, added };
+  return { root, server, said, added, mails };
 }
 
 const form = (body: string) =>
@@ -173,6 +175,25 @@ describe("the preview's server process (ADR 0014)", () => {
         set: { status: "cancelled", at: "2027-01-12T09:00:00.000Z" },
       },
     ]);
+  }, 30_000);
+
+  test("an e-mail a module gives Spaka's outbox is kept by Spaka, never sent (Q660)", async () => {
+    const { server, mails } = site({
+      "server/book.ts": `
+        export async function action(fields: Record<string, string>) {
+          const outbox = (globalThis as any)[Symbol.for("spaka.outbox")];
+          const kept = outbox({ to: fields.email, subject: "Your fitting", html: "<p>Tuesday</p>", from: "hello@x.spaka.app" });
+          const refused = outbox({ to: fields.email });
+          return { kept, refused };
+        }`,
+    });
+    const answer = await server.action("book", { email: "anne@example.com" }, form("email=anne%40example.com"));
+    expect(answer).toMatchObject({ value: { kept: true, refused: false } });
+    await expect
+      .poll(() => mails)
+      .toEqual([
+        { from: "hello@x.spaka.app", to: ["anne@example.com"], subject: "Your fitting", html: "<p>Tuesday</p>" },
+      ]);
   }, 30_000);
 
   test("applies the migrations once, in order, for the modules' SQL on the site's database", async () => {

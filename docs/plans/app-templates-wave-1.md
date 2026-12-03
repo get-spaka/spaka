@@ -2,7 +2,7 @@
 
 Décidée avec Matt le 2026-12-03 (Q624-Q644, consignées dans `docs/v2.0-decisions.md` : « App templates » et « Plugins », avec des ajouts à « Forms and collected data », « Templates (build step 5) » et « Packages and server modules »), et [ADR 0020](../adr/0020-plugins-are-npm-packages-that-describe-themselves.md) pour les plugins. La fiche de la vague, approuvée : https://claude.ai/artifact/M2vScbWAomJx5tBTSqSrKw. Les propositions de l'écran de départ : https://claude.ai/artifact/XNocBP4mDx5jzdP8JSWPqJ (B choisie). Le vocabulaire (template d'app, champ au maker, lien privé, tâche planifiée, seed, plugin) est dans `GLOSSARY.md`.
 
-## État (2026-12-03) : conçu, rien de construit
+## État (2026-12-03) : tranches 0 à 7 construites
 
 | Tranche | Fait | Commits |
 |---|---|---|
@@ -13,7 +13,7 @@ Décidée avec Matt le 2026-12-03 (Q624-Q644, consignées dans `docs/v2.0-decisi
 | 4. Les seeds de l'aperçu | ✅ | (cette PR) |
 | 5. Les tâches planifiées | ✅ | (cette PR) |
 | 6. Les plugins : le champ `spaka`, le scope `@get-spaka`, get-spaka/plugins | ✅ | (cette PR) ; get-spaka/plugins ac78763, `@get-spaka/hello` 0.1.0 publié avec provenance |
-| 7. Le plugin e-mail et les DNS de l'hébergement | | |
+| 7. Le plugin e-mail et les DNS de l'hébergement | ✅ construite | (cette PR) ; get-spaka/plugins 9477112 (#1), `@get-spaka/email` 0.1.0 publié avec provenance ; get-spaka/hosting 2289084 (#6, les DNS du site). Reste : la configuration Cloudflare de l'hébergement, l'essai sur un nom spaka.app de test, les envois réels avec les clés de Matt |
 | 8. Le banc des parcours, `template:flows` | | |
 | 9. making-templates apprend les apps | | |
 | 10. Les tendances et les six briefs | | |
@@ -129,6 +129,14 @@ Chaque tranche qui change ce que le maker voit commence par des propositions vis
   - Le maker voit « e-mail ready » dans les réglages du site.
 - Le mode avancé montre les enregistrements à recopier, pour un domaine à lui ailleurs. Les écrans de mise en route passent par des propositions visuelles.
 - Contrôles : tests du plugin contre des faux services ; un envoi réel par Resend et par Postmark avec les clés de Matt dans `.env`, comme pour les autres vérifications réelles.
+
+Telle que construite (Q660-Q665, [ADR 0021](../adr/0021-a-plugin-sets-itself-up-through-a-module-spaka-runs.md)) :
+
+- Les e-mails gardés : une entrée E-mails dans l'onglet Contenu, l'e-mail ouvert à la place de la page (version A). Le runtime de l'aperçu pose `Symbol.for("spaka.outbox")`, que le plugin appelle au lieu d'envoyer ; l'app garde les 100 derniers par site.
+- Rien de propre à l'e-mail dans l'app : chaque plugin a sa page dans les réglages du site (version C), avec ses réglages, ses secrets et où il en est, que lit son module de mise en route (`setup`), lancé par Spaka sous le modèle de permissions de Node.
+- Les secrets gardés par Spaka (`"server": false`) ne vont qu'à la mise en route ; les réglages sont dans `.spaka/plugins.json`, lus en `env`.
+- get-spaka/hosting gagne `PUT`/`GET /sites/{name}/dns`, des enregistrements par plugin sous le nom du site seulement.
+- Contrôles : tests du plugin contre de faux Resend et Postmark (get-spaka/plugins) ; `e2e/plugin-email.e2e.ts`, avec une doublure du plugin, garde un e-mail, montre la page du plugin, publie sur un faux hébergement et y pose les enregistrements.
 
 ### 8. Le banc des parcours, `template:flows`
 

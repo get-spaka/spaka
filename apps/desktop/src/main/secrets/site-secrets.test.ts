@@ -106,6 +106,28 @@ describe("a website's secrets (Q501, Q558)", () => {
     }
   });
 
+  test("a secret a plugin keeps from the server: listed as kept, left out of what modules read (Q662)", () => {
+    const secrets = new SiteSecrets(site(), vault);
+    secrets.set("p1", "POSTMARK_SERVER_TOKEN", "server");
+    secrets.set("p1", "POSTMARK_ACCOUNT_TOKEN", "account");
+    expect(secrets.values("p1", new Set(["POSTMARK_ACCOUNT_TOKEN"]))).toEqual({ POSTMARK_SERVER_TOKEN: "server" });
+    expect(secrets.values("p1")).toEqual({ POSTMARK_SERVER_TOKEN: "server", POSTMARK_ACCOUNT_TOKEN: "account" });
+    const declared = [
+      {
+        plugin: "@get-spaka/email",
+        name: "POSTMARK_ACCOUNT_TOKEN",
+        purpose: "Its account token.",
+        server: false as const,
+      },
+    ];
+    expect(secrets.list("p1", site(), declared)[0]).toMatchObject({
+      name: "POSTMARK_ACCOUNT_TOKEN",
+      set: true,
+      plugin: "@get-spaka/email",
+      keptBySpaka: true,
+    });
+  });
+
   test("the agent's card holds the name, purpose and where to find it, and settles to given, never a value", () => {
     let items: ConversationItem[] = [];
     items = applyEvent(items, { type: "turn-start", id: "t", text: "Take payments", at: 0 });

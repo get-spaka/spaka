@@ -1,14 +1,17 @@
 // Plugins (ADR 0020): the `spaka` field read, a version recognized as
 // Spaka's own, a plugin read from node_modules, its note as a skill, and what
-// the agent is told when one is added (Q638, Q656-Q658).
+// the agent is told when one is added (Q638, Q656-Q658); its settings, the
+// secrets it keeps from the server and its setup module (Q662-Q664).
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, test } from "vitest";
 import {
+  declaredSecrets,
   installedPlugin,
   installedPlugins,
   isSpakaRelease,
+  keptFromServer,
   type Plugin,
   pluginAddedText,
   pluginSkill,
@@ -165,5 +168,76 @@ test("what the agent is told when a plugin is added: its secrets as they went, t
   );
   expect(pluginAddedText({ ...hello, secrets: [hello.secrets[0]!], note: undefined }, {})).toBe(
     "@get-spaka/hello is one of Spaka's plugins: A greeting, to try plugins.\n\nSpaka asked the maker for its secret HELLO_GREETING, which they did not give: the plugin needs it, so tell them they can give it in the website's settings, in Secrets.",
+  );
+});
+
+const POSTMARK = {
+  gives: "Sends e-mail from the website's server modules.",
+  secrets: [
+    { name: "POSTMARK_SERVER_TOKEN", purpose: "Postmark's server token, to send.", optional: true },
+    { name: "POSTMARK_ACCOUNT_TOKEN", purpose: "Postmark's account token.", optional: true, server: false },
+  ],
+  settings: [
+    { name: "EMAIL_FROM", label: "Sent from", purpose: "The address e-mails come from.", default: "hello@{domain}" },
+  ],
+  setup: "dist/setup.js",
+  agent: "AGENT.md",
+};
+
+test("its settings, the secrets kept from the server and its setup module (Q662-Q664)", () => {
+  expect(readPluginField(POSTMARK)).toEqual(POSTMARK);
+  expect(
+    readPluginField({
+      gives: "x",
+      secrets: [{ name: "A", purpose: "a", server: "no" }],
+      settings: [
+        { name: "A", label: "", purpose: "" },
+        { name: "from", label: "x".repeat(41), purpose: "p", default: 3 },
+      ],
+      setup: "../setup.js",
+    }),
+  ).toEqual({
+    problems: [
+      "spaka.secrets[0].server must be true or false.",
+      "spaka.settings[0].label must name it in at most 40 characters.",
+      "spaka.settings[0].purpose must say what the setting is for.",
+      "spaka.settings names A twice, or as a secret too.",
+      "spaka.settings[1].name must be capitals, digits and underscores: EMAIL_FROM.",
+      "spaka.settings[1].label must name it in at most 40 characters.",
+      "spaka.settings[1].default, when given, must be text of at most 200 characters.",
+      "spaka.setup must be the path of a JavaScript module inside the package, such as dist/setup.js.",
+    ],
+  });
+  // `"server": true` is the same as saying nothing.
+  expect(readPluginField({ gives: "x", secrets: [{ name: "A", purpose: "a", server: true }] })).toEqual({
+    gives: "x",
+    secrets: [{ name: "A", purpose: "a" }],
+  });
+});
+
+test("a secret kept from the server: never told as env, listed as kept", () => {
+  const root = site({ "@get-spaka/email": { json: { spaka: POSTMARK }, files: { "AGENT.md": "Use send()." } } });
+  const plugin = installedPlugin(root, "@get-spaka/email")!;
+  expect(plugin.settings).toEqual(POSTMARK.settings);
+  expect(plugin.setup).toBe("dist/setup.js");
+  expect(keptFromServer(root)).toEqual(new Set(["POSTMARK_ACCOUNT_TOKEN"]));
+  expect(declaredSecrets(root)).toContainEqual({
+    plugin: "@get-spaka/email",
+    name: "POSTMARK_ACCOUNT_TOKEN",
+    purpose: "Postmark's account token.",
+    optional: true,
+    server: false,
+  });
+  const skill = pluginSkill(plugin)!.text;
+  expect(skill).toContain("POSTMARK_SERVER_TOKEN (Postmark's server token, to send; optional)");
+  expect(skill).not.toContain("POSTMARK_ACCOUNT_TOKEN");
+  expect(skill).toContain("Its settings, which the modules read from env too");
+  expect(skill).toContain("EMAIL_FROM (The address e-mails come from)");
+  const told = pluginAddedText(plugin, {});
+  expect(told).not.toContain("POSTMARK_ACCOUNT_TOKEN");
+  expect(told).toContain("its page of the website's settings");
+  const required: Plugin = { ...plugin, secrets: [{ name: "KEEP", purpose: "Kept.", server: false }] };
+  expect(pluginAddedText(required, { KEEP: true })).toContain(
+    "Its secret KEEP is given, kept by Spaka for the plugin's setup: modules never read it.",
   );
 });

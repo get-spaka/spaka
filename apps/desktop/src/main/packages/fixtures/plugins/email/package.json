@@ -1,0 +1,39 @@
+{
+  "name": "@get-spaka/email",
+  "version": "0.1.0",
+  "license": "MIT",
+  "type": "module",
+  "exports": "./lib/index.js",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/get-spaka/plugins.git",
+    "directory": "plugins/email"
+  },
+  "spaka": {
+    "gives": "Sends e-mail from the website's server modules, through Resend or Postmark, from the website's own domain.",
+    "secrets": [
+      {
+        "name": "RESEND_API_KEY",
+        "purpose": "Resend's API key, to send through Resend.",
+        "where": "In Resend: API Keys.",
+        "optional": true
+      },
+      {
+        "name": "POSTMARK_ACCOUNT_TOKEN",
+        "purpose": "Postmark's account token, for Spaka to set up the website's domain in Postmark.",
+        "optional": true,
+        "server": false
+      }
+    ],
+    "settings": [
+      {
+        "name": "EMAIL_FROM",
+        "label": "Sent from",
+        "purpose": "The address the website's e-mails come from.",
+        "default": "hello@{domain}"
+      }
+    ],
+    "setup": "lib/setup.js",
+    "agent": "AGENT.md"
+  }
+}

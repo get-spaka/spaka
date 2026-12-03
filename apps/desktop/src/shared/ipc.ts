@@ -215,6 +215,63 @@ export type SecretInfo = {
   readBy: string[];
   /** The plugin that declares it (Q658), @get-spaka/email. */
   plugin?: string;
+  /** Kept by Spaka for its plugin's setup, never given to the website's server (Q662). */
+  keptBySpaka?: true;
+};
+
+/** An e-mail a server module sent in the preview, kept by Spaka and never sent (Q660). */
+export type KeptMail = {
+  id: string;
+  /** When it was sent, ISO. */
+  at: string;
+  from?: string;
+  to: string[];
+  subject: string;
+  text?: string;
+  html?: string;
+  replyTo?: string;
+};
+
+/** Where a plugin stands, as its setup module says (Q663), or as Spaka sees it without one. */
+export type PluginStateKind = "ready" | "waiting" | "missing" | "failed";
+/** A line of a plugin's State group: what it is, its state, and the action it offers. */
+export type PluginStateRow = {
+  label: string;
+  detail?: string;
+  state?: PluginStateKind;
+  action?: { id: string; label: string };
+};
+/** A DNS record a plugin needs, its name in full: resend._domainkey.true-line.spaka.app. */
+export type PluginRecord = { type: "TXT" | "CNAME" | "MX"; name: string; content: string; priority?: number };
+/** A plugin's state, read by running its setup module. */
+export type PluginSetupState = {
+  state: PluginStateKind;
+  rows: PluginStateRow[];
+  /** The DNS records it needs, which the maker copies when Spaka cannot set them (an advanced view otherwise). */
+  records?: PluginRecord[];
+  /** Whether the records are for the maker to copy, shown at once. */
+  recordsToCopy?: boolean;
+  /** When Spaka last read it, ISO. */
+  at: string;
+};
+/** A plugin's setting as the maker sees it (Q664). */
+export type PluginSettingInfo = {
+  name: string;
+  label: string;
+  purpose: string;
+  value?: string;
+  default?: string;
+  set: boolean;
+};
+/** A plugin's secret as its page shows it: never its value. */
+export type PluginSecretInfo = {
+  name: string;
+  purpose: string;
+  where?: string;
+  optional?: boolean;
+  keptBySpaka?: true;
+  set: boolean;
+  at?: string;
 };
 
 export type PackageInfo = {
@@ -230,8 +287,18 @@ export type PackageInfo = {
   sides: ("browser" | "server")[];
   /** What visitors' browsers download of it, compressed, once its modules are made (ADR 0013). */
   weight?: number;
-  /** One of Spaka's plugins (ADR 0020): what it gives, and its secrets, given or not (Q656). */
-  plugin?: { gives: string; secrets: { name: string; optional?: boolean; set?: boolean }[] };
+  /**
+   * One of Spaka's plugins (ADR 0020): what it gives, its secrets, given or
+   * not (Q656), its settings (Q664), whether it has a setup module and its
+   * state when last read (Q663).
+   */
+  plugin?: {
+    gives: string;
+    secrets: PluginSecretInfo[];
+    settings?: PluginSettingInfo[];
+    setup?: boolean;
+    last?: PluginSetupState;
+  };
 };
 export type ExportResult = {
   folder: string;
@@ -963,6 +1030,15 @@ export type Invokes = {
   "secrets:remove": (name: string) => SecretInfo[];
   /** The value given in the card of a secret (Q559): kept by Spaka, the agent told only that it was given. */
   "secrets:provide": (cardId: string, value: string) => void;
+  /** The e-mails the open website's server modules sent in the preview, newest first (Q660). */
+  "outbox:list": () => KeptMail[];
+  "outbox:clear": () => void;
+  /** A plugin's state, read by running its setup module (Q663); Spaka's own reading for one without. */
+  "plugins:state": (name: string) => PluginSetupState;
+  /** Runs one of the actions a plugin's state offers, then reads its state again. */
+  "plugins:act": (name: string, action: string) => PluginSetupState;
+  /** Chooses a plugin's setting (Q664); empty goes back to its default. Then lists the packages again. */
+  "plugins:set-setting": (name: string, setting: string, value: string) => PackageInfo[];
   /** The skills the open project's agent gets, from every origin. */
   "skills:list": () => SkillInfo[];
   /** Asks the maker for a skill's folder. Null when they cancel. */
@@ -1132,6 +1208,8 @@ export type Events = {
   "content:changed": () => void;
   /** A website's packages changed: added, removed or installed from package.json. */
   "packages:changed": (projectId: string) => void;
+  /** A website's server modules sent an e-mail in the preview, or the kept ones were cleared (Q660). */
+  "outbox:changed": (projectId: string) => void;
   /** A website's secrets changed. */
   "secrets:changed": (projectId: string) => void;
   /** "Replace…" in the preview: the media picker opens, and answers with media:picked (Q159). */
@@ -1263,6 +1341,11 @@ export const channels = {
     "secrets:set",
     "secrets:remove",
     "secrets:provide",
+    "outbox:list",
+    "outbox:clear",
+    "plugins:state",
+    "plugins:act",
+    "plugins:set-setting",
     "skills:list",
     "skills:choose-folder",
     "skills:add",
@@ -1339,6 +1422,7 @@ export const channels = {
     "conversation:prefill",
     "content:changed",
     "packages:changed",
+    "outbox:changed",
     "secrets:changed",
     "media:pick-request",
     "conversation:event",
