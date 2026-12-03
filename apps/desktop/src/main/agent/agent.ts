@@ -559,7 +559,7 @@ export function projectNameFrom(text: string): string {
     words.pop();
   const name = words.join(" ").replace(/[,;:–—-]+$/, "");
   const short = name.length > 40 ? `${name.slice(0, 39).trimEnd()}…` : name;
-  return short ? short[0]!.toUpperCase() + short.slice(1) : "Untitled website";
+  return short ? short[0]!.toUpperCase() + short.slice(1) : "Untitled";
 }
 
 function readLog(file: string): ConversationItem[] {

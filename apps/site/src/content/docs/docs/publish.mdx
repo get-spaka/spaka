@@ -7,7 +7,7 @@ sidebar:
 
 import AppPicture from "../../../components/AppPicture.astro";
 
-Nothing you build in Spaka is online until you publish it. Click **Publish** in the preview bar (⇧⌘P on a Mac, Ctrl+Shift+P on Windows). The **Publish your website** dialog opens on the recommended way, Spaka's own hosting, with the other ways underneath.
+Nothing you build in Spaka is online until you publish it. Click **Publish** in the preview bar (⇧⌘P on a Mac, Ctrl+Shift+P on Windows). The **Publish your website or app** dialog opens on the recommended way, Spaka's own hosting, with the other ways underneath.
 
 ## Publish on Spaka
 
@@ -19,7 +19,7 @@ Spaka's hosting puts your website or app online at an address of its own, `<name
 
 <AppPicture view="publish-dialog" alt="The Publish dialog, with the address on spaka.app" />
 
-The dialog then shows the real steps: the pages made, the images made smaller, the server modules made when your website or app has some, what changed being sent, the switch to the new version. Then **Your website is online**, with **Open the website**, **Copy link**, and a QR code under **See it on your phone**.
+The dialog then shows the real steps: the pages made, the images made smaller, the server modules made when your website or app has some, what changed being sent, the switch to the new version. Then **Your website or app is online**, with **Open in browser**, **Copy link**, and a QR code under **See it on your phone**.
 
 Your Spaka account is separate from your AI accounts. It heads the settings' sidebar, where its page lists your websites and apps on spaka.app. **Sign out** leaves them online.
 
@@ -32,7 +32,7 @@ Once your website or app is online on spaka.app or GitHub Pages, the **Publish**
 - **Publishing…** while it goes online.
 - **Not published**, with a red dot: the last publishing failed. The version online is the one before, and your changes are kept.
 
-Click the button to open a small panel: the changes, page by page, and **Publish 3 changes**. Publishing runs right there; you can close the panel meanwhile. **Copy link** and **Open** are its icon buttons, and **More…** opens the whole dialog. On spaka.app, that dialog has **Update the website**, **What visitors sent** and **Publish somewhere else**; on GitHub Pages, **Update the website**, **The repository on GitHub** and **Publish somewhere else**.
+Click the button to open a small panel: the changes, page by page, and **Publish 3 changes**. Publishing runs right there; you can close the panel meanwhile. **Copy link** and **Open** are its icon buttons, and **More…** opens the whole dialog. On spaka.app, that dialog has **Publish the changes**, **What visitors sent** and **Publish somewhere else**; on GitHub Pages, **Publish the changes**, **The repository on GitHub** and **Publish somewhere else**.
 
 For now, a website or app on Spaka's hosting keeps its spaka.app address: a domain name of your own cannot be connected to it yet.
 
@@ -57,15 +57,15 @@ Spaka publishes on GitHub Pages for you, for free, with a GitHub account.
 2. Step two, **Allow Spaka on your account**: click **Open GitHub**, then **Install**. If you already have repositories, choose **Only select repositories** and pick any one; if you have none, keep **All repositories**. Spaka only changes the repositories it creates.
 3. Check the repository's name, proposed from the name of your website or app, then click the **Publish to** button. The address is `<account>.github.io/<name>`.
 
-Spaka creates a public repository that holds the files of your website or app, sends them, and waits while GitHub builds the pages. Afterwards, **Update the website** puts your changes online, and **The repository on GitHub** opens it.
+Spaka creates a public repository that holds the files of your website or app, sends them, and waits while GitHub builds the pages. Afterwards, **Publish the changes** puts your changes online, and **The repository on GitHub** opens it.
 
 ### Cloudflare and a server
 
-Both are marked **Technical**. The first step, **Save your website in a folder**, proposes one (Documents › Spaka › Exports, then the name of your website or app; **Change…** picks another): click **Save the website**. The next steps then list the commands to run in a terminal, in that folder, each with **Copy**. The folder's `README.md` has the same steps and more. Once your website or app is online, give its address in its settings (the button before its name, above the conversation), under **Published site**, so that the **Content** tab can read what visitors send.
+Both are marked **Technical**. The first step, **Save your website or app in a folder**, proposes one (Documents › Spaka › Exports, then the name of your website or app; **Change…** picks another): click **Save**. The next steps then list the commands to run in a terminal, in that folder, each with **Copy**. The folder's `README.md` has the same steps and more. Once your website or app is online, give its address in its settings (the button before its name, above the conversation), under **Published website or app**, so that the **Content** tab can read what visitors send.
 
 ### A folder
 
-**Save the website** writes its files into a folder. Upload what the folder holds to any web host, with the tool it gives you. When a page of your website or app shows what visitors send, such as a guestbook, the folder holds a Node server instead of plain files, and its `README.md` says how to run it.
+**Save** writes the files of your website or app into a folder. Upload what the folder holds to any web host, with the tool it gives you. When a page of your website or app shows what visitors send, such as a guestbook, the folder holds a Node server instead of plain files, and its `README.md` says how to run it.
 
 ## Your own domain name
 

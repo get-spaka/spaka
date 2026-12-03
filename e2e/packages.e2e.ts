@@ -80,7 +80,7 @@ describe("a website's packages", () => {
     await until(() => waitingCard().count());
     const card = waitingCard();
     await expect(card.textContent()).resolves.toContain(
-      `The agent wants to add the package ${PACKAGE} 1.0.0 to the website: Tiny ids.`,
+      `The agent wants to add the package ${PACKAGE} 1.0.0 to your website or app: Tiny ids.`,
     );
     for (const doubt of [
       "it was first published 30 days ago",

@@ -59,7 +59,7 @@ describe("the app's shell, launched in the background", () => {
     expect(menus.map((m) => m.label).slice(MAC ? 1 : 0)).toEqual(["File", "Edit", "View", "Window", "Help"]);
     const file = menus.find((m) => m.label === "File")!.items;
     expect(file.slice(0, 3)).toEqual([
-      ["New Website", "CommandOrControl+N"],
+      ["New Website or App", "CommandOrControl+N"],
       ["Open Folder…", "CommandOrControl+O"],
       ["Publish…", "Shift+CommandOrControl+P"],
     ]);
@@ -106,7 +106,7 @@ describe("the app's shell, launched in the background", () => {
 
   test("a button shows its tooltip of Spaka's own, with its shortcut (Q329)", async () => {
     const { window } = launched;
-    await window.getByTestId("sidebar").getByRole("button", { name: "New website" }).hover();
+    await window.getByTestId("sidebar").getByRole("button", { name: "New website or app" }).hover();
     const tip = window.getByTestId("tip");
     await tip.waitFor();
     expect(await tip.textContent()).toContain(MAC ? "⌘N" : "Ctrl+N");

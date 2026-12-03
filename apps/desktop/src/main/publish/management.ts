@@ -62,13 +62,15 @@ export class SiteUnavailable extends Error {
 }
 
 const MESSAGES = {
-  "no-address": "Give the published site's address in this website's settings to see what visitors sent.",
-  "no-token": "This website has no management token yet: make one in its settings, then give it to the site.",
-  unreachable: "The published site does not answer. Check its address, and that it is online.",
+  "no-address": "Give the address of your published website or app in its settings to see what visitors sent.",
+  "no-token":
+    "Your website or app has no management token yet: make one in its settings, then give it to the published website or app.",
+  unreachable: "The published website or app does not answer. Check its address, and that it is online.",
   "wrong-token":
-    "The published site does not accept this website's management token: give it the token shown in its settings.",
-  "not-spaka": "This address is not a website published with Spaka on a server (Docker or Node.js) or on Cloudflare.",
-  failed: "The published site could not do it.",
+    "The published website or app does not accept its management token: give it the token shown in its settings.",
+  "not-spaka":
+    "This address is not a website or app published with Spaka on a server (Docker or Node.js) or on Cloudflare.",
+  failed: "The published website or app could not do it.",
 } as const;
 
 /** One call to a published site's management API. */

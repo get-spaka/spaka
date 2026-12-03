@@ -7,7 +7,7 @@ sidebar:
 
 import AppPicture from "../../../../components/AppPicture.astro";
 
-Rien de ce que vous créez dans Spaka n'est en ligne tant que vous ne le publiez pas. Cliquez sur **Publish** dans la barre de l'aperçu (⇧⌘P sur Mac, Ctrl+Maj+P sur Windows). La fenêtre **Publish your website** s'ouvre sur la façon recommandée, l'hébergement de Spaka, avec les autres façons en dessous.
+Rien de ce que vous créez dans Spaka n'est en ligne tant que vous ne le publiez pas. Cliquez sur **Publish** dans la barre de l'aperçu (⇧⌘P sur Mac, Ctrl+Maj+P sur Windows). La fenêtre **Publish your website or app** s'ouvre sur la façon recommandée, l'hébergement de Spaka, avec les autres façons en dessous.
 
 ## Publier sur Spaka
 
@@ -19,7 +19,7 @@ L'hébergement de Spaka met votre site ou votre app en ligne à sa propre adress
 
 <AppPicture view="publish-dialog" alt="La fenêtre Publish, avec l'adresse sur spaka.app" />
 
-La fenêtre montre alors les vraies étapes : les pages produites, les images allégées, les modules serveur produits quand votre site ou votre app en a, l'envoi de ce qui a changé, le passage à la nouvelle version. Puis **Your website is online**, avec **Open the website**, **Copy link**, et un QR code sous **See it on your phone**.
+La fenêtre montre alors les vraies étapes : les pages produites, les images allégées, les modules serveur produits quand votre site ou votre app en a, l'envoi de ce qui a changé, le passage à la nouvelle version. Puis **Your website or app is online**, avec **Open in browser**, **Copy link**, et un QR code sous **See it on your phone**.
 
 Votre compte Spaka est distinct de vos comptes d'IA. Il figure en tête de la barre latérale des paramètres, où sa page liste vos sites et vos apps sur spaka.app. **Sign out** les laisse en ligne.
 
@@ -32,7 +32,7 @@ Une fois votre site ou votre app en ligne sur spaka.app ou GitHub Pages, le bout
 - **Publishing…** pendant la mise en ligne.
 - **Not published**, avec un point rouge : la dernière publication a échoué. La version en ligne est la précédente, et vos changements sont conservés.
 
-Cliquez sur le bouton pour ouvrir un petit panneau : les changements, page par page, et **Publish 3 changes**. La publication se fait sur place ; vous pouvez fermer le panneau entre-temps. **Copy link** et **Open** sont ses boutons à icône, et **More…** ouvre la fenêtre complète. Sur spaka.app, elle a **Update the website**, **What visitors sent** et **Publish somewhere else** ; sur GitHub Pages, **Update the website**, **The repository on GitHub** et **Publish somewhere else**.
+Cliquez sur le bouton pour ouvrir un petit panneau : les changements, page par page, et **Publish 3 changes**. La publication se fait sur place ; vous pouvez fermer le panneau entre-temps. **Copy link** et **Open** sont ses boutons à icône, et **More…** ouvre la fenêtre complète. Sur spaka.app, elle a **Publish the changes**, **What visitors sent** et **Publish somewhere else** ; sur GitHub Pages, **Publish the changes**, **The repository on GitHub** et **Publish somewhere else**.
 
 Pour l'instant, un site ou une app sur l'hébergement de Spaka garde son adresse spaka.app : vous ne pouvez pas encore y connecter votre propre nom de domaine.
 
@@ -57,15 +57,15 @@ Spaka publie sur GitHub Pages pour vous, gratuitement, avec un compte GitHub.
 2. Deuxième étape, **Allow Spaka on your account** : cliquez sur **Open GitHub**, puis sur **Install**. Si vous avez déjà des dépôts, choisissez **Only select repositories** et prenez-en un, n'importe lequel ; si vous n'en avez aucun, gardez **All repositories**. Spaka ne modifie que les dépôts qu'il crée.
 3. Vérifiez le nom du dépôt, proposé d'après celui de votre site ou de votre app, puis cliquez sur le bouton **Publish to**. L'adresse est `<account>.github.io/<name>`.
 
-Spaka crée un dépôt public qui contient les fichiers de votre site ou de votre app, les envoie, et attend pendant que GitHub construit les pages. Ensuite, **Update the website** met vos changements en ligne, et **The repository on GitHub** ouvre le dépôt.
+Spaka crée un dépôt public qui contient les fichiers de votre site ou de votre app, les envoie, et attend pendant que GitHub construit les pages. Ensuite, **Publish the changes** met vos changements en ligne, et **The repository on GitHub** ouvre le dépôt.
 
 ### Cloudflare et un serveur
 
-Les deux sont marquées **Technical**. La première étape, **Save your website in a folder**, en propose un (Documents › Spaka › Exports, puis le nom de votre site ou de votre app ; **Change…** en choisit un autre) : cliquez sur **Save the website**. Les étapes suivantes listent alors les commandes à lancer dans un terminal, dans ce dossier, chacune avec **Copy**. Le `README.md` du dossier reprend les mêmes étapes, et plus encore. Une fois votre site ou votre app en ligne, indiquez son adresse dans ses paramètres (le bouton devant son nom, au-dessus de la conversation), sous **Published site**, pour que l'onglet **Content** puisse lire ce qu'envoient les visiteurs.
+Les deux sont marquées **Technical**. La première étape, **Save your website or app in a folder**, en propose un (Documents › Spaka › Exports, puis le nom de votre site ou de votre app ; **Change…** en choisit un autre) : cliquez sur **Save**. Les étapes suivantes listent alors les commandes à lancer dans un terminal, dans ce dossier, chacune avec **Copy**. Le `README.md` du dossier reprend les mêmes étapes, et plus encore. Une fois votre site ou votre app en ligne, indiquez son adresse dans ses paramètres (le bouton devant son nom, au-dessus de la conversation), sous **Published website or app**, pour que l'onglet **Content** puisse lire ce qu'envoient les visiteurs.
 
 ### Un dossier
 
-**Save the website** écrit ses fichiers dans un dossier. Envoyez le contenu du dossier chez n'importe quel hébergeur, avec l'outil qu'il vous fournit. Quand une page de votre site ou de votre app montre ce qu'envoient les visiteurs, comme un livre d'or, le dossier contient un serveur Node au lieu de simples fichiers, et son `README.md` dit comment le lancer.
+**Save** écrit les fichiers de votre site ou de votre app dans un dossier. Envoyez le contenu du dossier chez n'importe quel hébergeur, avec l'outil qu'il vous fournit. Quand une page de votre site ou de votre app montre ce qu'envoient les visiteurs, comme un livre d'or, le dossier contient un serveur Node au lieu de simples fichiers, et son `README.md` dit comment le lancer.
 
 ## Votre propre nom de domaine
 

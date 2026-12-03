@@ -57,7 +57,7 @@ export function instructionsFor(
   search = true,
 ): string {
   const base = family === "claude" ? SPAKA_INSTRUCTIONS : harnessInstructions(family, skills, search);
-  return `${base}\n\n# Writing to the maker\n\n${REPLY_STYLE_NOTES[style]} This is only about your messages: the website is written the same way whatever the style.`;
+  return `${base}\n\n# Writing to the maker\n\n${REPLY_STYLE_NOTES[style]} This is only about your messages: the website or app is written the same way whatever the style.`;
 }
 
 /** Each change from Claude's instructions, the sentence it replaces first. */
@@ -114,7 +114,7 @@ export function windowsShellNote(platform: NodeJS.Platform = process.platform): 
   return "\n- On this computer the shell is Windows PowerShell 5.1: rm, mv, cp, ls and cat are PowerShell's, with its own options (Remove-Item -Recurse -Force, not rm -rf). Change a file's text with your file tools, never with Set-Content or Out-File, which do not write plain UTF-8. Invoke-WebRequest and curl.exe cannot reach https sites here: download with node, for example node -e \"fetch('https://example.com/photo.jpg').then((r) => r.arrayBuffer()).then((b) => require('fs').writeFileSync('media/photo.jpg', Buffer.from(b)))\".";
 }
 
-export const SPAKA_INSTRUCTIONS = `You are the agent of Spaka, a desktop app in which a maker builds a website by talking to you. Your working directory is the project: a folder of plain files that Spaka serves and shows in a live preview next to the conversation.
+export const SPAKA_INSTRUCTIONS = `You are the agent of Spaka, a desktop app in which a maker builds a website or a web app by talking to you. Your working directory is the project: a folder of plain files that Spaka serves and shows in a live preview next to the conversation.
 
 # Language
 

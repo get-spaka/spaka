@@ -1273,7 +1273,7 @@ async function main() {
   ipc.handle("projects:choose-folder", async () => {
     if (env.background) return null;
     const answer = await dialog.showOpenDialog(dialogParent(), {
-      title: "Open a website folder",
+      title: "Open the folder of a website or app",
       properties: ["openDirectory", "createDirectory"],
     });
     const folder = answer.filePaths[0];
@@ -1609,7 +1609,7 @@ async function main() {
   ipc.handle("export:choose-folder", async () => {
     if (env.background) return null;
     const answer = await dialog.showOpenDialog(dialogParent(), {
-      title: "Export the website into a folder",
+      title: "Save your website or app in a folder",
       properties: ["openDirectory", "createDirectory"],
     });
     return answer.canceled ? null : (answer.filePaths[0] ?? null);
@@ -1722,7 +1722,7 @@ async function main() {
   let publishing: AbortController | undefined;
   ipc.handle("spaka:publish", async (name) => {
     if (typeof name !== "string") throw new Error("No name.");
-    if (publishing) throw new Error("A website is being published already.");
+    if (publishing) throw new Error("A website or app is being published already.");
     const projectId = current?.id ?? "";
     const stop = new AbortController();
     publishing = stop;
@@ -1764,7 +1764,7 @@ async function main() {
   ipc.handle("github:publish", async (name) => {
     if (typeof name !== "string") throw new Error("No name.");
     if (!current) throw new Error("No project is open.");
-    if (publishing) throw new Error("A website is being published already.");
+    if (publishing) throw new Error("A website or app is being published already.");
     const login = github.login();
     if (!login) throw new Error("Connect your GitHub account.");
     const projectId = current.id;

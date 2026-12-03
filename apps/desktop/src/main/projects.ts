@@ -78,7 +78,7 @@ export class Projects {
     mkdirSync(folder, { recursive: true });
     const file: ProjectFile = {
       id: randomUUID(),
-      name: name.trim() || "Untitled website",
+      name: name.trim() || "Untitled",
       model: DEFAULT_MODEL,
       effort: DEFAULT_EFFORT,
     };

@@ -16,7 +16,7 @@ The voice is **direct and warm**: someone who built the thing, explaining it acr
 - **Rhythm follows meaning.** A short sentence for a point that stands alone, a longer one to hold a cause and its effect together. One idea per paragraph, rarely more than four sentences.
 - **Lists for parallel things**: steps, options, limits. Prose for reasons, causes and trade-offs, where the *because* matters.
 - **Join clauses** with a comma, a colon, a semicolon, parentheses or a period. Dashes (— and –) are not part of the voice; hyphens in words are.
-- **Bold** marks the app's labels, tooltips and states (**New website**, **Publish**), exactly as the app writes them; a message the app shows, a sentence or more, goes in quotes. Nothing else is bold in running text.
+- **Bold** marks the app's labels, tooltips and states (**New website or app**, **Publish**), exactly as the app writes them; a message the app shows, a sentence or more, goes in quotes. Nothing else is bold in running text.
 
 ## Who speaks
 
@@ -54,6 +54,6 @@ Then read it aloud once, as Matt would say it to a maker at a meetup. A sentence
 The French text says the same things in the same order, written as a French writer would write it: sentence by sentence translation leaves English shapes behind.
 
 - The reader is « vous »; « we » is « nous ». The words are those of `GLOSSARY.md`, "In French": « template », « créateur, créatrice », « IA ».
-- The app's labels stay in English and in bold, as the app shows them (**New website**), and its messages in English between « », until the app is translated. A part the maker wrote stays in their words (**Continue: Carte**).
+- The app's labels stay in English and in bold, as the app shows them (**New website or app**), and its messages in English between « », until the app is translated. A part the maker wrote stays in their words (**Continue: Carte**).
 - « … » for quotes, with a space inside, and a space before « : ; ? ! », as the site's pages already write them.
 - The revision pass holds in French too, with its own tells: « En effet », « Il est important de noter que », « N'hésitez pas à », « Que vous soyez… ou… », « véritable », « incontournable », « révolutionnaire », « Plongeons dans… », « Et ce n'est pas tout ».

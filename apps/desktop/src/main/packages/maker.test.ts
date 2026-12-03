@@ -14,7 +14,7 @@ test("the card of a package in the grey zone: its doubts, two choices, none reco
   });
   expect(card).toEqual({
     question:
-      "The agent wants to add the package nanoidd 1.0.0 to the website: Tiny ids.\n\nSpaka has doubts about it: it was first published 30 days ago; it was downloaded 3 times last week; it links to no source repository.",
+      "The agent wants to add the package nanoidd 1.0.0 to your website or app: Tiny ids.\n\nSpaka has doubts about it: it was first published 30 days ago; it was downloaded 3 times last week; it links to no source repository.",
     header: "Package",
     options: [
       { label: "Install it", description: t.installHint },

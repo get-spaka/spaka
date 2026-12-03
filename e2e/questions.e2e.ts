@@ -77,7 +77,7 @@ describe("the agent's questions", () => {
     await invoke("projects:close");
     await w.getByTestId("waiting-dot").waitFor();
     await invoke("projects:open", id);
-    await w.getByLabel("Show the sidebar: a website waits for your answer").waitFor({ state: "detached" });
+    await w.getByLabel("Show the sidebar: a website or app waits for your answer").waitFor({ state: "detached" });
     await w.getByLabel("Show the sidebar").click();
     await w.getByTestId("sidebar").waitFor();
 
