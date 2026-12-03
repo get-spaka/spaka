@@ -230,16 +230,6 @@ export const en = {
     yourWords: "In your words",
     previewMissing: "No preview",
   },
-  /** The card that asks before a command of the agent's that is not a plain file command, on Windows (Q382). */
-  command: {
-    header: "Command",
-    question: (command: string, description?: string) =>
-      `${description ? `${description}. ` : ""}The agent wants to run this command on your computer, outside its usual file commands:\n\n${command}`,
-    run: "Run it",
-    runHint: "The command runs in the website's folder, without a sandbox: it can reach your other files.",
-    dontRun: "Don't run it",
-    dontRunHint: "The agent goes on without it.",
-  },
   start: {
     title: "Start a new website",
     text: "Two ways to start, both by writing to the agent below.",
@@ -1157,17 +1147,6 @@ export const en = {
       built: (electron: string, chromium: string, node: string) =>
         `Electron ${electron} · Chromium ${chromium} · Node ${node}`,
     },
-  },
-  gitForWindows: {
-    title: "Spaka needs Git for Windows",
-    why: "The agent runs its commands in Git Bash, which comes with Git for Windows. It is free, and installs in a minute.",
-    step1: "Download Git for Windows and run its installer; its default choices are fine.",
-    step2: "Come back here and choose Check again.",
-    download: "Download Git for Windows",
-    downloadTip: "Open Git for Windows' download page in your browser",
-    check: "Check again",
-    checkTip: "Look for Git for Windows again, once it is installed",
-    stillMissing: "Git for Windows is not found yet. Once its installer has finished, check again.",
   },
   notify: {
     done: "The agent is done. Have a look at the preview.",
