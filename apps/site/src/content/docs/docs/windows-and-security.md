@@ -24,7 +24,7 @@ Spaka for Windows is a beta for x64 PCs. Windows has no sandbox an app like Spak
 - It writes only in your websites' folder (Documents › Spaka) and a temporary folder of Spaka's own.
 - It neither reads nor lists the rest of your user folder.
 - It reads the system's files and programs, what Windows lets every user read (other disks, for example), and your Windows settings in the registry, which it cannot change.
-- It can reach the internet. Windows's own https doesn't work inside the sandbox, so the agent downloads with Node instead; it knows to.
+- It can reach the internet, to fetch a library or read a page.
 
 As on a Mac, the agent does not ask you before it runs a command, and a command the sandbox cannot start is refused, never run outside it.
 

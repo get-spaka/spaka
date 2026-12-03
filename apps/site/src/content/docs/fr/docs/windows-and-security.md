@@ -24,7 +24,7 @@ Spaka pour Windows est une bêta pour les PC x64. Windows n'offre aucun bac à s
 - Il n'écrit que dans le dossier de vos sites (Documents › Spaka) et dans un dossier temporaire propre à Spaka.
 - Il ne lit ni ne liste le reste de votre dossier personnel.
 - Il lit les fichiers du système et les programmes, ce que Windows laisse lire à tous les utilisateurs (d'autres disques, par exemple), et vos réglages Windows dans le registre, sans pouvoir les modifier.
-- Il peut accéder à internet. Le https de Windows ne fonctionne pas dans le bac à sable : l'agent télécharge donc avec Node, et il le sait.
+- Il peut accéder à internet, pour récupérer une bibliothèque ou lire une page.
 
 Comme sur Mac, l'agent ne vous demande pas la permission avant d'exécuter une commande, et une commande que le bac à sable ne peut pas lancer est refusée, jamais exécutée hors de lui.
 
