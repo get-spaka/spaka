@@ -211,6 +211,7 @@ export const PLAN_WRITERS = new Set([
   "Edit",
   "Append",
   "Bash",
+  "PowerShell",
   USE_BLOCK_TOOL,
   USE_IMAGE_TOOL,
   GENERATE_IMAGE_TOOL,
