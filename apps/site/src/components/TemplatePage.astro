@@ -71,7 +71,8 @@ const title = (page: string) => page.charAt(0).toUpperCase() + page.slice(1).rep
       {
         pages[0]?.phone && (
           <figure class="mx-auto flex w-[260px] flex-col items-center gap-3 lg:w-full">
-            <div class="max-h-[520px] w-full overflow-y-auto rounded-[36px] border-[6px] border-[#26242e] bg-[#141318] shadow-[0_30px_80px_-30px_rgb(0_0_0/0.9)] lg:max-h-[600px]">
+            {/* Scrolled as a phone is, without a bar of its own. */}
+            <div class="max-h-[520px] w-full overflow-y-auto [scrollbar-width:none] rounded-[36px] [&::-webkit-scrollbar]:hidden border-[6px] border-[#26242e] bg-[#141318] shadow-[0_30px_80px_-30px_rgb(0_0_0/0.9)] lg:max-h-[600px]">
               <img
                 src={pages[0].phone.url}
                 alt={fill(w["templates.page"], { page: title(pages[0].page) })}
