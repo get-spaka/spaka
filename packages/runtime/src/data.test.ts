@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { Datasources, recordOf, splitRecord } from "./data.ts";
+import { Datasources, recordOf, splitRecord, testRecordOf } from "./data.ts";
 import { addCreditsLink, pageLanguage } from "./media.ts";
 import { Runtime } from "./runtime.ts";
 import { memorySource, Overlay } from "./source.ts";
@@ -364,5 +364,22 @@ fields:
     const { definition, problem } = data.definition("requests");
     expect(definition?.fields.map((f) => f.name)).toEqual(["name"]);
     expect(problem).toContain("photos");
+  });
+});
+
+describe("a test record's status", () => {
+  const fields = [{ name: "name", kind: "text" }] as never[];
+  test("`status: pending` holds a record for review", () => {
+    expect(testRecordOf("a", { name: "Ann", status: "pending" }, "", { fields }).status).toBe("pending");
+  });
+
+  test("a datasource's own status field stays a field, never a review", () => {
+    const own = [...fields, { name: "status", kind: "choice" }] as never[];
+    const record = testRecordOf("a", { name: "Ann", status: "canceled", submitted: "2026-12-01T09:00:00Z" }, "", {
+      fields: own,
+    });
+    expect(record).toMatchObject({ status: "published", submitted: "2026-12-01T09:00:00Z" });
+    expect(record.fields).toEqual({ name: "Ann", status: "canceled" });
+    expect(testRecordOf("b", { status: "pending" }, "", { fields: own }).status).toBe("published");
   });
 });

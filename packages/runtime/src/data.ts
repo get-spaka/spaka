@@ -591,12 +591,24 @@ function standInProxy(base: DataRecord, i: number): DataRecord {
   });
 }
 
-/** A test record's file as a stored record: `submitted` and `status` among its fields, the long text below (Q172). */
-function testRecordOf(id: string, values: Record<string, unknown>, body: string, definition: Definition): StoredRecord {
+/**
+ * A test record's file as a stored record: `submitted` and `status` among its
+ * fields, the long text below (Q172). A datasource with a field of its own
+ * named `status` (booked, canceled…) keeps it as that field: its test records
+ * are then never pending.
+ */
+export function testRecordOf(
+  id: string,
+  values: Record<string, unknown>,
+  body: string,
+  definition: Pick<Definition, "body" | "fields">,
+): StoredRecord {
   const { submitted, status, ...fields } = values;
+  const own = definition.fields.some((f) => f.name === "status");
+  if (own && status !== undefined) fields.status = status;
   if (definition.body && body.trim()) fields[definition.body] = body;
   const when = submitted instanceof Date ? submitted.toISOString() : typeof submitted === "string" ? submitted : "";
-  return { id, submitted: when, status: status === "pending" ? "pending" : "published", fields };
+  return { id, submitted: when, status: !own && status === "pending" ? "pending" : "published", fields };
 }
 
 /**

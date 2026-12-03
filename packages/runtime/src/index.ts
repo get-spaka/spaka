@@ -35,6 +35,7 @@ export {
   type StoredRecord,
   splitRecord,
   TEST_RECORDS_DIR,
+  testRecordOf,
   titleOf,
   withDefaults,
 } from "./data.ts";

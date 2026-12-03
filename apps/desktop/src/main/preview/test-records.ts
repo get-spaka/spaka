@@ -14,6 +14,7 @@ import {
   type StoredRecord,
   setRecordValue,
   TEST_RECORDS_DIR,
+  testRecordOf,
 } from "@spaka/runtime";
 import { diskSource } from "@spaka/runtime/node";
 
@@ -59,15 +60,11 @@ export class TestRecordStore implements CollectedStore {
       .list(datasource)
       .map((path) => {
         const { values, body } = readRecordFile(source.read(path) ?? "");
-        const { submitted, status, ...fields } = values;
-        const bodyField = this.data().definition(datasource).definition?.body;
-        if (bodyField && body.trim()) fields[bodyField] = body;
-        return {
-          id: path.slice(datasource.length + 1, -3),
-          submitted: typeof submitted === "string" ? submitted : "",
-          status: status === "pending" ? "pending" : "published",
-          fields,
-        } satisfies StoredRecord;
+        const definition = this.data().definition(datasource).definition;
+        return testRecordOf(path.slice(datasource.length + 1, -3), values, body, {
+          body: definition?.body,
+          fields: definition?.fields ?? [],
+        });
       })
       .sort((a, b) => b.submitted.localeCompare(a.submitted))
       .slice(0, limit);
