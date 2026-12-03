@@ -1,6 +1,6 @@
 # Spaka's voice
 
-How Spaka writes every text the public reads: the public site's pages, the blog, the help, the release notes, the app's own words. The things themselves are named in `GLOSSARY.md`, and the public reads them as the app writes them: a project is *your website*, the maker is *you*. This is how the words are put together (Q619).
+How Spaka writes every text the public reads: the public site's pages, the blog, the help, the release notes, the app's own words. The things themselves are named in `GLOSSARY.md`, and the public reads them as the app writes them: a project is *your website or app* (Q622), the maker is *you*. This is how the words are put together (Q619).
 
 The voice is **direct and warm**: someone who built the thing, explaining it across a desk to one person who wants to use it. The register is the one of Linear's or Raycast's changelogs and blogs: plain, concrete, a little dry, never selling.
 

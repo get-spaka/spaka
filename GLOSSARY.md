@@ -18,6 +18,7 @@ _Avoid_: End user, user
 
 **Project**:
 A single website or web app being built in Spaka, embodied as one folder of plain files on the maker's disk. That folder is the project's sole source of truth.
+In the texts people read, a project is "your website or app" (« votre site ou votre app »); "website" alone names only what is one, such as a template or Spaka's own site (Q622).
 _Avoid_: Workspace, site (when meaning the whole unit of work)
 
 **Agent**:

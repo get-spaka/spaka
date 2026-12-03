@@ -29,7 +29,7 @@ What the app enforces (a card, a button, a state) is written as fact. What the a
 
 ## 2. Shape the guide
 
-- **Title**: the task in the reader's words, as an imperative: "Start from a template", "Publish your website".
+- **Title**: the task in the reader's words, as an imperative: "Start from a template", "Publish your website or app".
 - **Description**: one sentence on what the reader can do after reading it, for search results and the guides' index.
 - **Opening**: one to three sentences saying what this is and when you'd use it. No heading before it.
 - **Sections**: one per part of the task, headed by what the reader does there ("Choose the pages").
@@ -37,7 +37,7 @@ What the app enforces (a card, a button, a state) is written as fact. What the a
 - **The app's words** marked as `VOICE.md` says, exactly as `en.ts` writes them; a label with a part that changes, as the reader would see it (**Continue: Menu**).
 - **Pictures**: `<AppPicture view="…" alt="…" />` where seeing the screen saves a paragraph; the views are those of `apps/site/src/assets/app/` (taken by `e2e/site-captures.e2e.ts`). When the view a guide needs isn't there, describe it in words and name the missing view at the end.
 - **Good to know**: a last section for edge cases and limits, when there are some.
-- **Links** to the guide that owns a subject, never a copy of it: `[Publish your website](/docs/publish/)`.
+- **Links** to the guide that owns a subject, never a copy of it: `[Publish your website or app](/docs/publish/)`.
 
 How Spaka works inside stays out of the help, as it does of the blog (`VOICE.md`, "The reader's side of things"): a guide keeps one or two sentences of *why* where they prevent a mistake.
 
