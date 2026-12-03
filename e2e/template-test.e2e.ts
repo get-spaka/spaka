@@ -1,7 +1,8 @@
 // `pnpm template:test` (Q666-Q668): an app template's tests, Vitest files in its tests/ folder, played in Spaka's
 // preview engine, in the Node export and in the Cloudflare export under `wrangler dev`, each on a database of its
 // own made by the migrations and the seeds. The checks' own app is Rollcall, a sign-up sheet of three places: a
-// race of three people for the last two, a limit per visitor, its e-mails read in the preview alone, a task.
+// race of three people for the last two, a limit per visitor, its e-mails read in the preview alone, a task, a clock
+// set (Q690).
 import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -38,8 +39,8 @@ test("Rollcall's tests pass in the preview, the Node export and the Cloudflare e
   expect(run.status, run.out).toBe(0);
   expect(run.out).toContain("✓ The tests pass in preview, node, cloudflare.");
   // The preview keeps the e-mails and reads them; the exports send none and skip that test (Q667).
-  expect(run.out).toMatch(/── preview ──[\s\S]*Tests\s+6 passed \(6\)/);
-  expect(run.out.match(/Tests\s+5 passed \| 1 skipped \(6\)/g)).toHaveLength(2);
+  expect(run.out).toMatch(/── preview ──[\s\S]*Tests\s+7 passed \(7\)/);
+  expect(run.out.match(/Tests\s+6 passed \| 1 skipped \(7\)/g)).toHaveLength(2);
   expect(run.out).toContain(`E-mail kept by Spaka's preview, not sent: "Tomorrow" to chloe@example.com.`);
   expect(leftCopies()).toEqual([]);
 }, 300_000);

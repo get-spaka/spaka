@@ -1,8 +1,8 @@
 // `@spaka/test`: what an app template's tests import (Q666). They run with
 // Vitest, once in each place `pnpm template:test` starts (Spaka's preview,
 // the Node export, the Cloudflare export under `wrangler dev`), and reach the
-// site the way a visitor does, over HTTP. `site.task(name)` runs a scheduled
-// task now; `site.mails()` reads the e-mails Spaka's preview kept, in the
+// site the way a visitor does, over HTTP. `site.clock(instant)` sets the time
+// the site sees (Q690); `site.task(name)` runs a scheduled task now; `site.mails()` reads the e-mails Spaka's preview kept, in the
 // preview alone (Q667): elsewhere no e-mail service is given, nothing leaves.
 //
 //   import { expect, test } from "vitest";
@@ -98,6 +98,23 @@ class Site {
       headers: { "content-type": "application/x-www-form-urlencoded", "hx-request": "true" },
       body,
     });
+  }
+
+  /**
+   * Sets the site's clock (Q690): its server modules, its pages and its tasks see this instant, written with
+   * its offset ("2026-12-11T18:20:00-05:00"), and time runs on from it, for the tests after too, until the
+   * next call. While it is set, the scheduled tasks run only when a test asks (`site.task`). With no instant,
+   * the real time again. Each place starts at the real time.
+   */
+  async clock(instant?: string | Date): Promise<void> {
+    let at: number | null = null;
+    if (instant !== undefined) {
+      if (typeof instant === "string" && !/T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/.test(instant))
+        throw new Error(`site.clock("${instant}"): write an instant with its offset, as "2026-12-11T18:20:00-05:00".`);
+      at = instant instanceof Date ? instant.getTime() : Date.parse(instant);
+      if (!Number.isFinite(at)) throw new Error(`site.clock: "${String(instant)}" is not an instant.`);
+    }
+    await this.control("/clock", { method: "POST", body: JSON.stringify({ at }) });
   }
 
   /** Runs a module's scheduled task now, as its time would (Q637); throws what it threw. */

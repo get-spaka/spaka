@@ -83,6 +83,8 @@ export class ServerProcess implements ServerHost {
   private stopped = false;
   /** How many times the process was started again: a call that a restart cut short sees it change. */
   private restarts = 0;
+  /** The clock a test set (Q690), given again to a process started after. */
+  private clockAt: number | null = null;
   /** The errors said while the database is reset, for the one who reset it. */
   private listening: string[] | undefined;
 
@@ -131,6 +133,15 @@ export class ServerProcess implements ServerHost {
     this.known(name);
     const answer = await this.call({ op: "task", name });
     return "value" in answer ? answer.value : undefined;
+  }
+
+  /**
+   * Sets the clock the modules see, for template:test (Q690): an instant in ms, null for the real time.
+   * While it is set, their scheduled tasks run only when asked for.
+   */
+  async clock(at: number | null): Promise<void> {
+    this.clockAt = at;
+    await this.call({ op: "clock", at });
   }
 
   async schedule(name: string): Promise<TaskSchedule> {
@@ -230,9 +241,14 @@ export class ServerProcess implements ServerHost {
     return new Promise<HostMessage>((resolve, reject) => {
       const timer = setTimeout(() => {
         this.waiting.delete(id);
-        reject(new Error(`server/${call.name} did not answer within ${timeoutMs / 1000} s, and was stopped`));
+        reject(
+          new Error(
+            `server/${"name" in call ? call.name : call.op} did not answer within ${timeoutMs / 1000} s, and was stopped`,
+          ),
+        );
         // A module stuck in a loop holds the whole process: it starts again, at the next call.
-        if (this.child === child) this.kill(new Error(`server/${call.name} was stuck, and its process was stopped`));
+        if (this.child === child)
+          this.kill(new Error(`server/${"name" in call ? call.name : call.op} was stuck, and its process was stopped`));
       }, timeoutMs);
       this.waiting.set(id, { resolve, reject, timer });
       child.send({ ...call, id } as HostCall);
@@ -303,6 +319,7 @@ export class ServerProcess implements ServerHost {
       ...secrets,
       ELECTRON_RUN_AS_NODE: "1",
       SPAKA_SECRET_NAMES: JSON.stringify(Object.keys(secrets)),
+      ...(this.clockAt !== null ? { SPAKA_CLOCK: String(this.clockAt) } : {}),
     };
     this.stderr = "";
     const child = spawn(file, args, {

@@ -336,6 +336,34 @@ describe("the preview's test records (Q172)", () => {
     "guestbook/2026-11-10-0800-c002.md": "---\nname: Older\nsubmitted: 2026-11-10T08:00:00Z\n---\n<i>y</i>\n",
   });
 
+  test("a datasource with a field named status reads it there, its review being `review: pending` (Q691)", async () => {
+    const files = site({
+      "data/registrations/_datasource.yaml": `collected: true
+review: true
+fields:
+  - name: name
+    kind: text
+  - name: status
+    kind: choice
+    choices: [registered, waiting, came]
+    private: true
+    default: registered
+`,
+      "pages/list.liquid": "{% for r in data.registrations %}<li>{{ r.name }}:{{ r.status }}</li>{% endfor %}",
+    });
+    const records = memorySource({
+      "registrations/2026-11-12-0931-a7f3.md": "---\nname: Grace\nstatus: came\nsubmitted: 2026-11-12T09:31:04Z\n---\n",
+      "registrations/2026-11-12-1000-b001.md":
+        "---\nname: Priya\nstatus: waiting\nsubmitted: 2026-11-12T10:00:00Z\n---\n",
+      "registrations/2026-11-12-1100-c002.md":
+        "---\nname: Held\nstatus: waiting\nreview: pending\nsubmitted: 2026-11-12T11:00:00Z\n---\n",
+    });
+    const r = new Runtime(files, { repair: false, trace: false, testRecords: records });
+    const html = (await r.renderRoute("/list")).html;
+    expect(html).toContain("<li>Priya:waiting</li><li>Grace:came</li>");
+    expect(html).not.toContain("Held");
+  });
+
   test("are read from their files, newest first, those waiting for review left out, escaped", async () => {
     const r = new Runtime(site(), { repair: false, trace: false, testRecords: tests });
     const html = (await r.renderRoute("/")).html;
