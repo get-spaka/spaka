@@ -50,6 +50,8 @@ export type ConfinementInput = {
   readable: string[];
   /** The assembled skills (ADR 0010): readable by the agent and its shell, never written. */
   skillsDir?: string;
+  /** The agent's temporary folder: the system's, or on Windows one of Spaka's own that its sandbox may write (ADR 0019). */
+  tmpDir?: string;
   platform?: NodeJS.Platform;
 };
 
@@ -65,16 +67,23 @@ export function ruleDir(dir: string, platform: NodeJS.Platform = process.platfor
 }
 
 /** The agent's options that confine it. */
-export function confinement({ projectDir, readable, skillsDir, platform = process.platform }: ConfinementInput) {
+export function confinement({
+  projectDir,
+  readable,
+  skillsDir,
+  tmpDir = systemTmp,
+  platform = process.platform,
+}: ConfinementInput) {
   const skills = skillsDir ? [skillsDir] : [];
   return {
     cwd: projectDir,
     // The skills' folder is a working directory so that the agent can read the
     // files a skill refers to; a deny rule below keeps it from writing there.
-    additionalDirectories: [systemTmp, ...skills],
+    additionalDirectories: [tmpDir, ...skills],
     // Files in the project and the temporary folder written without asking;
-    // sandboxed shell commands allowed by the sandbox setting below (Q221).
-    // Elsewhere auto mode's classifier stays, the only guard on unconfined commands.
+    // confined shell commands granted (Q221, Q607): by the binary's sandbox on
+    // macOS, Spaka's on Windows. Elsewhere auto mode's classifier stays, the
+    // only guard on unconfined commands.
     permissionMode: SANDBOX_HOLDS.includes(platform) ? ("acceptEdits" as const) : ("auto" as const),
     // No user, project or local settings: nothing of the maker's own setup.
     settingSources: [] as [],
@@ -103,8 +112,9 @@ export function confinement({ projectDir, readable, skillsDir, platform = proces
         // Nor in the installed packages, which Spaka alone writes (ADR 0013): it may read them.
         deny: [...skills, `${projectDir}/node_modules`].map((dir) => `Edit(${ruleDir(dir, platform)}/**)`),
       },
-      // Native Windows has no sandbox for the binary's shell (ADR 0007): auto mode is its guard there.
-      sandbox: SANDBOX_HOLDS.includes(platform) ? sandboxFor(projectDir, readable, skills) : { enabled: false },
+      // The binary's own sandbox, on macOS. Native Windows has none: there Spaka's
+      // confines the binary's PowerShell tool (ADR 0019).
+      sandbox: platform === "darwin" ? sandboxFor(projectDir, readable, skills) : { enabled: false },
     },
   };
 }
@@ -125,12 +135,22 @@ function sandboxFor(projectDir: string, readable: string[], skills: string[]) {
   };
 }
 
-/** Where the sandbox was shown to confine the agent on its own (Q221): auto mode is off there. */
-const SANDBOX_HOLDS: NodeJS.Platform[] = ["darwin"];
+/** The shell tool's names: Bash, and PowerShell on Windows (Q606). */
+export const isShellTool = (name: string) => name === "Bash" || name === "PowerShell";
 
 /**
- * What Spaka grants itself when the agent tool would ask (Q220, Q221): with
- * auto mode off, a shell command run in the operating system's sandbox, which
+ * Where the sandbox was shown to confine the agent's shell on its own, auto
+ * mode off there: macOS (Q221) and, under Spaka's sandbox, Windows (Q607).
+ */
+const SANDBOX_HOLDS: NodeJS.Platform[] = ["darwin", "win32"];
+
+/** The binary's shell tool: Bash, or PowerShell on Windows, where Bash would be an unconfined Git Bash (Q606, Q608). */
+export const shellToolFor = (platform: NodeJS.Platform = process.platform) =>
+  platform === "win32" ? "PowerShell" : "Bash";
+
+/**
+ * What Spaka grants itself when the agent tool would ask (Q220, Q221, Q607):
+ * with auto mode off, a shell command run in the operating system's sandbox, which
  * confines it to the project and the temporary folder whatever it does (the
  * tool asks for a cd joined to a write, or an rm among several commands,
  * because it cannot tell statically where they write); a connector's tool or
@@ -141,7 +161,7 @@ export function grantedInSandbox(toolName: string, input: unknown, platform = pr
   // Where the sandbox is not known to hold, auto mode stays, and nothing is granted.
   if (!SANDBOX_HOLDS.includes(platform)) return false;
   if (toolName.startsWith("mcp__") || toolName === "Skill") return true;
-  if (toolName !== "Bash" || !input || typeof input !== "object") return false;
+  if (toolName !== shellToolFor(platform) || !input || typeof input !== "object") return false;
   const { command, dangerouslyDisableSandbox } = input as { command?: unknown; dangerouslyDisableSandbox?: unknown };
   return typeof command === "string" && !dangerouslyDisableSandbox;
 }
@@ -172,10 +192,10 @@ export function nodeLauncher(
   // symbolic link that sits in a denied place, as pnpm's links in a checkout do.
   const app = realOrSame(executable);
   const launcher = join(binDir, "node");
-  // A shell script for bash, Git Bash's included on Windows.
+  // A shell script for bash, on macOS.
   writeFileSync(launcher, `#!/bin/sh\nELECTRON_RUN_AS_NODE=1 exec ${JSON.stringify(app)} "$@"\n`);
   chmodSync(launcher, 0o755);
-  // And, on Windows, for what runs `node` through cmd (npx and the like).
+  // And, on Windows, for PowerShell and what runs `node` through cmd (npx and the like).
   if (platform === "win32")
     writeFileSync(join(binDir, "node.cmd"), `@echo off\r\nset ELECTRON_RUN_AS_NODE=1\r\n"${app}" %*\r\n`);
   return { binDir, readable: [binDir, appBundle(app, platform)] };
