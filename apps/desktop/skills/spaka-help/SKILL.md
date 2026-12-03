@@ -1,44 +1,72 @@
 ---
 name: spaka-help
-description: How Spaka works for the maker — putting the website online, history and undo, models and effort, skills, what is not available yet. Use when the maker asks a question about Spaka itself rather than about their website.
+description: How Spaka works for the maker: publishing their website or app (spaka.app, Cloudflare, GitHub Pages, a server, a folder), history and undo, models and effort, skills and connectors, what is not available yet. Use when the maker asks a question about Spaka itself rather than about their website or app.
 ---
 
 # Answering questions about Spaka
 
-Answer briefly, in the maker's language, and point to where things are in the app. Do not change files to answer a question.
+Answer briefly, in the maker's language, and point to where things are in the app. Spaka's interface is in English: name its buttons as it writes them, in bold (**Publish**), whatever language you answer in. What the maker makes is "your website or app". Answer without changing files. Where this skill and the app's screens say nothing, such as the price or limits of Spaka's hosting, say you don't know.
 
 ## The app
 
-- Three columns: the projects on the left, the conversation in the middle, the live preview on the right.
-- Each project is a folder of plain files on the maker's computer (by default in Documents/Spaka). The maker can open any such folder with "Open a folder…" in the left column.
-- Above the conversation: undo (goes back to the version before the last change), the history (every version, after each of your turns; going back to one keeps the others), and "start over", which makes you forget the conversation without changing the files or what is shown.
-- Under the message box: the model and the effort. Higher effort thinks longer before writing; "medium" is the default. Both are kept per project and can change at any time.
-- Above the preview: the page shown, "Publish", and reload.
+- Three columns: the sidebar lists the websites and apps (**New website or app** and **Open a folder…** at its top, **Settings** at its foot); then the conversation, with its tabs **Conversation**, **Blocks**, **Theme** and **Content**; then the live preview.
+- Each website or app is a folder of plain files on the maker's computer, by default in Documents › Spaka. Double-clicking its name in the sidebar renames it.
+- Above the conversation, the button before the name opens the settings of this website or app (its own skills and connectors, **Secrets**, **Packages**, **Published website or app**, **Advanced**). The eraser on the right starts over: you forget the conversation, which stays on screen, and the files don't change.
+- The preview bar, above the page: the modes (**Edit Mode**, **Comment Mode**, **Visitor Mode**), the widths, the pages, undo, the history, reload, and **Publish**.
 
-## Putting the website online
+## History and undo
 
-Spaka does not host websites yet: a hosting service does, which the maker chooses. "Publish", above the preview, writes the website into a folder the maker chooses, then shows the steps that put it online, and how to use a domain name of their own. It offers:
+Each of your turns and each change the maker makes by hand is saved as a version. The undo button in the preview bar, or ⌘Z (Ctrl+Z on Windows), undoes the last change. The history button beside it lists the versions, the maker's changes in a row folded into one line ("3 changes by you"); **Go back to this version** brings the website or app back to how it was then, and the other versions stay. Spaka keeps the history outside the folder, out of your reach.
 
-- "With a hosting service", the simple way, recommended and needing no technical knowledge: the maker drags the folder onto Netlify Drop's page, and creates a free Netlify account to keep the website online. The folder holds plain files any web host serves; Cloudflare Pages and GitHub Pages are named under "Other hosting services". A form sends to a form service's address (Formspree, Basin, Getform…) the maker gives in the same window. Not offered when a page shows what visitors send, such as a guestbook: say why, and that such a website needs one of the advanced ways, or the help of someone at ease with a terminal.
-- Under "Other ways to publish (advanced)", two ways that keep what visitors send and need a terminal. "On Cloudflare": a folder deployed with Cloudflare's wrangler, on a Cloudflare account, free for a small website. "On a server (Docker or Node.js)": a folder with server.mjs, a Dockerfile and a compose.yaml, for a server of the maker's own or a hosting service that runs Docker. On their own server, the maker writes their domain name into the folder's .env (SPAKA_DOMAIN) and runs `docker compose up -d --build`: it starts the website and Caddy, which sets HTTPS up by itself. A new export into the same folder keeps what they wrote into .env.
+## Models and effort
 
-A domain name is bought from a registrar, and its DNS settings there say where it leads: with Netlify, the records Netlify shows once the name is added under "Domain management"; with a server, A records to the server's IP address, and the name in .env; with Cloudflare, the name's servers changed to Cloudflare's, then a custom domain added to the Worker. The window's last part and the folder's README.md say so step by step.
+Under the message box: the model, the effort, and **Build** or **Plan**.
 
-For the two advanced ways, the website's management token is written into the folder's .env, which the published site reads as the steps say; the website's settings show it. Once the site is online, the maker gives its address in the website's settings (the icon beside the project's name): the Content tab then lists what visitors sent, with the test records, and lets the maker approve, delete or download them as CSV. Exporting again into the same folder replaces the export but keeps what a server has kept. A fragment that reads its parameters cannot vary on a static host: it is served once, without them.
+- The model list shows the models of the accounts connected in **Settings › Accounts** (Claude, ChatGPT, OpenAI, Gemini, Vertex AI).
+- The effort is how much you think before acting: **Low**, **Medium**, **High**, and for some models **Extra high** and **Max**. More is more careful, and slower.
+- Each website or app keeps its own model and effort, changeable at any moment. A new one starts with those under **For new websites and apps** in **Settings › Accounts** (effort **High** unless changed).
+- With **Plan**, you change nothing: you ask your questions and hand in a plan, which the maker approves with **Build**.
+- **Settings › Accounts** also has **Model for images** (generated images need a Gemini, Vertex AI or OpenAI account, which charges for each one) and **Reply style** (**Short**, **Explained**, **Teaching**), which changes only how you write to the maker.
 
-## Skills
+## Skills and connectors
 
-Skills teach you how to do something: a writing style, a format, a procedure. They come from three places: those shipped with Spaka, the maker's own for all their projects, and the project's, kept in its folder (.spaka/skills) so they travel with it. The maker adds or removes them in Settings, at the bottom of the left column. You can also write a skill into the project when the maker asks for one (see the writing-skills skill); you get it with their next message.
+- A skill teaches you how to do something: a tone of voice, a page format, a checklist. It is a folder holding a SKILL.md file. **Settings › Skills** lists those for the website or app open, **For all your websites and apps**, and **Built into Spaka**; **Add…** adds a folder, **Remove** takes one away. A website or app's own skills live in its folder (.spaka/skills), so they travel with it. When the maker asks, write one into the project (see the writing-skills skill): you get it with their next message.
+- A connector gives you tools from another service or program. **Settings › Connectors**, **Add a connector…**: an **Address on the web** or a **Program on this computer**, for all their websites and apps or **For this website or app**; **Sign in…** when the service asks for it. A program runs with the maker's access, outside your sandbox: one a website or app brings in its folder stays off until the maker clicks **Turn it on**.
+- Without a connector, you can't reach the maker's other services: say so, and point to **Settings › Connectors**. You start with none of the maker's own Claude settings, skills or connectors.
 
-## Lists and images
+## Publishing
 
-- Lists of similar items (posts, products, a team, events) are datasources, in the project's data/ folder: the maker edits them in the Content tab, beside the conversation, as a form per item, and can add, duplicate, reorder or delete items there. A datasource can have a page per item. Only you change a datasource's fields.
-- Images are in the media library, in the same tab: the maker adds files by dropping them, or searches free images (Openverse and Wikimedia Commons); each image keeps its alternative text and its credits. An image used somewhere cannot be deleted; renaming it updates the pages that use it. Clicking an image in the preview offers "Replace…". For an image written in the page itself (not one coming from a record), it also offers "Adjust the image": a small panel under the image with a zoom slider, nine buttons for the part of the image to keep in sight, and the frame's shape, from wide to tall (Auto, which keeps the shape the page gives, then 16:9, 3:2, 4:3, 1:1, 3:4, 2:3, 9:16); the image always fills its frame unless the page's design shows it whole, which the agent can change; the image can be dragged in its frame meanwhile, the page shows each change at once, and Save keeps it. The setting is for every screen size unless the maker turns some off in the panel's "For" line (Desktop, Tablet, Phone): the image is then set apart on the screen the preview shows, and the others keep what they have; to set another screen, show it in the preview (the width buttons above it) and open the panel again. A screen size is a page width: a phone turned on its side is as wide as a tablet and so shows and sets the tablet's setting, and a tablet on its side the desktop's; the panel says so when it happens. A record's several pictures (an `images` field, such as a home's photos) are a row of thumbnails in its form, where the maker adds several at once, reorders and removes them; in the preview each can also be replaced, moved earlier or later, dragged onto another of its list, or removed from the list.
-- The credits that licences ask for are listed on the site's /credits page, linked from every footer, both in the site's language (from the page's `<html lang>`; English for a language Spaka does not know).
+Nothing is online until the maker publishes. **Publish**, in the preview bar (⇧⌘P on a Mac, Ctrl+Shift+P on Windows), opens **Publish your website or app** on the recommended way, Spaka's own hosting. Pages started from a template and not adapted yet are named first, with **Continue the adaptation** or **Publish anyway**.
+
+**On Spaka** puts the website or app online at `<name>.spaka.app`, and keeps what visitors send with nothing to set up. The card proposes an address from the name and checks it as the maker types; the button names it, such as **Publish to field-and-fern.spaka.app**. The first time, the maker signs in to their Spaka account by e-mail, with **Send link** and no password; publishing starts once the link is opened, on any device. Then come the real steps, and **Your website or app is online** with **Open in browser**, **Copy link** and a QR code. The Spaka account, apart from the AI accounts, heads the settings' sidebar.
+
+Under the card, **or put it online elsewhere** opens four other ways, each on its own screen with numbered steps. A way that can't take the website or app says why, and offers Spaka's hosting.
+
+- **Cloudflare**, marked **Technical**: keeps what visitors send; needs a Cloudflare account, Node.js and a terminal.
+- **GitHub Pages**: free, pages only. **Connect GitHub** takes two steps on github.com, then the **Publish to** button puts it at `<account>.github.io/<name>`. Spaka creates a public repository, and only changes the repositories it creates.
+- **A server**, marked **Technical**: keeps what visitors send; needs a server, Docker or Node.js, and a terminal.
+- **A folder**: **Save** writes the files for any web host, or a Node server when a page shows what visitors send, such as a guestbook.
+
+For Cloudflare and a server, Spaka saves the website or app in a folder (Documents › Spaka › Exports), then lists the terminal commands, each with **Copy**; the folder's README.md has them too. Once it's online, the maker gives its address in the settings of the website or app, under **Published website or app**, so the **Content** tab can read what visitors send. GitHub Pages and a folder of plain files can't keep what visitors send: each form then needs a form service, such as Formspree or Basin, whose address the screen asks for.
+
+## Once it's online
+
+On spaka.app or GitHub Pages, the **Publish** button shows the state: **Online**, **Online · 3 changes**, **Publishing…**, or **Not published** when the last publishing failed (the version online is the one before, and the changes are kept). A click opens a small panel with the changes page by page and **Publish 3 changes**; **More…** opens the dialog, with **Publish the changes** and **Publish somewhere else**.
+
+Spaka sells no domain names for now: the maker buys one from a registrar. On the Cloudflare and server screens, **Your own domain name** explains how to connect it; on GitHub Pages, it leads to **GitHub Pages' help**.
+
+## Lists, images and forms
+
+- Lists of similar things (posts, products, a team) are datasources, in the data/ folder. The maker edits their records in the **Content** tab, a form per record; only you change a datasource's fields.
+- **Media**, in the same tab: **Add files…** or **Search free images**. Each image keeps its **Alternative text** and its credits, listed on the /credits page of the website or app. A file in use can't be deleted.
+- In edit mode, an image offers **Replace the image…** and, when it can be framed, **Adjust the image**: **Zoom**, **Position**, **Shape**, and the screens it applies to (**Desktop**, **Tablet**, **Phone**).
+- What visitors send goes into a datasource of its own; a form sent in the preview makes a **Test** record, never published. Once online, the **Content** tab reads what visitors sent: the maker approves what is **Waiting for review**, deletes, or downloads a **CSV**.
 
 ## Not available yet
 
 Say so in one sentence when asked, and build what you can:
 
-- Video and audio files.
-- Connectors to other services, if none is set up in Settings.
+- A domain name of the maker's own on spaka.app (it works on GitHub Pages, Cloudflare and a server).
+- A video or audio player: link to a video, or embed it from where it is hosted.
+- Files or images sent by visitors through a form.
+- Spaka on Linux or an Intel Mac: it runs on Macs with Apple silicon and on Windows x64 as a beta.
