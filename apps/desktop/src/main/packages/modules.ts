@@ -338,7 +338,8 @@ function notices(bundled: BundledPackage[]): string {
       const text = licenceText(p.dir);
       const lines = [
         `${p.name} ${p.version}${p.license ? ` · ${p.license}` : ""}`,
-        ...(text ? ["", ...text.split("\n")] : []),
+        // Each line without the spaces or carriage return at its end, as lenis's has (CRLF).
+        ...(text ? ["", ...text.split("\n").map((l) => l.trimEnd())] : []),
       ];
       return `/*!\n${lines.map((l) => ` *${l ? ` ${l.replaceAll("*/", "* /")}` : ""}`).join("\n")}\n */\n`;
     })
