@@ -7,7 +7,7 @@ sidebar:
 
 import AppPicture from "../../../../components/AppPicture.astro";
 
-Vous n'avez pas à demander chaque changement à l'agent. Dans l'aperçu, vous pouvez réécrire un texte, remplacer une image ou déplacer une section vous-même, et désigner des éléments pour dire à l'agent quoi changer. Spaka écrit vos changements dans les fichiers du site, et l'agent apprend ce que vous avez changé à votre message suivant.
+Vous n'avez pas à demander chaque changement à l'agent. Dans l'aperçu, vous pouvez réécrire un texte, remplacer une image ou déplacer une section vous-même, et désigner des éléments pour dire à l'agent quoi changer. Spaka écrit vos changements dans les fichiers de votre site ou de votre app, et l'agent apprend ce que vous avez changé à votre message suivant.
 
 ## Les trois modes de l'aperçu
 
@@ -15,7 +15,7 @@ La barre de l'aperçu, au-dessus de la page, a trois boutons de mode, dessinés 
 
 - **Edit Mode** (le pointeur) : cliquez pour sélectionner, double-cliquez sur un texte pour le modifier. La page montre son état final, sans animations.
 - **Comment Mode** (la bulle) : cliquez sur un élément pour dire à l'agent quoi y changer.
-- **Visitor Mode** (l'œil) : la page se comporte comme elle le fera en ligne. Les liens, les boutons, les formulaires et les animations fonctionnent. Un site s'ouvre dans ce mode.
+- **Visitor Mode** (l'œil) : la page se comporte comme elle le fera en ligne. Les liens, les boutons, les formulaires et les animations fonctionnent. Un site ou une app s'ouvre dans ce mode.
 
 La même barre règle la largeur : **Fit to width**, **Computer**, **Tablet** ou **Phone**, que l'on peut faire pivoter. Sur Mac, **View › Preview** dans la barre des menus propose aussi les modes et les largeurs, avec leurs raccourcis clavier.
 
@@ -24,28 +24,28 @@ La même barre règle la largeur : **Fit to width**, **Computer**, **Tablet** ou
 En mode édition, un clic sélectionne un élément : un contour apparaît, avec une petite barre d'actions.
 
 - **Texte** : double-cliquez dessus et tapez. Quand le texte appartient à une partie commune, comme un en-tête ou un pied de page, un repère le signale d'abord, avec le nombre de pages qui l'utilisent : le modifier les modifie toutes. Un texte qui vient d'une liste (un plat, un billet) modifie cette fiche partout où elle apparaît.
-- **Image** : **Replace the image…** ouvre le sélecteur de médias : les images du site, une recherche d'images gratuites, ou **From your computer…**. Vous pouvez aussi déposer un fichier image de votre ordinateur sur une image.
+- **Image** : **Replace the image…** ouvre le sélecteur de médias : les images de votre site ou de votre app, une recherche d'images gratuites, ou **From your computer…**. Vous pouvez aussi déposer un fichier image de votre ordinateur sur une image.
 - **Cadrer une image** : sur une image qui peut être cadrée, **Adjust the image** ouvre un petit panneau. **For** vient d'abord, avec **Desktop**, **Tablet** et **Phone** : l'écran que montre l'aperçu est toujours coché, et les autres le sont au départ quand ils partagent son cadre. Pour régler un autre écran à part, affichez-le dans l'aperçu, puis rouvrez le panneau. Viennent ensuite **Zoom**, **Position** et **Shape** (de 16:9 à 9:16, ou **Auto**). Faites glisser l'image pour la déplacer dans son cadre, puis **Save**. **Reset** la remet comme le design l'avait prévue.
 - **Lien** : **Change the link**, puis tapez une adresse comme `/menu` ou `https://…`, et **Save**.
 - **Sections** : faites glisser une section par sa poignée, ou montez-la et descendez-la avec les flèches. **Duplicate** en fait une copie indépendante ; **Delete** la supprime.
 
 <AppPicture view="editing" alt="Un titre sélectionné dans la page, avec sa barre de modification" />
 
-Certains textes sont calculés par le site, comme une date ou un nombre, et certains éléments contiennent plus que du texte. Spaka vous invite alors à le demander à l'agent, et ouvre sur l'élément une carte de commentaire pour l'écrire.
+Certains textes sont calculés par votre site ou votre app, comme une date ou un nombre, et certains éléments contiennent plus que du texte. Spaka vous invite alors à le demander à l'agent, et ouvre sur l'élément une carte de commentaire pour l'écrire.
 
 ## Ajouter une section depuis les blocs
 
 L'onglet **Blocks**, à côté de **Conversation** (⌘2 sur Mac, Ctrl+2 sur Windows), contient près de deux cents sections prêtes à l'emploi, de 24 genres : bandeaux d'accueil, fonctionnalités, menus, tarifs, formulaires, pieds de page, et bien d'autres.
 
 1. Cherchez avec **Search blocks**, ou filtrez la liste avec l'étiquette d'un genre.
-2. Laissez le pointeur sur un bloc pour le voir en grand, dessiné avec le thème de votre site.
+2. Laissez le pointeur sur un bloc pour le voir en grand, dessiné avec le thème de votre site ou de votre app.
 3. Faites-le glisser dans la page. Une ligne montre où il se placera.
 
-L'aperçu passe de lui-même en mode édition. Un bloc qui liste des choses, comme une équipe ou une carte, apporte des fiches d'exemple en faux texte, que vous modifiez dans l'onglet **Content** (voir [Contenus et formulaires](/fr/docs/content-and-forms/)). Un site parti d'un template montre d'abord les blocs propres à ce template, sous **This design**.
+L'aperçu passe de lui-même en mode édition. Un bloc qui liste des choses, comme une équipe ou une carte, apporte des fiches d'exemple en faux texte, que vous modifiez dans l'onglet **Content** (voir [Contenus et formulaires](/fr/docs/content-and-forms/)). Un site ou une app qui vient d'un template montre d'abord les blocs propres à ce template, sous **This design**.
 
 ## Pages
 
-Dès que le site a deux pages, un sélecteur de la barre de l'aperçu montre une seule page ou toutes côte à côte. Faites un clic droit sur l'image d'une page pour **Open**, **Duplicate**, **Delete**, **Ask the agent about it**, **Open in Browser** et **Show in Finder** (**Show in File Explorer** sur Windows). Une page est supprimée aussitôt, avec **Undo** dans la notification qui suit ; la page d'accueil ne peut pas être supprimée.
+Dès que votre site ou votre app a deux pages, un sélecteur de la barre de l'aperçu montre une seule page ou toutes côte à côte. Faites un clic droit sur l'image d'une page pour **Open**, **Duplicate**, **Delete**, **Ask the agent about it**, **Open in Browser** et **Show in Finder** (**Show in File Explorer** sur Windows). Une page est supprimée aussitôt, avec **Undo** dans la notification qui suit ; la page d'accueil ne peut pas être supprimée.
 
 ## Commenter pour l'agent
 
@@ -62,12 +62,12 @@ Quand un changement est plus facile à dire qu'à faire, commentez la page elle-
 
 ## Annuler et historique
 
-Chaque tour de l'agent et chaque changement que vous faites est enregistré comme une version du site.
+Chaque tour de l'agent et chaque changement que vous faites est enregistré comme une version de votre site ou de votre app.
 
 - Le bouton d'annulation de la barre de l'aperçu, ou ⌘Z (Ctrl+Z sur Windows), annule le dernier changement.
-- Le bouton d'historique, à côté, liste les versions. Vos changements successifs sont regroupés en une ligne, comme « 3 changes by you », qui se déplie. **Go back to this version** remet le site dans l'état où il était alors.
+- Le bouton d'historique, à côté, liste les versions. Vos changements successifs sont regroupés en une ligne, comme « 3 changes by you », qui se déplie. **Go back to this version** remet votre site ou votre app dans son état d'alors.
 
-L'historique est conservé par Spaka, hors du dossier du site.
+L'historique est conservé par Spaka, hors du dossier de votre site ou de votre app.
 
 ## Pendant que l'agent travaille
 

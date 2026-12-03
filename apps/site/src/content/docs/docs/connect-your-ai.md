@@ -1,6 +1,6 @@
 ---
 title: Connect your AI
-description: Connect your Claude, ChatGPT, OpenAI, Gemini or Vertex AI account so that Spaka's agent can build your websites.
+description: Connect your Claude, ChatGPT, OpenAI, Gemini or Vertex AI account so that Spaka's agent can build your websites and apps.
 sidebar:
   order: 2
 ---
@@ -15,7 +15,7 @@ Spaka's agent runs on your own AI account, the one you already pay for or the ke
 - **Gemini**: an API key from Google AI Studio.
 - **Vertex AI**: a key of Vertex AI's express mode, or the Google Cloud sign-in made on your computer with gcloud.
 
-You can connect several, and each website keeps its own model.
+You can connect several, and each website or app keeps its own model.
 
 ## Connect an account at first launch
 
@@ -45,24 +45,24 @@ Open the settings (the **Settings** button at the foot of the sidebar, or ⌘, o
 
 ## Choose the model and the effort
 
-Below the field where you type, the message box has three selectors: the model, the effort, and **Build** or **Plan**, which the start screen leaves out when you start from a template (see [Describe a website from scratch](/docs/describe-a-website/#plan-first-then-build)).
+Below the field where you type, the message box has three selectors: the model, the effort, and **Build** or **Plan**, which the start screen leaves out when you start from a template (see [Describe a website or app from scratch](/docs/describe-a-website/#plan-first-then-build)).
 
 - The model selector lists the models of the accounts you connected, grouped by account. Its last item, **Connect another account…**, opens the Accounts page.
 - The effort is how much the agent thinks before it acts: **Low**, **Medium**, **High**, and for some models **Extra high** and **Max**. More effort is more careful, and slower.
 
-Each website keeps its own model and effort, and you can change them at any moment of the conversation. The ones a new website starts with are set in **Settings › Accounts › For new websites**.
+Each website or app keeps its own model and effort, and you can change them at any moment of the conversation. The ones a new website or app starts with are set in **Settings › Accounts › For new websites**.
 
-If you move a website from a Claude model to another provider's, or back, the new agent starts with a summary of the conversation, and reads the website from its files. Between two models of the other providers, the conversation simply goes on.
+If you move a website or app from a Claude model to another provider's, or back, the new agent starts with a summary of the conversation, and reads its files. Between two models of the other providers, the conversation simply goes on.
 
 ## Names and images
 
 Also under **For new websites**:
 
-- **Model for names**: a small model names each new website from your description. **Automatic** takes the small model of the website's account.
-- **Model for images**: the agent can generate images when a Gemini, Vertex AI or OpenAI account is connected, whatever model builds the website. Your provider charges you for each image. A ChatGPT plan or a Claude account does not generate images: without a Gemini, Vertex AI or OpenAI account, the agent uses openly licensed photos only.
+- **Model for names**: a small model names each new website or app from your description. **Automatic** takes the small model of its account.
+- **Model for images**: the agent can generate images when a Gemini, Vertex AI or OpenAI account is connected, whatever model builds your website or app. Your provider charges you for each image. A ChatGPT plan or a Claude account does not generate images: without a Gemini, Vertex AI or OpenAI account, the agent uses openly licensed photos only.
 
 ## When an account stops working
 
 If a key is refused or a sign-in has ended, the conversation says so: "Spaka is not signed in to Claude yet. Sign in to continue." for Claude, "This website's model could not reach its account" for the other providers. Connect it again in **Settings › Accounts**, then send your message again. For Vertex AI through gcloud, the message asks you to run `gcloud auth application-default login` again.
 
-Next: [start from a template](/docs/start-from-a-template/) or [describe a website from scratch](/docs/describe-a-website/).
+Next: [start from a template](/docs/start-from-a-template/) or [describe a website or app from scratch](/docs/describe-a-website/).
