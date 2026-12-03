@@ -24,6 +24,7 @@ Matt a demandé toutes les tranches d'un coup, avec sa relecture après (2026-12
 | Quatrième relecture de Matt : sur la page d'un template, l'aperçu téléphone à droite des détails, l'aperçu ordinateur en dessous (Q616) | Fait (2026-12-02) | #58 (4b08995) |
 | Cinquième relecture de Matt : GitHub et les langues en icônes grises, le globe ouvrant le menu des langues (Q617) ; plus de ligne sous les boutons « Coming soon » de l'accueil (Q618) | Fait (2026-12-03) | #58 (0aa4cbc) |
 | La voix de Spaka (`VOICE.md`) et deux skills pour écrire, le blog (`writing-blog-posts`) et l'aide (`writing-help`), essayés chacun sur un vrai texte (Q619-Q621) | Fait (2026-12-03) | wk/writing-skills (b1393b6) |
+| Le blog et l'aide dans la voix de Spaka : l'aide parcourue contre l'app, les notes de 0.2.0 et la page de téléchargement à 38 templates et au bac à sable de Windows (ADR 0019), les trois billets de lancement réécrits à « nous », courts et du côté du créateur ; `VOICE.md` et les skills gardent hors du texte l'intérieur de Spaka et l'organisation du travail | Fait (2026-12-03), billets à signer par Matt | wk/site-voice (26d3622, 8c24c7c, 586b754, 4095d21, cdd9bbb) |
 
 ## Contexte
 
