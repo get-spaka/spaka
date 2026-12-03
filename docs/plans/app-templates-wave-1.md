@@ -13,7 +13,7 @@ Décidée avec Matt le 2026-12-03 (Q624-Q644, consignées dans `docs/v2.0-decisi
 | 4. Les seeds de l'aperçu | ✅ | (cette PR) |
 | 5. Les tâches planifiées | ✅ | (cette PR) |
 | 6. Les plugins : le champ `spaka`, le scope `@get-spaka`, get-spaka/plugins | ✅ | (cette PR) ; get-spaka/plugins ac78763, `@get-spaka/hello` 0.1.0 publié avec provenance |
-| 7. Le plugin e-mail et les DNS de l'hébergement | ✅ construite | (cette PR) ; get-spaka/plugins#1 (`@get-spaka/email` 0.1.0, publié à sa fusion), get-spaka/hosting#6 (les DNS du site). Reste : la configuration Cloudflare de l'hébergement, l'essai sur un nom spaka.app de test, les envois réels avec les clés de Matt |
+| 7. Le plugin e-mail et les DNS de l'hébergement | ✅ construite | (cette PR) ; get-spaka/plugins 9477112 (#1), `@get-spaka/email` 0.1.0 publié avec provenance ; get-spaka/hosting 2289084 (#6, les DNS du site). Reste : la configuration Cloudflare de l'hébergement, l'essai sur un nom spaka.app de test, les envois réels avec les clés de Matt |
 | 8. Le banc des parcours, `template:flows` | | |
 | 9. making-templates apprend les apps | | |
 | 10. Les tendances et les six briefs | | |
