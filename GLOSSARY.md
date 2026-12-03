@@ -152,7 +152,7 @@ What a server module does on its own at set times, with no visitor asking: a rem
 _Avoid_: Cron job, background job, worker
 
 **Seed**:
-SQL that fills a site's own tables with examples in the preview only, so that an app opens in working order. Never published.
+SQL that fills a site's own tables with examples in the preview, and for an app template's tests, so that an app opens in working order. Never published.
 _Avoid_: Sample data, fixture, test record (a test record is a collected datasource's)
 
 **Theme**:
@@ -232,6 +232,10 @@ _Avoid_: Hero style, layout
 
 **Signature effect**:
 The movement that belongs to one template alone and carries its concept, such as Transfer's stencil or Chalk's line drawing itself.
+
+**App template tests**:
+What an app template's author writes to show it works as visitors use it (a booking, the last place sent for by two people at once, the reminder the day before), played in the preview and in the Node and Cloudflare exports before it is published. Never in a website.
+_Avoid_: Flows, scenarios, bench
 
 **Movement level**:
 How much a site moves, set by its character: still, gentle, expressive or orchestrated, and for a template alone, immersive (the whole page a story told as it scrolls).

@@ -2,7 +2,7 @@
 
 Décidée avec Matt le 2026-12-03 (Q624-Q644, consignées dans `docs/v2.0-decisions.md` : « App templates » et « Plugins », avec des ajouts à « Forms and collected data », « Templates (build step 5) » et « Packages and server modules »), et [ADR 0020](../adr/0020-plugins-are-npm-packages-that-describe-themselves.md) pour les plugins. La fiche de la vague, approuvée : https://claude.ai/artifact/M2vScbWAomJx5tBTSqSrKw. Les propositions de l'écran de départ : https://claude.ai/artifact/XNocBP4mDx5jzdP8JSWPqJ (B choisie). Le vocabulaire (template d'app, champ au maker, lien privé, tâche planifiée, seed, plugin) est dans `GLOSSARY.md`.
 
-## État (2026-12-03) : tranches 0 à 7 construites
+## État (2026-12-03) : tranches 0 à 8 construites
 
 | Tranche | Fait | Commits |
 |---|---|---|
@@ -14,7 +14,7 @@ Décidée avec Matt le 2026-12-03 (Q624-Q644, consignées dans `docs/v2.0-decisi
 | 5. Les tâches planifiées | ✅ | (cette PR) |
 | 6. Les plugins : le champ `spaka`, le scope `@get-spaka`, get-spaka/plugins | ✅ | (cette PR) ; get-spaka/plugins ac78763, `@get-spaka/hello` 0.1.0 publié avec provenance |
 | 7. Le plugin e-mail et les DNS de l'hébergement | ✅ construite | (cette PR) ; get-spaka/plugins 9477112 (#1), `@get-spaka/email` 0.1.0 publié avec provenance ; get-spaka/hosting 2289084 (#6, les DNS du site). Reste : la configuration Cloudflare de l'hébergement, l'essai sur un nom spaka.app de test, les envois réels avec les clés de Matt |
-| 8. Le banc des parcours, `template:flows` | | |
+| 8. Les tests des apps, `template:test` (au lieu de `template:flows`, Q666) | ✅ construite | (cette PR) ; templates 5ec3db0 (get-spaka/templates#10, la CI qui joue les tests) |
 | 9. making-templates apprend les apps | | |
 | 10. Les tendances et les six briefs | | |
 | 11. Lot 1 : Saddle, Tinker, Furrow | | |
@@ -138,7 +138,7 @@ Telle que construite (Q660-Q665, [ADR 0021](../adr/0021-a-plugin-sets-itself-up-
 - get-spaka/hosting gagne `PUT`/`GET /sites/{name}/dns`, des enregistrements par plugin sous le nom du site seulement.
 - Contrôles : tests du plugin contre de faux Resend et Postmark (get-spaka/plugins) ; `e2e/plugin-email.e2e.ts`, avec une doublure du plugin, garde un e-mail, montre la page du plugin, publie sur un faux hébergement et y pose les enregistrements.
 
-### 8. Le banc des parcours, `template:flows`
+### 8. Les tests des apps, `template:test` (d'abord nommé « le banc des parcours, `template:flows` »)
 
 - `pnpm template:flows <dossier>` joue les parcours d'une app dans trois endroits :
   - l'aperçu, l'app en arrière-plan ;
@@ -147,6 +147,17 @@ Telle que construite (Q660-Q665, [ADR 0021](../adr/0021-a-plugin-sets-itself-up-
 - Les parcours s'écrivent dans le dossier du template (un fichier à côté de `TEMPLATE.md`). Ils lancent les tâches à la demande et lisent les e-mails gardés, Node et Cloudflare compris.
 - Les deux requêtes simultanées (la même heure, la dernière place) sont jouées pour de vrai, en parallèle.
 - La CI du dépôt des templates le lance sur les apps changées, comme `template:check`.
+
+Telle que construite (Q666-Q669) :
+
+- Les parcours sont des tests Vitest, dans le dossier `tests/` du template, jamais dans un site ni dans son .zip, et les changer seuls ne demande pas de nouvelle version (Matt voulait quelque chose de standard). Ils importent `site` de `@spaka/test` (`apps/desktop/src/main/templates/test-site.ts`) : `site.page("/")`, `site.as("anne").send("join", {…})` (chaque nom est un visiteur à lui, avec sa limite), `site.task("remind")`, `site.mails()`, `site.place`, `site.keepsMail`.
+- `pnpm template:test <dossier> [--place preview,node,cloudflare]` (`apps/desktop/src/main/templates/app-tests.ts`) tourne dans Node seul, sans Electron ni fenêtre : le moteur de l'aperçu sans sa fenêtre (`preview/site-runtime.ts`, partagé avec l'aperçu), l'export Node sur un port libre, l'export Cloudflare sous `wrangler dev` avec une D1 locale.
+- Chaque endroit a une base neuve : les migrations, puis les seeds, joués aussi dans les exports pour les tests seulement (Q668). Les tests d'un fichier passent dans l'ordre.
+- Les e-mails ne se lisent que dans l'aperçu, où rien ne part ; les exports n'ont pas de clé de service, rien ne part non plus (Q667). Un test qui les lit s'écrit `test.runIf(site.keepsMail)`.
+- Le visiteur : l'aperçu et le serveur Node croient un `x-forwarded-for` venu de la machine même, le Worker lit `cf-connecting-ip`, que `wrangler dev` laisse passer ; c'est ce qui sépare les visiteurs et leurs limites.
+- Les modules serveur de l'aperçu tournent avec le Node qui lance la commande : un Node 26 ne fait plus que retirer les types (pas d'`enum`), Node 24 et Electron les transforment.
+- La CI de get-spaka/templates (Q669) : un job `tests` sur Linux, pour chaque template changé qui a un `tests/`, avec le code de Spaka pris sur le `main` de get-spaka/spaka. Le dépôt étant public, une pull request de n'importe qui y exécute son code : `pull_request` seulement, jamais `pull_request_target`, un jeton en lecture seule, aucun secret, aucun identifiant gardé sur le disque, aucun cache écrit, des actions épinglées à leur commit. Il ne joue rien tant que ce `main` n'a pas `template:test`.
+- Contrôles : l'app de contrôle Rollcall (`e2e/fixtures/templates/rollcall`, une feuille d'inscription de trois places, avec `@get-spaka/email`) et ses six tests, qui passent dans les trois endroits ; `e2e/template-test.e2e.ts` lance la commande, vérifie qu'un test qui échoue la fait échouer en nommant l'endroit, et que rien ne reste.
 
 ### 9. making-templates apprend les apps
 
@@ -165,7 +176,7 @@ Telle que construite (Q660-Q665, [ADR 0021](../adr/0021-a-plugin-sets-itself-up-
 - Chaque app est construite par une session à elle, dans sa worktree et sur sa branche `template/<id>` de get-spaka/templates, trois à la fois. Chacune est relue ici, puis mergée et publiée sur R2 par la CI (Q560).
 - Pour chacune :
   - `template:check`, `template:shoot` et sa feuille de relecture ;
-  - `template:flows` dans les trois endroits ;
+  - `template:test` dans les trois endroits ;
   - une adaptation par le vrai agent (`e2e/agent-template.e2e.ts`) ;
   - sa ligne d'inventaire et son CHANGELOG.
 - Leur champ `app` demande la version de l'app qui a les tranches 1 à 8.

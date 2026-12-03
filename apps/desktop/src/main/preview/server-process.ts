@@ -43,6 +43,11 @@ export type ServerProcessOptions = {
   /** An e-mail a module sent, kept and never sent (Q660). */
   onMail?: (mail: OutboxMail) => void;
   executable?: string;
+  /**
+   * Whether the executable's Node turns a module's TypeScript into JavaScript (enums too), as Electron's does;
+   * a Node of 26 or later only strips its types (`pnpm template:test` run by such a Node, Q666).
+   */
+  transformTypes?: boolean;
   /** Folders the sandbox lets Electron read besides the project: the app bundle. */
   readable?: string[];
   /** On Windows, Spaka's sandbox (ADR 0019, Q610), which runs the process under a restricted token. */
@@ -262,7 +267,7 @@ export class ServerProcess implements ServerHost {
       `--allow-fs-write=${files}`,
       `--allow-fs-read=${db}`,
       `--allow-fs-write=${db}`,
-      "--experimental-transform-types",
+      ...(this.o.transformTypes === false ? [] : ["--experimental-transform-types"]),
       "--disable-warning=ExperimentalWarning",
       real(this.o.hostFile),
       root,

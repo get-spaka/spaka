@@ -12,7 +12,7 @@ import { basename, dirname, join } from "node:path";
 import { checkTemplate } from "./check";
 import { checkPackagesOnline } from "./check-packages";
 import { MANIFEST, Manifest, olderVersion } from "./manifest";
-import { CHANGELOG, readTemplateFolder, type TemplateFiles } from "./reader";
+import { CHANGELOG, readTemplateFolder, TESTS, type TemplateFiles } from "./reader";
 import { CATALOGUE_FILE, type Catalogue, type EarlierEntry, templateFolders } from "./release";
 import { writeZip } from "./zip";
 
@@ -170,14 +170,14 @@ async function download(url: string): Promise<Buffer> {
 
 /**
  * The templates a change touches, by their folder, from the paths it changes
- * (as `git diff --name-only` gives them): its CHANGELOG.md aside, which is
- * not published (Q560).
+ * (as `git diff --name-only` gives them): its CHANGELOG.md and its tests
+ * aside, which are not published (Q560, Q666).
  */
 export function touchedTemplates(paths: string[]): string[] {
   const ids = new Set<string>();
   for (const path of paths) {
     const [id, ...rest] = path.split("/");
-    if (!id || !rest.length || rest.join("/") === CHANGELOG) continue;
+    if (!id || !rest.length || rest.join("/") === CHANGELOG || rest[0] === TESTS) continue;
     ids.add(id);
   }
   return [...ids].sort();
@@ -236,7 +236,10 @@ export async function buildVersion(
   const zip = writeZip(
     new Map(
       [...files].filter(
-        ([path]) => path !== CHANGELOG && (!path.startsWith("pictures/") || path.startsWith("pictures/pages/")),
+        ([path]) =>
+          path !== CHANGELOG &&
+          !path.startsWith(`${TESTS}/`) &&
+          (!path.startsWith("pictures/") || path.startsWith("pictures/pages/")),
       ),
     ),
   );

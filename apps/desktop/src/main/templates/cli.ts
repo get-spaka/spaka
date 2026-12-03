@@ -310,3 +310,5 @@ export async function compareMain(before: string, after: string, diffs: string, 
   );
   return differing ? 1 : 0;
 }
+
+export { testMain } from "./app-tests";

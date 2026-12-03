@@ -5,16 +5,8 @@ import { createHash } from "node:crypto";
 import { type FSWatcher, readFileSync, watch } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import {
-  type DataApi,
-  declaresSchedule,
-  Overlay,
-  previewHead,
-  Runtime,
-  tailwindStyle,
-  themeStyle,
-} from "@spaka/runtime";
-import { diskSource, migrationsIn, seedsIn } from "@spaka/runtime/node";
+import { type DataApi, declaresSchedule, type Overlay, type Runtime, tailwindStyle, themeStyle } from "@spaka/runtime";
+import { migrationsIn, seedsIn } from "@spaka/runtime/node";
 import { type BrowserWindow, shell, WebContentsView } from "electron";
 import type {
   DeviceView,
@@ -45,9 +37,10 @@ import {
   type Seen,
   type StepDone,
 } from "./look-steps";
-import { type PackageModuleAt, PreviewServer, VENDOR_BASE } from "./server";
+import { type PackageModuleAt, PreviewServer } from "./server";
 import type { ServerProcess, ServerSaid } from "./server-process";
-import { isTestRecord, TestRecordStore, testRecordsSource } from "./test-records";
+import { siteRuntime } from "./site-runtime";
+import { isTestRecord } from "./test-records";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 
@@ -223,43 +216,23 @@ export class Preview {
   /** Shows a project: its home page, or an empty page waiting for the agent's first file. */
   async open(project: ProjectInfo) {
     this.close();
-    const overlay = new Overlay(diskSource(project.path));
     const said: ServerSaid[] = [];
     const hear = (heard: ServerSaid) => {
       said.push(heard);
       if (said.length > 50) said.shift();
     };
+    let runtime!: Runtime;
     const server = this.options.serverProcess?.(project, { data: () => runtime.dataApi(), onSaid: hear });
-    const runtime: Runtime = new Runtime(overlay, {
-      // Server modules (ADR 0014): a failed load is a note of the page; a failed action or route is said.
-      ...(server
-        ? {
-            server,
-            onServerError: ({ module, kind, message }) => {
-              if (kind !== "load") hear({ kind: "error", source: `server/${module}`, message, at: Date.now() });
-            },
-          }
-        : {}),
-      markPageStyles: true,
-      standIns: true,
-      // Collected datasources show their test records; a form tried here adds one (Q172).
-      testRecords: testRecordsSource(project.path, overlay),
-      collected: new TestRecordStore(
-        project.path,
-        () => runtime.data,
-        (file) => {
-          this.fromForms.set(file, Date.now());
-          this.options.onFileChanged?.(file);
-        },
-      ),
-      head: () =>
-        previewHead({
-          vendorBase: VENDOR_BASE,
-          theme: runtime.theme(),
-          assets: runtime.assets(),
-          styles: runtime.styles(),
-        }),
+    const made = siteRuntime(project.path, {
+      server,
+      hear,
+      onRecordFile: (file) => {
+        this.fromForms.set(file, Date.now());
+        this.options.onFileChanged?.(file);
+      },
     });
+    runtime = made.runtime;
+    const overlay = made.overlay;
     const site: OpenSite = { project, root: project.path, overlay, runtime, watcher: undefined, server, said };
     this.site = site;
     this.mode = "visitor";

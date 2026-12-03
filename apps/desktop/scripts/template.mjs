@@ -5,7 +5,9 @@
 // page again as after an edit, checking nothing is left hidden (with
 // `--against <git ref>`, its pages at the ref and now compared instead); `pnpm
 // template:image` finds images and adds them with their credits, or generates
-// them with a key set in the terminal. The checks are
+// them with a key set in the terminal; `pnpm template:test <folder>` runs an app
+// template's tests in Spaka's preview engine and its Node and Cloudflare
+// exports (Q666). The checks are
 // the app's own code, bundled here on the fly so that Node runs them as they are.
 // Spaka's own templates live in the public repository
 // get-spaka/templates, a submodule at apps/desktop/templates (Q250,
@@ -26,6 +28,17 @@ const desktop = join(here, "..");
 const root = join(desktop, "../..");
 const [command, ...args] = process.argv.slice(2);
 
+/** A file imported with `?raw`, as electron-vite gives it: its text. */
+const raw = {
+  name: "raw",
+  resolveId(source, importer) {
+    if (source.endsWith("?raw") && importer) return `${resolve(dirname(importer), source.slice(0, -4))}?raw`;
+  },
+  load(id) {
+    if (id.endsWith("?raw")) return `export default ${JSON.stringify(readFileSync(id.slice(0, -4), "utf8"))};`;
+  },
+};
+
 /** The app's template code, bundled for Node. */
 async function cli() {
   const { build } = await import("rolldown");
@@ -36,7 +49,8 @@ async function cli() {
     platform: "node",
     logLevel: "warn",
     external: ["electron", "sharp", "@google/genai"],
-    output: { file: out, format: "esm" },
+    plugins: [raw],
+    output: { file: out, format: "esm", codeSplitting: false },
   });
   return import(pathToFileURL(out).href);
 }
@@ -64,6 +78,20 @@ if (command === "check") {
 } else if (command === "install") {
   const { installMain } = await cli();
   process.exit(await installMain(args, join(root, "e2e/.runs/template-install")));
+} else if (command === "test") {
+  // An app template's tests (Q666), in Spaka's preview engine, the Node export and the Cloudflare export, in
+  // Node alone: the servers the exports ship are built first, unless --no-build.
+  if (!args.includes("--no-build")) {
+    const built = spawnSync(process.execPath, [join(desktop, "scripts/bundle-hosts.mjs")], { stdio: "inherit" });
+    if (built.status !== 0) process.exit(built.status ?? 1);
+  }
+  const { testMain } = await cli();
+  process.exit(
+    await testMain(
+      args.filter((a) => a !== "--no-build"),
+      { root, hostsDir: join(desktop, "out/hosts"), dataDir: join(root, "e2e/.runs/template-test-tools") },
+    ),
+  );
 } else if (command === "image") {
   const { imageMain } = await cli();
   process.exit(await imageMain(args, join(root, "e2e/.runs/template-images")));

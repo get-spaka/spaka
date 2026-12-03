@@ -1,0 +1,23 @@
+lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: true
+  excludeLinksFromLockfile: false
+
+importers:
+
+  .:
+    dependencies:
+      '@get-spaka/email':
+        specifier: 0.1.0
+        version: 0.1.0
+
+packages:
+
+  '@get-spaka/email@0.1.0':
+    resolution: {integrity: sha512-vFo6Mce+WwWkI2Bxeu24EfJnfK5TF8oNKBheSLdraBnfTPwZqJaKR0/3WKnUSAMujsE0OFb+YQLd+2t8NccmxQ==}
+    engines: {node: '>=24'}
+
+snapshots:
+
+  '@get-spaka/email@0.1.0': {}
