@@ -189,7 +189,7 @@ describe("a good template", () => {
   });
 
   test("a new project copies its site's files, not its manifest, pictures or readme (Q240)", async () => {
-    const copied = [...projectFiles(files({ "notes.txt": "mine" })).keys()];
+    const copied = [...projectFiles(files({ "notes.txt": "mine", "tests/book.test.ts": "x" })).keys()];
     expect(copied).toContain("pages/index.liquid");
     expect(copied).toContain("blocks/hero/hero-atelier/block.liquid");
     expect(copied).toContain(".spaka/skills/atelier-design/SKILL.md");
@@ -197,7 +197,14 @@ describe("a good template", () => {
     // Its packages, installed when the website opens.
     expect(copied).toContain("package.json");
     expect(copied).toContain("pnpm-lock.yaml");
-    for (const left of ["template.json", "TEMPLATE.md", "pictures/cover.webp", "README.md", "notes.txt"])
+    for (const left of [
+      "template.json",
+      "TEMPLATE.md",
+      "pictures/cover.webp",
+      "README.md",
+      "notes.txt",
+      "tests/book.test.ts",
+    ])
       expect(copied).not.toContain(left);
   });
 });
@@ -677,6 +684,8 @@ export async function action(fields: Record<string, string>, { sql }) {
 
   test("what is no template's is named, programs refused", async () => {
     expect(await warningsOf({ "notes.txt": "x" })).toMatch(/notes\.txt is not part of a template/);
+    // An app template's tests are its own, never a site's (Q666).
+    expect(await warningsOf({ "tests/sheet.test.ts": "import { test } from 'vitest';" })).not.toMatch(/tests/);
     expect(await errorsOf({ "scripts/install.sh": "rm -rf /" })).toMatch(/no programs/);
     expect(await errorsOf({ "media/glaze.wasm": "x" })).toMatch(/no programs/);
   });

@@ -1,5 +1,7 @@
 {
   "extends": "./tsconfig.base.json",
   "compilerOptions": { "types": ["node"], "lib": ["ES2024", "DOM"] },
-  "include": ["e2e", "scripts", "vitest.config.ts"]
+  "include": ["e2e", "scripts", "vitest.config.ts"],
+  // A template's own code (its server modules, its tests) is checked as a template is, not here.
+  "exclude": ["e2e/fixtures/templates"]
 }

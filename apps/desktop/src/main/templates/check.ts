@@ -46,6 +46,7 @@ import {
   pageName,
   readTemplate,
   TEMPLATE_ENTRIES,
+  TESTS,
   TEXT,
   type Template,
   type TemplateFiles,
@@ -92,7 +93,7 @@ export async function checkTemplate(files: TemplateFiles, { finished = false } =
 
   // ---- what it holds ----------------------------------------------------------
   for (const top of new Set(paths.map((p) => p.split("/")[0]!)))
-    if (!TEMPLATE_ENTRIES.has(top) && top !== CHANGELOG)
+    if (!TEMPLATE_ENTRIES.has(top) && top !== CHANGELOG && top !== TESTS)
       warnings.push(`${top} is not part of a template: it is not copied into a site.`);
   for (const path of paths) {
     if (/\.(?:sh|command|exe|app|bat|cmd|ps1|dmg|pkg|node|dylib|so|dll|wasm)$/i.test(path))

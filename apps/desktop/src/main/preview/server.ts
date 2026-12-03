@@ -180,8 +180,17 @@ export class PreviewServer {
     const body = method === "GET" || method === "HEAD" ? undefined : new Uint8Array(await readBody(req));
     const request = new Request(url, { method, headers: req.headers as Record<string, string>, body });
     // The maker counts as a visitor: an action's limit holds here as once published (Q633). A
-    // datasource's form keeps none, the test records' store counting nothing (Q172).
-    const response = await site.runtime.fetch(request, { visitor: req.socket.remoteAddress ?? "preview" });
+    // datasource's form keeps none, the test records' store counting nothing (Q172). As the Node
+    // server does, a request from this machine may say whom it comes for: an app's tests send as
+    // several visitors (Q666).
+    const forwarded = String(req.headers["x-forwarded-for"] ?? "")
+      .split(",")[0]
+      ?.trim();
+    const remote = req.socket.remoteAddress;
+    const local = !remote || remote === "::1" || remote.startsWith("127.") || remote === "::ffff:127.0.0.1";
+    const response = await site.runtime.fetch(request, {
+      visitor: (local && forwarded) || remote || "preview",
+    });
     res.writeHead(response.status, Object.fromEntries(response.headers));
     const sent = Buffer.from(await response.arrayBuffer());
     if (method === "GET" && response.status === 200 && response.headers.get("content-type")?.startsWith("text/html"))

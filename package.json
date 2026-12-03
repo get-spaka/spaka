@@ -21,6 +21,7 @@
     "template:install": "node apps/desktop/scripts/template.mjs install",
     "template:shoot": "node apps/desktop/scripts/template.mjs shoot",
     "template:image": "node apps/desktop/scripts/template.mjs image",
+    "template:test": "node apps/desktop/scripts/template.mjs test",
     "template:snapshot": "node apps/desktop/scripts/template.mjs snapshot",
     "template:publish": "node apps/desktop/scripts/template.mjs publish",
     "template:publish-script": "node apps/desktop/scripts/template.mjs publish-script",

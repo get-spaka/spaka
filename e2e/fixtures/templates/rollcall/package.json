@@ -1,0 +1,7 @@
+{
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@get-spaka/email": "0.1.0"
+  }
+}

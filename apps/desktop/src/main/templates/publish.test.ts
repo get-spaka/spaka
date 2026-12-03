@@ -2,7 +2,7 @@
 // 0016): what a publish sends from the templates' main branch and the
 // published catalogue, in what order, and what it refuses.
 import { createHash } from "node:crypto";
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
@@ -23,7 +23,7 @@ import {
 } from "./publish";
 import { publishMain } from "./publish-main";
 import { r2Bucket } from "./publish-r2";
-import { readTemplateFolder } from "./reader";
+import { readTemplateFolder, TESTS } from "./reader";
 import { readZip } from "./zip";
 
 const BUILT_IN = join(import.meta.dirname, "../../../templates");
@@ -193,8 +193,10 @@ describe("publishing the templates", { timeout: 60_000 }, () => {
     await expect(planPublish(root, NONE, refused)).rejects.toThrow(/known vulnerability/);
   });
 
-  test("the .zip holds the pictures of its pages, never its cover, hover or history", async () => {
+  test("the .zip holds the pictures of its pages, never its cover, hover, history or tests", async () => {
     const root = checkout();
+    mkdirSync(join(root, "reel", TESTS));
+    writeFileSync(join(root, "reel", TESTS, "work.test.ts"), "import { test } from 'vitest';\n");
     const plan = await planPublish(root, NONE, OFFLINE);
     const reel = plan.versions.find((v) => v.entry.id === "reel")!;
     const paths = [...readZip(reel.files[0]!.bytes).keys()];
@@ -202,6 +204,7 @@ describe("publishing the templates", { timeout: 60_000 }, () => {
     expect(paths.some((p) => p.startsWith("pictures/pages/"))).toBe(true);
     expect(paths.filter((p) => p.startsWith("pictures/") && !p.startsWith("pictures/pages/"))).toEqual([]);
     expect(paths).not.toContain(CHANGELOG);
+    expect(paths.filter((p) => p.startsWith(`${TESTS}/`))).toEqual([]);
   });
 
   test("built twice from the same sources, the same bytes: a publish taken up again finds them alike", async () => {
@@ -417,12 +420,13 @@ describe("a pull request's check (Q560)", () => {
     ],
   };
 
-  test("the templates a change touches, by folder, their CHANGELOG.md aside", () => {
+  test("the templates a change touches, by folder, their CHANGELOG.md and tests aside", () => {
     expect(
       touchedTemplates([
         "reel/pages/index.liquid",
         "reel/CHANGELOG.md",
         "aspect/CHANGELOG.md",
+        "aspect/tests/booking.test.ts",
         "README.md",
         "beacon/template.json",
       ]),

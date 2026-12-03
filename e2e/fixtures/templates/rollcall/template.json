@@ -1,0 +1,11 @@
+{
+  "id": "rollcall",
+  "version": "1.0.0",
+  "name": "Rollcall",
+  "description": "A sign-up sheet for the checks of an app template's tests: three places, a race for the last ones, an e-mail and a reminder.",
+  "category": "business",
+  "tags": ["sign-up sheet", "checks"],
+  "author": { "name": "Spaka" },
+  "licence": "MIT",
+  "app": "0.2.0"
+}

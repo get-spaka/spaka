@@ -40,6 +40,9 @@ export const GUIDE = "TEMPLATE.md";
 /** Its history, one entry per version (Q560): read by the checks, never in its .zip nor in a website. */
 export const CHANGELOG = "CHANGELOG.md";
 
+/** An app template's tests (Q666): run by `pnpm template:test`, never in its .zip nor in a website. */
+export const TESTS = "tests";
+
 /** What a template holds at its root; anything else is not copied into a project. */
 export const TEMPLATE_ENTRIES = new Set([
   "template.json",
