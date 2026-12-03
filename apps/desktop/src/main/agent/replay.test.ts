@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { relocated } from "./replay";
+import { relocated, withShellTool } from "./replay";
 
 test("a recording's folder becomes this check's in every text, a Windows folder too", () => {
   const recorded = {
@@ -27,4 +27,14 @@ test("in a streamed tool input, JSON text, a Windows folder is escaped: the inpu
     ...input,
     file_path: "C:\\Users\\x\\site/pages/work.liquid",
   });
+});
+
+test("a recording's shell tool becomes the one this check's agent was given (ADR 0019)", () => {
+  const init = { type: "system", subtype: "init", tools: ["Read", "Write", "Bash"] };
+  expect(withShellTool(init, ["Read", "Write", "PowerShell"]).tools).toEqual(["Read", "Write", "PowerShell"]);
+  expect(withShellTool(init, ["Read", "Write", "Bash"])).toBe(init);
+  const onWindows = { type: "system", subtype: "init", tools: ["Read", "PowerShell"] };
+  expect(withShellTool(onWindows, ["Read", "Bash"]).tools).toEqual(["Read", "Bash"]);
+  const other = { type: "assistant", tools: ["Bash"] };
+  expect(withShellTool(other, ["PowerShell"])).toBe(other);
 });

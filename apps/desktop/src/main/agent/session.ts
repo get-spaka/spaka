@@ -11,7 +11,7 @@ import type { AgentMode, Effort, ProjectInfo } from "../../shared/ipc";
 import { en } from "../../shared/strings/en";
 import type { AssembledSkills } from "../skills/skills";
 import { Activities } from "./activity";
-import { confinement, grantedInSandbox } from "./confinement";
+import { confinement, grantedInSandbox, isShellTool, shellToolFor } from "./confinement";
 import { SPAKA_INSTRUCTIONS } from "./instructions";
 import {
   ASK_TOOL,
@@ -37,7 +37,18 @@ import { type AgentEvent, StreamReader } from "./stream";
  * AskUserQuestion for its questions to the maker, whose answer its turn waits for (Q283);
  * ExitPlanMode to hand in its plan in plan mode (Q286).
  */
-export const TOOLS = ["Read", "Write", "Edit", "Glob", "Grep", "Bash", "WebSearch", "WebFetch", ASK_TOOL, PLAN_TOOL];
+export const TOOLS = [
+  "Read",
+  "Write",
+  "Edit",
+  "Glob",
+  "Grep",
+  shellToolFor(),
+  "WebSearch",
+  "WebFetch",
+  ASK_TOOL,
+  PLAN_TOOL,
+];
 
 export const DENY_MESSAGE =
   "Spaka does not ask the maker for permissions. This action is refused: find another way or say what you could not do.";
@@ -50,6 +61,10 @@ export type SessionDeps = {
   env: () => Record<string, string>;
   /** Folders the sandboxed shell may read although they sit in a denied place. */
   readable: string[];
+  /** On Windows, the agent's temporary folder of Spaka's own, which its sandbox may write (ADR 0019). */
+  tmpDir?: string;
+  /** On Windows, grants Spaka's sandbox the project and its skills before the shell needs them. */
+  sandboxGrant?: (grants: { write?: string[]; read?: string[] }) => Promise<void>;
   query: QueryFn;
   /** Options added to each start: Spaka's own tool server. */
   extraOptions?: (project: { id: string; path: string }) => {
@@ -166,7 +181,10 @@ export class AgentSession implements AgentRunner {
       projectDir: this.project.path,
       readable: this.deps.readable,
       skillsDir: skills?.dir,
+      ...(this.deps.tmpDir ? { tmpDir: this.deps.tmpDir } : {}),
     });
+    // Well before the agent's first command; one that fails says so in the command's own refusal.
+    void this.deps.sandboxGrant?.({ write: [this.project.path], read: skills ? [skills.dir] : [] }).catch(() => {});
     this.buildMode = confined.permissionMode;
     const q = this.deps.query({
       prompt: inbox,
@@ -252,7 +270,7 @@ export class AgentSession implements AgentRunner {
     // A shell command the sandbox confines, granted here too (Q221): one the binary
     // cannot read statically, a `for` loop over files, comes here without the
     // PermissionRequest hook seeing it.
-    if (name === "Bash" && grantedInSandbox(name, input)) return { behavior: "allow" as const, updatedInput: input };
+    if (isShellTool(name) && grantedInSandbox(name, input)) return { behavior: "allow" as const, updatedInput: input };
     return deny(DENY_MESSAGE);
   }
 

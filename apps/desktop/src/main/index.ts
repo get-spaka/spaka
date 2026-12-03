@@ -9,7 +9,7 @@ import {
   watch,
   writeFileSync,
 } from "node:fs";
-import { hostname } from "node:os";
+import { homedir, hostname } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { query } from "@anthropic-ai/claude-agent-sdk";
@@ -72,7 +72,6 @@ import { Agent, projectNameFrom } from "./agent/agent";
 import { AgentAuth } from "./agent/auth";
 import { claudeModelName, claudeReplacement } from "./agent/claude-models";
 import { agentBinary, appBundle, cleanEnv, nodeLauncher, withPathFirst } from "./agent/confinement";
-import { findGitBash, GIT_FOR_WINDOWS_URL, gitBashEnv } from "./agent/git-bash";
 import { instructionsFor } from "./agent/instructions";
 import { namingModelFor } from "./agent/naming";
 import { PiAccounts } from "./agent/pi/accounts";
@@ -85,6 +84,14 @@ import { NOT_ANSWERED } from "./agent/questions";
 import { Recorder, replayed, replayQuery } from "./agent/replay";
 import type { AgentKit } from "./agent/runner";
 import { TurnChecks } from "./agent/turn-checks";
+import {
+  type Grants,
+  longPath,
+  standInEnv,
+  windowsConfine,
+  windowsPowerShell,
+  windowsSandbox,
+} from "./agent/windows-sandbox";
 import { AppSettingsStore, zoomFor } from "./app-settings";
 import { Connectors, type Vault } from "./connectors/connectors";
 import { Comments, commentsMessage } from "./editing/comments";
@@ -290,17 +297,6 @@ async function main() {
   else if (env.showInactive) win.once("ready-to-show", () => win.showInactive());
 
   const ipc = createIpc(() => [win]);
-  // On Windows the agent's shell is Git Bash, from Git for Windows (Q375), looked for again on "Check again".
-  // Answered from the start: the interface asks before anything else.
-  const gitBash = { path: process.platform === "win32" ? findGitBash() : undefined };
-  // A check may show the screen that asks for it, on any system.
-  const gitBashNeeded = () =>
-    process.env.SPAKA_GIT_BASH_MISSING === "1" || (process.platform === "win32" && !gitBash.path);
-  ipc.handle("app:git-bash", () => ({ needed: gitBashNeeded(), url: GIT_FOR_WINDOWS_URL }));
-  ipc.handle("app:git-bash-check", () => {
-    if (process.platform === "win32") gitBash.path = findGitBash();
-    return { needed: gitBashNeeded(), url: GIT_FOR_WINDOWS_URL };
-  });
   const devUrl = process.env.ELECTRON_RENDERER_URL;
   // The settings are a panel over the window (Q123), opened with ⌘, or from the sidebar.
   const openSettings = (page?: SettingsPage) =>
@@ -394,6 +390,7 @@ async function main() {
         dbFile: join(app.getPath("userData"), "server-db", project.id, "data.sqlite"),
         hostFile: join(app.isPackaged ? join(process.resourcesPath, "hosts") : join(here, "../hosts"), "modules.mjs"),
         readable: [appBundle()],
+        ...(sandbox ? { confine: sandbox.confine } : {}),
         data,
         // The website's secrets alone, read at each start of the process (Q501).
         secrets: () => siteSecrets.values(project.id),
@@ -485,6 +482,31 @@ async function main() {
   const userData = app.getPath("userData");
   const binary = agentBinary();
   const launcher = nodeLauncher(userData);
+  // On Windows, Spaka's sandbox (ADR 0019): its SID granted the projects, the
+  // agent's temporary folder and the app's own, at once and in the background.
+  const sandbox =
+    process.platform === "win32"
+      ? (() => {
+          const tools = windowsSandbox(
+            app.isPackaged ? join(process.resourcesPath, "sandbox") : join(here, "../sandbox"),
+          );
+          // The agent's own temporary folder: the maker's is not granted.
+          // By its long name: the system's temporary folder often comes as a short one.
+          const made = join(app.getPath("temp"), "Spaka", "agent");
+          mkdirSync(made, { recursive: true });
+          const agentTmp = longPath(made);
+          mkdirSync(env.projectsDir, { recursive: true });
+          const confine = windowsConfine(tools, homedir(), {
+            write: [env.projectsDir, agentTmp],
+            read: [
+              ...launcher.readable,
+              app.isPackaged ? join(process.resourcesPath, "hosts") : join(here, "../hosts"),
+            ],
+          });
+          confine.ready.catch((error: Error) => console.error(`Spaka's sandbox: ${error.message}`));
+          return { tools, confine, agentTmp };
+        })()
+      : undefined;
   // A website's packages (ADR 0013): Spaka's own pnpm, and its rules on public signals (Q500).
   const packages = new Packages({
     folders: pnpmFolders(userData),
@@ -508,9 +530,17 @@ async function main() {
   const agentEnv = () => {
     const base = cleanEnv();
     return {
-      ...withPathFirst(base, launcher.binDir),
-      // Windows: Git Bash is the agent's shell (Q375).
-      ...gitBashEnv(gitBash.path),
+      ...(sandbox
+        ? {
+            // Windows: the shell is PowerShell under Spaka's sandbox (Q606), its
+            // stand-ins first on the PATH, in the agent's own temporary folder.
+            ...withPathFirst(withPathFirst(base, launcher.binDir), sandbox.tools.shellDir),
+            ...standInEnv(),
+            CLAUDE_CODE_USE_POWERSHELL_TOOL: "1",
+            TEMP: sandbox.agentTmp,
+            TMP: sandbox.agentTmp,
+          }
+        : withPathFirst(base, launcher.binDir)),
       CLAUDE_CONFIG_DIR: env.agentConfigDir ?? join(userData, "agent"),
       // Back to the project folder after each shell command: a cd the agent
       // leaves behind would send its next relative paths astray (Q220).
@@ -755,6 +785,8 @@ async function main() {
     session: {
       binary,
       readable: launcher.readable,
+      // On Windows, Claude's PowerShell tool runs under Spaka's sandbox (Q606).
+      ...(sandbox ? { tmpDir: sandbox.agentTmp, sandboxGrant: (grants: Grants) => sandbox.confine.grant(grants) } : {}),
       instructions: () => instructionsFor(settings.get().replyStyle),
       extraOptions: (project) => claudeExtras(kitFor(project)),
       connectors: [SPAKA_SERVER],
@@ -773,8 +805,10 @@ async function main() {
         instructions: (family, listed, search) => instructionsFor(settings.get().replyStyle, family, listed, search),
         env: agentEnv,
         readable: launcher.readable,
-        // On Windows, the shell is Git Bash, behind a gate (Q381, Q382).
-        gitBash: () => gitBash.path,
+        // On Windows, the shell is PowerShell under Spaka's sandbox (Q606).
+        ...(sandbox
+          ? { windowsShell: { confine: sandbox.confine, powershell: windowsPowerShell(), tmp: sandbox.agentTmp } }
+          : {}),
         skills,
         // The maker's connectors, which Spaka connects itself for these models (Q277).
         connectorServers: connectors,
