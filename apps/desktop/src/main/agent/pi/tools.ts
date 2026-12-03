@@ -30,7 +30,6 @@ import {
   readQuestions,
 } from "../questions";
 import { type SpakaToolDef, spakaToolName } from "../spaka-tools";
-import { safeCommand } from "./bash-gate";
 import { GREP_LIMIT, GREP_TYPES, type GrepInput, grepExpression, grepFiles } from "./grep";
 import type { PiFamily } from "./models";
 import { runShell, type ShellPlace } from "./shell";
@@ -43,20 +42,12 @@ export type PiToolsOptions = {
   readable: string[];
   family: PiFamily;
   /**
-   * The shell's place and environment; no shell without it (Q278). Sandboxed
-   * on macOS; on Windows, Git Bash with `gate`, which asks the maker about a
-   * command that is not a plain file command on the project's files (Q381,
-   * Q382) and resolves with why it did not run, or undefined to run it.
+   * The shell's place and environment; no shell without it (Q278): bash in
+   * Spaka's sandbox on macOS, PowerShell under Spaka's sandbox on Windows (Q606).
    */
   shell?: {
     place: ShellPlace;
     env: () => Record<string, string>;
-    gate?: (
-      callId: string,
-      command: string,
-      description: string | undefined,
-      signal?: AbortSignal,
-    ) => Promise<string | undefined>;
   };
   /** The provider's web search (web-search.ts); no WebSearch without it (Q276). */
   search?: (query: string, signal: AbortSignal | undefined, callId: string) => Promise<string>;
@@ -441,11 +432,11 @@ export function piFileTools({ root, readable, family, shell, search, summarize }
     });
   if (shell)
     tools.push({
-      name: "Bash",
-      label: "Bash",
+      name: shellToolName(shell.place),
+      label: shellToolName(shell.place),
       description: `${
-        shell.gate
-          ? "Runs a shell command (bash) in the project folder. A plain file command on the project's files (rm, mv, cp, mkdir, ls, cat, with paths inside the project) runs at once; any other waits for the maker's approval."
+        shell.place.windows
+          ? "Runs a Windows PowerShell 5.1 command in the project folder, in Spaka's sandbox: it may write in the project and the temporary folder only. Over https, download with node, since Invoke-WebRequest and curl.exe cannot there."
           : "Runs a shell command (bash) in the project folder, in Spaka's sandbox: it may write in the project and the temporary folder only."
       } For what the file tools cannot do, such as deleting or moving files. It stops after \`timeout\` milliseconds (2 minutes by default, 10 at most).`,
       parameters: fileSchema(
@@ -461,15 +452,7 @@ export function piFileTools({ root, readable, family, shell, search, summarize }
         },
         ["command"],
       ),
-      async execute(
-        id,
-        { command, description, timeout }: { command: string; description?: string; timeout?: number },
-        signal,
-      ) {
-        if (shell.gate && !safeCommand(command, root)) {
-          const refused = await shell.gate(id, command, description, signal);
-          if (refused) throw new Error(refused);
-        }
+      async execute(_id, { command, timeout }: { command: string; description?: string; timeout?: number }, signal) {
         const timeoutMs = Math.min(Math.max(timeout ?? BASH_DEFAULT_MS, 1000), BASH_MAX_MS);
         const result = await runShell(command, shell.place, shell.env(), { signal, timeoutMs });
         const output = result.output.trim() || "(no output)";
@@ -483,7 +466,10 @@ export function piFileTools({ root, readable, family, shell, search, summarize }
   return tools;
 }
 
-const WRITERS = new Set(["Write", "Edit", "Append", "Bash"]);
+const WRITERS = new Set(["Write", "Edit", "Append", "Bash", "PowerShell"]);
+
+/** The shell tool's name, as Claude's: PowerShell on Windows, Bash elsewhere. */
+export const shellToolName = (place: ShellPlace) => (place.windows ? "PowerShell" : "Bash");
 
 /** Spaka's own tools for the harness, under their short names; the app knows them by the SDK's. */
 export function piSpakaTools(defs: SpakaToolDef[]): HarnessTool[] {

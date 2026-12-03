@@ -8,6 +8,7 @@
 import { realpathSync } from "node:fs";
 import { isAbsolute, relative } from "node:path";
 import { repairTemplate } from "@spaka/runtime";
+import { isShellTool } from "../agent/confinement";
 import type { AgentEvent } from "../agent/stream";
 
 export type TapTarget = {
@@ -80,7 +81,7 @@ export class FileTap {
         // Written (or refused): the disk has the last word, once no other call on the file is pending.
         if (call.rel && call.shown && !this.pendingOn(call.rel)) this.target.set(call.rel, undefined);
         // A shell command may have changed any file.
-        if (call.shown || call.name === "Bash") this.target.changed(true);
+        if (call.shown || isShellTool(call.name)) this.target.changed(true);
         return;
       }
       case "result": {
