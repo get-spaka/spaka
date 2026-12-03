@@ -17,13 +17,13 @@ Before each one, we studied current websites of its kind and kept only the trend
 
 ## How much they move
 
-Each template has a movement level, set by the business's character: still, gentle, expressive, orchestrated, or immersive, where the whole page is a story told as you scroll. A law firm's site barely moves; a theater's season can fly each production in from above the stage. Across the 38: 1 still, 15 gentle, 8 expressive, 8 orchestrated, 6 immersive.
+Each template has a movement level, set by the business's character: still, gentle, expressive, orchestrated, or immersive, where the whole page is a story told as you scroll. A law firm's site barely moves; a theater's season can fly each production in from above the stage.
 
 Whatever the level, every page reads on a phone, is complete for visitors who turn motion down, and stays still while you edit it.
 
-## Images, with their credits
+## Images
 
-Of the 834 images in the templates, 557 come from Wikimedia Commons and 186 from Openverse, all under licenses that allow commercial use and changes, each with its credits. Transfer's 43, its tattoo flash among them, were drawn for it. The 48 others were generated, in eight templates, with no people, logos or text in them. When the agent adapts a template, it replaces the images with ones that suit your business, and your website gets a credits page for those it keeps.
+The photos come from Wikimedia Commons and Openverse, under licenses that allow commercial use. When the agent adapts a template, it replaces them with images that suit your business, and Spaka lists the credits of those you keep on your website's credits page.
 
 ## One page at a time
 

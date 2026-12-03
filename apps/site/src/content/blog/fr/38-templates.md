@@ -17,13 +17,13 @@ Avant chacun, nous avons étudié des sites actuels du même genre, et gardé se
 
 ## Combien ils bougent
 
-Chaque template a un niveau de mouvement, fixé selon le caractère de l'activité : immobile, doux, expressif, orchestré, ou immersif, quand toute la page devient une histoire racontée à mesure que vous la faites défiler. Le site d'un cabinet d'avocats bouge à peine ; la saison d'un théâtre peut faire descendre chaque spectacle des cintres. Sur les 38 : 1 immobile, 15 doux, 8 expressifs, 8 orchestrés, 6 immersifs.
+Chaque template a un niveau de mouvement, fixé selon le caractère de l'activité : immobile, doux, expressif, orchestré, ou immersif, quand toute la page devient une histoire racontée à mesure que vous la faites défiler. Le site d'un cabinet d'avocats bouge à peine ; la saison d'un théâtre peut faire descendre chaque spectacle des cintres.
 
 Quel que soit le niveau, chaque page se lit sur un téléphone, reste complète pour les visiteurs qui réduisent les animations, et ne bouge pas pendant que vous la modifiez.
 
-## Des images, avec leurs crédits
+## Les images
 
-Sur les 834 images des templates, 557 viennent de Wikimedia Commons et 186 d'Openverse, toutes sous des licences qui permettent l'usage commercial et les modifications, chacune avec ses crédits. Les 43 de Transfer, ses flashs de tatouage compris, ont été dessinées pour lui. Les 48 autres ont été générées, dans huit templates, sans personnes, sans logo ni texte. Quand l'agent adapte un template, il remplace les images par d'autres qui conviennent à votre activité, et votre site a une page de crédits pour celles qu'il garde.
+Les photos viennent de Wikimedia Commons et d'Openverse, sous des licences qui permettent l'usage commercial. Quand l'agent adapte un template, il les remplace par des images qui conviennent à votre activité, et Spaka liste les crédits de celles que vous gardez sur la page de crédits de votre site.
 
 ## Une page à la fois
 
