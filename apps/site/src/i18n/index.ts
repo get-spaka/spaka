@@ -14,6 +14,22 @@ export function words(lang: Lang): Words {
   return WORDS[lang];
 }
 
+/** A text with its {names} replaced: fill("Version {version}", { version: "0.2.0" }). */
+export function fill(text: string, values: Record<string, string | number>): string {
+  return text.replace(/\{(\w+)\}/g, (all, name: string) => (name in values ? String(values[name]) : all));
+}
+
+/** A day as the language writes it: "December 10, 2026", « 10 décembre 2026 ». */
+export function day(lang: Lang, date: string | Date): string {
+  const d = typeof date === "string" ? new Date(`${date}T12:00:00Z`) : date;
+  return d.toLocaleDateString(lang === "en" ? "en-US" : "fr-FR", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    timeZone: "UTC",
+  });
+}
+
 /** The other language than `lang`. */
 export function other(lang: Lang): Lang {
   return lang === "en" ? "fr" : "en";

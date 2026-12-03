@@ -1,0 +1,168 @@
+---
+// The first screen (Q605, the plan's slice 2): the faded grid, the violet
+// beam and the AIs' tiles lighting up in turn; the promise (Q597), the
+// download button and the code; Spaka's window with its beam of light, the
+// Publish popover and one of the agent's questions in relief.
+import { fill, type Lang, pathIn, words } from "../../i18n";
+import { latestRelease } from "../../lib/release";
+import { REPOSITORY } from "../../site";
+import Button from "../Button.astro";
+import DownloadButton from "../DownloadButton.astro";
+import AppWindow from "./AppWindow.astro";
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const w = words(lang);
+const release = await latestRelease();
+const tiles = [
+  {
+    name: "Claude",
+    color: "#D97757",
+    glow: "rgb(217 119 87 / .55)",
+    text: "#E9C2B3",
+    at: "left-[11%] top-[150px]",
+    size: 92,
+    r: "-8deg",
+    l: "0s",
+    f: "0s",
+  },
+  {
+    name: "ChatGPT",
+    color: "#10A37F",
+    glow: "rgb(16 163 127 / .5)",
+    text: "#B6E6D7",
+    at: "right-[11%] top-[150px]",
+    size: 92,
+    r: "6deg",
+    l: "2s",
+    f: "-2s",
+  },
+  {
+    name: "Gemini",
+    color: "#4F8CFF",
+    glow: "rgb(79 140 255 / .5)",
+    text: "#C2D6FF",
+    at: "left-[20%] top-[30px]",
+    size: 68,
+    r: "5deg",
+    l: "4s",
+    f: "-4s",
+  },
+  {
+    name: "Vertex AI",
+    color: "#34A853",
+    glow: "rgb(52 168 83 / .45)",
+    text: "#BFE5C8",
+    at: "right-[20%] top-[36px]",
+    size: 68,
+    r: "-5deg",
+    l: "6s",
+    f: "-1s",
+  },
+  {
+    name: "OpenAI",
+    color: "#FFFFFF",
+    glow: "rgb(255 255 255 / .35)",
+    text: "#E4E3EA",
+    at: "left-[15%] top-[380px]",
+    size: 76,
+    r: "9deg",
+    l: "8s",
+    f: "-5s",
+  },
+];
+---
+
+<section class="relative overflow-x-clip px-4 pt-10 pb-24 sm:px-8 sm:pt-14">
+  <div class="sp-grid pointer-events-none absolute inset-x-0 -top-24 h-[1100px]" aria-hidden="true"></div>
+  <div class="sp-beam pointer-events-none absolute -top-32 left-1/2 -ml-[700px] h-[900px] w-[1400px]" aria-hidden="true"></div>
+
+  {
+    tiles.map((t) => (
+      <div
+        class:list={["sp-float pointer-events-none absolute hidden flex-col items-center justify-center gap-1.5 rounded-[22px] bg-linear-160 from-[#1e1c24] to-[#121117] text-xs xl:flex", t.at]}
+        style={`width:${t.size}px;height:${t.size}px;--r:${t.r};--g:${t.glow};--l:${t.l};--f:${t.f};color:${t.text}`}
+        aria-hidden="true"
+      >
+        <span class="size-3 rounded-full" style={`background:${t.color};box-shadow:0 0 14px ${t.color}`} />
+        {t.name}
+      </div>
+    ))
+  }
+
+  <div class="relative z-[2] mx-auto flex max-w-[920px] flex-col items-center gap-6 text-center">
+    <a
+      href={pathIn(lang, "/changelog/")}
+      class="sp-rise inline-flex items-center gap-2 rounded-full border border-edge bg-violet/10 px-3 py-1.5 text-[13px] text-glow-soft hover:text-snow"
+      style="--i: 0"
+    >
+      {release ? fill(w["hero.pillOut"], { version: release.version }) : w["hero.pillSoon"]}
+      <span class="text-dusk">· {release ? w["hero.pillOutLink"] : w["hero.pillSoonLink"]} →</span>
+    </a>
+    <h1 class="text-[clamp(40px,6vw,84px)] leading-[1.02] font-semibold tracking-[-0.035em] text-balance">
+      <span class="sp-rise block" style="--i: 1">{w["hero.title1"]}</span>
+      <span class="sp-rise block" style="--i: 2">{w["hero.title2"]}</span>
+      <span class="sp-rise sp-lit-text block" style="--i: 3">{w["hero.title3"]}</span>
+    </h1>
+    <p class="sp-rise max-w-[600px] text-lg leading-relaxed text-mist sm:text-[19px]" style="--i: 4">{w["hero.lead"]}</p>
+    <div class="sp-rise mt-1 flex flex-wrap items-start justify-center gap-3" style="--i: 5">
+      <DownloadButton lang={lang} />
+      <Button href={REPOSITORY} variant="quiet">
+        <svg width="17" height="17" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+          <path
+            d="M8 .2a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.71 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.83-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.22 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 .2Z"
+          ></path>
+        </svg>
+        {w["hero.code"]}
+      </Button>
+    </div>
+  </div>
+
+  <div class="relative z-[2] mx-auto mt-14 max-w-[1200px]">
+    <div
+      class="pointer-events-none absolute inset-x-[10%] -bottom-16 h-40 bg-[radial-gradient(ellipse_at_center,rgb(124_121_232/0.55),transparent_70%)] blur-[40px]"
+      aria-hidden="true"
+    >
+    </div>
+    <div class="sp-tilt relative">
+      <div class="sp-border">
+        <AppWindow alt={w["hero.previewAlt"]} />
+      </div>
+
+      <div
+        class="sp-pop absolute top-[52px] -right-9 hidden w-[280px] rounded-[14px] border border-[#34323f] bg-[#17161d]/90 p-4 text-[13px] shadow-[0_30px_60px_-20px_rgb(0_0_0/0.8),0_0_50px_-10px_rgb(124_121_232/0.5)] backdrop-blur-xl xl:block"
+        aria-hidden="true"
+      >
+        <div class="flex items-center justify-between">
+          <strong>Halina's</strong><span class="flex items-center gap-1.5 text-xs text-online"
+            ><span class="size-[7px] rounded-full bg-online shadow-[0_0_8px_#4ADE80]"></span>Online · 3 changes</span
+          >
+        </div>
+        <div class="mt-1 mb-3 text-xs text-[#8e8b9c]">Published 2 hours ago</div>
+        <ul class="flex flex-col gap-1.5 border-t border-[#2a2833] pt-2.5 text-xs text-[#c9c7d4]">
+          <li class="flex"><span>Home</span><span class="ml-auto text-[#8e8b9c]">/</span></li>
+          <li class="flex"><span>Menu</span><span class="ml-auto text-[#8e8b9c]">/menu</span></li>
+          <li class="flex"><span>Specials</span><span class="ml-auto text-[#8e8b9c]">content</span></li>
+        </ul>
+        <div class="mt-3 rounded-[9px] bg-violet p-[9px] text-center font-semibold text-white">Publish 3 changes</div>
+      </div>
+
+      <div
+        class="sp-pop absolute bottom-[70px] -left-10 hidden w-[290px] rounded-[14px] border border-[#34323f] bg-[#17161d]/90 p-4 text-[13px] shadow-[0_30px_60px_-20px_rgb(0_0_0/0.8),0_0_50px_-10px_rgb(124_121_232/0.5)] backdrop-blur-xl xl:block"
+        style="--p: -4s"
+        aria-hidden="true"
+      >
+        <div class="mb-1.5 text-[11px] text-[#8e8b9c]">The agent asks · 1 of 2</div>
+        <strong class="mb-2.5 block">Which pages should the site keep?</strong>
+        <div class="flex flex-col gap-1.5 text-xs">
+          <span class="rounded-lg border border-[#7c79e8] bg-[#7c79e8]/15 px-2.5 py-[7px]">Home, Menu, Visit <span class="text-glow">· recommended</span></span>
+          <span class="rounded-lg border border-[#34323f] px-2.5 py-[7px]">Home and Menu only</span>
+          <span class="rounded-lg border border-[#34323f] px-2.5 py-[7px] text-[#8e8b9c]">Another answer…</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>

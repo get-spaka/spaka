@@ -1,0 +1,130 @@
+---
+// Spaka's window rebuilt in HTML after the real app, in its dark appearance
+// (Q598), as the first screen shows it: the agent writes Halina's home page
+// from the Spindle template, a line of light sweeps the preview as the page
+// appears, then Publish goes to Publishing… and Online. The app's interface
+// is in English, so is this window in both languages. In a narrow space, the
+// sidebar then the conversation fold away (container queries).
+import { getImage } from "astro:assets";
+import page from "../../../../desktop/templates/spindle/pictures/pages/home-desktop.webp";
+
+interface Props {
+  alt: string;
+}
+
+const preview = await getImage({
+  src: page,
+  width: 1200,
+  height: 1600,
+  fit: "cover",
+  position: "top",
+  format: "webp",
+  quality: 78,
+});
+const check = "m5 12 5 5 9-10";
+---
+
+<div class="sw-window @container" data-window>
+  <div class="sw-frame">
+    <aside class="sw-sidebar" aria-hidden="true">
+      <div class="flex gap-[7px] px-1.5 pt-1 pb-[18px]">
+        <span class="size-[11px] rounded-full bg-[#3a3842]"></span><span class="size-[11px] rounded-full bg-[#3a3842]"></span><span
+          class="size-[11px] rounded-full bg-[#3a3842]"></span>
+      </div>
+      <span class="sw-item text-[#ecebf1]">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"></path></svg>
+        New website
+      </span>
+      <span class="sw-item">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+          ><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg
+        >
+        Open a folder…
+      </span>
+      <span class="px-2 pt-[18px] pb-1.5 text-[11px] text-[#8e8b9c]">Projects</span>
+      <span class="rounded-[7px] bg-[#1f1d27] p-2 font-medium">Halina's</span>
+      <span class="p-2 text-[#b9b7c6]">Ristra Music School</span>
+      <span class="p-2 text-[#b9b7c6]">Half Title Books</span>
+      <span class="p-2 text-[#b9b7c6]">Sample Floor</span>
+      <span class="sw-item mt-auto">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+          ><circle cx="12" cy="12" r="3"></circle><path
+            d="M12 2v3m0 14v3M4.2 4.2l2.1 2.1m11.4 11.4 2.1 2.1M2 12h3m14 0h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"></path></svg
+        >
+        Settings
+      </span>
+    </aside>
+
+    <section class="sw-conversation" aria-hidden="true">
+      <div class="px-4 py-3 text-sm font-semibold">Halina's</div>
+      <div class="flex gap-[18px] border-b border-[#24222c] px-4 text-[#8e8b9c]">
+        <span class="border-b-2 border-[#7c79e8] py-2 text-[#ecebf1]">Conversation</span><span class="py-2">Blocks</span><span
+          class="py-2">Theme</span><span class="py-2">Content</span>
+      </div>
+      <div class="flex flex-1 flex-col gap-3 overflow-hidden p-4 leading-normal">
+        <div class="max-w-[250px] self-end rounded-[14px] bg-[#24222c] px-3 py-2.5">
+          A website for Halina's, our lunch and supper place in Milwaukee. Warm, a bit retro, with the day's specials on top.
+        </div>
+        <div class="sw-step text-[#d6d4e0]" style="--d: 0s">I'll start from the Spindle template and make it yours.</div>
+        <div class="flex flex-col gap-[7px] font-mono text-[11.5px] text-[#8e8b9c]">
+          <span class="sw-step flex items-center gap-2" style="--d: 1.4s"
+            ><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#4ADE80" stroke-width="3"><path d={check}></path></svg
+            >Read Spindle's guide</span
+          >
+          <span class="sw-step flex items-center gap-2" style="--d: 2.8s"
+            ><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#4ADE80" stroke-width="3"><path d={check}></path></svg
+            >data/specials/</span
+          >
+          <span class="sw-step flex items-center gap-2 text-glow" style="--d: 4.2s"
+            ><span class="sw-pulse mx-0.5 size-[7px] rounded-full bg-glow"></span>Writing pages/index.liquid</span
+          >
+        </div>
+        <div class="sw-step text-[#d6d4e0]" style="--d: 6.6s">
+          Your home page is ready, with today's specials on top. Shall I do the menu page next?
+        </div>
+      </div>
+      <div class="m-3 rounded-[14px] border border-[#2c2a35] bg-[#17161c] p-3">
+        <span class="text-[#6e6b7c]">Ask for a change…</span>
+        <div class="mt-[22px] flex items-center gap-3.5 text-xs text-[#b9b7c6]">
+          <span>Opus 5.5 ▾</span><span>High ▾</span><span>Build ▾</span>
+          <span class="ml-auto flex size-7 items-center justify-center rounded-lg bg-violet"
+            ><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4"><path d="M12 19V5m-6 6 6-6 6 6"></path></svg
+            ></span
+          >
+        </div>
+      </div>
+    </section>
+
+    <section class="sw-preview">
+      <div class="flex items-center gap-2.5 border-b border-[#24222c] px-3 py-[9px] text-[#b9b7c6]" aria-hidden="true">
+        <span class="rounded-lg border border-[#2c2a35] px-2.5 py-[5px] whitespace-nowrap">/ ▾</span>
+        <span class="sw-seg"><span class="bg-[#24222c]"></span><span></span><span></span></span>
+        <span class="sw-seg"><span class="bg-[#24222c]"></span><span></span><span></span></span>
+        <span class="sw-publish">
+          <span class="sw-pubfill"></span>
+          <span class="sw-state sw-s-publish"
+            ><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              ><path d="M12 15V3m0 0-4 4m4-4 4 4M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"></path></svg
+            >Publish</span
+          >
+          <span class="sw-state sw-s-publishing">Publishing…</span>
+          <span class="sw-state sw-s-online"><span class="size-[7px] rounded-full bg-online shadow-[0_0_8px_#4ADE80]"></span>Online</span>
+        </span>
+      </div>
+      <div class="sw-page">
+        <img
+          class="sw-reveal"
+          src={preview.src}
+          width={preview.attributes.width}
+          height={preview.attributes.height}
+          alt={Astro.props.alt}
+          decoding="async"
+        />
+        <div class="sw-scan" aria-hidden="true"></div>
+        <span class="sw-pill sw-s-working" aria-hidden="true"
+          ><span class="sw-pulse size-[7px] rounded-full bg-glow"></span>The agent is writing this page</span
+        >
+      </div>
+    </section>
+  </div>
+</div>

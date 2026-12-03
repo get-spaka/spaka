@@ -1,0 +1,32 @@
+---
+// The final call (Q605): the icon in its light, and the download once more.
+import { type Lang, words } from "../../i18n";
+import { latestRelease } from "../../lib/release";
+import DownloadButton from "../DownloadButton.astro";
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const w = words(lang);
+const release = await latestRelease();
+---
+
+<section class="relative overflow-x-clip border-t border-rule px-4 pt-36 pb-32 text-center sm:px-8">
+  <div class="sp-beam pointer-events-none absolute top-0 left-1/2 -ml-[550px] h-[600px] w-[1100px] opacity-70" aria-hidden="true"></div>
+  <div class="sp-in relative flex flex-col items-center gap-6">
+    <img
+      src="/favicon.svg"
+      alt=""
+      width="96"
+      height="96"
+      class="size-24 rounded-[22px] shadow-[0_0_60px_rgb(124_121_232/0.7),0_20px_40px_-10px_rgb(0_0_0/0.8)]"
+    />
+    <h2 class="text-[clamp(40px,5.4vw,72px)] leading-[1.02] font-semibold tracking-[-0.035em]">
+      {w["home.final.title1"]}<br />{w["home.final.title2"]}
+    </h2>
+    <DownloadButton lang={lang} />
+    {release && <span class="text-[13px] text-dusk">{w["home.final.note"]}</span>}
+  </div>
+</section>

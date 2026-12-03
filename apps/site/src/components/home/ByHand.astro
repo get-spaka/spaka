@@ -1,0 +1,61 @@
+---
+// Editing by hand (Q605): the glowing selection, the editing bar, the
+// comments placed on the page.
+import { getImage } from "astro:assets";
+import page from "../../../../desktop/templates/spindle/pictures/pages/menu-desktop.webp";
+import { type Lang, words } from "../../i18n";
+
+interface Props {
+  lang: Lang;
+}
+
+const w = words(Astro.props.lang);
+const picture = await getImage({
+  src: page,
+  width: 1000,
+  height: 660,
+  fit: "cover",
+  position: "top",
+  format: "webp",
+  quality: 76,
+});
+// The editing bar's buttons, as in the app: edit the text, change the link, duplicate, delete.
+const bar = [
+  "M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z",
+  "M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7",
+  "M8 8h12v12H8zM4 16V4h12",
+  "M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6",
+];
+const points = [w["home.hand.edit"], w["home.hand.comments"], w["home.hand.theme"], w["home.hand.undo"]];
+---
+
+<section class="sp-in mx-auto grid max-w-[1200px] items-center gap-14 px-4 py-28 sm:px-8 lg:grid-cols-[1.15fr_1fr]">
+  <div class="relative">
+    <div class="pointer-events-none absolute inset-[10%_5%] bg-[radial-gradient(ellipse,rgb(124_121_232/0.35),transparent_70%)] blur-[40px]" aria-hidden="true"></div>
+    <div class="relative overflow-hidden rounded-2xl border border-[#26242e] bg-[#0c0b10]" aria-hidden="true">
+      <div class="relative aspect-[1000/660] bg-[#f6efd9]">
+        <img src={picture.src} width={picture.attributes.width} height={picture.attributes.height} alt="" loading="lazy" decoding="async" class="absolute inset-0 size-full object-cover object-top" />
+        <div class="sp-glowsel absolute top-[30%] left-[7%] h-[26%] w-[44%] rounded-md shadow-[0_0_0_2px_#7c79e8]"></div>
+        <div class="absolute top-[calc(30%-40px)] left-[7%] flex gap-1 rounded-[9px] border border-[#34323f] bg-[#17161c] p-1 text-xs text-[#ecebf1] shadow-[0_10px_30px_-10px_rgb(0_0_0/0.8)]">
+          {
+            bar.map((icon, i) => (
+              <span class:list={["flex size-7 items-center justify-center rounded-md", i === 0 && "bg-[#24222c]"]}>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d={icon} /></svg>
+              </span>
+            ))
+          }
+        </div>
+        <span class="absolute top-[62%] right-[18%] flex size-[26px] items-center justify-center rounded-[50%_50%_50%_4px] bg-[#7c79e8] text-xs font-bold text-white shadow-[0_0_20px_rgb(124_121_232/0.9)]">1</span>
+        <span class="absolute top-[80%] right-[40%] flex size-[26px] items-center justify-center rounded-[50%_50%_50%_4px] bg-[#7c79e8] text-xs font-bold text-white shadow-[0_0_20px_rgb(124_121_232/0.9)]">2</span>
+      </div>
+    </div>
+  </div>
+  <div>
+    <p class="mb-3.5 font-mono text-[13px] tracking-wide text-glow uppercase">{w["home.hand.eyebrow"]}</p>
+    <h2 class="text-[clamp(34px,4vw,46px)] leading-[1.05] font-semibold tracking-[-0.03em] text-balance">{w["home.hand.title"]}</h2>
+    <p class="mt-5 text-[17px] leading-relaxed text-mist">{w["home.hand.lead"]}</p>
+    <ul class="mt-6 flex flex-col gap-2.5 text-[15px] text-[#d6d4e0]">
+      {points.map((p) => <li><span class="text-online">✓</span> {p}</li>)}
+    </ul>
+  </div>
+</section>
