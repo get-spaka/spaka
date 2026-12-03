@@ -33,6 +33,7 @@ export const REMOVE_PACKAGE_TOOL = spakaToolName("remove_package");
 export const ASK_SECRET_TOOL = spakaToolName("ask_secret");
 export const SAVE_PALETTE_TOOL = spakaToolName("save_palette");
 export const RESET_DATABASE_TOOL = spakaToolName("reset_database");
+export const RUN_TASK_TOOL = spakaToolName("run_task");
 
 export type Look = (route?: string, options?: LookOptions) => Promise<Seen>;
 export type FindBlocks = (query: string, kind: string | undefined, limit: number) => Block[];
@@ -66,6 +67,8 @@ export type SavePalette = (palette: {
 }) => Promise<string>;
 /** The preview's database made again (Q652): what went wrong, said for the agent. */
 export type ResetDatabase = () => Promise<string>;
+/** Runs a module's scheduled task now, in the preview (Q637): answers in text. */
+export type RunTask = (name: string) => Promise<string>;
 export type SpakaTools = {
   look: Look;
   findBlocks: FindBlocks;
@@ -80,6 +83,7 @@ export type SpakaTools = {
   askSecret: AskSecret;
   savePalette: SavePalette;
   resetDatabase: ResetDatabase;
+  runTask: RunTask;
 };
 
 /** What a tool answers: text, and images the model looks at. */
@@ -172,6 +176,7 @@ export function spakaTools({
   askSecret,
   savePalette,
   resetDatabase,
+  runTask,
 }: SpakaTools): SpakaToolDef[] {
   return [
     {
@@ -367,6 +372,21 @@ export function spakaTools({
         "Makes the preview's database of this website again (Q652): empty, then server/migrations/ applied and server/seeds/ played, each in the order of their names (the server-modules skill). Seeds are played only on a database just made, so use it after writing or changing a seed, or a migration an existing database already passed, and when the maker wants the examples back. Everything the preview's database holds is lost; test records, which are files, stay. A published site's database is never touched, and seeds are never published. Answers with what went wrong, if anything.",
       shape: {},
       run: async () => text(await resetDatabase()),
+    },
+    {
+      name: "run_task",
+      description:
+        "Runs a server module's scheduled task now, in the preview (Q637): server/<name> exports task(context) and schedule (cron's five fields; the server-modules skill). The preview also runs each task at its time while the website is open, so use this to try one without waiting: what it prints goes to the preview's console as at its time, and you get back what it returned or why it failed, and what it printed. It works on the preview's database and calls what it calls for real (an email sent is sent), so try it only with test data.",
+      shape: { name: z.string().describe("The module's name: remind for server/remind.ts") },
+      run: async ({ name }: { name: string }) =>
+        text(
+          await runTask(
+            name
+              .trim()
+              .replace(/^server\//, "")
+              .replace(/\.(ts|js)$/, ""),
+          ),
+        ),
     },
     {
       name: PAGES_TOOL_NAME,

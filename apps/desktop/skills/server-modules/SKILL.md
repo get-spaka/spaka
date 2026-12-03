@@ -1,6 +1,6 @@
 ---
 name: server-modules
-description: How to give a Spaka site code that runs on its server — server/<name>.ts modules exporting load (data a page asks for with {% load %}), action (a form posted to /_server/<name>) and route (another service's call, such as a payment confirmation), with the site's records, SQL on its database with migrations and seeds of examples, a cache, a folder for files, and the packages they import. Use before writing any server module, when a page needs data from another service, a form must do more than keep what was sent, or the maker asks for a booking, a payment, an e-mail or a calendar.
+description: How to give a Spaka site code that runs on its server — server/<name>.ts modules exporting load (data a page asks for with {% load %}), action (a form posted to /_server/<name>), route (another service's call, such as a payment confirmation) and task (something done on its own at set times, such as a reminder sent each morning), with the site's records, SQL on its database with migrations and seeds of examples, a cache, a folder for files, and the packages they import. Use before writing any server module, when a page needs data from another service, a form must do more than keep what was sent, or the maker asks for a booking, a payment, an e-mail, a reminder or a calendar.
 ---
 
 # Server modules
@@ -11,13 +11,14 @@ Reach for one only when templates and datasources cannot do it:
 
 - a page shows another service's data (the weather, a feed, opening hours from an API);
 - a form does more than keep what was sent: it checks places left, books, pays, sends a message;
-- another service calls the site (a payment confirmation, a webhook), or the site serves a file that is not a page (a calendar in `.ics`).
+- another service calls the site (a payment confirmation, a webhook), or the site serves a file that is not a page (a calendar in `.ics`);
+- something must happen on its own at set times: a reminder each morning, a weekly summary, old bookings cleared at night.
 
 A form that only keeps what visitors send stays a collected datasource posting to `/_data/<name>` (the datasources skill), with no module.
 
 ## A module
 
-`server/weather.ts` is the module `weather`. It exports any of three functions, and two settings:
+`server/weather.ts` is the module `weather`. It exports any of four functions, and settings:
 
 ```ts
 // server/weather.ts
@@ -33,6 +34,7 @@ export async function load(args: { city: string }, { env, data, sql, files }) {
 
 - **`load(args, context)`** gives data to a page or a fragment. It returns plain data (objects, lists, text, numbers; a date becomes its ISO text).
 - **`action(fields, context)`** answers a form htmx posts to `/_server/<name>`, with the fields sent (a field sent twice is a list). It returns `{ problems: ["…"] }` when something is wrong, shown in the form like a datasource's problems, or its result, shown with the fragment named by `answer`.
+- **`task(context)`** does something on its own at the times its `schedule` gives (below); no visitor and no page ask for it.
 - **`route(request, context)`** answers any other request to `/_server/<name>` or `/_server/<name>/…`: it gets the standard `Request` and returns a `Response`. A route gets no trap field and no limit per visitor: check what calls it (a signature, a secret in the address).
 - **`export const answer = "booked"`**: the fragment `fragments/booked.liquid` shows an action's result, as `answer`. Without it, a text result is shown as the message, anything else as "Thank you, it was sent."
 - **`export const cache = "10m"`** (`30s`, `10m`, `2h`, `1d`): only for a `load` whose answer may be a little old.
@@ -74,6 +76,27 @@ A form posts to the action like this, its problems and answer swapped in place a
 ```
 
 Spaka adds the hidden trap field against robots, and limits each visitor to five sends in ten minutes, or the module's own `limit`; never write either yourself.
+
+## Scheduled tasks
+
+A module that exports `task` and `schedule` is run at each minute its schedule gives, with a load's context (`env`, `data`, `sql`, `files`):
+
+```ts
+// server/remind.ts
+export const schedule = "0 9 * * *"; // each day at 9:00
+
+export async function task({ sql, env }) {
+  const due = await sql.all("SELECT name, email FROM bookings WHERE day = date('now', '+1 day')");
+  for (const booking of due) await sendReminder(booking, env.MAILER_KEY);
+  return { sent: due.length };
+}
+```
+
+- **`schedule`** is cron's five fields: minute, hour, day of the month, month, day of the week. `*` is any; `8-18` a range; `1,15` a list; `*/15` every fifteen; months and days by number or by their first three letters (`mon-fri`, `jan`); Sunday is 0 or 7. `"0 9 * * *"` each day at 9:00, `"*/15 8-18 * * mon-fri"` every quarter hour on working days, `"0 3 1 * *"` the 1st of each month at 3:00. A schedule Spaka cannot read is an error that reaches you with the page's errors.
+- **`export const timezone = "Europe/Paris"`**, a zone of the IANA database, only when the task must run at another place's time. Without it, a task runs at the website's time: the maker's computer's zone, written into the published site.
+- A task finishes once its work is done: keep it short (a few seconds), and give it no work a visitor waits for.
+
+In the preview, the tasks run at their time while the website is open in Spaka; what they print and their errors reach you with the page's errors. To try one now instead of waiting, call run_task with the module's name: it runs on the preview's database and calls the services it calls for real, so try it with test data. Once published, the Node server and Cloudflare run them at their time, Spaka's hosting too; a static site cannot, and its export refuses a website with tasks.
 
 ## The database
 
@@ -118,7 +141,7 @@ Publish bundles `server/` with the packages it imports, for the way the maker pi
 
 - **Node server**: everything runs as in the preview; `files` is kept beside the site's database.
 - **Cloudflare**: the same on D1, but with no `files` folder, which the export says.
-- **Static site**: each `load` runs once, at export, and its answer stays in the page as it was then; an `action` or a `route` has no server to run on, which the export says. Prefer a server when a page shows changing data or a form books, pays or sends.
+- **Static site**: each `load` runs once, at export, and its answer stays in the page as it was then; an `action` or a `route` has no server to run on, which the export says, and a website with a `task` cannot be exported as a static site at all. Prefer a server when a page shows changing data, a form books, pays or sends, or something runs at set times.
 
 ## Checking
 

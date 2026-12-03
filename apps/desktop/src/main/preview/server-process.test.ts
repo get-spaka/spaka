@@ -254,6 +254,33 @@ describe("the preview's server process (ADR 0014)", () => {
     expect(await server.load("places", {})).toEqual(["sup:5", "surf:3"]);
   }, 30_000);
 
+  test("runs a module's task now, says its schedule, and kept running reads them at once (Q637, Q653, Q654)", async () => {
+    const { server, said } = site({
+      "server/migrations/0001-places.sql": "CREATE TABLE places (lesson TEXT PRIMARY KEY, left INTEGER NOT NULL);",
+      "server/sweep.ts": `
+        export const schedule = "0 9 * * *";
+        export const timezone = "Europe/Paris";
+        export async function task({ sql }) {
+          await sql.run("INSERT INTO places VALUES ('surf', 10)");
+          console.log("swept");
+          return { at: new Date(Date.UTC(2026, 0, 15)) };
+        }`,
+      "server/places.js": `export async function load(args, { sql }) { return (await sql.get("SELECT left FROM places")).left; }`,
+      "server/someday.js": 'export const schedule = "someday"; export function task() {}',
+    });
+    // Started for its tasks: what it cannot read is said without a page asking.
+    server.keepRunning();
+    await expect
+      .poll(() => said.find((s) => s.source === "server/someday")?.message, { timeout: 10_000 })
+      .toMatch(/^server\/someday exports schedule = "someday", which Spaka cannot read/);
+    expect(await server.schedule("sweep")).toEqual({ schedule: "0 9 * * *", timezone: "Europe/Paris" });
+    expect(await server.task("sweep")).toEqual({ at: "2026-01-15T00:00:00.000Z" });
+    expect(said).toContainEqual(expect.objectContaining({ kind: "console", message: "swept" }));
+    expect(await server.load("places", {})).toBe(10);
+    await expect(server.task("places")).rejects.toThrow("server/places exports no task function");
+    await expect(server.task("nope")).rejects.toThrow("there is no server module named nope");
+  }, 30_000);
+
   test("reads the project and writes its own folder only, with the site's secrets for its whole environment", async () => {
     const secret = join(homedir(), `.spaka-server-test-${process.pid}`);
     writeFileSync(secret, "the maker's file");

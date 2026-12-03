@@ -1,13 +1,15 @@
 // The Node export's server (Q176, Q186): the files of public/ served as they
 // are, everything else answered by the runtime, the records kept in SQLite by
 // node:sqlite in the data folder, and the site's server modules run from
-// modules.mjs. A host, so Node's own modules are used here.
+// modules.mjs, their scheduled tasks at each minute they are due (Q637). A
+// host, so Node's own modules are used here.
 import { mkdirSync, readFileSync, statSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import { extname, join, normalize, sep } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
 import type { Runtime } from "../runtime.ts";
+import { answerTasks, dueTasks, everyMinute, TASKS_PATH } from "../schedule.ts";
 import { moduleHost, type PublishedServer, type ServerHost, type ServerModule, secretsEnv } from "../server.ts";
 import { RECORDS_SCHEMA, SqlStore } from "../sql.ts";
 import { applyMigrations, sqlApi } from "./modules.ts";
@@ -132,6 +134,18 @@ export function siteServer({ dir, dataDir, managementToken, proxied = false, env
   const db = new DatabaseSync(join(dataDir, "data.sqlite"));
   db.exec(RECORDS_SCHEMA);
   const modules = site.server && modulesHost(site.server, dir, dataDir, db, env, () => runtime);
+  const tasks = site.server?.tasks ?? [];
+  const stopTasks =
+    modules && tasks.length
+      ? everyMinute((at) => {
+          for (const name of dueTasks(tasks, at))
+            modules
+              .task(name)
+              .catch((error) =>
+                console.error(`server/${name} (task): ${error instanceof Error ? error.message : error}`),
+              );
+        })
+      : undefined;
   const runtime: ReturnType<typeof siteRuntime> = siteRuntime(
     site,
     new SqlStore({
@@ -177,14 +191,20 @@ export function siteServer({ dir, dataDir, managementToken, proxied = false, env
         else if (Array.isArray(value)) headers.set(name, value.join(", "));
       const data = await body(req);
       const visitor = visitorOf(req, proxied);
-      const response = await runtime.fetch(
-        new Request(new URL(url.pathname + url.search, `http://${req.headers.host ?? "site"}`), {
-          method: req.method ?? "GET",
-          headers,
-          ...(data ? { body: data } : {}),
-        }),
-        visitor ? { visitor } : {},
-      );
+      const request = new Request(new URL(url.pathname + url.search, `http://${req.headers.host ?? "site"}`), {
+        method: req.method ?? "GET",
+        headers,
+        ...(data ? { body: data } : {}),
+      });
+      // Its tasks run at once on request too, for whoever has a key (Q655).
+      const response =
+        url.pathname === TASKS_PATH
+          ? await answerTasks(request, {
+              tasks,
+              run: (name) => modules!.task(name),
+              keys: [env.SPAKA_TASKS_KEY, managementToken],
+            })
+          : await runtime.fetch(request, visitor ? { visitor } : {});
       res.writeHead(response.status, Object.fromEntries(response.headers));
       res.end(Buffer.from(await response.arrayBuffer()));
     } catch (error) {
@@ -194,6 +214,9 @@ export function siteServer({ dir, dataDir, managementToken, proxied = false, env
       res.end(error instanceof Error && error.message === "too large" ? "Too large" : "Server error");
     }
   });
-  server.on("close", () => db.close());
+  server.on("close", () => {
+    stopTasks?.();
+    db.close();
+  });
   return server;
 }

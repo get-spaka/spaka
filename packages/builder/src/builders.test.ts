@@ -502,6 +502,8 @@ describe("a site's server modules (ADR 0014)", () => {
       action: async () => ({ value: "ok" }),
       route: async () => new Response("ok"),
       limit: async () => DEFAULT_ACTION_LIMIT,
+      task: async () => undefined,
+      schedule: async () => ({ schedule: "0 9 * * *" }),
     };
     asked.length = 0;
     await builderById("node")!.build(seeded, {
@@ -528,6 +530,89 @@ describe("a site's server modules (ADR 0014)", () => {
     expect(written.filter((f) => readFileSync(join(out, f), "utf8").includes("a seeded example"))).toEqual([]);
   });
 
+  test("a scheduled task: site.json says when, in the website's zone or its own; Cloudflare wakes the Worker in UTC (Q637, Q653, Q654)", async () => {
+    const host = {
+      kinds: async (name: string) => (name === "weather" ? ["load" as const] : ["task" as const]),
+      load: async () => ({ temperature: 23 }),
+      action: async () => ({ value: "ok" }),
+      route: async () => new Response("ok"),
+      limit: async () => DEFAULT_ACTION_LIMIT,
+      task: async () => undefined,
+      schedule: async (name: string) =>
+        name === "kolkata" ? { schedule: "0 9 * * *", timezone: "Asia/Kolkata" } : { schedule: "0 9 * * mon-fri" },
+    };
+    const site = withModules({
+      "server/remind.ts": 'export const schedule = "0 9 * * mon-fri";\nexport async function task() {}',
+      "server/kolkata.ts":
+        'export const schedule = "0 9 * * *";\nexport const timezone = "Asia/Kolkata";\nexport async function task() {}',
+    });
+    await builderById("node")!.build(site, {
+      outDir: out,
+      serverBundle: "//",
+      managementToken: "t",
+      timezone: "Europe/Paris",
+      server: { bundle, secrets: {}, host },
+    });
+    const server = JSON.parse(read("site.json")).server;
+    expect(server.tasks).toEqual([
+      { name: "kolkata", schedule: "0 9 * * *", timezone: "Asia/Kolkata" },
+      { name: "remind", schedule: "0 9 * * mon-fri", timezone: "Europe/Paris" },
+    ]);
+    // 9:00 in Kolkata is half past the hour in UTC; in Paris, on the hour, winter and summer.
+    expect(server.trigger).toBe("0,30 * * * *");
+    expect(read("README.md")).toContain("Their scheduled tasks run at their time while the server runs");
+
+    await builderById("cloudflare")!.build(site, {
+      outDir: out,
+      serverBundle: "//",
+      managementToken: "t",
+      timezone: "Europe/Paris",
+      server: { bundle, secrets: {}, host },
+    });
+    const config = JSON.parse(read("wrangler.jsonc").replace(/^\/\/.*$/m, ""));
+    expect(config.triggers).toEqual({ crons: ["0,30 * * * *"] });
+    expect(read("README.md")).toContain("## Its scheduled tasks");
+    expect(read("README.md")).toContain("npx wrangler dev --test-scheduled");
+    // The computer's zone when the app gives none.
+    await builderById("node")!.build(site, {
+      outDir: out,
+      serverBundle: "//",
+      managementToken: "t",
+      server: { bundle, secrets: {}, host },
+    });
+    expect(JSON.parse(read("site.json")).server.tasks[1].timezone).toBe(
+      new Intl.DateTimeFormat().resolvedOptions().timeZone,
+    );
+  });
+
+  test("a static site cannot run a scheduled task, and an export without the preview's server cannot read one", async () => {
+    const site = withModules({ "server/remind.ts": 'export const schedule = "0 9 * * *";\nexport function task() {}' });
+    const host = {
+      kinds: async (name: string) => (name === "remind" ? ["task" as const] : ["load" as const]),
+      load: async () => ({ temperature: 23 }),
+      action: async () => ({ value: "ok" }),
+      route: async () => new Response("ok"),
+      limit: async () => DEFAULT_ACTION_LIMIT,
+      task: async () => undefined,
+      schedule: async () => ({ schedule: "0 9 * * *" }),
+    };
+    const needs = await analyse(site, host);
+    expect(needs.tasks).toEqual([{ name: "remind", file: "server/remind.ts" }]);
+    // Read from its text when the preview's server is not there.
+    expect((await analyse(site)).tasks).toEqual([{ name: "remind", file: "server/remind.ts" }]);
+    expect(builderById("static")!.supports(needs).refused).toEqual([
+      { kind: "tasks", name: "remind", file: "server/remind.ts" },
+    ]);
+    expect(builderById("node")!.supports(needs).refused).toEqual([]);
+    expect(builderById("cloudflare")!.supports(needs).refused).toEqual([]);
+    await expect(builderById("static")!.build(site, { outDir: out, server: { host } })).rejects.toThrow(
+      "server/remind.ts does something on its own at set times (a scheduled task), which a static site cannot",
+    );
+    await expect(
+      builderById("node")!.build(site, { outDir: out, serverBundle: "//", server: { bundle, secrets: {} } }),
+    ).rejects.toThrow("server/remind.ts has a scheduled task, which only the preview's server reads");
+  });
+
   test("a Worker always imports modules.mjs: a site with none gets an empty one, and site.json no server", async () => {
     await builderById("cloudflare")!.build(contact(), { outDir: out, serverBundle: "// worker", managementToken: "t" });
     expect(read("modules.mjs")).toBe("export const modules = {};\n");
@@ -541,6 +626,8 @@ describe("a site's server modules (ADR 0014)", () => {
       action: async () => ({ value: "ok" }),
       route: async () => new Response("ok"),
       limit: async () => DEFAULT_ACTION_LIMIT,
+      task: async () => undefined,
+      schedule: async () => ({ schedule: "0 9 * * *" }),
     };
     const result = await builderById("static")!.build(
       withModules({ "server/book.ts": "export function action() {}" }),
@@ -562,6 +649,8 @@ describe("a site's server modules (ADR 0014)", () => {
       action: async () => ({ value: "ok" }),
       route: async () => new Response("ok"),
       limit: async () => DEFAULT_ACTION_LIMIT,
+      task: async () => undefined,
+      schedule: async () => ({ schedule: "0 9 * * *" }),
     };
     const site = withModules({
       "server/book.ts": "export function action() {}",
@@ -573,6 +662,7 @@ describe("a site's server modules (ADR 0014)", () => {
       forms: [],
       serverAnswers: [{ name: "book", file: "server/book.ts", kinds: ["action"] }],
       writesFiles: ["server/upload.ts"],
+      tasks: [],
     });
     expect(builderById("static")!.supports(needs)).toEqual({
       refused: [],

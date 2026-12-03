@@ -312,6 +312,61 @@ describe("an action's limit (Q633)", () => {
   });
 });
 
+describe("a module's scheduled task (Q637, Q653, Q654)", () => {
+  test("runs with a load's context, giving back plain data", async () => {
+    const seen: string[] = [];
+    const modules = host({
+      remind: {
+        schedule: "0 9 * * *",
+        task: async ({ env, sql }) => {
+          seen.push(typeof env, typeof sql.run);
+          return { sent: 2, at: new Date("2026-01-15T08:00:00Z") };
+        },
+      },
+    });
+    expect(await modules.kinds("remind")).toEqual(["task"]);
+    expect(await modules.task("remind")).toEqual({ sent: 2, at: "2026-01-15T08:00:00.000Z" });
+    expect(seen).toEqual(["object", "function"]);
+  });
+
+  test("says when, in the site's zone unless it gives its own; what Spaka cannot read is its error", async () => {
+    const task = () => undefined;
+    const modules = host({
+      remind: { schedule: " 0 9 * * mon-fri ", task },
+      paris: { schedule: "0 9 * * *", timezone: "Europe/Paris", task },
+      never: { task },
+      someday: { schedule: "someday", task },
+      mars: { schedule: "0 9 * * *", timezone: "Mars/Olympus_Mons", task },
+      book: { action: () => "" },
+    });
+    expect(await modules.schedule("remind")).toEqual({ schedule: "0 9 * * mon-fri" });
+    expect(await modules.schedule("paris")).toEqual({ schedule: "0 9 * * *", timezone: "Europe/Paris" });
+    await expect(modules.schedule("never")).rejects.toThrow(
+      'server/never exports a task but no schedule: add export const schedule = "0 9 * * *" (cron\'s five fields)',
+    );
+    await expect(modules.schedule("someday")).rejects.toThrow('server/someday exports schedule = "someday"');
+    await expect(modules.schedule("mars")).rejects.toThrow("is not a time zone Spaka knows");
+    await expect(modules.task("book")).rejects.toThrow("server/book exports no task function");
+  });
+
+  test("is never reached from the web: /_server/<name> has nothing to run", async () => {
+    let ran = 0;
+    const runtime = new Runtime(memorySource({ "pages/index.liquid": "<p>Hi</p>" }), {
+      repair: false,
+      trace: false,
+      server: host({ remind: { schedule: "* * * * *", task: () => ran++ } }),
+    });
+    for (const method of ["GET", "POST"]) {
+      const answer = await runtime.fetch(
+        new Request("http://site/_server/remind", { method, ...(method === "POST" ? { body: "" } : {}) }),
+        { visitor: "203.0.113.9" },
+      );
+      expect(answer.status).toBeGreaterThanOrEqual(400);
+    }
+    expect(ran).toBe(0);
+  });
+});
+
 describe("the data API (Q513)", () => {
   test("a module reads records as templates do, and adds one to a collected datasource as a form would", async () => {
     const store = new MemoryStore();

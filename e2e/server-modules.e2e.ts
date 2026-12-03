@@ -15,7 +15,8 @@ import { previewDriver } from "./preview-driver.ts";
 // as a datasource's form has them; a route serves a calendar; and a module's
 // errors and what it prints reach the agent's look at the page. A module
 // changed is run again at once. An action's limit per visitor is counted as
-// once published (Q633).
+// once published (Q633). A module's scheduled task runs when the agent asks,
+// and by itself at its time while the website is open (Q637).
 const PAGE = `<!doctype html><html lang="en"><head><title>Surf</title></head><body><main>
 {% load weather city: "Biarritz" %}
 <p id="weather">{% if weather %}{{ weather.city }}: {{ weather.swell }} m{% else %}No forecast{% endif %}</p>
@@ -233,4 +234,60 @@ describe("a site's server modules in the preview", () => {
     await invoke("preview:navigate", "/");
     await until(() => page("document.querySelector('#places')?.textContent === '7 places left'"), 20_000);
   });
+
+  test(
+    "a module's scheduled task runs when the agent asks, and by itself at its time while the website is open (Q637)",
+    async () => {
+      // Each minute, the evening lesson gets one more place.
+      write(
+        "server/open-evening.ts",
+        `export const schedule = "* * * * *";
+        export async function task({ sql }) {
+          await sql.run("INSERT INTO places VALUES ('evening', 1) ON CONFLICT(lesson) DO UPDATE SET left = left + 1");
+          const { left } = await sql.get("SELECT left FROM places WHERE lesson = 'evening'");
+          console.log("the evening lesson has " + left + " places");
+          return left;
+        }`,
+      );
+      // As run_task runs it: what it returned, and what it printed, which the preview's console keeps.
+      const runTask = () =>
+        launched.app.evaluate(
+          async () =>
+            // biome-ignore lint/suspicious/noExplicitAny: the main process's globals, set for checks
+            (await (globalThis as any).spaka.preview.runTask("open-evening")) as { value?: number; said: string[] },
+        );
+      let ran: { value?: number; said: string[] } = { said: [] };
+      // Once its process knows the module: a restart that cuts a task short says so, and it is asked again.
+      await until(async () => {
+        ran = await runTask();
+        return ran.value;
+      }, 20_000);
+      expect(ran.said).toContainEqual(`server: the evening lesson has ${ran.value} places`);
+      // By itself, at the next minute.
+      const after = await launched.app.evaluate(() => Date.now());
+      const heard = () =>
+        launched.app.evaluate(() =>
+          // biome-ignore lint/suspicious/noExplicitAny: the main process's globals, set for checks
+          ((globalThis as any).spaka.preview.site.said as { at: number; source: string; message: string }[]).map(
+            (s) => ({ at: s.at, line: `${s.source}: ${s.message}` }),
+          ),
+        );
+      await until(
+        async () =>
+          (await heard()).some((s) => s.at > after && /^server: the evening lesson has \d+ places$/.test(s.line)),
+        75_000,
+      );
+      // A task that fails at its time is said where the agent's look reads the server's errors.
+      write(
+        "server/open-evening.ts",
+        `export const schedule = "* * * * *";\nexport function task() { throw new Error("no evening"); }`,
+      );
+      await until(
+        async () => (await heard()).some((s) => /^server\/open-evening: its task failed: no evening/.test(s.line)),
+        75_000,
+      );
+      rmSync(join(path, "server/open-evening.ts"));
+    },
+    180_000 * SLOW,
+  );
 });

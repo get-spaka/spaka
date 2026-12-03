@@ -725,6 +725,14 @@ async function main() {
             ? `The preview's database was made again, but:\n${errors.map((e) => `- ${e}`).join("\n")}`
             : "The preview's database was made again: its migrations applied, then its seeds played.";
         },
+        // A module's scheduled task run now, what it printed in the preview's console too (Q637).
+        runTask: async (name) => {
+          const ran = await preview.runTask(name);
+          const said = ran.said.length ? `\nIt printed:\n${ran.said.map((s) => `- ${s}`).join("\n")}` : "";
+          if (ran.error !== undefined) return `server/${name}'s task failed: ${ran.error}${said}`;
+          const value = ran.value === undefined ? "nothing" : JSON.stringify(ran.value);
+          return `server/${name}'s task ran, and returned ${value}.${said}`;
+        },
         // A palette the agent made: into theme.css and this website's palettes (Q566, ADR 0017).
         savePalette: async (palette) => savePalette(project.path, paletteLibraryFor(project.id), palette),
         removePackage: async (name, signal) => {

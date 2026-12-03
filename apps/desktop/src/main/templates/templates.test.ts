@@ -619,6 +619,28 @@ export async function action(fields: Record<string, string>, { sql }) {
       ).toMatch(/server\/conditions\.ts: its limit counts an action's sends, and it exports no action/);
     });
 
+    test("a task's schedule and zone are read as Spaka reads them (Q653, Q654)", async () => {
+      const remind = (head: string) => ({
+        ...server,
+        "server/remind.ts": `${head}\nexport async function task({ sql }) { await sql.run("DELETE FROM seats"); }`,
+      });
+      expect(await errorsOf(remind('export const schedule = "0 9 * * mon-fri";'))).toBe("");
+      expect(
+        await errorsOf(
+          remind('const schedule = "0 9 * * *";\nexport const timezone = "Europe/Paris";\nexport { schedule };'),
+        ),
+      ).toBe("");
+      expect(await errorsOf(remind(""))).toMatch(
+        /server\/remind\.ts exports a task but no schedule: add export const schedule = "0 9 \* \* \*"/,
+      );
+      expect(await errorsOf(remind('export const schedule = "each morning";'))).toMatch(
+        /server\/remind\.ts: server\/remind exports schedule = "each morning", which Spaka cannot read: write cron's five fields/,
+      );
+      expect(await errorsOf(remind('export const schedule = "0 9 * * *";\nexport const timezone = "Paris";'))).toMatch(
+        /server\/remind\.ts: server\/remind exports timezone = "Paris", which is not a time zone Spaka knows/,
+      );
+    });
+
     test("its migrations, then its seeds, pass on a new database (Q636)", async () => {
       const seeded = {
         ...server,

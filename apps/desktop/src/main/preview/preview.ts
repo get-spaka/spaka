@@ -2,10 +2,18 @@
 // showing the open project as served by the runtime. When the project's files
 // change, the page is rendered again and morphed in place, never reloaded.
 import { createHash } from "node:crypto";
-import { type FSWatcher, watch } from "node:fs";
+import { type FSWatcher, readFileSync, watch } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { type DataApi, Overlay, previewHead, Runtime, tailwindStyle, themeStyle } from "@spaka/runtime";
+import {
+  type DataApi,
+  declaresSchedule,
+  Overlay,
+  previewHead,
+  Runtime,
+  tailwindStyle,
+  themeStyle,
+} from "@spaka/runtime";
 import { diskSource, migrationsIn, seedsIn } from "@spaka/runtime/node";
 import { type BrowserWindow, shell, WebContentsView } from "electron";
 import type {
@@ -256,6 +264,7 @@ export class Preview {
     this.site = site;
     this.mode = "visitor";
     site.watcher = this.watch(site);
+    this.keepTasks(site);
     this.shown = runtime.routes().length > 0;
     // Hidden by close() above: a project with pages is shown again at once.
     this.layout();
@@ -263,6 +272,7 @@ export class Preview {
   }
 
   close() {
+    clearTimeout(this.tasksTimer);
     this.site?.watcher?.close();
     this.site?.server?.stop();
     this.site = undefined;
@@ -286,7 +296,44 @@ export class Preview {
     if (!site?.server) return;
     site.said.length = 0;
     site.server.restart();
+    this.keepTasks(site);
     this.refresh(true);
+  }
+
+  /**
+   * A site whose modules have scheduled tasks keeps its server process
+   * running while it is open: the tasks run there at their time (Q637).
+   */
+  private tasksTimer: NodeJS.Timeout | undefined;
+
+  private keepTasks(site: OpenSite) {
+    const server = site.server;
+    if (!server) return;
+    const scheduled = Object.values(server.modules()).some((file) => {
+      try {
+        return declaresSchedule(readFileSync(file, "utf8"));
+      } catch {
+        return false;
+      }
+    });
+    if (scheduled) server.keepRunning();
+  }
+
+  /**
+   * Runs a module's task now, for the agent (Q637): what it gave back or why
+   * it failed, and what was said meanwhile, which the preview's console keeps.
+   */
+  async runTask(name: string): Promise<{ value?: unknown; error?: string; said: string[] }> {
+    const site = this.site;
+    if (!site?.server) return { error: "No website is open.", said: [] };
+    const from = Date.now();
+    const heard = () => site.said.filter((s) => s.at >= from).map((s) => `${s.source}: ${s.message}`);
+    try {
+      const value = await site.server.task(name);
+      return { value, said: heard() };
+    } catch (error) {
+      return { error: error instanceof Error ? error.message : String(error), said: heard() };
+    }
   }
 
   /** Whether the open site keeps a database (Q652): SQL in its server/migrations/ or server/seeds/. */
@@ -788,6 +835,9 @@ export class Preview {
         if (SERVER_FILES.test(path) && site.server) {
           site.said.length = 0;
           site.server.restart();
+          // Once the agent is done writing them: not one process per file written.
+          clearTimeout(this.tasksTimer);
+          this.tasksTimer = setTimeout(() => this.site === site && this.keepTasks(site), 1000);
         }
         // A file the agent is still writing is shown from the overlay, not from the disk.
         if (site.overlay.has(path)) return;

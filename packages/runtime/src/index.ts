@@ -100,6 +100,23 @@ export {
   type RuntimeOptions,
 } from "./runtime.ts";
 export {
+  answerTasks,
+  declaresSchedule,
+  dueTasks,
+  everyMinute,
+  isDue,
+  localTime,
+  type PublishedTask,
+  readSchedule,
+  readTimezone,
+  type Schedule,
+  scheduleProblem,
+  systemTimezone,
+  TASKS_PATH,
+  timezoneProblem,
+  triggerOf,
+} from "./schedule.ts";
+export {
   importedSpecifiers,
   importMap,
   moduleSpecifiers,
@@ -135,6 +152,7 @@ export {
   type ServerModule,
   type SqlApi,
   secretsEnv,
+  type TaskSchedule,
   VisitorLimiter,
 } from "./server.ts";
 export { memorySource, Overlay, type ProjectSource } from "./source.ts";

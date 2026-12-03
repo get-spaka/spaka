@@ -5,10 +5,14 @@
 //   route(request, context) what answers another service's call there;
 //   cache = "10m"          how long its load's results are kept, by arguments;
 //   answer = "fragment"    the fragment an action's result is shown with;
-//   limit = "30/10m"       how many times a visitor may send its action (Q633).
+//   limit = "30/10m"       how many times a visitor may send its action (Q633);
+//   task(context), with schedule = "0 9 * * *" and maybe timezone: what it
+//                          does on its own at set times (schedule.ts, Q637).
 // The runtime reaches them through a ServerHost: in the preview a process of
 // its own (Spaka's Node under its permissions), once published the server or
 // the Worker itself, both through moduleHost below.
+
+import { type PublishedTask, readSchedule, readTimezone, scheduleProblem, timezoneProblem } from "./schedule.ts";
 
 /** The route prefix of server modules' actions and routes (Q188). */
 export const SERVER_ROUTE = "/_server/";
@@ -17,7 +21,7 @@ export const SERVER_ROUTE = "/_server/";
 export const MODULE_NAME = /^[a-z0-9][\w-]*$/i;
 
 /** What one kind of export a module has. */
-export type ModuleKind = "load" | "action" | "route";
+export type ModuleKind = "load" | "action" | "route" | "task";
 
 /** The records of the site, read and added as a form adds them (Q513). */
 export type DataApi = {
@@ -57,9 +61,12 @@ export type ServerModule = {
   load?: (args: Record<string, unknown>, context: ServerContext) => unknown;
   action?: (fields: Record<string, string | string[]>, context: ServerContext) => unknown;
   route?: (request: Request, context: ServerContext) => Response | Promise<Response>;
+  task?: (context: ServerContext) => unknown;
   cache?: string;
   answer?: string;
   limit?: string;
+  schedule?: string;
+  timezone?: string;
 };
 
 /** What an action answered: its result and the fragment to show it with, or the problems found. */
@@ -92,7 +99,14 @@ export interface ServerHost {
   route(name: string, request: Request): Promise<Response>;
   /** How many times a visitor may send a module's action (Q633); an error when its `limit` is unreadable. */
   limit(name: string): Promise<ActionLimit>;
+  /** Runs a module's task now (Q637): what it returned, or an error thrown. */
+  task(name: string): Promise<unknown>;
+  /** When a module's task runs (Q653, Q654); an error when its schedule or zone cannot be read. */
+  schedule(name: string): Promise<TaskSchedule>;
 }
+
+/** A task's schedule as its module gives it, and its own zone when it names one. */
+export type TaskSchedule = { schedule: string; timezone?: string };
 
 /** How many sends of an action a visitor may make in a window of time (Q532, Q633). */
 export type ActionLimit = { sends: number; windowMs: number };
@@ -179,7 +193,7 @@ export function moduleHost({ modules, context, now = Date.now }: ModuleHostOptio
       const found = module(name);
       if (!found) return undefined;
       const exports = await found;
-      return (["load", "action", "route"] as const).filter((k) => typeof exports[k] === "function");
+      return (["load", "action", "route", "task"] as const).filter((k) => typeof exports[k] === "function");
     },
     async load(name, args) {
       const exports = await needed(name, "load");
@@ -207,6 +221,22 @@ export function moduleHost({ modules, context, now = Date.now }: ModuleHostOptio
       const limit = readLimit(exports.limit);
       if (!limit) throw new Error(limitProblem(name, exports.limit));
       return limit;
+    },
+    async task(name) {
+      const exports = await needed(name, "task");
+      return plain(await exports.task!(context()));
+    },
+    async schedule(name) {
+      const exports = await needed(name, "task");
+      if (exports.schedule === undefined)
+        throw new Error(
+          `server/${name} exports a task but no schedule: add export const schedule = "0 9 * * *" (cron's five fields)`,
+        );
+      if (!readSchedule(exports.schedule)) throw new Error(scheduleProblem(name, exports.schedule));
+      if (exports.timezone === undefined) return { schedule: String(exports.schedule).trim() };
+      const timezone = readTimezone(exports.timezone);
+      if (!timezone) throw new Error(timezoneProblem(name, exports.timezone));
+      return { schedule: String(exports.schedule).trim(), timezone };
     },
     async route(name, request) {
       const exports = await needed(name, "route");
@@ -248,6 +278,9 @@ export type PublishedServer = {
   modules: string[];
   secrets: string[];
   migrations: { name: string; sql: string }[];
+  /** Its scheduled tasks (Q637), each in its zone (Q654), and the UTC cron trigger that wakes a Worker for them. */
+  tasks?: PublishedTask[];
+  trigger?: string;
 };
 
 /**

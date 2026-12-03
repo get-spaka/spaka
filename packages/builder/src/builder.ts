@@ -65,6 +65,11 @@ export type BuildOptions = {
    * website with a server is served from the root of its address.
    */
   basePath?: string;
+  /**
+   * The website's time zone, in which its scheduled tasks run when their
+   * module names none (Q654): this computer's when not given.
+   */
+  timezone?: string;
 };
 
 /** Where a website's server modules are bundled for: the Node export's server, or a Cloudflare Worker. */
@@ -126,13 +131,16 @@ export type SiteNeeds = {
   serverAnswers: { name: string; file: string; kinds: ("action" | "route")[] }[];
   /** The server modules that may write files (Q524). */
   writesFiles: string[];
+  /** The server modules that do something on their own at set times, a scheduled task (Q637). */
+  tasks: { name: string; file: string }[];
 };
 
 /** Something of a website's that a builder cannot do. */
 export type Reason =
   | { kind: "shows-collected"; datasources: string[] }
   | { kind: "server-answers"; name: string; file: string; kinds: ("action" | "route")[] }
-  | { kind: "writes-files"; file: string };
+  | { kind: "writes-files"; file: string }
+  | { kind: "tasks"; name: string; file: string };
 
 /**
  * Whether a builder can make a website: refused, it cannot; its limits are

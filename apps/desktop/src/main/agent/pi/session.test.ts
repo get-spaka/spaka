@@ -64,6 +64,7 @@ const noTools: SpakaTools = {
   askSecret: async () => "",
   savePalette: async () => "",
   resetDatabase: async () => "",
+  runTask: async () => "",
 };
 
 function checks(over: Partial<Pick<TurnChecks, "afterTool" | "beforeStop">> = {}) {

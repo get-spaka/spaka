@@ -5,11 +5,14 @@
 // A database it makes gets the site's migrations, then its seeds (Q636).
 // Its environment holds the site's secrets alone (Q501), and SPAKA_SECRET_NAMES
 // says which they are; modules get them as `env`, and nothing else of it.
-import { existsSync, mkdirSync } from "node:fs";
+// The modules' scheduled tasks run at each minute they are due, in this
+// computer's time zone unless a module names its own (Q637, Q654).
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
 import { format } from "node:util";
+import { declaresSchedule, dueTasks, everyMinute, type PublishedTask, systemTimezone } from "../schedule.ts";
 import { type DataApi, moduleHost, type ServerModule, secretsEnv } from "../server.ts";
 import { RECORDS_SCHEMA } from "../sql.ts";
 import { applyMigrations, applySeeds, migrationsIn, moduleFiles, seedsIn, sqlApi } from "./modules.ts";
@@ -124,6 +127,8 @@ process.on("message", async (message: HostCall | DataAnswer) => {
   try {
     if (message.op === "kinds") send({ type: "answer", id, kinds: (await host.kinds(message.name)) ?? null });
     else if (message.op === "limit") send({ type: "answer", id, limit: await host.limit(message.name) });
+    else if (message.op === "task") send({ type: "answer", id, value: await host.task(message.name) });
+    else if (message.op === "schedule") send({ type: "answer", id, schedule: await host.schedule(message.name) });
     else if (message.op === "load") send({ type: "answer", id, value: await host.load(message.name, message.args) });
     else if (message.op === "action")
       send({
@@ -143,3 +148,26 @@ process.on("message", async (message: HostCall | DataAnswer) => {
 });
 
 send({ type: "ready", modules: Object.keys(files) });
+
+// The scheduled tasks: those of the modules that declare a schedule, read once started.
+void (async () => {
+  const tasks: PublishedTask[] = [];
+  for (const [name, file] of Object.entries(files)) {
+    try {
+      if (!declaresSchedule(readFileSync(file, "utf8")) || !(await host.kinds(name))?.includes("task")) continue;
+      const { schedule, timezone } = await host.schedule(name);
+      tasks.push({ name, schedule, timezone: timezone ?? systemTimezone() });
+    } catch (error) {
+      send({ type: "error", source: `server/${name}`, message: located(error) });
+    }
+  }
+  if (tasks.length)
+    everyMinute((at) => {
+      for (const name of dueTasks(tasks, at))
+        host
+          .task(name)
+          .catch((error) =>
+            send({ type: "error", source: `server/${name}`, message: `its task failed: ${located(error)}` }),
+          );
+    });
+})();
