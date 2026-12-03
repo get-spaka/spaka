@@ -7,7 +7,8 @@ The voice is **direct and warm**: someone who built the thing, explaining it acr
 ## Writing it
 
 - **Start with the point.** The news, the answer or the task comes in the first sentence of the page and of each section. The reader learns why it matters from the facts that follow.
-- **Concrete first.** The label on the button, the number and what it was measured on, the file, the model, the template's name. A sentence that would still be true of any other product once its name is swapped gets rewritten around a fact only Spaka has.
+- **The reader's side of things.** Write about what the reader sees, does, chooses and gets. How Spaka is built inside (its libraries, protocols, file formats, processes and tokens) and how the work was organized (decision numbers, records, trials, branches, CI, reviews) stay out, unless one sentence of it changes what the reader does or trusts. The records are where the facts come from, not what the text is about.
+- **Concrete first.** The label on the button, the number and what it was measured on, the model, the template's name. A sentence that would still be true of any other product once its name is swapped gets rewritten around a fact only Spaka has.
 - **Plain verbs.** Spaka *is*, *has*, *does*, *writes*, *keeps*. People do things: name who acts ("the agent rewrites the texts", "you click **Publish**", "we measured").
 - **Spoken English.** Contractions as people say them (don't, it's, you'll), present tense, American spelling, sentence case for titles and headings.
 - **Measured confidence.** Say what Spaka does and what it doesn't do yet, as plainly. A number carries its conditions (which model, which machine, the median of how many runs). When something is a guess or still open, say so in those words, once, where it applies.

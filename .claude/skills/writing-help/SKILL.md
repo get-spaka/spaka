@@ -39,7 +39,7 @@ What the app enforces (a card, a button, a state) is written as fact. What the a
 - **Good to know**: a last section for edge cases and limits, when there are some.
 - **Links** to the guide that owns a subject, never a copy of it: `[Publish your website](/docs/publish/)`.
 
-Explanation of how Spaka works inside belongs to the blog; the help keeps one or two sentences of *why* where they prevent a mistake.
+How Spaka works inside stays out of the help, as it does of the blog (`VOICE.md`, "The reader's side of things"): a guide keeps one or two sentences of *why* where they prevent a mistake.
 
 **Done when** the outline holds the title, the description, the opening, the headings, and the steps of each section.
 
