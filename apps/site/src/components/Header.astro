@@ -3,7 +3,7 @@
 // language, GitHub, and Download (the plan's slice 1). On a phone, the
 // sections fold into a menu that opens without script.
 import { type Lang, other, pathIn, words } from "../i18n";
-import { DOWNLOAD, REPOSITORY } from "../site";
+import { REPOSITORY } from "../site";
 import Button from "./Button.astro";
 
 interface Props {
@@ -39,7 +39,7 @@ const links = [
       {w["nav.github"]}
     </a>
   </nav>
-  <Button href={DOWNLOAD} size="small" class="ml-auto md:ml-0">{w["nav.download"]}</Button>
+  <Button href={pathIn(lang, "/download/")} size="small" class="ml-auto md:ml-0">{w["nav.download"]}</Button>
   <details class="group relative md:hidden">
     <summary
       class="flex size-9 cursor-pointer list-none items-center justify-center rounded-lg border border-edge bg-panel text-mist [&::-webkit-details-marker]:hidden"

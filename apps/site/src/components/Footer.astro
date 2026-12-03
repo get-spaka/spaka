@@ -2,7 +2,7 @@
 // The footer of every page: what Spaka is in a line, its licence, the site's
 // pages, the legal ones (the plan's slice 9), and the other language.
 import { type Lang, other, pathIn, words } from "../i18n";
-import { DOWNLOAD, REPOSITORY } from "../site";
+import { REPOSITORY } from "../site";
 
 interface Props {
   lang: Lang;
@@ -16,7 +16,7 @@ const columns = [
   {
     title: w["footer.product"],
     links: [
-      { href: DOWNLOAD, label: w["nav.download"] },
+      { href: pathIn(lang, "/download/"), label: w["nav.download"] },
       { href: pathIn(lang, "/templates/"), label: w["nav.templates"] },
       { href: pathIn(lang, "/changelog/"), label: w["nav.changelog"] },
     ],
