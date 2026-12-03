@@ -11,7 +11,7 @@ L'onglet **Content** (⌘4 sur Mac, Ctrl+4 sur Windows) contient ce que votre si
 
 ## Sources de données et fiches
 
-Une source de données est une liste de choses que le site montre : une équipe, des billets de blog, des événements, des plats, des produits, les questions d'une FAQ. Chaque élément de la liste est une fiche. L'agent crée une source de données quand le site liste des choses, et un bloc de l'onglet **Blocks** apporte la sienne.
+Une source de données est une liste de choses que le site montre : une équipe, des billets de blog, des événements, des plats, des produits, les questions d'une FAQ. Chaque élément de la liste est une fiche. L'agent crée une source de données quand le site liste des choses. Un bloc de l'onglet **Blocks** apporte la sienne, ou montre celle que le site a déjà, comme son équipe ou ses billets.
 
 La partie **Datasources** les liste :
 
@@ -23,17 +23,17 @@ Pour modifier une fiche :
 1. Cliquez sur une source de données, puis sur une fiche.
 2. Changez ses champs dans le formulaire. Chaque changement est enregistré à mesure que vous tapez, et l'aperçu le suit.
 
-Vous pouvez aussi double-cliquer sur le texte d'une fiche dans l'aperçu et le modifier sur place.
+En mode édition, vous pouvez aussi double-cliquer sur un texte court d'une fiche dans l'aperçu et le modifier sur place. Pour un texte plus long, un nombre ou une date, Spaka vous renvoie à l'onglet **Content**.
 
 <AppPicture view="content" alt="L'onglet Content, à côté de l'aperçu" />
 
 Dans la liste d'une source de données :
 
-- **Add** crée une fiche. **Duplicate** et **Delete** agissent sur une fiche.
+- **Add** crée une fiche. Pour en dupliquer ou en supprimer une, posez le pointeur dessus et cliquez sur son bouton (**Duplicate this record**, **Delete this record**).
 - Faites glisser les fiches pour changer leur ordre, sauf si la source de données est triée, par exemple des billets par date, du plus récent au plus ancien.
 - Chaque fiche a une adresse, **Address**, qui termine l'adresse de sa page quand elle en a une, comme un billet de blog. **Change** la modifie ; Spaka prévient quand des liens vers l'ancienne adresse cesseront de fonctionner.
 
-Seul l'agent change les champs d'une source de données, ou crée et supprime des sources de données : **Ask the agent to change the fields** commence ce message pour vous. Si le fichier d'une fiche ne peut pas être lu, l'onglet dit ce qui ne va pas, et **Ask the agent to fix it** rédige la demande.
+Seul l'agent change les champs d'une source de données ou en crée une. Ouvrez **Fields**, en bas de la liste, et cliquez sur **Ask the agent to change the fields** pour commencer ce message. La liste d'une section qu'aucune page ne montre plus est marquée **Used by no page**, avec un bouton pour la supprimer. Si le fichier d'une fiche ne peut pas être lu, l'onglet dit ce qui ne va pas, et **Ask the agent to fix it** rédige la demande.
 
 ## Médias
 
@@ -48,13 +48,13 @@ Les images que génère l'agent sont marquées **Generated**, avec le modèle d'
 
 ## Les formulaires et ce qu'envoient les visiteurs
 
-Demandez à l'agent le formulaire qu'il vous faut, par exemple « ajouter un formulaire de contact » ou « permettre aux invités de répondre à l'invitation ». Ce qu'envoient les visiteurs va dans une source de données marquée **Sent by visitors**. Un formulaire peut demander des textes, des choix, une adresse e-mail ou un numéro de téléphone ; les visiteurs ne peuvent pas envoyer de fichiers.
+Demandez à l'agent le formulaire qu'il vous faut, par exemple « ajouter un formulaire de contact » ou « permettre aux invités de répondre à l'invitation ». Ce qu'envoient les visiteurs va dans une source de données à part, listée avec les autres. Un formulaire peut demander des textes, des nombres, des dates, des choix, oui ou non, des liens, une adresse e-mail ou un numéro de téléphone ; les visiteurs ne peuvent envoyer ni fichiers ni images.
 
-**Dans l'aperçu**, essayez le formulaire vous-même : ce que vous envoyez devient une fiche de test, marquée **Test**. **Add a test record** en ajoute une à la main. Les fiches de test n'existent que dans l'aperçu et ne sont jamais publiées.
+Dans l'aperçu, passez en mode visiteur et essayez le formulaire vous-même : ce que vous envoyez devient une fiche de test, marquée **Test**. **Add a test record** en ajoute une à la main. Les fiches de test n'existent que dans l'aperçu et ne sont jamais publiées.
 
-**Une fois le site publié**, ouvrez la source de données dans l'onglet **Content** pour lire ce que les visiteurs ont envoyé. Spaka le lit sur le site publié quand vous l'ouvrez, et pas avant.
+Une fois le site publié, ouvrez la source de données dans l'onglet **Content** pour lire ce que les visiteurs ont envoyé. Spaka le lit sur le site publié quand vous l'ouvrez, et pas avant.
 
-- Une fiche qui attend votre approbation avant que le site la montre, comme un message de livre d'or, est marquée **Waiting for review**. Approuvez-la avec son bouton de validation.
+- Une fiche qui attend votre approbation avant que le site la montre, comme un message de livre d'or, est marquée **Waiting for review**. Approuvez-la avec son bouton de validation, pour que le site publié la montre.
 - **Delete** supprime une fiche du site publié, après confirmation. C'est irréversible.
 - **CSV** télécharge les fiches listées, les fiches de test y étant marquées comme telles.
 
@@ -66,4 +66,5 @@ L'endroit où vous publiez décide de qui garde ce qu'envoient les visiteurs (vo
 
 - **L'hébergement de Spaka** le garde, sans rien à configurer. L'onglet **Content** le lit de lui-même.
 - **Cloudflare ou votre propre serveur** le gardent aussi. Indiquez l'adresse du site dans ses paramètres, sous **Published site**, pour que l'onglet **Content** puisse le lire.
-- **GitHub Pages, ou un dossier de fichiers ordinaires pour n'importe quel hébergeur**, ne peuvent pas le garder. Chaque formulaire a alors besoin d'un service de formulaires, comme Formspree ou Basin, qui vous envoie par e-mail ce qui a été envoyé : la fenêtre Publish demande l'adresse de chaque formulaire. GitHub Pages ne peut pas accueillir un site dont une page montre ce qu'envoient les visiteurs, comme un livre d'or.
+- **GitHub Pages, ou un dossier de fichiers ordinaires pour n'importe quel hébergeur**, ne peuvent pas le garder. Chaque formulaire a alors besoin d'un service de formulaires, comme Formspree ou Basin, qui vous envoie par e-mail ce qui a été envoyé : la fenêtre Publish demande l'adresse de chaque formulaire.
+- Un site dont une page montre ce qu'envoient les visiteurs, comme un livre d'or, ne peut pas aller sur GitHub Pages. **A folder** l'enregistre alors comme un serveur Node, qui garde ce qu'envoient les visiteurs, avec un `README.md` qui dit comment le lancer.

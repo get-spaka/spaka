@@ -35,9 +35,9 @@ Spaka's files are published on [GitHub Releases](https://github.com/get-spaka/sp
 
 1. Run the installer. It is not signed yet, so Windows SmartScreen warns of an unknown publisher. Choose **More info**, then **Run anyway**.
 2. The installer puts Spaka in your Windows account only, without asking for administrator rights.
-3. At its first launch, Spaka shows **Spaka needs Git for Windows**. The agent runs its commands in Git Bash, which comes with Git for Windows. Click **Download Git for Windows**, run its installer with its default choices, then come back and click **Check again**.
+3. Open Spaka. There is nothing else to install: the agent's shell is Windows PowerShell, which every Windows has.
 
-Spaka for Windows works a little differently from the Mac version, mainly in how the agent's commands are kept in check. Read [Windows and security](/docs/windows-and-security/) before you start.
+On Windows, the agent's commands run in a sandbox of Spaka's own, which lets the agent of one website reach your other websites, where a Mac keeps it to its own. [Windows and security](/docs/windows-and-security/) says what it can and can't reach.
 
 ## The first launch
 

@@ -22,7 +22,7 @@ You can connect several, and each website keeps its own model.
 While no account is connected, the start screen shows **Connect an account** above the message box:
 
 1. Click **Sign in with Claude** to use your Claude plan, **Sign in with ChatGPT** to use your ChatGPT plan, or **Sign in with the Claude Console** to use a Claude Console account.
-2. The provider's own sign-in page opens in your browser. Sign in there, then come back to Spaka. Meanwhile Spaka shows **Finish signing in in your browser…**, with **Open the sign-in page** if you closed it, and **Cancel**.
+2. The provider's own sign-in page opens in your browser. Sign in there, then come back to Spaka. Meanwhile Spaka shows **Finish signing in in your browser…** and **Cancel**; for Claude, also **Open the sign-in page**, in case you closed it.
 
 To use an API key instead:
 
@@ -45,7 +45,7 @@ Open the settings (the **Settings** button at the foot of the sidebar, or ⌘, o
 
 ## Choose the model and the effort
 
-Below the field where you type, the message box has three selectors: the model, the effort, and **Build** or **Plan** (see [Describe a website from scratch](/docs/describe-a-website/#plan-first-then-build)).
+Below the field where you type, the message box has three selectors: the model, the effort, and **Build** or **Plan**, which the start screen leaves out when you start from a template (see [Describe a website from scratch](/docs/describe-a-website/#plan-first-then-build)).
 
 - The model selector lists the models of the accounts you connected, grouped by account. Its last item, **Connect another account…**, opens the Accounts page.
 - The effort is how much the agent thinks before it acts: **Low**, **Medium**, **High**, and for some models **Extra high** and **Max**. More effort is more careful, and slower.
@@ -63,6 +63,6 @@ Also under **For new websites**:
 
 ## When an account stops working
 
-If a key is refused or a sign-in has ended, the conversation says that the website's model could not reach its account. Connect it again in **Settings › Accounts**, then send your message again. For Vertex AI through gcloud, run `gcloud auth application-default login` again.
+If a key is refused or a sign-in has ended, the conversation says so: "Spaka is not signed in to Claude yet. Sign in to continue." for Claude, "This website's model could not reach its account" for the other providers. Connect it again in **Settings › Accounts**, then send your message again. For Vertex AI through gcloud, the message asks you to run `gcloud auth application-default login` again.
 
 Next: [start from a template](/docs/start-from-a-template/) or [describe a website from scratch](/docs/describe-a-website/).

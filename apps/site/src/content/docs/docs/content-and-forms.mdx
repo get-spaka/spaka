@@ -11,7 +11,7 @@ The **Content** tab (⌘4 on a Mac, Ctrl+4 on Windows) holds what your website s
 
 ## Datasources and records
 
-A datasource is a list of things the website shows: a team, blog posts, events, dishes, products, the questions of a FAQ. Each entry is a record. The agent creates a datasource when the website lists things, and a block from the **Blocks** tab brings its own.
+A datasource is a list of things the website shows: a team, blog posts, events, dishes, products, the questions of a FAQ. Each entry is a record. The agent creates a datasource when the website lists things. A block from the **Blocks** tab brings its own, or shows the one the website already has, such as its team or its posts.
 
 The **Datasources** part lists them:
 
@@ -23,17 +23,17 @@ To edit a record:
 1. Click a datasource, then a record.
 2. Change its fields in the form. Each change is saved as you type, and the preview follows it.
 
-You can also double-click a record's text in the preview and change it there.
+In edit mode, you can also double-click a short text from a record in the preview and change it there. For a longer text, a number or a date, Spaka says to change it in the **Content** tab.
 
 <AppPicture view="content" alt="The Content tab, beside the preview" />
 
 In a datasource's list:
 
-- **Add** creates a record. **Duplicate** and **Delete** act on one record.
+- **Add** creates a record. To duplicate or delete one, rest the pointer on it and click its button (**Duplicate this record**, **Delete this record**).
 - Drag records to change their order, unless the datasource is sorted, for example posts by date, newest first.
 - Each record has an **Address**, which ends the address of its page when it has one, such as a blog post. **Change** edits it; Spaka warns when links to the old address will stop working.
 
-Only the agent changes a datasource's fields, or creates and deletes datasources: **Ask the agent to change the fields** starts that message for you. If a record's file cannot be read, the tab says what is wrong, and **Ask the agent to fix it** writes the request.
+Only the agent changes a datasource's fields or creates a datasource. Open **Fields**, at the bottom of the list, and click **Ask the agent to change the fields** to start that message. A section's list that no page shows any more is marked **Used by no page**, with a button to delete it. If a record's file cannot be read, the tab says what is wrong, and **Ask the agent to fix it** writes the request.
 
 ## Media
 
@@ -48,13 +48,13 @@ Images the agent generates are marked **Generated**, with the model and the date
 
 ## Forms and what visitors send
 
-Ask the agent for the form you need, for example "add a contact form" or "let guests reply to the invitation". What visitors send goes into a datasource marked **Sent by visitors**. A form can ask for texts, choices, an e-mail address or a phone number; visitors cannot upload files.
+Ask the agent for the form you need, for example "add a contact form" or "let guests reply to the invitation". What visitors send goes into a datasource of its own, listed with the others. A form can ask for texts, numbers, dates, choices, yes or no, links, an e-mail address or a phone number; visitors cannot upload files or images.
 
-**In the preview**, try the form yourself: what you send becomes a test record, marked **Test**. **Add a test record** adds one by hand. Test records exist only in the preview and are never published.
+In the preview, switch to visitor mode and try the form yourself: what you send becomes a test record, marked **Test**. **Add a test record** adds one by hand. Test records exist only in the preview and are never published.
 
-**Once the website is published**, open the datasource in the **Content** tab to read what visitors sent. Spaka reads it from the published website when you open it, and not before.
+Once the website is published, open the datasource in the **Content** tab to read what visitors sent. Spaka reads it from the published website when you open it, and not before.
 
-- A record that waits for your approval before the website shows it, such as a guestbook entry, is marked **Waiting for review**. Approve it with its check button.
+- A record that waits for your approval before the website shows it, such as a guestbook entry, is marked **Waiting for review**. Approve it with its check button, so the published website shows it.
 - **Delete** removes a record from the published website, after a confirmation. This cannot be undone.
 - **CSV** downloads the records listed, the test records marked as such.
 
@@ -66,4 +66,5 @@ Where you publish decides who keeps what visitors send (see [Publish your websit
 
 - **Spaka's hosting** keeps it, with nothing to set up. The **Content** tab reads it by itself.
 - **Cloudflare or a server of your own** keeps it too. Give the website's address in its settings, under **Published site**, so that the **Content** tab can read it.
-- **GitHub Pages, or a folder of plain files for any web host**, cannot keep it. Each form then needs a form service, such as Formspree or Basin, which e-mails you what is sent: the Publish dialog asks for each form's address. GitHub Pages cannot take a website with a page that shows what visitors send, such as a guestbook.
+- **GitHub Pages, or a folder of plain files for any web host**, cannot keep it. Each form then needs a form service, such as Formspree or Basin, which e-mails you what is sent: the Publish dialog asks for each form's address.
+- A website with a page that shows what visitors send, such as a guestbook, can't go on GitHub Pages. **A folder** then saves it as a Node server, which keeps what visitors send, with a `README.md` that says how to run it.

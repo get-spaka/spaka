@@ -11,7 +11,7 @@ Oui. Spaka est gratuit et open source, sous licence MIT, et vous n'avez besoin d
 
 ## Quelle IA puis-je utiliser ?
 
-Claude, avec un abonnement Claude, un compte Claude Console ou une clé d'API ; ChatGPT, avec un abonnement Plus ou Pro ; ou une clé d'API d'OpenAI, de Google AI Studio (Gemini) ou de Vertex AI. Vous pouvez en connecter plusieurs et choisir un modèle d'IA par site. Voir [Connecter votre IA](/fr/docs/connect-your-ai/).
+Claude, avec un abonnement Claude, un compte Claude Console ou une clé d'API ; ChatGPT, avec un abonnement Plus ou Pro ; une clé d'API d'OpenAI ou de Google AI Studio (Gemini) ; ou Vertex AI, avec une clé ou votre connexion gcloud. Vous pouvez en connecter plusieurs et choisir un modèle d'IA par site. Voir [Connecter votre IA](/fr/docs/connect-your-ai/).
 
 ## Où sont conservés mes sites ?
 
@@ -55,7 +55,7 @@ Non. L'agent de Spaka garde sa propre connexion, ses propres réglages et ses pr
 
 ## Est-il sûr de laisser l'agent exécuter des commandes ?
 
-Sur Mac, l'agent travaille dans le bac à sable du système : il n'écrit que dans le dossier du site et dans le dossier temporaire, et ne peut pas lire votre dossier personnel. Sur Windows, il n'y a pas encore de bac à sable : le mode auto de Claude juge chaque commande risquée, et avec les autres modèles d'IA, toute commande autre qu'une simple commande de fichier vous est d'abord soumise. Voir [Windows et sécurité](/fr/docs/windows-and-security/).
+Sur Mac, l'agent travaille dans le bac à sable du système : il n'écrit que dans le dossier du site et dans le dossier temporaire, et ne peut pas lire votre dossier personnel. Sur Windows, le shell de l'agent est PowerShell, dans un bac à sable propre à Spaka : il n'écrit que dans le dossier de vos sites et dans un dossier temporaire, et ne peut pas lire le reste de votre dossier personnel, mais l'agent d'un site peut atteindre vos autres sites. Voir [Windows et sécurité](/fr/docs/windows-and-security/).
 
 ## Où trouver de l'aide dans l'app ?
 

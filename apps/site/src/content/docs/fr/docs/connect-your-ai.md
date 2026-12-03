@@ -22,7 +22,7 @@ Vous pouvez en connecter plusieurs, et chaque site garde son propre modèle d'IA
 Tant qu'aucun compte n'est connecté, l'écran de démarrage affiche **Connect an account** au-dessus de la zone de message :
 
 1. Cliquez sur **Sign in with Claude** pour utiliser votre abonnement Claude, sur **Sign in with ChatGPT** pour utiliser votre abonnement ChatGPT, ou sur **Sign in with the Claude Console** pour utiliser un compte Claude Console.
-2. La page de connexion du fournisseur s'ouvre dans votre navigateur. Connectez-vous-y, puis revenez dans Spaka. Pendant ce temps, Spaka affiche **Finish signing in in your browser…**, avec **Open the sign-in page** si vous l'avez fermée, et **Cancel**.
+2. La page de connexion du fournisseur s'ouvre dans votre navigateur. Connectez-vous-y, puis revenez dans Spaka. Pendant ce temps, Spaka affiche **Finish signing in in your browser…** et **Cancel** ; pour Claude, aussi **Open the sign-in page**, au cas où vous l'auriez fermée.
 
 Pour utiliser plutôt une clé d'API :
 
@@ -45,7 +45,7 @@ Ouvrez les paramètres (le bouton **Settings** au pied de la barre latérale, ou
 
 ## Choisir le modèle d'IA et l'effort
 
-Sous le champ où vous écrivez, la zone de message a trois sélecteurs : le modèle d'IA, l'effort, et **Build** ou **Plan** (voir [Décrire un site à partir de zéro](/fr/docs/describe-a-website/#planifier-puis-construire)).
+Sous le champ où vous écrivez, la zone de message a trois sélecteurs : le modèle d'IA, l'effort, et **Build** ou **Plan**, que l'écran de démarrage ne montre pas quand vous partez d'un template (voir [Décrire un site à partir de zéro](/fr/docs/describe-a-website/#planifier-puis-construire)).
 
 - Le sélecteur de modèle liste les modèles d'IA des comptes que vous avez connectés, groupés par compte. Son dernier élément, **Connect another account…**, ouvre la page Accounts.
 - L'effort, c'est à quel point l'agent réfléchit avant d'agir : **Low**, **Medium**, **High**, et pour certains modèles d'IA **Extra high** et **Max**. Plus l'effort est grand, plus l'agent est soigneux, et plus il est lent.
@@ -63,6 +63,6 @@ Si vous faites passer un site d'un modèle Claude à celui d'un autre fournisseu
 
 ## Quand un compte ne fonctionne plus
 
-Si une clé est refusée ou qu'une connexion a pris fin, la conversation indique que le modèle d'IA du site n'a pas pu joindre son compte. Reconnectez-le dans **Settings › Accounts**, puis renvoyez votre message. Pour Vertex AI avec gcloud, relancez `gcloud auth application-default login`.
+Si une clé est refusée ou qu'une connexion a pris fin, la conversation le dit : « Spaka is not signed in to Claude yet. Sign in to continue. » pour Claude, « This website's model could not reach its account » pour les autres fournisseurs. Reconnectez-le dans **Settings › Accounts**, puis renvoyez votre message. Pour Vertex AI avec gcloud, le message vous demande de relancer `gcloud auth application-default login`.
 
 Ensuite : [partir d'un template](/fr/docs/start-from-a-template/) ou [décrire un site à partir de zéro](/fr/docs/describe-a-website/).

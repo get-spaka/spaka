@@ -11,7 +11,7 @@ Yes. Spaka is free and open source, under the MIT license, and you need no Spaka
 
 ## Which AI can I use?
 
-Claude, with a Claude plan, a Claude Console account or an API key; ChatGPT, with a Plus or Pro plan; or an API key from OpenAI, Google AI Studio (Gemini) or Vertex AI. You can connect several and choose a model per website. See [Connect your AI](/docs/connect-your-ai/).
+Claude, with a Claude plan, a Claude Console account or an API key; ChatGPT, with a Plus or Pro plan; an API key from OpenAI or Google AI Studio (Gemini); or Vertex AI, with a key or your gcloud sign-in. You can connect several and choose a model per website. See [Connect your AI](/docs/connect-your-ai/).
 
 ## Where are my websites kept?
 
@@ -55,7 +55,7 @@ No. Spaka's agent keeps its own sign-in, settings and conversations, apart from 
 
 ## Is it safe to let the agent run commands?
 
-On a Mac, the agent works in the system's sandbox: it writes only in the website's folder and the temporary folder, and cannot read your home folder. On Windows there is no sandbox yet: Claude's auto mode judges each risky command, and with the other models any command other than a plain file command is put to you first. See [Windows and security](/docs/windows-and-security/).
+On a Mac, the agent works in the system's sandbox: it writes only in the website's folder and the temporary folder, and cannot read the rest of your home folder. On Windows, the agent's shell is PowerShell, in a sandbox of Spaka's own: it writes only in your websites' folder and a temporary folder, and cannot read the rest of your user folder, but the agent of one website can reach your other websites. See [Windows and security](/docs/windows-and-security/).
 
 ## Where do I get help in the app?
 

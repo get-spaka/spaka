@@ -1,6 +1,6 @@
 ---
 title: Windows et sécurité
-description: Comprenez ce que l'agent de Spaka peut atteindre sur votre ordinateur, en quoi la bêta pour Windows diffère de la version Mac, et ce que Spaka garde ou envoie.
+description: Comprenez ce que l'agent de Spaka peut atteindre sur votre ordinateur, sur Mac et sur Windows, et ce que Spaka garde ou envoie.
 sidebar:
   order: 9
 ---
@@ -12,33 +12,26 @@ L'agent de Spaka travaille sur votre ordinateur : il écrit des fichiers et exé
 Sur macOS, les commandes de l'agent s'exécutent dans le bac à sable du système :
 
 - il n'écrit que dans le dossier du site et dans le dossier temporaire du système ;
-- il ne lit que ces dossiers et les fichiers système dont ses commandes ont besoin : votre dossier personnel et vos mots de passe du trousseau sont donc hors de sa portée ;
+- dans votre dossier personnel, il ne lit que le dossier du site, et il ne lit rien sur les autres disques : vos documents et vos mots de passe du trousseau sont donc hors de sa portée ; il lit les fichiers du système ;
 - il peut accéder à internet, pour lire le web et télécharger ce dont un site a besoin.
 
 Comme le bac à sable le contient, l'agent ne vous demande pas la permission avant d'exécuter une commande.
 
-## Sur Windows : une bêta sans bac à sable
+## Sur Windows : un bac à sable propre à Spaka
 
-Spaka pour Windows est une bêta pour les PC x64. Elle diffère de la version Mac sur trois points.
+Spaka pour Windows est une bêta pour les PC x64. Windows n'offre aucun bac à sable qu'une app comme Spaka puisse utiliser sans droits d'administrateur ; Spaka apporte donc le sien : le shell de l'agent est Windows PowerShell, présent sur tous les Windows, lancé avec une version restreinte des droits de votre compte. Il n'y a rien à installer pour cela.
 
-**L'installeur n'est pas encore signé.** À son premier lancement, Windows SmartScreen avertit d'un éditeur inconnu. Choisissez **Informations complémentaires**, puis **Exécuter quand même**. Spaka s'installe pour votre seul compte Windows, sans droits d'administrateur.
+- Il n'écrit que dans le dossier de vos sites (Documents › Spaka) et dans un dossier temporaire propre à Spaka.
+- Il ne lit ni ne liste le reste de votre dossier personnel.
+- Il lit les fichiers du système et les programmes, ce que Windows laisse lire à tous les utilisateurs (d'autres disques, par exemple), et vos réglages Windows dans le registre, sans pouvoir les modifier.
+- Il peut accéder à internet. Le https de Windows ne fonctionne pas dans le bac à sable : l'agent télécharge donc avec Node, et il le sait.
 
-**Spaka a besoin de Git for Windows.** L'agent exécute ses commandes dans Git Bash, fourni avec Git for Windows. Au premier lancement, Spaka affiche **Spaka needs Git for Windows** :
+Comme sur Mac, l'agent ne vous demande pas la permission avant d'exécuter une commande, et une commande que le bac à sable ne peut pas lancer est refusée, jamais exécutée hors de lui.
 
-1. Cliquez sur **Download Git for Windows**, et lancez son installeur. Ses choix par défaut conviennent.
-2. Revenez dans Spaka et cliquez sur **Check again**.
+Deux choses diffèrent du Mac :
 
-L'agent ne démarre pas tant que Git for Windows n'est pas trouvé.
-
-**Les commandes de l'agent ne sont pas confinées par un bac à sable.** Ce qui les surveille dépend du modèle d'IA :
-
-- **Avec Claude**, son mode auto juge chaque commande risquée, et ce qu'il bloque est refusé.
-- **Avec les autres modèles d'IA** (ChatGPT, OpenAI, Gemini, Vertex AI), une simple commande de fichier sur les fichiers du site, comme en copier, en déplacer ou en supprimer un, s'exécute aussitôt. Toute autre commande vous est d'abord montrée sur une carte **Command**, qui dit ce que l'agent veut exécuter.
-
-Sur cette carte :
-
-- **Run it** exécute la commande dans le dossier du site, sans bac à sable : elle peut atteindre vos autres fichiers. Ne la choisissez que si vous comprenez ce que fait la commande.
-- **Don't run it** la refuse. L'agent continue sans elle.
+- L'agent d'un site peut atteindre vos autres sites : le bac à sable ouvre d'un coup tout le dossier de vos sites, là où macOS limite chaque agent à son propre site.
+- L'installeur n'est pas encore signé. À son premier lancement, Windows SmartScreen avertit d'un éditeur inconnu. Choisissez **Informations complémentaires**, puis **Exécuter quand même**. Spaka s'installe pour votre seul compte Windows, sans droits d'administrateur.
 
 ## Vos comptes et vos clés
 
@@ -50,7 +43,7 @@ Sur cette carte :
 
 - Chaque site est un dossier de fichiers ordinaires sur votre ordinateur. Rien n'est mis en ligne tant que vous ne le [publiez](/fr/docs/publish/) pas.
 - L'historique du site est conservé par Spaka, hors de son dossier, là où l'agent ne peut ni le lire ni le modifier.
-- Certains sites ont besoin d'une clé pour un autre service, comme un service de paiement ou d'e-mail. L'agent vous la demande alors sur une carte : donnez-la à cet endroit, ou plus tard dans les paramètres du site, sous **Secrets**. Un secret est conservé chiffré sur cet ordinateur, jamais dans le dossier du site, et l'agent apprend seulement qu'il a été donné. Quand vous publiez sur Cloudflare ou sur un serveur, Spaka écrit les secrets dans le fichier `.env` du dossier exporté, pour que le site les ait une fois en ligne.
+- Certains sites ont besoin d'une clé pour un autre service, comme un service de paiement ou d'e-mail. L'agent vous la demande alors sur une carte : donnez-la à cet endroit, ou plus tard dans les paramètres du site, sous **Secrets**. Un secret est conservé chiffré sur cet ordinateur, jamais dans le dossier du site, et l'agent apprend seulement qu'il a été donné. Quand vous publiez sur spaka.app, Spaka envoie les secrets à son hébergement avec le site. Sur Cloudflare ou sur un serveur, il les écrit dans le fichier `.env` du dossier exporté, pour que le site les ait une fois en ligne.
 
 ## Les paquets qu'ajoute l'agent
 
@@ -69,4 +62,5 @@ Un connecteur donne à l'agent des outils d'un autre service ou programme (Setti
 ## Ce qu'envoie Spaka
 
 - Les messages de l'agent vont au fournisseur d'IA du compte que vous avez connecté.
+- Une image que l'agent génère est demandée à un compte connecté qui fait des images (Gemini, Vertex AI ou OpenAI), qui peut être un autre fournisseur que celui du modèle d'IA du site. Les recherches d'images vont à Openverse et à Wikimedia Commons.
 - Spaka envoie des statistiques d'utilisation anonymes à Aptabase, un service de statistiques hébergé dans l'Union européenne, sans aucun identifiant : la version de l'app, le système, et des événements comme « un site créé » ou « un bloc ajouté ». Jamais un message, le contenu d'un site, un nom de fichier ni une adresse. Désactivez-les dans Settings › **Privacy**, avec **Share anonymous usage statistics**.

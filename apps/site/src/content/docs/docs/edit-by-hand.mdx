@@ -11,27 +11,27 @@ You don't have to ask the agent for every change. In the preview you can rewrite
 
 ## The preview's three modes
 
-The preview bar, above the page, has three mode buttons:
+The preview bar, above the page, has three mode buttons, drawn as icons; rest the pointer on one to read what it does. In the bar's order:
 
-- **Visitor mode** (the eye): the page behaves as it will online. Links, buttons, forms and animations work. A website opens in this mode.
-- **Edit mode** (the pointer): click to select, double-click a text to change it. The page shows its final state, without animations.
-- **Comment mode** (the speech bubble): click an element to tell the agent what to change there.
+- **Edit Mode** (the pointer): click to select, double-click a text to change it. The page shows its final state, without animations.
+- **Comment Mode** (the speech bubble): click an element to tell the agent what to change there.
+- **Visitor Mode** (the eye): the page behaves as it will online. Links, buttons, forms and animations work. A website opens in this mode.
 
-The same bar sets the width: **Fit to width**, **Computer**, **Tablet** or **Phone**, which can be turned sideways. On a Mac, **View › Preview** in the menu bar has them too, with their keyboard shortcuts.
+The same bar sets the width: **Fit to width**, **Computer**, **Tablet** or **Phone**, which can be turned sideways. On a Mac, **View › Preview** in the menu bar has the modes and the widths too, with their keyboard shortcuts.
 
 ## Change things in the page
 
-In **Edit mode**, a click selects an element: an outline appears, with a small bar of actions.
+In edit mode, a click selects an element: an outline appears, with a small bar of actions.
 
-- **Text**: double-click it and type. A marker warns you first when the text is a shared part, such as a header or a footer: changing it changes every page that uses it. A text that comes from a list (a dish, a post) changes that record everywhere it shows.
+- **Text**: double-click it and type. When the text belongs to a shared part, such as a header or a footer, a marker says so first, with the number of pages that use it: changing it changes all of them. A text that comes from a list (a dish, a post) changes that record everywhere it shows.
 - **Image**: **Replace the image…** opens the media picker: the website's own images, a search of free images, or **From your computer…**. You can also drop an image file from your computer onto an image.
-- **Framing an image**: **Adjust the image** opens a small panel with **Zoom**, **Position** and **Shape** (from 16:9 to 9:16, or **Auto**). **For** chooses the screens it applies to: **Desktop**, **Tablet** and **Phone**. Drag the image to move it in its frame, then **Save**. **Reset** puts it back as the design had it.
+- **Framing an image**: on an image that can be framed, **Adjust the image** opens a small panel. **For** comes first, with **Desktop**, **Tablet** and **Phone**: the screen the preview shows is always set, and the others start ticked when they share its frame. To set another screen apart, show it in the preview, then open the panel again. Then come **Zoom**, **Position** and **Shape** (from 16:9 to 9:16, or **Auto**). Drag the image to move it in its frame, then **Save**. **Reset** puts it back as the design had it.
 - **Link**: **Change the link**, then type an address such as `/menu` or `https://…`, and **Save**.
 - **Sections**: drag a section by its handle, or move it up or down with the arrows. **Duplicate** makes an independent copy; **Delete** removes it.
 
 <AppPicture view="editing" alt="A title selected in the page, with its editing bar" />
 
-Some texts are computed by the website, such as a date or a count. Spaka then says to ask the agent instead.
+Some texts are computed by the website, such as a date or a count, and some elements hold more than text. Spaka then says to ask the agent, and opens a comment card on the element for you to write it.
 
 ## Add a section from the blocks
 
@@ -41,7 +41,7 @@ The **Blocks** tab, beside **Conversation** (⌘2 on a Mac, Ctrl+2 on Windows), 
 2. Rest the pointer on a block to see it large, drawn with your website's theme.
 3. Drag it into the page. A line shows where it will go.
 
-The preview switches to **Edit mode** by itself. A block that lists things, such as a team or a menu, brings sample entries in placeholder text, which you edit in the **Content** tab (see [Content and forms](/docs/content-and-forms/)). A website started from a template shows that template's own blocks first, under **This design**.
+The preview switches to edit mode by itself. A block that lists things, such as a team or a menu, brings sample entries in placeholder text, which you edit in the **Content** tab (see [Content and forms](/docs/content-and-forms/)). A website started from a template shows that template's own blocks first, under **This design**.
 
 ## Pages
 
@@ -51,12 +51,12 @@ Once the website has two pages, a switch in the preview bar shows one page or al
 
 When a change is easier to say than to do, comment on the page itself:
 
-1. Turn on **Comment mode**.
+1. Click the **Comment Mode** button (the speech bubble).
 2. Click an element. In the card that opens, write what the agent should change, for example "make this shorter", then click **Comment**.
 3. Repeat on other elements. Each comment stays pinned where you put it.
 4. Click **Send** in the bar floating on the page (at the phone's width, **Send 2 comments** in the preview bar). They reach the agent as one message, each with the element it is about.
 
-**Discard** removes them all without sending.
+**Discard**, in the same floating bar, removes them all without sending. At the phone's width the floating bar isn't shown, so there is no **Discard** there.
 
 <AppPicture view="comments" alt="A comment placed on the page, with the bar that sends the comments" />
 
@@ -71,4 +71,4 @@ The history is kept by Spaka, outside the website's folder.
 
 ## While the agent works
 
-Editing by hand is paused while the agent works, so that you and the agent never change the same file at once. A pill at the bottom of the page says **Agent working · editing paused**, with **Stop**. You can still scroll and switch pages and widths. In **Comment mode** you can keep writing comments; **Send** waits until the agent is done.
+Editing by hand is paused while the agent works, so that you and the agent never change the same file at once. A pill at the bottom of the page says **Agent working · editing paused**, with **Stop**. You can still scroll and switch pages and widths. In comment mode you can keep writing comments; **Send** can be clicked again once the agent is done.
