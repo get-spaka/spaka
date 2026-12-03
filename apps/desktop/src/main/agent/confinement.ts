@@ -192,10 +192,10 @@ export function nodeLauncher(
   // symbolic link that sits in a denied place, as pnpm's links in a checkout do.
   const app = realOrSame(executable);
   const launcher = join(binDir, "node");
-  // A shell script for bash, Git Bash's included on Windows.
+  // A shell script for bash, on macOS.
   writeFileSync(launcher, `#!/bin/sh\nELECTRON_RUN_AS_NODE=1 exec ${JSON.stringify(app)} "$@"\n`);
   chmodSync(launcher, 0o755);
-  // And, on Windows, for what runs `node` through cmd (npx and the like).
+  // And, on Windows, for PowerShell and what runs `node` through cmd (npx and the like).
   if (platform === "win32")
     writeFileSync(join(binDir, "node.cmd"), `@echo off\r\nset ELECTRON_RUN_AS_NODE=1\r\n"${app}" %*\r\n`);
   return { binDir, readable: [binDir, appBundle(app, platform)] };

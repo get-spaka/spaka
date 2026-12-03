@@ -72,7 +72,6 @@ import { Agent, projectNameFrom } from "./agent/agent";
 import { AgentAuth } from "./agent/auth";
 import { claudeModelName, claudeReplacement } from "./agent/claude-models";
 import { agentBinary, appBundle, cleanEnv, nodeLauncher, withPathFirst } from "./agent/confinement";
-import { findGitBash, GIT_FOR_WINDOWS_URL } from "./agent/git-bash";
 import { instructionsFor } from "./agent/instructions";
 import { namingModelFor } from "./agent/naming";
 import { PiAccounts } from "./agent/pi/accounts";
@@ -291,17 +290,6 @@ async function main() {
   else if (env.showInactive) win.once("ready-to-show", () => win.showInactive());
 
   const ipc = createIpc(() => [win]);
-  // On Windows the agent's shell is Git Bash, from Git for Windows (Q375), looked for again on "Check again".
-  // Answered from the start: the interface asks before anything else.
-  const gitBash = { path: process.platform === "win32" ? findGitBash() : undefined };
-  // A check may show the screen that asks for it, on any system.
-  const gitBashNeeded = () =>
-    process.env.SPAKA_GIT_BASH_MISSING === "1" || (process.platform === "win32" && !gitBash.path);
-  ipc.handle("app:git-bash", () => ({ needed: gitBashNeeded(), url: GIT_FOR_WINDOWS_URL }));
-  ipc.handle("app:git-bash-check", () => {
-    if (process.platform === "win32") gitBash.path = findGitBash();
-    return { needed: gitBashNeeded(), url: GIT_FOR_WINDOWS_URL };
-  });
   const devUrl = process.env.ELECTRON_RENDERER_URL;
   // The settings are a panel over the window (Q123), opened with ⌘, or from the sidebar.
   const openSettings = (page?: SettingsPage) =>
