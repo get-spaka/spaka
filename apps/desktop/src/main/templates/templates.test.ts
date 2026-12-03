@@ -601,6 +601,24 @@ export async function action(fields: Record<string, string>, { sql }) {
       ).toBe("");
     });
 
+    test("an action's limit is read as Spaka reads it (Q633)", async () => {
+      const book = (limit: string) =>
+        server["server/book.ts"].replace(
+          "export async function action",
+          `export const limit = "${limit}";\nexport async function action`,
+        );
+      expect(await errorsOf({ ...server, "server/book.ts": book("30/10m") })).toBe("");
+      expect(await errorsOf({ ...server, "server/book.ts": book("30 a minute") })).toMatch(
+        /server\/book\.ts: server\/book exports limit = "30 a minute", which Spaka cannot read: write it as sends\/time/,
+      );
+      expect(
+        await warningsOf({
+          ...server,
+          "server/conditions.ts": `export const limit = "30/10m";\n${server["server/conditions.ts"]}`,
+        }),
+      ).toMatch(/server\/conditions\.ts: its limit counts an action's sends, and it exports no action/);
+    });
+
     test("server/ holds modules and migrations, for Spaka 0.2.0", async () => {
       expect(await warningsOf({ ...server, "server/notes.txt": "x" })).toMatch(
         /server\/notes\.txt: server\/ holds modules \(\.ts, \.js\) and migrations \(migrations\/\*\.sql\) only/,

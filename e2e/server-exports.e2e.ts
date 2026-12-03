@@ -15,7 +15,8 @@ const WINDOWS = process.platform === "win32";
 // server.mjs`, applies the migrations at its start, reads the secret from the
 // .env the export wrote, books and serves the calendar; the Worker, run with
 // wrangler on this machine, does the same on a local D1, the module's
-// migrations after the records'.
+// migrations after the records'. Each counts an action's sends per visitor
+// as its module says (Q633).
 const PAGE = `<!doctype html><html lang="en"><head><title>Surf</title></head><body><main>
 {% load places lesson: "morning" %}
 <p id="places">{{ places.left }} places left</p>
@@ -36,6 +37,12 @@ export async function action(fields, { sql }) {
 }
 export async function route() {
   return new Response("BEGIN:VCALENDAR\\nEND:VCALENDAR\\n", { headers: { "content-type": "text/calendar" } });
+}`;
+
+/** An action clicked more often than a form is sent, with its own limit per visitor (Q633). */
+const VOTE = `export const limit = "3/1m";
+export function action() {
+  return "Voted.";
 }`;
 
 const KEY = "sk_test_exports_51c0";
@@ -92,6 +99,21 @@ describe("a site's server modules once exported", () => {
       key: /<p id="key">([^<]*)<\/p>/.exec(html)?.[1],
     };
   };
+  /** A visitor votes three times, as the module's limit says, and is told the fourth is too many (Q633). */
+  const votesUpToItsLimit = async (base: string) => {
+    const statuses = [];
+    for (let i = 0; i < 4; i++)
+      statuses.push(
+        (
+          await fetch(`${base}/_server/vote`, {
+            method: "POST",
+            headers: { "content-type": "application/x-www-form-urlencoded", "hx-request": "true" },
+            body: "idea=1",
+          })
+        ).status,
+      );
+    expect(statuses).toEqual([200, 200, 200, 429]);
+  };
   /** Booked: the answer fragment with the places left; and the calendar served by the route. */
   const booksAndServes = async (base: string) => {
     const booked = await book(base);
@@ -111,6 +133,7 @@ describe("a site's server modules once exported", () => {
     path = (await invoke("projects:current")).path;
     write("server/places.ts", PLACES);
     write("server/book.js", BOOK);
+    write("server/vote.js", VOTE);
     write("server/migrations/0001-places.sql", "CREATE TABLE places (lesson TEXT PRIMARY KEY, left INTEGER NOT NULL);");
     write("server/migrations/0002-morning.sql", "INSERT INTO places VALUES ('morning', 8);");
     write("fragments/booked.liquid", "<p>Booked, {{ answer.left }} left</p>");
@@ -157,6 +180,7 @@ describe("a site's server modules once exported", () => {
       });
       expect(await shown(`${base}/surf`)).toEqual({ places: "8 places left", key: "sk_test_" });
       await booksAndServes(base);
+      await votesUpToItsLimit(base);
       expect(existsSync(join(out, "data/files"))).toBe(true);
     },
     90_000 * SLOW,
@@ -181,6 +205,7 @@ describe("a site's server modules once exported", () => {
       });
       expect(await shown(`${base}/surf`)).toEqual({ places: "8 places left", key: "sk_test_" });
       await booksAndServes(base);
+      await votesUpToItsLimit(base);
     },
     150_000 * SLOW,
   );

@@ -103,6 +103,7 @@ process.on("message", async (message: HostCall | DataAnswer) => {
   const { id } = message;
   try {
     if (message.op === "kinds") send({ type: "answer", id, kinds: (await host.kinds(message.name)) ?? null });
+    else if (message.op === "limit") send({ type: "answer", id, limit: await host.limit(message.name) });
     else if (message.op === "load") send({ type: "answer", id, value: await host.load(message.name, message.args) });
     else if (message.op === "action")
       send({

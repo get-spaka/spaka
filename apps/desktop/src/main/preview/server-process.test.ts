@@ -108,8 +108,18 @@ describe("the preview's server process (ADR 0014)", () => {
         export async function route(request: Request) {
           return Response.json({ method: request.method, body: await request.text() }, { status: 201 });
         }`,
+      "server/vote.ts": `
+        export const limit = "30/10m";
+        export function action() { return "voted"; }`,
+      "server/poll.ts": `
+        export const limit = "lots";
+        export function action() { return "polled"; }`,
     });
     expect(await server.kinds("weather")).toEqual(["load"]);
+    // An action's limit per visitor, as its module says (Q633), five in ten minutes when it says none.
+    expect(await server.limit("vote")).toEqual({ sends: 30, windowMs: 600_000 });
+    expect(await server.limit("book")).toEqual({ sends: 5, windowMs: 600_000 });
+    await expect(server.limit("poll")).rejects.toThrow('server/poll exports limit = "lots", which Spaka cannot read');
     expect(await server.kinds("book")).toEqual(["action", "route"]);
     expect(await server.load("weather", { city: "Lyon" })).toEqual({
       city: "Lyon",

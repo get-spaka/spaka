@@ -8,7 +8,7 @@ Décidée avec Matt le 2026-12-03 (Q624-Q644, consignées dans `docs/v2.0-decisi
 |---|---|---|
 | 0. Le plan, les décisions, l'ADR 0020, le glossaire | ✅ | (cette PR) |
 | 1. La catégorie `product` et l'écran de départ B | ✅ | a1d1f62 ; templates a9602af (get-spaka/templates#9) |
-| 2. La limite par action | | |
+| 2. La limite par action | ✅ | (cette PR) |
 | 3. Les champs au maker et `data.set` | | |
 | 4. Les seeds de l'aperçu | | |
 | 5. Les tâches planifiées | | |

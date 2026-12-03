@@ -36,6 +36,7 @@ export async function load(args: { city: string }, { env, data, sql, files }) {
 - **`route(request, context)`** answers any other request to `/_server/<name>` or `/_server/<name>/…`: it gets the standard `Request` and returns a `Response`. A route gets no trap field and no limit per visitor: check what calls it (a signature, a secret in the address).
 - **`export const answer = "booked"`**: the fragment `fragments/booked.liquid` shows an action's result, as `answer`. Without it, a text result is shown as the message, anything else as "Thank you, it was sent."
 - **`export const cache = "10m"`** (`30s`, `10m`, `2h`, `1d`): only for a `load` whose answer may be a little old.
+- **`export const limit = "30/10m"`**: how many times one visitor may send the action, in minutes (`m`) or hours (`h`), at most 1000 sends in 24 hours. Without it, five sends in ten minutes, right for a form filled in once; a vote or a sign-up clicked several times on one visit needs more (`"30/10m"`). Spaka counts the same way in the preview, where you count as a visitor, and once published. A limit Spaka cannot read is an error that reaches you with the page's errors, and the form answers that something went wrong.
 
 The context:
 
@@ -72,7 +73,7 @@ A form posts to the action like this, its problems and answer swapped in place a
 </form>
 ```
 
-Spaka adds the hidden trap field against robots, and limits each visitor to five sends in ten minutes; never write either yourself.
+Spaka adds the hidden trap field against robots, and limits each visitor to five sends in ten minutes, or the module's own `limit`; never write either yourself.
 
 ## The database
 

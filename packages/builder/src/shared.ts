@@ -10,6 +10,7 @@ import {
   ASSETS,
   BRIDGE_CSS,
   copyAddress,
+  DEFAULT_ACTION_LIMIT,
   daisyuiBelowComponents,
   imagesIn,
   infoFile,
@@ -507,6 +508,7 @@ const NO_LOADS: ServerHost = {
   load: async () => undefined,
   action: async () => ({ value: undefined }),
   route: async () => new Response(null, { status: 404 }),
+  limit: async () => DEFAULT_ACTION_LIMIT,
 };
 
 /**

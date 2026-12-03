@@ -6,16 +6,19 @@
 // is checked online by check-packages.ts (Q542, Q546).
 import {
   Datasources,
+  DEFAULT_ACTION_LIMIT,
   DEFINITION_FILE,
   type FieldKind,
   importedSpecifiers,
   infoFile,
+  limitProblem,
   type ModuleKind,
   memorySource,
   moduleSpecifiers,
   modulesAmong,
   needsCredit,
   Runtime,
+  readLimit,
   type ServerHost,
   specifierPackage,
   TEST_RECORDS_DIR,
@@ -415,6 +418,8 @@ export function changelogProblems(text: string | undefined, version: string): st
  */
 /** The exports a server module has, read from its text: `export async function load`, `export const route = …`. */
 const MODULE_EXPORT = /\bexport\s+(?:async\s+)?(?:function\s*\*?\s*|(?:const|let|var)\s+)(load|action|route)\b/g;
+/** An action's limit, as its module exports it: `export const limit = "30/10m"`. */
+const MODULE_LIMIT = /\bexport\s+const\s+limit\s*(?::\s*string\s*)?=\s*(["'`])([^"'`]*)\1/;
 
 /**
  * A template's server modules (Q511), by name with the kinds they export;
@@ -460,6 +465,11 @@ function serverModules(
   )) {
     const src = files.get(`server/${file}`)!.toString("utf8");
     modules[name] = [...new Set([...src.matchAll(MODULE_EXPORT)].map((m) => m[1] as ModuleKind))];
+    // An action's limit, read as Spaka reads it (Q633).
+    const limit = MODULE_LIMIT.exec(src);
+    if (limit && !readLimit(limit[2])) errors.push(`server/${file}: ${limitProblem(name, limit[2])}.`);
+    else if (limit && !modules[name]!.includes("action"))
+      warnings.push(`server/${file}: its limit counts an action's sends, and it exports no action.`);
   }
   return modules;
 }
@@ -481,6 +491,10 @@ function silentServer(modules: Record<string, ModuleKind[]>): ServerHost {
     route: async (name) => {
       needed(name, "route");
       return new Response("server modules do not run in the checks", { status: 503 });
+    },
+    limit: async (name) => {
+      needed(name, "action");
+      return DEFAULT_ACTION_LIMIT;
     },
   };
 }

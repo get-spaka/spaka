@@ -1,7 +1,15 @@
 import { describe, expect, test } from "vitest";
 import type { CollectedStore, StoredRecord } from "./collected.ts";
 import { Runtime } from "./runtime.ts";
-import { durationMs, moduleHost, type ServerContext, type ServerModule, VisitorLimiter } from "./server.ts";
+import {
+  DEFAULT_ACTION_LIMIT,
+  durationMs,
+  moduleHost,
+  readLimit,
+  type ServerContext,
+  type ServerModule,
+  VisitorLimiter,
+} from "./server.ts";
 import { memorySource } from "./source.ts";
 
 const context = (): ServerContext => ({
@@ -227,8 +235,77 @@ describe("/_server/<name> (Q497, Q532)", () => {
       statuses.push((await runtime.fetch(post("/_server/count", ""), { visitor: "203.0.113.9" })).status);
     expect(statuses).toEqual([200, 200, 200, 200, 200, 429]);
     expect((await runtime.fetch(post("/_server/count", ""), { visitor: "203.0.113.10" })).status).toBe(200);
-    const limiter = new VisitorLimiter(1, 1000);
-    expect([limiter.take("a", 0), limiter.take("a", 500), limiter.take("a", 1001)]).toEqual([true, false, true]);
+    const limiter = new VisitorLimiter();
+    const one = { sends: 1, windowMs: 1000 };
+    expect([limiter.take("a", 0, one), limiter.take("a", 500, one), limiter.take("a", 1001, one)]).toEqual([
+      true,
+      false,
+      true,
+    ]);
+  });
+
+  test("an action says its own limit per visitor (Q633), counted for each module apart", async () => {
+    let at = Date.parse("2027-01-12T09:00:00Z");
+    const runtime = new Runtime(memorySource(files), {
+      repair: false,
+      trace: false,
+      now: () => new Date(at),
+      server: host({
+        vote: { limit: "8/1m", action: () => "voted" },
+        book: { action: () => "booked" },
+      }),
+    });
+    const send = async (name: string, visitor = "203.0.113.9") =>
+      (await runtime.fetch(post(`/_server/${name}`, ""), { visitor })).status;
+    const votes = [];
+    for (let i = 0; i < 9; i++) votes.push(await send("vote"));
+    expect(votes).toEqual([200, 200, 200, 200, 200, 200, 200, 200, 429]);
+    // Another module keeps its own count, of five by default.
+    expect(await send("book")).toBe(200);
+    // Its window passed, the visitor votes again.
+    at += 61_000;
+    expect(await send("vote")).toBe(200);
+  });
+
+  test("a limit Spaka cannot read is the module's error, which the agent reads", async () => {
+    const errors: unknown[] = [];
+    let done = 0;
+    const runtime = new Runtime(memorySource(files), {
+      repair: false,
+      trace: false,
+      onServerError: (e) => errors.push(e),
+      server: host({ vote: { limit: "30 per minute", action: () => `done ${++done}` } }),
+    });
+    const answer = await runtime.fetch(post("/_server/vote", ""), { visitor: "203.0.113.9" });
+    expect(answer.status).toBe(500);
+    expect(await answer.text()).toContain("Something went wrong.");
+    expect(done).toBe(0);
+    expect(errors).toEqual([
+      {
+        module: "vote",
+        kind: "action",
+        message:
+          'server/vote exports limit = "30 per minute", which Spaka cannot read: write it as sends/time, such as "30/10m" or "200/1h", at most 1000 sends in at most 24 hours',
+      },
+    ]);
+  });
+});
+
+describe("an action's limit (Q633)", () => {
+  test("is read as sends/time, in minutes or hours, within what Spaka keeps", () => {
+    expect(readLimit("30/10m")).toEqual({ sends: 30, windowMs: 600_000 });
+    expect(readLimit(" 200 / 1h ")).toEqual({ sends: 200, windowMs: 3_600_000 });
+    expect(readLimit("1000/24h")).toEqual({ sends: 1000, windowMs: 86_400_000 });
+    for (const text of ["30", "30/10", "30/10s", "30/1d", "0/10m", "1001/1h", "5/25h", "5/0m", "thirty/10m", 30])
+      expect(readLimit(text)).toBeUndefined();
+  });
+
+  test("a module that says none keeps five sends in ten minutes (Q532)", async () => {
+    const modules = host({ book: { action: () => "" }, vote: { limit: "30/10m", action: () => "" }, show: {} });
+    expect(await modules.limit("book")).toEqual(DEFAULT_ACTION_LIMIT);
+    expect(DEFAULT_ACTION_LIMIT).toEqual({ sends: 5, windowMs: 600_000 });
+    expect(await modules.limit("vote")).toEqual({ sends: 30, windowMs: 600_000 });
+    await expect(modules.limit("show")).rejects.toThrow("server/show exports no action function");
   });
 });
 

@@ -48,7 +48,15 @@ import {
 } from "./media.ts";
 import { recordTitle } from "./records.ts";
 import { type SiteAssets, siteAssets } from "./scripts.ts";
-import { type DataApi, MODULE_NAME, type ModuleKind, SERVER_ROUTE, type ServerHost, VisitorLimiter } from "./server.ts";
+import {
+  type ActionLimit,
+  type DataApi,
+  MODULE_NAME,
+  type ModuleKind,
+  SERVER_ROUTE,
+  type ServerHost,
+  VisitorLimiter,
+} from "./server.ts";
 import type { ProjectSource } from "./source.ts";
 import { injectTrace, repairTemplate } from "./template.ts";
 import { repairCss, themeStyle } from "./theme.ts";
@@ -57,6 +65,7 @@ const PAGE_EXTENSIONS = [".liquid", ".html"] as const;
 /** What an action is answered with when its module names no fragment and returns no words. */
 const DEFAULT_SENT = "Thank you, it was sent.";
 const TOO_MANY = "Too many messages were sent from here. Please try again in a few minutes.";
+const SOMETHING_WRONG = "Something went wrong. Please try again later.";
 
 export type Note = { file: string; note: string };
 
@@ -127,8 +136,8 @@ export class Runtime {
   private readonly trace: boolean;
   readonly data: Datasources;
   private readonly images: Map<string, number[]>;
-  /** The per-visitor limit of server modules' actions (Q532). */
-  private readonly actions = new VisitorLimiter(VISITOR_LIMIT, VISITOR_WINDOW_MS);
+  /** The per-visitor limit of server modules' actions, as each module says (Q532, Q633). */
+  private readonly actions = new VisitorLimiter();
 
   constructor(
     readonly source: ProjectSource,
@@ -512,9 +521,18 @@ export class Runtime {
     // What a robot filled in is answered as if it were done, and dropped (Q180).
     if (sent) return html(sentAlert(DEFAULT_SENT));
     const now = this.options.now?.() ?? new Date();
+    let limit: ActionLimit;
+    try {
+      limit = await server.limit(name);
+    } catch (error) {
+      // An unreadable limit is the module's error, which the agent reads (Q633).
+      failed("action", error);
+      return html(problemsAlert([SOMETHING_WRONG]), 500);
+    }
     if (info.visitor) {
       const visitor = await fingerprint(info.visitor, this.options.managementToken ?? "");
-      if (!this.actions.take(`${name}\u0000${visitor}`, now.getTime())) return html(problemsAlert([TOO_MANY]), 429);
+      if (!this.actions.take(`${name}\u0000${visitor}`, now.getTime(), limit))
+        return html(problemsAlert([TOO_MANY]), 429);
     }
     const fields: Record<string, string | string[]> = {};
     for (const [field, value] of values) fields[field] = value.length === 1 ? value[0]! : value;
@@ -528,7 +546,7 @@ export class Runtime {
       return html(sentAlert(typeof answer.value === "string" && answer.value.trim() ? answer.value : DEFAULT_SENT));
     } catch (error) {
       failed("action", error);
-      return html(problemsAlert(["Something went wrong. Please try again later."]), 500);
+      return html(problemsAlert([SOMETHING_WRONG]), 500);
     }
   }
 
