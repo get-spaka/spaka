@@ -14,7 +14,7 @@
 | 7. L'écran C : le bouton Publish qui dit l'état | ✅ (Q591, version A allégée) | #45 |
 | 8. Les autres façons de publier, lisibles par un débutant | ✅ (Q583, version A) | #43 |
 | 9. GitHub Pages par son API | conçue (Q584-Q589), étapes 0 à 5 faites (app `spaka-publish`, essai réussi, chemin de base, compte, service, écrans), étape 6 : essai réel réussi sur macOS, Windows à faire ; liste des sites dans les réglages (Q590) faite | |
-| 10. La vérification en vrai et la documentation | — | |
+| 10. La vérification en vrai et la documentation | la skill `spaka-help` réécrite sur l'app telle qu'elle est (2026-12-03) ; reste l'essai de Swash en vrai, sur macOS et sur Windows | #70 |
 
 ## Contexte
 
