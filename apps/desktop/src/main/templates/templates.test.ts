@@ -619,9 +619,26 @@ export async function action(fields: Record<string, string>, { sql }) {
       ).toMatch(/server\/conditions\.ts: its limit counts an action's sends, and it exports no action/);
     });
 
-    test("server/ holds modules and migrations, for Spaka 0.2.0", async () => {
+    test("its migrations, then its seeds, pass on a new database (Q636)", async () => {
+      const seeded = {
+        ...server,
+        "server/seeds/0001-seats.sql": "INSERT INTO seats (session, taken) VALUES ('sat-9am', 3), ('sat-11am', 0);\n",
+      };
+      expect(await errorsOf(seeded)).not.toMatch(/server\/(?:seeds|migrations)\//);
+      expect(await warningsOf(seeded)).not.toMatch(/seeds\/0001-seats\.sql/);
+      expect(
+        await errorsOf({ ...seeded, "server/seeds/0002-more.sql": "INSERT INTO places (name) VALUES ('hall');\n" }),
+      ).toMatch(
+        /server\/seeds\/0002-more\.sql: it fails on a new database, after the migrations: no such table: places/,
+      );
+      expect(
+        await errorsOf({ ...seeded, "server/migrations/0002-broken.sql": "ALTER TABLE nowhere ADD COLUMN x;\n" }),
+      ).toMatch(/server\/migrations\/0002-broken\.sql: it fails on a new database: no such table: nowhere/);
+    });
+
+    test("server/ holds modules, migrations and seeds, for Spaka 0.2.0", async () => {
       expect(await warningsOf({ ...server, "server/notes.txt": "x" })).toMatch(
-        /server\/notes\.txt: server\/ holds modules \(\.ts, \.js\) and migrations \(migrations\/\*\.sql\) only/,
+        /server\/notes\.txt: server\/ holds modules \(\.ts, \.js\), migrations \(migrations\/\*\.sql\) and seeds \(seeds\/\*\.sql\) only/,
       );
       const { app: _app, ...older } = MANIFEST;
       expect(

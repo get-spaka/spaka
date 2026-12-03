@@ -10,7 +10,7 @@ Décidée avec Matt le 2026-12-03 (Q624-Q644, consignées dans `docs/v2.0-decisi
 | 1. La catégorie `product` et l'écran de départ B | ✅ | a1d1f62 ; templates a9602af (get-spaka/templates#9) |
 | 2. La limite par action | ✅ | (cette PR) |
 | 3. Les champs au maker et `data.set` | ✅ | (cette PR) |
-| 4. Les seeds de l'aperçu | | |
+| 4. Les seeds de l'aperçu | ✅ | (cette PR) |
 | 5. Les tâches planifiées | | |
 | 6. Les plugins : le champ `spaka`, le scope `@get-spaka`, get-spaka/plugins | | |
 | 7. Le plugin e-mail et les DNS de l'hébergement | | |

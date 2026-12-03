@@ -716,6 +716,15 @@ async function main() {
             return `The maker gave ${name}: the website's server modules read it as env.${name}. You do not see its value; never ask for it in the conversation.`;
           return `The maker did not give ${name}${got ? " for now" : ""}. Leave the module able to run without it (it says what is missing), and tell the maker they can give it later in the website's settings, in Secrets.`;
         },
+        // The preview's database made again, its migrations then its seeds played (Q636, Q652).
+        resetDatabase: async () => {
+          const errors = await preview.resetDatabase();
+          if (errors === undefined)
+            return "This website has no server modules running in the preview: nothing to reset.";
+          return errors.length
+            ? `The preview's database was made again, but:\n${errors.map((e) => `- ${e}`).join("\n")}`
+            : "The preview's database was made again: its migrations applied, then its seeds played.";
+        },
         // A palette the agent made: into theme.css and this website's palettes (Q566, ADR 0017).
         savePalette: async (palette) => savePalette(project.path, paletteLibraryFor(project.id), palette),
         removePackage: async (name, signal) => {
@@ -2224,6 +2233,9 @@ async function main() {
   });
   ipc.handle("site:token", () => tokens.ensure(site() && current!.id));
   ipc.handle("site:new-token", () => tokens.create(site() && current!.id));
+  // The preview's database, from the website's settings (Q652).
+  ipc.handle("site:has-database", () => preview.hasDatabase());
+  ipc.handle("site:reset-database", async () => (await preview.resetDatabase()) ?? []);
   // The media library (Q158, Q168) and the maker's image search (Q150).
   const mediaRoot = () => {
     if (!current) throw new Error("No project is open.");

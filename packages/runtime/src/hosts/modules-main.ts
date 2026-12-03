@@ -2,16 +2,17 @@
 // permissions, runs a site's server modules and answers Spaka over Node's IPC
 // channel (modules-protocol.ts). Bundled into out/hosts/modules.mjs.
 //   modules.mjs <project> <files folder> <database>
+// A database it makes gets the site's migrations, then its seeds (Q636).
 // Its environment holds the site's secrets alone (Q501), and SPAKA_SECRET_NAMES
 // says which they are; modules get them as `env`, and nothing else of it.
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
 import { format } from "node:util";
 import { type DataApi, moduleHost, type ServerModule, secretsEnv } from "../server.ts";
 import { RECORDS_SCHEMA } from "../sql.ts";
-import { applyMigrations, migrationsIn, moduleFiles, sqlApi } from "./modules.ts";
+import { applyMigrations, applySeeds, migrationsIn, moduleFiles, seedsIn, sqlApi } from "./modules.ts";
 import { type DataAnswer, fromWireRequest, type HostCall, type HostMessage, wireResponse } from "./modules-protocol.ts";
 
 const [root, filesDir, dbFile] = process.argv.slice(2) as [string, string, string];
@@ -51,6 +52,7 @@ process.on("unhandledRejection", (error) => send({ type: "error", source: "serve
 
 mkdirSync(filesDir, { recursive: true });
 mkdirSync(dirname(dbFile), { recursive: true });
+const fresh = !existsSync(dbFile);
 const db = new DatabaseSync(dbFile);
 db.exec(RECORDS_SCHEMA);
 const migrated = applyMigrations(db, migrationsIn(join(root, "server", "migrations")));
@@ -59,6 +61,13 @@ if (migrated.error)
     type: "error",
     source: `server/migrations/${migrated.error.name}`,
     message: `this migration failed and was not applied: ${migrated.error.message}`,
+  });
+const seeded = applySeeds(db, fresh, migrated, seedsIn(join(root, "server", "seeds")));
+if (seeded.error)
+  send({
+    type: "error",
+    source: `server/seeds/${seeded.error.name}`,
+    message: `this seed failed and was not played, nor the seeds after it: ${seeded.error.message}`,
   });
 const sql = sqlApi(db);
 

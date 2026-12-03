@@ -1054,6 +1054,10 @@ export type Invokes = {
   "site:token": () => string;
   /** A new management token, replacing the old one. */
   "site:new-token": () => string;
+  /** Whether the open website keeps a database in the preview: SQL in server/migrations/ or server/seeds/ (Q652). */
+  "site:has-database": () => boolean;
+  /** The preview's database made again, its migrations then its seeds played (Q636, Q652): what went wrong. */
+  "site:reset-database": () => string[];
   /** The media library (Q158, Q168). */
   "media:list": () => MediaItem[];
   /** A small copy of an image of the library, as a data: URL. */
@@ -1303,6 +1307,8 @@ export const channels = {
     "site:check",
     "site:token",
     "site:new-token",
+    "site:has-database",
+    "site:reset-database",
     "media:list",
     "media:thumbnail",
     "media:add-files",

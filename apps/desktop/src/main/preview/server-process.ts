@@ -7,7 +7,7 @@
 // IPC channel, and is started again once server/, package.json or the
 // lockfile change.
 import { type ChildProcess, spawn } from "node:child_process";
-import { mkdirSync, realpathSync } from "node:fs";
+import { mkdirSync, realpathSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { ActionAnswer, ActionLimit, DataApi, ModuleKind, ServerHost } from "@spaka/runtime";
 import {
@@ -74,6 +74,8 @@ export class ServerProcess implements ServerHost {
   private stopped = false;
   /** How many times the process was started again: a call that a restart cut short sees it change. */
   private restarts = 0;
+  /** The errors said while the database is reset, for the one who reset it. */
+  private listening: string[] | undefined;
 
   constructor(private readonly o: ServerProcessOptions) {}
 
@@ -127,6 +129,37 @@ export class ServerProcess implements ServerHost {
     this.started = undefined;
     child?.kill();
     this.fail(why);
+  }
+
+  /**
+   * The preview's database made again (Q652): the process stopped, its
+   * database removed, and started again, which applies the migrations then
+   * plays the seeds (Q636). Answers with what went wrong meanwhile.
+   */
+  async resetDatabase(): Promise<string[]> {
+    if (this.stopped) throw new Error("the site is closed");
+    const child = this.child;
+    this.restart();
+    // Windows does not remove a file a process still holds open.
+    if (child && child.exitCode === null && child.signalCode === null)
+      await new Promise<void>((resolve) => {
+        const timer = setTimeout(resolve, 5000);
+        child.once("exit", () => {
+          clearTimeout(timer);
+          resolve();
+        });
+      });
+    for (const end of ["", "-wal", "-shm", "-journal"]) rmSync(`${this.o.dbFile}${end}`, { force: true });
+    const said: string[] = [];
+    this.listening = said;
+    try {
+      await this.start();
+    } catch (error) {
+      said.push(error instanceof Error ? error.message : String(error));
+    } finally {
+      this.listening = undefined;
+    }
+    return said;
   }
 
   /** Stops it for good, the site being closed. */
@@ -328,7 +361,9 @@ export class ServerProcess implements ServerHost {
   }
 
   private say(kind: ServerSaid["kind"], source: string, message: string) {
-    if (message) this.o.onSaid?.({ kind, source, message, at: Date.now() });
+    if (!message) return;
+    if (kind === "error") this.listening?.push(`${source}: ${message}`);
+    this.o.onSaid?.({ kind, source, message, at: Date.now() });
   }
 }
 

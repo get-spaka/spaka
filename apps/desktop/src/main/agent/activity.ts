@@ -14,6 +14,7 @@ import {
   GENERATE_IMAGE_TOOL,
   LOOK_TOOL,
   REMOVE_PACKAGE_TOOL,
+  RESET_DATABASE_TOOL,
   SAVE_PALETTE_TOOL,
   USE_BLOCK_TOOL,
   USE_IMAGE_TOOL,
@@ -142,6 +143,8 @@ export function activityLabel(name: string, input: Record<string, unknown>, proj
       return en.activity.addPackage(typeof input.name === "string" && input.name ? input.name : undefined);
     case REMOVE_PACKAGE_TOOL:
       return en.activity.removePackage(typeof input.name === "string" && input.name ? input.name : undefined);
+    case RESET_DATABASE_TOOL:
+      return en.activity.resetDatabase;
     case SAVE_PALETTE_TOOL:
       return en.activity.savePalette(typeof input.name === "string" && input.name ? input.name : undefined);
     case USE_IMAGE_TOOL: {

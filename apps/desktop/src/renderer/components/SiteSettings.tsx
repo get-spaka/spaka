@@ -156,6 +156,8 @@ export function SiteSettings({
 
         <Secrets projectId={project.id} />
 
+        <PreviewDatabase projectId={project.id} />
+
         <PublishedSite project={project} />
 
         <Advanced project={project} />
@@ -396,6 +398,70 @@ function NewSecret({ onSave, onCancel }: { onSave: (name: string, value: string)
       />
       <SecretValue name={name || s.namePlaceholder} onSave={(value) => onSave(name, value)} onCancel={onCancel} />
     </div>
+  );
+}
+
+/**
+ * The preview's database (Q652, version A): reset, asked in the row itself,
+ * then its migrations and seeds played again. Shown only for a website that
+ * keeps one.
+ */
+function PreviewDatabase({ projectId }: { projectId: string }) {
+  const d = t.site.database;
+  const [kept, setKept] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [resetting, setResetting] = useState(false);
+  const [note, setNote] = useState<{ error: boolean; text: string }>();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: asked again for another website
+  useEffect(() => {
+    void spaka.invoke("site:has-database").then(setKept);
+  }, [projectId]);
+  if (!kept) return null;
+  const reset = async () => {
+    setConfirming(false);
+    setResetting(true);
+    setNote(undefined);
+    try {
+      const errors = await spaka.invoke("site:reset-database");
+      const time = new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+      setNote(errors.length ? { error: true, text: d.failed(errors) } : { error: false, text: d.done(time) });
+    } catch (e) {
+      setNote({ error: true, text: messageOf(e) });
+    } finally {
+      setResetting(false);
+    }
+  };
+  return (
+    <Group
+      title={d.title}
+      caption={
+        note ? (
+          <span data-testid="site-database-note" className={note.error ? "text-destructive" : undefined}>
+            {note.text}
+          </span>
+        ) : (
+          d.caption
+        )
+      }
+      testid="site-database"
+    >
+      {confirming ? (
+        <Row label={<span className="text-destructive">{d.confirm}</span>}>
+          <Push tip={d.cancelTip} onClick={() => setConfirming(false)}>
+            {d.cancel}
+          </Push>
+          <Push destructive tip={d.resetForGoodTip} testid="site-database-reset-for-good" onClick={() => void reset()}>
+            {d.resetForGood}
+          </Push>
+        </Row>
+      ) : (
+        <Row label={d.label}>
+          <Push tip={d.resetTip} testid="site-database-reset" disabled={resetting} onClick={() => setConfirming(true)}>
+            {resetting ? d.resetting : d.reset}
+          </Push>
+        </Row>
+      )}
+    </Group>
   );
 }
 

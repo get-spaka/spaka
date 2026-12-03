@@ -207,6 +207,7 @@ export function Push({
   disabled,
   testid,
   primary,
+  destructive,
   type = "button",
 }: {
   children: ReactNode;
@@ -215,6 +216,8 @@ export function Push({
   disabled?: boolean;
   testid?: string;
   primary?: boolean;
+  /** For the button that confirms what cannot be undone: its text in the destructive color. */
+  destructive?: boolean;
   type?: "button" | "submit";
 }) {
   return (
@@ -227,6 +230,7 @@ export function Push({
         className={cn(
           "shrink-0 rounded-md border px-3 py-1 text-[13px] disabled:opacity-50",
           primary ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card hover:bg-muted",
+          destructive && "text-destructive",
         )}
       >
         {children}
