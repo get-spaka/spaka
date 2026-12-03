@@ -123,10 +123,10 @@ export const fr: Words = {
   "downloadPage.windowsTitle": "Sur Windows",
   "downloadPage.smartscreen":
     "Spaka pour Windows n'est pas encore signé : au premier lancement, SmartScreen avertit d'un éditeur inconnu. Choisissez « Informations complémentaires », puis « Exécuter quand même ».",
-  "downloadPage.git":
-    "Spaka a besoin de Git for Windows, qui donne son shell à l'agent. Spaka vous le demande au premier lancement.",
+  "downloadPage.shell":
+    "Rien d'autre à installer : le shell de l'agent est Windows PowerShell, présent sur tous les Windows.",
   "downloadPage.sandbox":
-    "Sur Windows, les commandes de l'agent ne sont pas confinées par un bac à sable. Avec Claude, le mode auto juge chaque commande risquée ; avec les autres modèles d'IA, toute commande autre que les simples commandes de fichiers sur le site vous est d'abord demandée.",
+    "Les commandes de l'agent tournent dans le bac à sable de Spaka : elles n'écrivent que dans le dossier de vos sites et dans un dossier temporaire, et ne lisent rien d'autre de votre dossier personnel. Contrairement au Mac, l'agent d'un site peut atteindre vos autres sites.",
   "downloadPage.needTitle": "Ce qu'il vous faut",
   "downloadPage.need":
     "Une IA : un abonnement Claude ou une clé d'API, un abonnement ChatGPT, ou une clé OpenAI, Gemini ou Vertex AI.",

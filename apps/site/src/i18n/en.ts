@@ -120,10 +120,9 @@ export const en = {
   "downloadPage.windowsTitle": "On Windows",
   "downloadPage.smartscreen":
     "Spaka for Windows isn't signed yet: at the first launch, SmartScreen warns of an unknown publisher. Choose More info, then Run anyway.",
-  "downloadPage.git":
-    "Spaka needs Git for Windows, which gives the agent its shell. Spaka asks for it at the first launch.",
+  "downloadPage.shell": "Nothing else to install: the agent's shell is Windows PowerShell, which every Windows has.",
   "downloadPage.sandbox":
-    "On Windows, the agent's commands are not confined by a sandbox. With Claude, auto mode judges each risky one; with the other models, any command other than plain file commands on the website is asked of you first.",
+    "The agent's commands run inside Spaka's own sandbox: they write only in your websites' folder and a temporary folder, and read nothing else in your user folder. Unlike on a Mac, the agent of one website can reach your other websites.",
   "downloadPage.needTitle": "What you need",
   "downloadPage.need":
     "An AI: a Claude subscription or API key, a ChatGPT plan, or an OpenAI, Gemini or Vertex AI key.",
