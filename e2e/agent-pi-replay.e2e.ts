@@ -3,17 +3,33 @@
 // SPAKA_PI_RECORD, is played back. Only the model's replies are recorded:
 // its tool calls run for real, so the files, the gallery's blocks, the
 // checks and the preview are the app's, as with a real model.
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { type LaunchedApp, launchApp, SLOW } from "./app.ts";
 
-const fixture = join(import.meta.dirname, "fixtures/pi-florist.jsonl");
+const recorded = join(import.meta.dirname, "fixtures/pi-florist.jsonl");
+// On Windows the shell is PowerShell (Q606): the recorded rm -f, which
+// PowerShell would find ambiguous, is played back as its Remove-Item.
+const fixture =
+  process.platform === "win32" && existsSync(recorded)
+    ? (() => {
+        const text = readFileSync(recorded, "utf8").replace(
+          /"name":"Bash","arguments":\{"command":"rm -f ([^"]+)"/,
+          (_, files: string) =>
+            `"name":"PowerShell","arguments":{"command":"Remove-Item -Force -Path ${files.split(" ").join(", ")}"`,
+        );
+        const file = join(mkdtempSync(join(tmpdir(), "pi-replay-")), "pi-florist.jsonl");
+        writeFileSync(file, text);
+        return file;
+      })()
+    : recorded;
 
 // Its agent deletes the gallery's samples with rm: in sandbox-exec on macOS,
-// in Git Bash on Windows, where the gate lets a plain rm of the project's
-// files run at once (Q382). Without a shell the samples would stay, Spaka
-// would send the agent back to work, and the recording would run out of replies.
+// with PowerShell's Remove-Item under Spaka's sandbox on Windows (Q606).
+// Without a shell the samples would stay, Spaka would send the agent back to
+// work, and the recording would run out of replies.
 describe.skipIf(!existsSync(fixture))("Spaka's own harness, played back", () => {
   let launched: LaunchedApp;
   // biome-ignore lint/suspicious/noExplicitAny: the main process's globals, set for checks
@@ -68,6 +84,7 @@ describe.skipIf(!existsSync(fixture))("Spaka's own harness, played back", () => 
   }, 60_000 * SLOW);
   afterAll(async () => {
     await launched?.close();
+    if (fixture !== recorded) rmSync(dirname(fixture), { recursive: true, force: true });
   });
 
   test(
