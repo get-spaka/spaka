@@ -9,7 +9,9 @@ import { resolve } from "node:path";
 
 export const TEMPLATES_HOST = "https://templates.spaka.app";
 
-export const CATEGORIES = ["business", "portfolio", "blog", "launch", "event", "app"] as const;
+// In the order of the app's TEMPLATE_CATEGORIES: the product sites, Pocket, Covered and
+// Heats, have their own category, and `app` is the app templates' (Q629, Q630).
+export const CATEGORIES = ["business", "portfolio", "blog", "launch", "event", "product", "app"] as const;
 export type Category = (typeof CATEGORIES)[number];
 
 export type Template = {

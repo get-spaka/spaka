@@ -155,6 +155,7 @@ export const fr: Words = {
   "templates.blog": "Blog",
   "templates.launch": "Lancement",
   "templates.event": "Événement",
+  "templates.product": "Produit",
   "templates.app": "App",
   "templates.back": "Tous les templates",
   "templates.pages": "Ses pages",
