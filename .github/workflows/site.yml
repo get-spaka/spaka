@@ -3,12 +3,11 @@
 # - each day: the templates' catalogue and Spaka's latest version, read when
 #   it is built, kept current;
 # - when a version of Spaka is published: its download buttons.
-# A pull request that changes it gets a preview address of its own, written in
-# the run's summary, once the maintainer approves it.
-# The Cloudflare secrets live in two environments, never in the repository's
-# secrets, which every branch would reach: `site` admits only main and tags v*,
-# `site-preview` waits for a maintainer's approval. The job that builds and
-# checks the site holds none of them. Until they exist (the plan's slice 0),
+# A pull request of this repository that changes it gets a preview address of
+# its own, written in the run's summary.
+# The Cloudflare secrets live in two environments: `site` admits only main and
+# tags v*; `site-preview` serves the pull requests of this repository (a fork's
+# has no secrets). The job that builds and checks the site holds none of them. Until they exist (the plan's slice 0),
 # the site is built and checked, not put online. It goes to its
 # workers.dev address until the repository's variable SPAKA_SITE_DOMAIN names
 # its domain (spaka.app, the plan's slice 9): from then on it is deployed there
