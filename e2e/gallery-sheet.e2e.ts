@@ -12,6 +12,9 @@ import { previewDriver } from "./preview-driver.ts";
 // An app's blocks (Q717) are drawn in a project made with Basecoat:
 //   SPAKA_GALLERY_SHEET=app (every app kind) or SPAKA_GALLERY_SHEET=app-lists,app-states
 const asked = process.env.SPAKA_GALLERY_SHEET ?? "";
+/** An app's one interface family, in both roles. */
+const GEIST = '"Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif';
+const APP_FONTS = { "--theme-font-heading": GEIST, "--theme-font-body": GEIST };
 const app = asked === "app" || asked.split(",").some((k) => k.startsWith("app-"));
 const SHEET_PALETTES = ["paper", "midnight", "citrus"];
 const outDir = join(runsDir, "gallery-sheets");
@@ -50,7 +53,8 @@ describe.skipIf(!asked)("the gallery's review sheets", () => {
       const drawn = new Map<string, string[]>();
       for (const id of SHEET_PALETTES) {
         const colors = PALETTES.find((p) => p.id === id)!.colors;
-        await invoke("theme:apply", { ...colors });
+        // An app has one interface family for both roles (Q708): its blocks are drawn in Geist, as Shim is.
+        await invoke("theme:apply", { ...colors, ...(app ? APP_FONTS : {}) });
         await until(
           async () => readFileSync(join(path, "theme.css"), "utf8").includes(colors["--theme-color-primary"]),
           5_000,
