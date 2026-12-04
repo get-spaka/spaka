@@ -1,0 +1,18 @@
+{
+  "name": "Sidebar folded to icons",
+  "kind": "app-shell",
+  "source": "shadcn-ui",
+  "description": "A narrow sidebar of icons alone, each named for screen readers and on hover, the mark on top and the settings at its foot: the most room for the page, good on a phone too.",
+  "tags": ["sidebar", "icons", "rail", "collapsed", "navigation", "app"],
+  "mood": ["minimal", "professional"],
+  "synonyms": [
+    "icon sidebar",
+    "collapsed sidebar",
+    "mini sidebar",
+    "icon rail",
+    "barre latérale repliée",
+    "barre d'icônes",
+    "menu en icônes",
+    "navigation compacte"
+  ]
+}

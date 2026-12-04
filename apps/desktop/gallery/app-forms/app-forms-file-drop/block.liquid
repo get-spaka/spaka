@@ -1,0 +1,40 @@
+<section class="bg-muted px-4 py-10">
+  <form class="card mx-auto max-w-xl">
+    <header>
+      <h2>Your portfolio</h2>
+      <p>Three to five photos of your work, for the selection.</p>
+    </header>
+    <section class="grid gap-4">
+      <label for="drop-files" class="grid cursor-pointer place-items-center gap-2 rounded-xl border-2 border-dashed px-6 py-10 text-center hover:bg-accent">
+        <span class="grid size-10 place-items-center rounded-full bg-muted text-muted-foreground"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-5" aria-hidden="true"><path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></svg></span>
+        <span class="text-sm font-medium">Drop photos here, or <span class="text-primary underline underline-offset-4">choose them</span></span>
+        <span class="text-xs text-muted-foreground">JPG or PNG, up to 10 MB each</span>
+        <input id="drop-files" name="files" type="file" accept="image/jpeg,image/png" multiple class="sr-only">
+      </label>
+      <ul class="grid gap-2">
+        <li class="flex items-start gap-3 rounded-lg border p-3">
+          <span class="grid size-9 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-4" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg></span>
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center justify-between gap-2"><p class="truncate text-sm font-medium">bowls-glaze-test.jpg</p><span class="badge bg-success/15 text-success">Uploaded</span></div>
+            <p class="text-xs text-muted-foreground tabular-nums">2.4 MB</p>
+            
+          </div>
+          <button type="button" class="btn" data-variant="ghost" data-size="icon-sm" aria-label="Remove bowls-glaze-test.jpg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-4" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+        </li>
+        <li class="flex items-start gap-3 rounded-lg border p-3">
+          <span class="grid size-9 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-4" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg></span>
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center justify-between gap-2"><p class="truncate text-sm font-medium">tall-vase-side.jpg</p><span class="text-xs text-muted-foreground tabular-nums">64%</span></div>
+            <p class="text-xs text-muted-foreground tabular-nums">3.1 MB</p>
+            <div class="progress mt-2 h-1.5 rounded-full bg-muted" role="progressbar" aria-valuenow="64" aria-valuemin="0" aria-valuemax="100" aria-label="Uploading tall-vase-side.jpg"><span class="w-[64%] rounded-full bg-primary"></span></div>
+          </div>
+          <button type="button" class="btn" data-variant="ghost" data-size="icon-sm" aria-label="Remove tall-vase-side.jpg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-4" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+        </li>
+      </ul>
+    </section>
+    <footer class="flex justify-end gap-2">
+      <button type="button" class="btn" data-variant="outline">Cancel</button>
+      <button type="submit" class="btn">Send</button>
+    </footer>
+  </form>
+</section>

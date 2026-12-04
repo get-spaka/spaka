@@ -1,0 +1,20 @@
+<section class="bg-background px-4 py-8">
+  <div class="mx-auto grid max-w-sm gap-2">
+    <p class="text-sm font-medium">Kind of place</p>
+    <div class="grid grid-cols-2 gap-1 rounded-lg border bg-muted p-1" role="radiogroup" aria-label="Kind of place">
+      <button type="button" role="radio" aria-checked="true" class="rounded-md bg-background px-3 py-2 text-left shadow-sm">
+        <span class="block text-sm font-medium">Bench seat</span>
+        <span class="block text-xs tabular-nums text-success">9 left · $25</span>
+      </button>
+      <button type="button" role="radio" aria-checked="false" class="rounded-md px-3 py-2 text-left text-muted-foreground hover:text-foreground">
+        <span class="block text-sm font-medium">Standing</span>
+        <span class="block text-xs tabular-nums text-warning">2 left · $15</span>
+      </button>
+    </div>
+    <div class="button-group mt-3" role="group" aria-label="Length">
+      <button class="btn" data-variant="secondary" data-size="sm" aria-pressed="true">30 min</button>
+      <button class="btn" data-variant="outline" data-size="sm" aria-pressed="false">1 h</button>
+      <button class="btn" data-variant="outline" data-size="sm" aria-pressed="false">2 h</button>
+    </div>
+  </div>
+</section>

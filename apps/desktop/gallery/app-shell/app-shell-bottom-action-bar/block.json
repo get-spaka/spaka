@@ -1,0 +1,18 @@
+{
+  "name": "Action bar at the bottom",
+  "kind": "app-shell",
+  "source": "shadcn-ui",
+  "description": "On a phone, what the visitor has chosen so far in one or two lines, a quiet link to change it, and the button that carries on. Pin it to the screen's foot with sticky bottom-0 where the app uses it.",
+  "tags": ["bottom bar", "action bar", "mobile", "sticky", "checkout", "app"],
+  "mood": ["minimal", "professional"],
+  "synonyms": [
+    "bottom bar",
+    "sticky footer",
+    "action bar",
+    "mobile cta",
+    "barre d'action",
+    "barre du bas",
+    "bouton continuer",
+    "récapitulatif mobile"
+  ]
+}

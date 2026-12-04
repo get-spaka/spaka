@@ -1,0 +1,20 @@
+<section class="bg-background px-4 py-6">
+  <div class="mx-auto flex max-w-5xl flex-wrap items-center gap-2">
+    <div class="input-group h-9 min-w-0 flex-1 basis-56"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-4" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><input type="search" placeholder="Search by name or e-mail" aria-label="Search by name or e-mail"><kbd class="kbd hidden sm:inline-flex" data-align="inline-end">/</kbd></div>
+    <select class="select h-9 w-auto" aria-label="State">
+      <option>All states</option><option>Confirmed</option><option>Waiting</option><option>Cancelled</option>
+    </select>
+    <button type="button" class="btn" data-variant="outline" data-size="sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-4" aria-hidden="true"><path d="M3 5h18M6 12h12M10 19h4"/></svg>Filters <span class="badge" data-variant="secondary">2</span></button>
+    <button type="button" class="btn" data-variant="outline" data-size="sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-4" aria-hidden="true"><path d="m3 16 4 4 4-4M7 20V4M21 8l-4-4-4 4M17 4v16"/></svg>Newest first</button>
+    <div class="button-group ml-auto" role="group" aria-label="View">
+      <button class="btn" data-variant="secondary" data-size="icon-sm" aria-pressed="true" aria-label="List"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-4" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></button>
+      <button class="btn" data-variant="outline" data-size="icon-sm" aria-pressed="false" aria-label="Map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-4" aria-hidden="true"><path d="M9 3 3 6v15l6-3 6 3 6-3V3l-6 3z"/><path d="M9 3v15M15 6v15"/></svg></button>
+    </div>
+  </div>
+  <div class="mx-auto mt-3 flex max-w-5xl flex-wrap items-center gap-2 text-sm">
+    <span class="text-muted-foreground">48 results</span>
+    <span class="inline-flex items-center gap-1 rounded-md border bg-muted px-2 py-0.5 text-xs">Service: Full fit <button type="button" aria-label="Remove"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-3" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></span>
+    <span class="inline-flex items-center gap-1 rounded-md border bg-muted px-2 py-0.5 text-xs">This month <button type="button" aria-label="Remove"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-3" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></span>
+    <a href="#" class="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground">Clear all</a>
+  </div>
+</section>

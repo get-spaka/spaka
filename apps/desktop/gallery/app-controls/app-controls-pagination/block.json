@@ -1,0 +1,18 @@
+{
+  "name": "Pagination",
+  "kind": "app-controls",
+  "source": "shadcn-ui",
+  "description": "Under a long list: where the visitor is among the results, and the pages as links, the current one outlined, Previous and Next as arrows alone on a phone.",
+  "tags": ["pagination", "pages", "next", "previous", "app"],
+  "mood": ["minimal", "professional"],
+  "synonyms": [
+    "pagination",
+    "pager",
+    "page numbers",
+    "next page",
+    "pagination",
+    "pages",
+    "page suivante",
+    "numéros de page"
+  ]
+}

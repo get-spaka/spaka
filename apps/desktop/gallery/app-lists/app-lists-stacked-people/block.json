@@ -1,0 +1,18 @@
+{
+  "name": "Stacked people",
+  "kind": "app-lists",
+  "source": "spaka",
+  "description": "Who is coming, without a list of names: initials stacked as avatars with a count of the others, \"Ana, Tom and 21 others\", the places taken in words and a thin meter, with the action beside it.",
+  "tags": ["people", "attendees", "avatars", "stack", "app"],
+  "mood": ["friendly", "minimal"],
+  "synonyms": [
+    "attendees",
+    "who's going",
+    "avatar stack",
+    "registered people",
+    "participants",
+    "inscrits",
+    "qui vient",
+    "avatars empilés"
+  ]
+}

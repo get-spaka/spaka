@@ -1,0 +1,18 @@
+{
+  "name": "Table with states",
+  "kind": "app-tables",
+  "source": "shadcn-ui",
+  "description": "The bookings of the owner's space as a table: who, what, when, a state badge with a dot, and a menu of actions per row; it scrolls sideways in its own box on a phone.",
+  "tags": ["table", "bookings", "status", "admin", "app"],
+  "mood": ["minimal", "professional"],
+  "synonyms": [
+    "data table",
+    "bookings table",
+    "orders table",
+    "status badges",
+    "tableau",
+    "tableau des réservations",
+    "liste des commandes",
+    "états"
+  ]
+}

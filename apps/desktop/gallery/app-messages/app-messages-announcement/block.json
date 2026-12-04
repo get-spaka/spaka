@@ -1,0 +1,9 @@
+{
+  "name": "Announcement",
+  "kind": "app-messages",
+  "source": "spaka",
+  "description": "A strip at the top of the app for news that matters now, with an icon, one sentence, a link and a button that closes it, without a script.",
+  "tags": ["announcement", "banner", "news", "notice", "app"],
+  "mood": ["minimal", "friendly"],
+  "synonyms": ["announcement", "notice", "banner", "news bar", "annonce", "bandeau", "information", "avis"]
+}

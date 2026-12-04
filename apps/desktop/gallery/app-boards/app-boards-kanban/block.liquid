@@ -1,0 +1,56 @@
+<section class="px-4 py-8">
+  <div class="mx-auto max-w-5xl">
+    <div class="mb-4 flex flex-wrap items-center gap-3">
+      <h2 class="text-xl font-semibold tracking-tight">Studio tasks</h2>
+      <a class="btn ml-auto" data-size="sm" href="/tasks/new"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" class="size-4" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>New task</a>
+    </div>
+    <div class="-mx-4 flex gap-3 overflow-x-auto px-4 pb-2 md:mx-0 md:grid md:grid-cols-3 md:px-0">
+      <section class="flex w-72 shrink-0 flex-col gap-2 rounded-xl bg-muted p-2 md:w-auto">
+        <h3 class="flex items-center gap-2 px-1.5 py-1 text-sm font-semibold"><i class="size-2 rounded-full bg-muted-foreground" aria-hidden="true"></i>To do <span class="text-xs font-normal text-muted-foreground tabular-nums">3</span>
+          <a class="btn ml-auto" data-variant="ghost" data-size="icon-sm" href="/tasks/new?state=to-do" aria-label="Add a task to To do"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" class="size-4" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg></a></h3>
+        <ul class="space-y-2">
+          <li><a class="block space-y-3 rounded-lg border bg-card p-3 shadow-xs hover:border-primary/50" href="/tasks/order">
+            <strong class="block text-sm font-medium">Order clay for June</strong>
+            <span class="flex items-center gap-2 text-xs text-muted-foreground"><span class="badge" data-variant="outline">Supplies</span><span class="ml-auto inline-flex items-center gap-1 tabular-nums"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" class="size-3.5" aria-hidden="true"><rect x="2.5" y="3.5" width="11" height="10" rx="1.5"/><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3"/></svg>Jun 12</span><span class="avatar" data-size="sm"><span class="bg-muted">MB</span></span></span>
+          </a></li>
+          <li><a class="block space-y-3 rounded-lg border bg-card p-3 shadow-xs hover:border-primary/50" href="/tasks/fix">
+            <strong class="block text-sm font-medium">Fix the kiln door seal</strong>
+            <span class="flex items-center gap-2 text-xs text-muted-foreground"><span class="badge border-transparent bg-warning/15 text-warning">Studio</span><span class="ml-auto inline-flex items-center gap-1 tabular-nums"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" class="size-3.5" aria-hidden="true"><rect x="2.5" y="3.5" width="11" height="10" rx="1.5"/><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3"/></svg>Jun 9</span><span class="avatar" data-size="sm"><span class="bg-muted">TK</span></span></span>
+          </a></li>
+          <li><a class="block space-y-3 rounded-lg border bg-card p-3 shadow-xs hover:border-primary/50" href="/tasks/write">
+            <strong class="block text-sm font-medium">Write the July newsletter</strong>
+            <span class="flex items-center gap-2 text-xs text-muted-foreground"><span class="badge" data-variant="outline">Members</span><span class="ml-auto inline-flex items-center gap-1 tabular-nums"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" class="size-3.5" aria-hidden="true"><rect x="2.5" y="3.5" width="11" height="10" rx="1.5"/><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3"/></svg>Jun 18</span><span class="avatar" data-size="sm"><span class="bg-muted">AL</span></span></span>
+          </a></li>
+        </ul>
+      </section>
+      <section class="flex w-72 shrink-0 flex-col gap-2 rounded-xl bg-muted p-2 md:w-auto">
+        <h3 class="flex items-center gap-2 px-1.5 py-1 text-sm font-semibold"><i class="size-2 rounded-full bg-info" aria-hidden="true"></i>In progress <span class="text-xs font-normal text-muted-foreground tabular-nums">2</span>
+          <a class="btn ml-auto" data-variant="ghost" data-size="icon-sm" href="/tasks/new?state=in-progress" aria-label="Add a task to In progress"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" class="size-4" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg></a></h3>
+        <ul class="space-y-2">
+          <li><a class="block space-y-3 rounded-lg border bg-card p-3 shadow-xs hover:border-primary/50" href="/tasks/glaze">
+            <strong class="block text-sm font-medium">Glaze test tiles, batch 3</strong>
+            <span class="flex items-center gap-2 text-xs text-muted-foreground"><span class="badge" data-variant="outline">Studio</span><span class="ml-auto inline-flex items-center gap-1 tabular-nums"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" class="size-3.5" aria-hidden="true"><rect x="2.5" y="3.5" width="11" height="10" rx="1.5"/><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3"/></svg>Jun 10</span><span class="avatar" data-size="sm"><span class="bg-muted">MB</span></span></span>
+          </a></li>
+          <li><a class="block space-y-3 rounded-lg border bg-card p-3 shadow-xs hover:border-primary/50" href="/tasks/update">
+            <strong class="block text-sm font-medium">Update class prices</strong>
+            <span class="flex items-center gap-2 text-xs text-muted-foreground"><span class="badge border-transparent bg-info/15 text-info">Admin</span><span class="ml-auto inline-flex items-center gap-1 tabular-nums"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" class="size-3.5" aria-hidden="true"><rect x="2.5" y="3.5" width="11" height="10" rx="1.5"/><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3"/></svg>Jun 11</span><span class="avatar" data-size="sm"><span class="bg-muted">AL</span></span></span>
+          </a></li>
+        </ul>
+      </section>
+      <section class="flex w-72 shrink-0 flex-col gap-2 rounded-xl bg-muted p-2 md:w-auto">
+        <h3 class="flex items-center gap-2 px-1.5 py-1 text-sm font-semibold"><i class="size-2 rounded-full bg-success" aria-hidden="true"></i>Done <span class="text-xs font-normal text-muted-foreground tabular-nums">2</span>
+          <a class="btn ml-auto" data-variant="ghost" data-size="icon-sm" href="/tasks/new?state=done" aria-label="Add a task to Done"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" class="size-4" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg></a></h3>
+        <ul class="space-y-2">
+          <li><a class="block space-y-3 rounded-lg border bg-card p-3 shadow-xs hover:border-primary/50" href="/tasks/summer">
+            <strong class="block text-sm font-medium text-muted-foreground line-through">Summer show poster</strong>
+            <span class="flex items-center gap-2 text-xs text-muted-foreground"><span class="badge" data-variant="outline">Members</span><span class="ml-auto inline-flex items-center gap-1 tabular-nums"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" class="size-3.5" aria-hidden="true"><rect x="2.5" y="3.5" width="11" height="10" rx="1.5"/><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3"/></svg>Jun 4</span><span class="avatar" data-size="sm"><span class="bg-muted">TK</span></span></span>
+          </a></li>
+          <li><a class="block space-y-3 rounded-lg border bg-card p-3 shadow-xs hover:border-primary/50" href="/tasks/new">
+            <strong class="block text-sm font-medium text-muted-foreground line-through">New wheel delivered</strong>
+            <span class="flex items-center gap-2 text-xs text-muted-foreground"><span class="badge" data-variant="outline">Studio</span><span class="ml-auto inline-flex items-center gap-1 tabular-nums"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" class="size-3.5" aria-hidden="true"><rect x="2.5" y="3.5" width="11" height="10" rx="1.5"/><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3"/></svg>Jun 2</span><span class="avatar" data-size="sm"><span class="bg-muted">MB</span></span></span>
+          </a></li>
+        </ul>
+      </section>
+    </div>
+  </div>
+</section>

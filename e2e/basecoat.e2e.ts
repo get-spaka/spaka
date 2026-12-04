@@ -138,4 +138,12 @@ describe("an app written with Basecoat", () => {
     expect(JSON.parse(readFileSync(join(node, "site.json"), "utf8")).kit).toBe("basecoat");
     expect(existsSync(join(node, "public", "assets", "basecoat.js"))).toBe(true);
   });
+
+  test("the Blocks tab and the agent are offered an app's blocks, not a website's (Q717)", async () => {
+    const kinds = new Set(((await invoke("gallery:list")) as { kind: string }[]).map((b) => b.kind));
+    expect([...kinds].length).toBeGreaterThan(5);
+    for (const kind of kinds) expect(kind).toMatch(/^app-/);
+    const thumbnail = (await invoke("gallery:thumbnail", "app-states-empty")) as string;
+    expect(thumbnail).toMatch(/^data:image\/png/);
+  });
 });

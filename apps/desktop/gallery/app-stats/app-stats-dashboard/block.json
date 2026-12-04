@@ -1,0 +1,18 @@
+{
+  "name": "Dashboard",
+  "kind": "app-stats",
+  "source": "shadcn-ui",
+  "description": "The first screen of the person who runs the app: four figures across, today's list of bookings with their states, and the next days at a glance with how full each is.",
+  "tags": ["dashboard", "overview", "admin", "today", "app"],
+  "mood": ["professional", "minimal"],
+  "synonyms": [
+    "dashboard",
+    "overview",
+    "admin home",
+    "today",
+    "tableau de bord",
+    "vue d'ensemble",
+    "accueil du responsable",
+    "aujourd'hui"
+  ]
+}

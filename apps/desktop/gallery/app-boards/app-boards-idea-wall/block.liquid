@@ -1,0 +1,80 @@
+<section class="bg-muted px-4 py-8">
+  <div class="mx-auto max-w-5xl">
+    <div class="mb-5 flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <h2 class="text-xl font-semibold tracking-tight">Ideas for the studio</h2>
+        <p class="text-sm text-muted-foreground">Vote for the ones you want. We read them all on the first Monday of the month.</p>
+      </div>
+      <div class="button-group" role="group" aria-label="Order">
+        <a class="btn" data-variant="secondary" data-size="sm" href="?sort=top" aria-current="true">Top</a>
+        <a class="btn" data-variant="outline" data-size="sm" href="?sort=new">New</a>
+      </div>
+    </div>
+    <form class="mb-5 flex gap-2" method="post" action="/ideas">
+      <label class="sr-only" for="idea">Your idea</label>
+      <input class="input flex-1 bg-background" id="idea" name="idea" type="text" maxlength="120" placeholder="Share an idea…" required>
+      <button class="btn" type="submit">Post</button>
+    </form>
+    <ul class="columns-1 gap-3 sm:columns-2 lg:columns-3">
+      <li class="mb-3 break-inside-avoid">
+        <article class="flex gap-3 rounded-xl border bg-card p-4">
+          <form method="post" action="/ideas/vote"><button class="btn flex-col gap-0 px-2.5 py-1.5 h-auto" type="submit" aria-pressed="true" aria-label="Remove your vote"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" class="size-4" aria-hidden="true"><path d="m4 10 4-4 4 4"/></svg><span class="text-xs tabular-nums">42</span></button></form>
+          <div class="min-w-0 flex-1 space-y-1.5">
+            <h3 class="text-sm font-semibold leading-snug">Open the studio on Sunday mornings</h3>
+            <p class="text-sm text-muted-foreground">Families can't come on weekdays, and the space is empty until noon.</p>
+            <p class="flex items-center gap-2 text-xs text-muted-foreground">Rosa P. <span class="badge border-transparent bg-info/15 text-info">Planned</span></p>
+          </div>
+        </article>
+      </li>
+      <li class="mb-3 break-inside-avoid">
+        <article class="flex gap-3 rounded-xl border bg-card p-4">
+          <form method="post" action="/ideas/vote"><button class="btn flex-col gap-0 px-2.5 py-1.5 h-auto" data-variant="outline" type="submit" aria-pressed="false" aria-label="Vote for this idea"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" class="size-4" aria-hidden="true"><path d="m4 10 4-4 4 4"/></svg><span class="text-xs tabular-nums">31</span></button></form>
+          <div class="min-w-0 flex-1 space-y-1.5">
+            <h3 class="text-sm font-semibold leading-snug">A shelf for members' finished pieces</h3>
+            <p class="text-sm text-muted-foreground">Somewhere to show what we made before taking it home.</p>
+            <p class="flex items-center gap-2 text-xs text-muted-foreground">Tom B. </p>
+          </div>
+        </article>
+      </li>
+      <li class="mb-3 break-inside-avoid">
+        <article class="flex gap-3 rounded-xl border bg-card p-4">
+          <form method="post" action="/ideas/vote"><button class="btn flex-col gap-0 px-2.5 py-1.5 h-auto" type="submit" aria-pressed="true" aria-label="Remove your vote"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" class="size-4" aria-hidden="true"><path d="m4 10 4-4 4 4"/></svg><span class="text-xs tabular-nums">27</span></button></form>
+          <div class="min-w-0 flex-1 space-y-1.5">
+            <h3 class="text-sm font-semibold leading-snug">Glazing workshop for beginners</h3>
+            <p class="flex items-center gap-2 text-xs text-muted-foreground">Ines M. </p>
+          </div>
+        </article>
+      </li>
+      <li class="mb-3 break-inside-avoid">
+        <article class="flex gap-3 rounded-xl border bg-card p-4">
+          <form method="post" action="/ideas/vote"><button class="btn flex-col gap-0 px-2.5 py-1.5 h-auto" data-variant="outline" type="submit" aria-pressed="false" aria-label="Vote for this idea"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" class="size-4" aria-hidden="true"><path d="m4 10 4-4 4 4"/></svg><span class="text-xs tabular-nums">18</span></button></form>
+          <div class="min-w-0 flex-1 space-y-1.5">
+            <h3 class="text-sm font-semibold leading-snug">Sell clay by the half bag</h3>
+            <p class="text-sm text-muted-foreground">A full bag is too much for one project, and it dries out.</p>
+            <p class="flex items-center gap-2 text-xs text-muted-foreground">Kofi A. <span class="badge border-transparent bg-success/15 text-success">Done</span></p>
+          </div>
+        </article>
+      </li>
+      <li class="mb-3 break-inside-avoid">
+        <article class="flex gap-3 rounded-xl border bg-card p-4">
+          <form method="post" action="/ideas/vote"><button class="btn flex-col gap-0 px-2.5 py-1.5 h-auto" data-variant="outline" type="submit" aria-pressed="false" aria-label="Vote for this idea"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" class="size-4" aria-hidden="true"><path d="m4 10 4-4 4 4"/></svg><span class="text-xs tabular-nums">12</span></button></form>
+          <div class="min-w-0 flex-1 space-y-1.5">
+            <h3 class="text-sm font-semibold leading-snug">Quiet hour with no music</h3>
+            <p class="text-sm text-muted-foreground">Thursday evenings, phones down, wheels only.</p>
+            <p class="flex items-center gap-2 text-xs text-muted-foreground">Lea P. </p>
+          </div>
+        </article>
+      </li>
+      <li class="mb-3 break-inside-avoid">
+        <article class="flex gap-3 rounded-xl border bg-card p-4">
+          <form method="post" action="/ideas/vote"><button class="btn flex-col gap-0 px-2.5 py-1.5 h-auto" data-variant="outline" type="submit" aria-pressed="false" aria-label="Vote for this idea"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" class="size-4" aria-hidden="true"><path d="m4 10 4-4 4 4"/></svg><span class="text-xs tabular-nums">9</span></button></form>
+          <div class="min-w-0 flex-1 space-y-1.5">
+            <h3 class="text-sm font-semibold leading-snug">Car pool to the summer market</h3>
+            <p class="text-sm text-muted-foreground">We could share the van and split the stand.</p>
+            <p class="flex items-center gap-2 text-xs text-muted-foreground">Sam W. </p>
+          </div>
+        </article>
+      </li>
+    </ul>
+  </div>
+</section>

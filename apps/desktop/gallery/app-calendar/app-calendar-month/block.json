@@ -1,0 +1,18 @@
+{
+  "name": "Month",
+  "kind": "app-calendar",
+  "source": "spaka",
+  "description": "One month to choose a day in: the free days tinted, the days off struck, today marked with a dot, the chosen day filled, and the months before and after.",
+  "tags": ["calendar", "month", "date picker", "booking", "app"],
+  "mood": ["minimal", "professional"],
+  "synonyms": [
+    "month calendar",
+    "date picker",
+    "choose a day",
+    "availability",
+    "calendrier",
+    "choisir un jour",
+    "mois",
+    "jours libres"
+  ]
+}

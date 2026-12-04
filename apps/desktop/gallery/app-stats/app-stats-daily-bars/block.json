@@ -1,0 +1,18 @@
+{
+  "name": "Bars by day",
+  "kind": "app-stats",
+  "source": "shadcn-ui",
+  "description": "A bar chart drawn in CSS: one bar a day of the week with its figure on top, the busiest in the accent, the others lighter, and the week's total in the header.",
+  "tags": ["chart", "bar chart", "days", "week", "app"],
+  "mood": ["minimal", "professional"],
+  "synonyms": [
+    "bar chart",
+    "by day",
+    "weekly chart",
+    "histogram",
+    "graphique en barres",
+    "par jour",
+    "semaine",
+    "histogramme"
+  ]
+}

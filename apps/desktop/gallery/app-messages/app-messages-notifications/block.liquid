@@ -1,0 +1,40 @@
+<section class="px-4 py-8">
+  <article class="card mx-auto max-w-md gap-0 py-0">
+    <header class="flex flex-row items-center justify-between gap-3 border-b px-4 py-3">
+      <h2 class="text-[15px] font-semibold">Notifications</h2>
+      <form method="post" action="/activity/read"><button class="btn" data-variant="ghost" data-size="sm" type="submit">Mark all as read</button></form>
+    </header>
+    <nav class="flex gap-1 border-b px-4 py-2" aria-label="Notifications shown">
+      <a class="btn" data-variant="secondary" data-size="xs" href="?show=all" aria-current="page">All</a>
+      <a class="btn" data-variant="ghost" data-size="xs" href="?show=unread">Unread <span class="tabular-nums text-muted-foreground">3</span></a>
+    </nav>
+    <ul class="divide-y">
+      <li><a class="flex gap-3 px-4 py-3 hover:bg-accent/60 bg-primary/5" href="/activity">
+        <span class="grid size-8 shrink-0 place-items-center rounded-full bg-primary/10 text-primary"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" class="size-4" aria-hidden="true"><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3"/><rect x="2.5" y="3.5" width="11" height="10" rx="1.5"/></svg></span>
+        <span class="min-w-0 flex-1"><span class="block text-sm "><strong>Marco Bianchi</strong> booked a full fit on Thursday at 10:30.</span><span class="mt-0.5 block text-xs text-muted-foreground">2 min ago</span></span>
+        <i class="mt-1.5 size-2 shrink-0 rounded-full bg-primary" aria-label="Unread"></i>
+      </a></li>
+      <li><a class="flex gap-3 px-4 py-3 hover:bg-accent/60 bg-primary/5" href="/activity">
+        <span class="grid size-8 shrink-0 place-items-center rounded-full bg-info/15 text-info"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" class="size-4" aria-hidden="true"><path d="M2.5 4.5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H6l-3 2.5v-2.5h0a1 1 0 0 1-.5-1z"/></svg></span>
+        <span class="min-w-0 flex-1"><span class="block text-sm "><strong>Aisha Khan</strong> sent you a message: “Could you send me a receipt…”</span><span class="mt-0.5 block text-xs text-muted-foreground">1 h ago</span></span>
+        <i class="mt-1.5 size-2 shrink-0 rounded-full bg-primary" aria-label="Unread"></i>
+      </a></li>
+      <li><a class="flex gap-3 px-4 py-3 hover:bg-accent/60 bg-primary/5" href="/activity">
+        <span class="grid size-8 shrink-0 place-items-center rounded-full bg-destructive/10 text-destructive"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" class="size-4" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="m6 6 4 4M10 6l-4 4"/></svg></span>
+        <span class="min-w-0 flex-1"><span class="block text-sm "><strong>Lea Park</strong> cancelled her saddle trial on Friday. The time is free again.</span><span class="mt-0.5 block text-xs text-muted-foreground">3 h ago</span></span>
+        <i class="mt-1.5 size-2 shrink-0 rounded-full bg-primary" aria-label="Unread"></i>
+      </a></li>
+      <li><a class="flex gap-3 px-4 py-3 hover:bg-accent/60" href="/activity">
+        <span class="grid size-8 shrink-0 place-items-center rounded-full bg-warning/15 text-warning"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" class="size-4" aria-hidden="true"><path d="M5 13.5v-1a3 3 0 0 1 6 0v1M8 8.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4"/></svg></span>
+        <span class="min-w-0 flex-1"><span class="block text-sm text-muted-foreground">Saturday's workshop is <strong>full</strong>. 3 people are on the waiting list.</span><span class="mt-0.5 block text-xs text-muted-foreground">Yesterday</span></span>
+        
+      </a></li>
+      <li><a class="flex gap-3 px-4 py-3 hover:bg-accent/60" href="/activity">
+        <span class="grid size-8 shrink-0 place-items-center rounded-full bg-success/15 text-success"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" class="size-4" aria-hidden="true"><rect x="2" y="4" width="12" height="8.5" rx="1.5"/><path d="M2 7h12"/></svg></span>
+        <span class="min-w-0 flex-1"><span class="block text-sm text-muted-foreground">You were paid <strong>$300</strong> for Tom Becker's fit.</span><span class="mt-0.5 block text-xs text-muted-foreground">Mon</span></span>
+        
+      </a></li>
+    </ul>
+    <footer class="border-t p-2"><a class="btn w-full" data-variant="ghost" data-size="sm" href="/activity">See all activity</a></footer>
+  </article>
+</section>

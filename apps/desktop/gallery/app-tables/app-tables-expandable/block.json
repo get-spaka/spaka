@@ -1,0 +1,18 @@
+{
+  "name": "Rows that open",
+  "kind": "app-tables",
+  "source": "shadcn-ui",
+  "description": "Orders in rows that open one by one to show their detail under them: the order, who, how many items, the amount and the payment state, then its lines.",
+  "tags": ["table", "expandable rows", "orders", "details", "app"],
+  "mood": ["minimal", "professional"],
+  "synonyms": [
+    "expandable rows",
+    "collapsible table",
+    "order details",
+    "accordion table",
+    "lignes dépliables",
+    "détail sous la ligne",
+    "commandes",
+    "tableau dépliable"
+  ]
+}

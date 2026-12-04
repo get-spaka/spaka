@@ -1,0 +1,18 @@
+{
+  "name": "Tabs at the bottom",
+  "kind": "app-shell",
+  "source": "shadcn-ui",
+  "description": "On a phone, the app's three to five screens as tabs at the screen's foot, an icon over each name, the current one in the accent and a dot for news. Pin it with sticky bottom-0 where the app uses it.",
+  "tags": ["tab bar", "bottom navigation", "mobile", "tabs", "app"],
+  "mood": ["minimal", "professional"],
+  "synonyms": [
+    "tab bar",
+    "bottom tabs",
+    "bottom navigation",
+    "mobile nav",
+    "onglets en bas",
+    "barre d'onglets",
+    "navigation mobile",
+    "menu du bas"
+  ]
+}

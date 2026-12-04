@@ -1,0 +1,18 @@
+{
+  "name": "Empty",
+  "kind": "app-states",
+  "source": "shadcn-ui",
+  "description": "Nothing to show yet: an icon, what is missing in one line, why in another, and what the visitor can do now.",
+  "tags": ["empty state", "nothing yet", "no results", "app"],
+  "mood": ["minimal", "friendly"],
+  "synonyms": [
+    "empty",
+    "no results",
+    "nothing here",
+    "zero state",
+    "vide",
+    "aucun résultat",
+    "rien pour l'instant",
+    "état vide"
+  ]
+}

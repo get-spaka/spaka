@@ -1,0 +1,18 @@
+{
+  "name": "Closed for now",
+  "kind": "app-states",
+  "source": "shadcn-ui",
+  "description": "Outside the hours or between seasons: that it is closed, when it opens again with a countdown in words, the week's hours with today marked, and a reminder to ask for.",
+  "tags": ["closed", "opening hours", "reopens", "out of hours", "app"],
+  "mood": ["minimal", "warm"],
+  "synonyms": [
+    "closed",
+    "closed now",
+    "back soon",
+    "opens at",
+    "fermé",
+    "fermé pour l'instant",
+    "réouverture",
+    "hors des heures"
+  ]
+}

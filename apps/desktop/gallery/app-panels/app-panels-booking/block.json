@@ -1,0 +1,18 @@
+{
+  "name": "Booking details",
+  "kind": "app-panels",
+  "source": "shadcn-ui",
+  "description": "One booking as its private link opens it: its state, when and where, what was booked and by whom, what it costs, and the actions to move or cancel it with the deadline.",
+  "tags": ["booking", "appointment", "reservation", "details", "app"],
+  "mood": ["minimal", "professional"],
+  "synonyms": [
+    "booking details",
+    "my appointment",
+    "reservation",
+    "manage booking",
+    "ma réservation",
+    "rendez-vous",
+    "détails de la réservation",
+    "déplacer ou annuler"
+  ]
+}

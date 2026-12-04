@@ -1,0 +1,9 @@
+{
+  "name": "Members and roles",
+  "kind": "app-lists",
+  "source": "shadcn-ui",
+  "description": "The people who run the app, each with initials, name and e-mail, their role to change and a menu of more; an invitation still pending shows as a badge. A button invites someone.",
+  "tags": ["members", "team", "roles", "people", "admin", "app"],
+  "mood": ["professional", "minimal"],
+  "synonyms": ["members", "team members", "roles", "people", "permissions", "membres", "équipe", "rôles"]
+}

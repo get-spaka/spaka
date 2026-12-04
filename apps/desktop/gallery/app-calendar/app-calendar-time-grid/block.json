@@ -1,0 +1,18 @@
+{
+  "name": "Grid of times",
+  "kind": "app-calendar",
+  "source": "spaka",
+  "description": "The free times of one day as buttons in a grid, the taken ones struck, a switch for the morning or the afternoon, and the chosen time with Next at the bottom.",
+  "tags": ["calendar", "times", "slots", "booking", "app"],
+  "mood": ["minimal", "professional"],
+  "synonyms": [
+    "time slots",
+    "free times",
+    "time picker",
+    "available times",
+    "créneaux",
+    "heures libres",
+    "choisir une heure",
+    "horaires disponibles"
+  ]
+}

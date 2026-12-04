@@ -5,9 +5,9 @@ description: How to start sections from Spaka's gallery of ready-made blocks wit
 
 # Starting from the gallery
 
-Spaka ships a gallery of blocks: sections written for daisyUI and the theme, readable with any palette, light or dark, and good on a phone. The maker can drag them into a page; you find them with `find_blocks` and put them in with `use_block`, which places them exactly as a drag does.
+Spaka ships a gallery of blocks: sections written for the theme, readable with any palette, light or dark, and good on a phone. The maker can drag them into a page; you find them with `find_blocks` and put them in with `use_block`, which places them exactly as a drag does.
 
-The blocks are a website's. An app, written with Basecoat, has none yet (Q712): build its sections from Basecoat's components, as the app-design skill says.
+A website is offered the website blocks, written with daisyUI; an app, written with Basecoat, is offered the app blocks, whose kinds are named `app-…` (Q717). An app block holds its examples in its markup and brings no datasource: once it is placed, replace its example rows with a loop over the app's `load` or its records, and its texts with the app's, as the app-design skill says. The rest of this skill is about the website blocks.
 
 ## When
 

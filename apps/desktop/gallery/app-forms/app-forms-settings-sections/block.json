@@ -1,0 +1,18 @@
+{
+  "name": "Settings in sections",
+  "kind": "app-forms",
+  "source": "shadcn-ui",
+  "description": "A settings page in sections, each section's title and a line about it on the left and its fields on the right, stacked on a phone, saved with one button at the end.",
+  "tags": ["settings", "preferences", "admin", "app"],
+  "mood": ["minimal", "professional"],
+  "synonyms": [
+    "settings",
+    "settings page",
+    "account settings",
+    "configuration",
+    "réglages",
+    "paramètres",
+    "préférences",
+    "configuration"
+  ]
+}

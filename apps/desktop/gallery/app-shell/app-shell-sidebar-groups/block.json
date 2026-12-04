@@ -1,0 +1,18 @@
+{
+  "name": "Sidebar with groups",
+  "kind": "app-shell",
+  "source": "shadcn-ui",
+  "description": "The shell of an app's back office: a sidebar with the app's mark, its links in labeled groups with their counts, the person signed in at its foot, and the page beside it. It stacks above the page on a phone.",
+  "tags": ["sidebar", "back office", "dashboard", "navigation", "app"],
+  "mood": ["minimal", "professional"],
+  "synonyms": [
+    "sidebar",
+    "side navigation",
+    "admin layout",
+    "dashboard shell",
+    "barre latérale",
+    "menu latéral",
+    "espace du responsable",
+    "back-office"
+  ]
+}

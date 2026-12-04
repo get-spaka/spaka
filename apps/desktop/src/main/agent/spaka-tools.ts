@@ -160,10 +160,6 @@ No block of the gallery fits: write this section yourself.`;
 
 const text = (t: string): ToolContent[] => [{ type: "text", text: t }];
 
-/** find_blocks and use_block in an app (Q712): the gallery's blocks are a website's, until it has an app's. */
-export const APP_HAS_NO_BLOCKS =
-  "This project is an app, written with Basecoat: the gallery's blocks are a website's, written with daisyUI, and do not fit it. Build the app's sections yourself from Basecoat's components, as the app-design skill says.";
-
 /** look_at_preview, as the agent reads it (Q314–Q324); nothing says when to look on a phone (Q319). */
 const LOOK_DESCRIPTION = `Looks at a page of the website as a visitor sees it, in a browser of your own that the maker does not see, and answers with a picture of one screen and, in text: the page, which screen of it this is ("screen 2 of 5") and the files of what is on it; the steps done; the problems Spaka measured on that screen, each with its file and line (the page wider than the screen, text cut off, elements still hidden once the page settled, images that did not load, links to an address no page has); the page's errors, and what Spaka had to repair or skip to render it.
 
@@ -192,7 +188,7 @@ export function spakaTools({
     {
       name: "find_blocks",
       description:
-        "Searches Spaka's gallery of ready-made sections (banners, headers, heroes, about, features, services, key figures, steps, logos, team, testimonials, pictures, blog, events, menus, products, pricing, comparisons, questions, contact and hours, forms, newsletters, calls to action, footers), styled with daisyUI and the theme. Ask for every section of a page in one call: for each, a few words in any language on what it holds and how it looks. Answers with the best blocks for each, described: their id, what they hold, their mood, and what a block that lists things lists. Then put the chosen ones in with use_block.",
+        "Searches Spaka's gallery of ready-made sections. A website, styled with daisyUI, is offered a website's: banners, headers, heroes, about, features, services, key figures, steps, logos, team, testimonials, pictures, blog, events, menus, products, pricing, comparisons, questions, contact and hours, forms, newsletters, calls to action, footers. An app, styled with Basecoat, is offered an app's (the kinds named app-…): shells and bars, controls, forms and settings, tables, lists, figures, calendars, boards, messages, details, access by e-mail link, states (empty, full, done, error), maps. Ask for every section of a page in one call: for each, a few words in any language on what it holds and how it looks. Answers with the best blocks for each, described: their id, what they hold, their mood, and what a block that lists things lists. Then put the chosen ones in with use_block.",
       shape: {
         sections: z
           .array(
@@ -207,8 +203,7 @@ export function spakaTools({
           .max(BLOCK_KINDS.length),
       },
       readOnly: true,
-      run: async ({ sections }: { sections: Wanted[] }) =>
-        text(kit.get() === "basecoat" ? APP_HAS_NO_BLOCKS : blocksAnswer(sections, findBlocks)),
+      run: async ({ sections }: { sections: Wanted[] }) => text(blocksAnswer(sections, findBlocks)),
     },
     {
       name: "use_block",
@@ -233,7 +228,7 @@ export function spakaTools({
           .max(20)
           .describe("In reading order"),
       },
-      run: async (input: Placing) => text(kit.get() === "basecoat" ? APP_HAS_NO_BLOCKS : placeBlocks(input)),
+      run: async (input: Placing) => text(placeBlocks(input)),
     },
     {
       name: "find_images",

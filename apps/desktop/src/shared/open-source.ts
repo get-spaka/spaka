@@ -16,6 +16,7 @@ export const COMPONENTS: readonly Component[] = [
   { name: "Lucide", licence: "ISC", package: "lucide-react" },
   { name: "Tailwind CSS", licence: "MIT", package: "tailwindcss" },
   { name: "daisyUI", licence: "MIT", package: "daisyui" },
+  { name: "Basecoat", licence: "MIT", package: "basecoat-css" },
   { name: "LiquidJS", licence: "MIT", package: "liquidjs" },
   { name: "htmx", licence: "0BSD", package: "htmx.org" },
   { name: "idiomorph", licence: "0BSD", package: "idiomorph" },
@@ -26,6 +27,7 @@ export const COMPONENTS: readonly Component[] = [
   { name: "Meraki UI", licence: "MIT" },
   { name: "Mamba UI", licence: "MIT" },
   { name: "Wicked Blocks", licence: "MIT" },
+  { name: "shadcn/ui", licence: "MIT" },
 ];
 
 /** Spaka's website. */

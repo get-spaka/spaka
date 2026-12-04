@@ -108,3 +108,25 @@ test("a project's blocks: its own design's first, marked, then the gallery's; re
   open = undefined;
   expect(blocks.list().map((b) => b.id)).toEqual(["hero-split", "team-grid"]);
 });
+
+test("a project is offered the gallery's blocks of its kit: an app's in Basecoat, a website's in daisyUI, its own in both (Q717)", () => {
+  const gallery = mkdtempSync(join(tmpdir(), "gallery-"));
+  block(gallery, "hero", "hero-split", about("hero", "Split hero"));
+  block(gallery, "app-states", "app-states-empty", about("app-states", "Empty"));
+  block(gallery, "app-shell", "app-shell-app-bar", about("app-shell", "App bar"));
+  const root = mkdtempSync(join(tmpdir(), "project-"));
+  block(join(root, "blocks"), "forms", "forms-panel", about("forms", "The design's panel"));
+  let kit: "daisyui" | "basecoat" = "daisyui";
+  const shown = new Gallery(gallery);
+  const blocks = new ProjectBlocks(
+    shown,
+    () => root,
+    () => kit,
+  );
+  expect(blocks.list().map((b) => b.id)).toEqual(["forms-panel", "hero-split"]);
+  expect(blocks.get("app-states-empty")).toBeUndefined();
+  kit = "basecoat";
+  expect(blocks.list().map((b) => b.id)).toEqual(["forms-panel", "app-shell-app-bar", "app-states-empty"]);
+  expect(blocks.get("hero-split")).toBeUndefined();
+  expect(shown.of("basecoat")).toBe(shown.of("basecoat"));
+});

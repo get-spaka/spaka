@@ -1,0 +1,18 @@
+{
+  "name": "Summary before confirming",
+  "kind": "app-panels",
+  "source": "shadcn-ui",
+  "description": "The last step before a booking or an order: what was chosen in rows, each with a link to change it, the lines and the total, the policy in one line and the button that confirms.",
+  "tags": ["summary", "review", "checkout", "confirm", "app"],
+  "mood": ["minimal", "professional"],
+  "synonyms": [
+    "summary",
+    "review your booking",
+    "order summary",
+    "recap",
+    "récapitulatif",
+    "résumé",
+    "vérifier",
+    "avant de confirmer"
+  ]
+}

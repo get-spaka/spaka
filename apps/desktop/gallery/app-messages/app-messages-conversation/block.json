@@ -1,0 +1,18 @@
+{
+  "name": "Conversation",
+  "kind": "app-messages",
+  "source": "shadcn-ui",
+  "description": "A conversation as bubbles, the other person's on the left and yours in the accent on the right, the days between them and the times under the last of each run, with who it is at the top and a box to write at the bottom.",
+  "tags": ["chat", "conversation", "messages", "bubbles", "app"],
+  "mood": ["friendly", "minimal"],
+  "synonyms": [
+    "chat",
+    "conversation",
+    "messaging",
+    "direct messages",
+    "discussion",
+    "messagerie",
+    "bulles",
+    "échanger des messages"
+  ]
+}

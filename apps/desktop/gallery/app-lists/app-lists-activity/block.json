@@ -1,0 +1,19 @@
+{
+  "name": "Activity feed",
+  "kind": "app-lists",
+  "source": "shadcn-ui",
+  "description": "What happened lately, newest first: who did what to which, with when, on a thin line joining the avatars.",
+  "tags": ["activity", "feed", "timeline", "history", "log", "app"],
+  "mood": ["minimal", "professional"],
+  "synonyms": [
+    "activity feed",
+    "timeline",
+    "recent activity",
+    "history",
+    "log",
+    "fil d'activité",
+    "historique",
+    "journal",
+    "dernières actions"
+  ]
+}

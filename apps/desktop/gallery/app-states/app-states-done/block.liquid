@@ -1,0 +1,25 @@
+<section class="bg-muted px-4 py-8 md:py-12">
+  <article class="card mx-auto max-w-md gap-0 py-0 shadow-sm">
+    <header class="items-center gap-2 px-5 pt-6 text-center">
+      <span class="mx-auto mb-1 grid size-11 place-items-center rounded-full bg-success/15 text-success"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-5" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>
+      <h2 class="text-xl font-semibold tracking-tight">You're booked</h2>
+      <p class="text-sm text-muted-foreground">Full bike fit · Thursday, June 12 at <span class="tabular-nums">10:30 am</span></p>
+    </header>
+    <section class="mx-5 mt-5 flex items-center justify-between rounded-lg border border-dashed px-4 py-3">
+      <span class="text-xs text-muted-foreground">Your code</span>
+      <strong class="font-mono text-lg tracking-widest tabular-nums">NB-4821</strong>
+    </section>
+    <section class="grid gap-1.5 px-5 pt-5">
+      <label for="app-states-done-link" class="text-xs font-medium text-muted-foreground">Your private link</label>
+      <div class="flex gap-2">
+        <input id="app-states-done-link" class="input min-w-0 flex-1 text-xs" type="text" value="northside.example/a/7f3k9q2x" readonly>
+        <button type="button" class="btn whitespace-nowrap" data-variant="outline">Copy</button>
+      </div>
+      <p class="text-xs text-muted-foreground">Keep it: it's how you move or cancel. It's in the e-mail we just sent too.</p>
+    </section>
+    <footer class="flex flex-wrap gap-2 px-5 py-5">
+      <a class="btn flex-1 whitespace-nowrap" data-variant="outline" href="/appointment.ics"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-4" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>Add to my calendar</a>
+      <a class="btn flex-1 whitespace-nowrap" data-variant="ghost" href="/appointment">Open my booking</a>
+    </footer>
+  </article>
+</section>

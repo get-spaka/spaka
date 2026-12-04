@@ -1,0 +1,9 @@
+{
+  "name": "Cards in a grid",
+  "kind": "app-lists",
+  "source": "shadcn-ui",
+  "description": "Things to choose among as cards in a grid, three across on a wide screen and one on a phone: a picture placeholder, a title and its price, a line of details and a state.",
+  "tags": ["cards", "grid", "rooms", "catalog", "app"],
+  "mood": ["minimal", "friendly"],
+  "synonyms": ["card grid", "cards", "tiles", "catalog", "grille de cartes", "cartes", "catalogue", "vignettes"]
+}

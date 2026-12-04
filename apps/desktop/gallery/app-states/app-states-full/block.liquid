@@ -1,0 +1,23 @@
+<section class="bg-muted px-4 py-8 md:py-12">
+  <article class="card mx-auto max-w-md gap-4 py-5 shadow-sm">
+    <header class="px-5">
+      <h2>Saturday morning wheel class</h2>
+      <p class="tabular-nums">Sat, Jun 21 · 10:00 am – 12:30 pm</p>
+    </header>
+    <section class="grid gap-4 px-5">
+      <div class="alert border-warning/40 bg-warning/10" role="status">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-4" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg>
+        <h3>All 12 places are taken</h3>
+        <section><p class="tabular-nums">3 people are on the waiting list.</p></section>
+      </div>
+      <form class="grid gap-2" action="/waitlist" method="post">
+        <label for="app-states-full-email" class="text-sm font-medium">Join the waiting list</label>
+        <div class="flex gap-2">
+          <input id="app-states-full-email" class="input min-w-0 flex-1" type="email" name="email" placeholder="you@example.com" required>
+          <button type="submit" class="btn whitespace-nowrap">Join</button>
+        </div>
+        <p class="text-xs text-muted-foreground">If a place frees up, the first on the list gets an e-mail and has 12 hours to take it.</p>
+      </form>
+    </section>
+  </article>
+</section>

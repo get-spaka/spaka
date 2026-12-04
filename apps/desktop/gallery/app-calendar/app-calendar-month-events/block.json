@@ -1,0 +1,18 @@
+{
+  "name": "Month and events",
+  "kind": "app-calendar",
+  "source": "shadcn-ui",
+  "description": "A month as a wall calendar, each day with its events as colored chips and how many more, the toolbar to change month and add one; on a phone, dots under the days and the coming events as a list.",
+  "tags": ["calendar", "month", "events", "schedule", "app"],
+  "mood": ["professional", "colorful"],
+  "synonyms": [
+    "event calendar",
+    "month view",
+    "schedule",
+    "agenda",
+    "calendrier des événements",
+    "vue du mois",
+    "planning",
+    "agenda du mois"
+  ]
+}

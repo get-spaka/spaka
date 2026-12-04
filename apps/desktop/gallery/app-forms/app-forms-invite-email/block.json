@@ -1,0 +1,18 @@
+{
+  "name": "Invite by e-mail",
+  "kind": "app-forms",
+  "source": "shadcn-ui",
+  "description": "Invite people to help run the app: their e-mail addresses, a role for them, a button that sends the invitations, and the invitations still waiting, each to withdraw.",
+  "tags": ["invite", "team", "members", "roles", "app"],
+  "mood": ["minimal", "professional"],
+  "synonyms": [
+    "invite users",
+    "invite team",
+    "add members",
+    "share access",
+    "inviter",
+    "inviter par e-mail",
+    "ajouter des membres",
+    "partager l'accès"
+  ]
+}

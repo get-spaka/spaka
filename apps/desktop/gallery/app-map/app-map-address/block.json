@@ -1,0 +1,18 @@
+{
+  "name": "Address and small map",
+  "kind": "app-map",
+  "source": "spaka",
+  "description": "Where to go, in a card: a small map with one pin, the address, how to get there in two lines, the hours, and buttons to copy the address and get directions. The map is a drawn placeholder for the app's own.",
+  "tags": ["address", "map", "directions", "location", "app"],
+  "mood": ["minimal", "friendly"],
+  "synonyms": [
+    "address",
+    "location",
+    "directions",
+    "how to get there",
+    "adresse",
+    "plan d'accès",
+    "itinéraire",
+    "comment venir"
+  ]
+}

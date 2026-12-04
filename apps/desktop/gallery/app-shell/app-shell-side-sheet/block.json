@@ -1,0 +1,18 @@
+{
+  "name": "Side sheet",
+  "kind": "app-shell",
+  "source": "shadcn-ui",
+  "description": "A panel that slides in from the side over a dimmed screen, drawn here opened: a title with the number of results, more filters, and Clear and Show buttons at its foot. In the app, Basecoat's sheet (a dialog with the class sheet) opens and closes it.",
+  "tags": ["sheet", "drawer", "side panel", "filters", "app"],
+  "mood": ["minimal", "professional"],
+  "synonyms": [
+    "side sheet",
+    "drawer",
+    "slide-over",
+    "filter panel",
+    "feuille latérale",
+    "tiroir",
+    "panneau coulissant",
+    "plus de filtres"
+  ]
+}

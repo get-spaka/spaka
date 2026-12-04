@@ -45,19 +45,22 @@ test("several sections in one call: three blocks each, a block found twice descr
   expect(text).toContain('# "map"\nNo block of the gallery fits: write this section yourself.');
 });
 
-test("the answer for every kind of section at once stays short", async () => {
-  const { readGallery } = await import("../gallery/catalogue");
-  const { BlockIndex } = await import("../gallery/search");
-  const { BLOCK_KINDS } = await import("../../shared/ipc");
-  const { join } = await import("node:path");
-  const index = new BlockIndex(readGallery(join(__dirname, "../../../gallery")));
-  const text = blocksAnswer(
-    BLOCK_KINDS.map((kind) => ({ kind, query: kind })),
-    (q, kind, limit) => index.find(q, { kind, limit }),
-  );
-  // 24 kinds, three blocks each: well under the 25,000 tokens past which the agent's kit puts an answer in a file.
-  expect(text.length / 4).toBeLessThan(8_000);
-});
+test.each(["daisyui", "basecoat"] as const)(
+  "the answer for every kind of section of a kit at once stays short (%s, Q717)",
+  async (kit) => {
+    const { Gallery } = await import("../gallery/catalogue");
+    const { BlockIndex } = await import("../gallery/search");
+    const { BLOCK_KINDS, kitOfKind } = await import("../../shared/ipc");
+    const { join } = await import("node:path");
+    const index = new BlockIndex(new Gallery(join(__dirname, "../../../gallery")).of(kit));
+    const text = blocksAnswer(
+      BLOCK_KINDS.filter((kind) => kitOfKind(kind) === kit).map((kind) => ({ kind, query: kind })),
+      (q, kind, limit) => index.find(q, { kind, limit }),
+    );
+    // Every kind of a kit, three blocks each: well under the 25,000 tokens past which the agent's kit puts an answer in a file.
+    expect(text.length / 4).toBeLessThan(8_000);
+  },
+);
 
 test("a data block says what it lists: a collection, with its page per record, a section's own list, the navigation", () => {
   const datasource = { definition: "label: Posts\n", records: {} };

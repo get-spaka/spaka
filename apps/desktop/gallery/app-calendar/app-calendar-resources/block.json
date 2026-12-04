@@ -1,0 +1,18 @@
+{
+  "name": "Availability by resource",
+  "kind": "app-calendar",
+  "source": "shadcn-ui",
+  "description": "Several rooms, people or machines in rows over the hours of one day, each booking a tinted span and each free hour a place to book, for the owner choosing where something fits; it scrolls sideways on a phone with the names kept in view.",
+  "tags": ["calendar", "resources", "rooms", "availability", "app"],
+  "mood": ["professional", "minimal"],
+  "synonyms": [
+    "resource calendar",
+    "room booking",
+    "availability grid",
+    "scheduler",
+    "disponibilités",
+    "réservation de salles",
+    "planning des ressources",
+    "grille de disponibilités"
+  ]
+}

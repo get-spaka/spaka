@@ -1,0 +1,18 @@
+{
+  "name": "Ranking",
+  "kind": "app-stats",
+  "source": "shadcn-ui",
+  "description": "The first five of something (services, sessions, stands) in order, each name over a bar as long as its share, with its figure on the right.",
+  "tags": ["ranking", "top", "leaderboard", "bar list", "app"],
+  "mood": ["minimal", "professional"],
+  "synonyms": [
+    "ranking",
+    "top five",
+    "leaderboard",
+    "most booked",
+    "classement",
+    "les plus demandés",
+    "palmarès",
+    "top 5"
+  ]
+}

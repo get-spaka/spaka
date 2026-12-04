@@ -1,0 +1,18 @@
+{
+  "name": "Welcome in steps",
+  "kind": "app-access",
+  "source": "shadcn-ui",
+  "description": "The owner's first visit: a welcome, how far along they are with a bar, and what is left to set up, each step ticked off or with its button.",
+  "tags": ["onboarding", "checklist", "getting started", "welcome", "app"],
+  "mood": ["friendly", "minimal"],
+  "synonyms": [
+    "onboarding",
+    "getting started",
+    "setup checklist",
+    "welcome",
+    "bienvenue",
+    "premiers pas",
+    "liste de démarrage",
+    "à faire"
+  ]
+}

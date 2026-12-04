@@ -7,7 +7,9 @@ description: How an app looks and is written with Basecoat — read before an ap
 
 An app is a tool a visitor operates: they book, sign up, vote, take a place. It is scanned and used, not read from top to bottom, and should pass for a product people already use (Cal.com, Luma, Linear), never for a website (Q707). Its components are Basecoat's (ADR 0022), not daisyUI's: package.json's `spaka` field says `"kit": "basecoat"`, which Spaka writes with set_kit, never you.
 
-The web-design skill's rules for contrast and for light and dark still hold. Its moves, heroes and gallery sections do not: an app has none of them.
+The web-design skill's rules for contrast and for light and dark still hold. Its moves, heroes and website sections do not: an app has none of them.
+
+Start an app's screens from the gallery's app blocks (Q717), found with `find_blocks` and put in with `use_block` as the gallery skill says. They come in these kinds: `app-shell` (app bars, sidebars, a bar at the bottom on a phone), `app-controls`, `app-forms` (steps, settings), `app-tables`, `app-lists`, `app-stats`, `app-calendar`, `app-boards`, `app-messages`, `app-panels` (a record's details, a summary, a confirmation), `app-access` (a link by e-mail, a code), `app-states` (empty, full, done, error) and `app-map`. They hold examples written in the markup, with no datasource: replace each example list with a loop over the app's `load` or its records, and its texts with the app's.
 
 ## 1. The shell
 

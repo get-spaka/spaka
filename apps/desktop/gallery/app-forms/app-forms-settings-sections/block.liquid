@@ -1,0 +1,30 @@
+<section class="px-4 py-10">
+  <form class="mx-auto max-w-4xl divide-y">
+    <div class="grid gap-4 pb-8 md:grid-cols-3 md:gap-8">
+      <div>
+        <h2 class="text-sm font-semibold">Studio</h2>
+        <p class="mt-1 text-sm text-muted-foreground">How your studio appears on the booking page and in e-mails.</p>
+      </div>
+      <div class="grid gap-4 md:col-span-2 sm:grid-cols-2">
+        <div class="field sm:col-span-2"><label for="settings-name">Studio name</label><input id="settings-name" name="studio_name" type="text" value="Clay Corner"></div>
+        <div class="field"><label for="settings-phone">Phone</label><input id="settings-phone" name="phone" type="tel" value="(503) 555-0142"></div>
+        <div class="field"><label for="settings-zone">Time zone</label><select class="w-full" id="settings-zone" name="time_zone"><option>Pacific Time (PT)</option><option>Mountain Time (MT)</option><option>Central Time (CT)</option><option>Eastern Time (ET)</option></select></div>
+      </div>
+    </div>
+    <div class="grid gap-4 py-8 md:grid-cols-3 md:gap-8">
+      <div>
+        <h2 class="text-sm font-semibold">Bookings</h2>
+        <p class="mt-1 text-sm text-muted-foreground">When people can book, and until when they can cancel.</p>
+      </div>
+      <div class="grid gap-4 md:col-span-2 sm:grid-cols-2">
+        <div class="field"><label for="settings-ahead">Book up to</label><select class="w-full" id="settings-ahead" name="book_ahead"><option>2 weeks ahead</option><option selected>4 weeks ahead</option><option>3 months ahead</option></select></div>
+        <div class="field"><label for="settings-cancel">Free cancellation until</label><select class="w-full" id="settings-cancel" name="cancel_until"><option>2 hours before</option><option selected>24 hours before</option><option>48 hours before</option></select></div>
+        <div class="field sm:col-span-2"><label for="settings-policy">Policy shown when booking</label><textarea id="settings-policy" name="policy" rows="3">Aprons and clay are included. Please arrive ten minutes early.</textarea></div>
+      </div>
+    </div>
+    <div class="flex justify-end gap-2 pt-6">
+      <button type="reset" class="btn" data-variant="outline">Cancel</button>
+      <button type="submit" class="btn">Save changes</button>
+    </div>
+  </form>
+</section>

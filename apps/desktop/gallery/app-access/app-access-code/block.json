@@ -1,0 +1,18 @@
+{
+  "name": "Six-digit code",
+  "kind": "app-access",
+  "source": "shadcn-ui",
+  "description": "Enter the six-digit code just sent by e-mail, in six boxes, with a link to send a new one and another to change the address.",
+  "tags": ["verification code", "one-time code", "otp", "sign in", "app"],
+  "mood": ["minimal", "professional"],
+  "synonyms": [
+    "verification code",
+    "otp",
+    "one-time code",
+    "2fa",
+    "code à six chiffres",
+    "code de vérification",
+    "code reçu",
+    "vérification"
+  ]
+}

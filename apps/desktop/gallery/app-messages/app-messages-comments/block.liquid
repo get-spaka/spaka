@@ -1,0 +1,47 @@
+<section class="px-4 py-8">
+  <div class="mx-auto max-w-2xl">
+    <h2 class="mb-5 text-[15px] font-semibold">Questions and comments <span class="font-normal text-muted-foreground tabular-nums">4</span></h2>
+    <ul class="space-y-5">
+      <li class="flex gap-3">
+        <span class="avatar" data-size="sm"><span class="bg-muted">RP</span></span>
+        <div class="min-w-0 flex-1">
+          <p class="flex flex-wrap items-baseline gap-x-2 text-sm"><strong class="font-semibold">Rosa Park</strong><span class="text-xs text-muted-foreground">2 days ago</span></p>
+          <p class="mt-1 text-sm leading-relaxed">Is there parking near the hall? Last time I went round three times before I found a place.</p>
+          <p class="mt-1.5 flex gap-3 text-xs text-muted-foreground"><a class="hover:text-foreground" href="#reply">Reply</a><span class="tabular-nums">4 found this useful</span></p>
+        </div>
+      </li>
+      <li class="flex gap-3 ml-11">
+        <span class="avatar" data-size="sm"><span class="bg-muted">AL</span></span>
+        <div class="min-w-0 flex-1">
+          <p class="flex flex-wrap items-baseline gap-x-2 text-sm"><strong class="font-semibold">Ana Lopes</strong> <span class="badge border-transparent bg-primary/10 text-primary">Host</span><span class="text-xs text-muted-foreground">2 days ago</span></p>
+          <p class="mt-1 text-sm leading-relaxed">Yes: the school yard on Mill Lane opens for us from 6 pm. It's two minutes on foot.</p>
+          <p class="mt-1.5 flex gap-3 text-xs text-muted-foreground"><a class="hover:text-foreground" href="#reply">Reply</a><span class="tabular-nums">7 found this useful</span></p>
+        </div>
+      </li>
+      <li class="flex gap-3">
+        <span class="avatar" data-size="sm"><span class="bg-muted">KA</span></span>
+        <div class="min-w-0 flex-1">
+          <p class="flex flex-wrap items-baseline gap-x-2 text-sm"><strong class="font-semibold">Kofi Asante</strong><span class="text-xs text-muted-foreground">Yesterday</span></p>
+          <p class="mt-1 text-sm leading-relaxed">Can I bring my daughter? She's 12 and loves the books we read this month.</p>
+          <p class="mt-1.5 flex gap-3 text-xs text-muted-foreground"><a class="hover:text-foreground" href="#reply">Reply</a><span class="tabular-nums">2 found this useful</span></p>
+        </div>
+      </li>
+      <li class="flex gap-3">
+        <span class="avatar" data-size="sm"><span class="bg-muted">TB</span></span>
+        <div class="min-w-0 flex-1">
+          <p class="flex flex-wrap items-baseline gap-x-2 text-sm"><strong class="font-semibold">Tom Becker</strong><span class="text-xs text-muted-foreground">3 hours ago</span></p>
+          <p class="mt-1 text-sm leading-relaxed">I'll bring the coffee this time. Anyone who doesn't drink dairy, tell me before Thursday.</p>
+          <p class="mt-1.5 flex gap-3 text-xs text-muted-foreground"><a class="hover:text-foreground" href="#reply">Reply</a><span class="tabular-nums">5 found this useful</span></p>
+        </div>
+      </li>
+    </ul>
+    <form class="mt-6 flex gap-3 border-t pt-6" id="reply" method="post" action="/comments">
+      <span class="avatar" data-size="sm"><span class="bg-muted">YO</span></span>
+      <div class="flex-1 space-y-2">
+        <label class="sr-only" for="comments-text">Your comment</label>
+        <textarea class="textarea min-h-20" id="comments-text" name="text" maxlength="1000" placeholder="Ask a question or leave a comment…" required></textarea>
+        <div class="flex items-center justify-between gap-3"><p class="text-xs text-muted-foreground">Shown with your first name.</p><button class="btn" data-size="sm" type="submit">Post</button></div>
+      </div>
+    </form>
+  </div>
+</section>

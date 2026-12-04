@@ -1,0 +1,18 @@
+{
+  "name": "Check your inbox",
+  "kind": "app-access",
+  "source": "shadcn-ui",
+  "description": "What follows a link sent by e-mail: an envelope, the address it went to, how long it lasts, and buttons to send it again or change the address.",
+  "tags": ["check email", "link sent", "magic link", "confirmation", "app"],
+  "mood": ["minimal", "friendly"],
+  "synonyms": [
+    "check your email",
+    "link sent",
+    "verify email",
+    "email sent",
+    "vérifiez votre boîte",
+    "lien envoyé",
+    "e-mail envoyé",
+    "consultez vos e-mails"
+  ]
+}

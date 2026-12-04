@@ -41,7 +41,7 @@ Before the tables of values, draw the main screen in two or three directions, si
 - **A short app bar**: the mark and name, one line of where or who, and at most one action. No navigation of pages that do not exist.
 - **The tool on the first screen**, in a panel or in columns (a booking panel, a list beside a map, a cover beside a registration panel), on a quiet ground of the surface's alternate. Nothing to scroll past before it.
 - **No showcase**: no "How it works" in steps, no testimonials, no biography with a photo in the footer. What the visitor needs to know (where, when, the policy) is one line in the tool or a muted line under it.
-- **No section from the gallery**: they are a website's. The app is built from Basecoat's components and, once slice 15 has made them, the gallery's app blocks.
+- **No website section from the gallery.** The app is built from Basecoat's components and the gallery's app blocks (the kinds named `app-…`, Q717): its bars, controls, lists, tables, calendars, states and maps, copied into `parts/` and then restyled to the brief.
 
 ### Type (Q708)
 
@@ -98,7 +98,7 @@ Before the tables of values, draw the main screen in two or three directions, si
 - **A short app bar**: the mark and name, one line of where or who, and at most one action. No navigation of pages that do not exist.
 - **The tool on the first screen**, in a panel or in columns (a booking panel, a list beside a map, a cover beside a registration panel), on a quiet ground of the surface's alternate. Nothing to scroll past before it.
 - **No showcase**: no "How it works" in steps, no testimonials, no biography with a photo in the footer. What the visitor needs to know (where, when, the policy) is one line in the tool or a muted line under it.
-- **No section from the gallery**: they are a website's. The app is built from Basecoat's components and, once slice 15 has made them, the gallery's app blocks.
+- **No website section from the gallery.** The app is built from Basecoat's components and the gallery's app blocks (the kinds named `app-…`, Q717): its bars, controls, lists, tables, calendars, states and maps, copied into `parts/` and then restyled to the brief.
 
 ### Type (Q708)
 

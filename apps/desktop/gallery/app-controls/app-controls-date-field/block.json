@@ -1,0 +1,18 @@
+{
+  "name": "Date field",
+  "kind": "app-controls",
+  "source": "shadcn-ui",
+  "description": "A field that holds a date and, drawn open under it, its calendar: the past days faded, the chosen one in the accent, quick choices at its foot. In the app the calendar sits in Basecoat's popover.",
+  "tags": ["date picker", "date field", "calendar", "popover", "form", "app"],
+  "mood": ["minimal", "professional"],
+  "synonyms": [
+    "date picker",
+    "date field",
+    "choose a date",
+    "calendar dropdown",
+    "champ de date",
+    "sélecteur de date",
+    "choisir une date",
+    "calendrier déroulant"
+  ]
+}
