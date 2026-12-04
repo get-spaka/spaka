@@ -22,8 +22,8 @@ Décidée avec Matt le 2026-12-03 (Q624-Q644, consignées dans `docs/v2.0-decisi
 | 13. making-templates : l'allure d'une app (Q707-Q709) | ✅ | 4977b3f (à merger) |
 | 14. Le lot 1 refait : Shim, Dowel, Fingerpost (Q711) | 🚧 | |
 | 14.1 Les trois briefs sur la direction A, approuvés | ✅ | dfb9f29 |
-| 14.2 Shim, Dowel, Fingerpost refaits en Basecoat (2.0.0) | 🚧 | |
-| 14.3 Prises de vue, looks, tests aux trois endroits, revue de l'auteur | | |
+| 14.2 Shim, Dowel, Fingerpost refaits en Basecoat (2.0.0) | ✅ | templates 1adc1f9, f0a6420 ; 1184049, et le cache des loads suivant l'horloge |
+| 14.3 Prises de vue, looks, tests aux trois endroits, revue de l'auteur | 🚧 | vérifs passées, revue en attente |
 | 15. Les blocs d'app de la galerie (Q712) | | |
 | 16. Lot 2 : Bunting, Corkboard, Calends | | |
 
