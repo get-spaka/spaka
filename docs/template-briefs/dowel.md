@@ -57,7 +57,7 @@ Redone on direction A of the proposals (https://claude.ai/artifact/SF8wNHYPqaN9L
 
 ## Palette (Q708)
 
-Tomato on warm neutrals tinted toward it (h 50), and the states' colors (info, success, warning, error) that Spaka makes from the background, which the theme does not set (Q225, Q714): open in success, last places in warning, full in error. **Light & dark**: it follows the visitor's device, and a menu in the app bar lets the visitor choose, kept in their browser (Q568, Q682). An app uses six of the theme's colors (Q714); the other six are written so that theme.css stays whole, each equal to the value named. Every pair was measured (oklch to sRGB, then the WCAG formula).
+Tomato on warm neutrals tinted toward it (h 50), and the states' colors (info, success, warning, error) that Spaka makes from the background, which the theme does not set (Q225, Q716): open in success, last places in warning, full in error. **Light & dark**: it follows the visitor's device, and a menu in the app bar lets the visitor choose, kept in their browser (Q568, Q682). An app uses six of the theme's colors (Q716); the other six are written so that theme.css stays whole, each equal to the value named. Every pair was measured (oklch to sRGB, then the WCAG formula).
 
 | Variable | Light | Dark | Use |
 |---|---|---|---|
