@@ -7,7 +7,7 @@ import { previewDriver } from "./preview-driver.ts";
 
 // Palettes clicked one after another (the page follows each), with a theme
 // as the real agent writes it: a Google Fonts @import whose address holds
-// semicolons; and the "Site's own" palette, the agent's first colours (Q113),
+// semicolons; and the "Original" palette, the agent's first colours (Q113, Q623),
 // edited while it is the one shown (Q114).
 const IMPORT =
   "@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Fraunces:wght@500;700&display=swap');";
@@ -69,7 +69,7 @@ describe("the palettes", () => {
     await launched?.close();
   });
 
-  test("the agent's colours are the \"Site's own\" palette, shown as chosen", async () => {
+  test('the agent\'s colours are the "Original" palette, shown as chosen', async () => {
     await until(() => pressed("own"));
   });
 
@@ -84,7 +84,7 @@ describe("the palettes", () => {
     }
   });
 
-  test("\"Site's own\" brings the agent's colours back", async () => {
+  test('"Original" brings the agent\'s colours back', async () => {
     await tile("own").click();
     await until(async () => (await primary()) === agent);
     expect(await pressed("own")).toBe(true);
@@ -114,7 +114,7 @@ describe("the palettes", () => {
     await until(async () => (await primary()) === "#123456");
   });
 
-  test("this website's palettes: Site's own, then the agent's, a moon on the dark ones; never another website's (Q566)", async () => {
+  test("this website's palettes, under Yours (Q623): Original, then the agent's, a moon on the dark ones; never another website's (Q566)", async () => {
     const group = launched.window.getByTestId("site-palettes");
     const saved = group.getByTestId("palette-saved-margot-dark");
     expect(await group.getByTestId("palette-own").count()).toBe(1);
@@ -135,8 +135,8 @@ describe("the palettes", () => {
     expect(await tile("forest").count()).toBe(1);
     expect(await tile("midnight").count()).toBe(1);
     for (const id of ["ask-light", "ask-dark", "ask-both"]) expect(await w.getByTestId(id).count()).toBe(1);
-    expect(await w.getByTestId("ask-both").textContent()).toContain("Give the website light & dark");
-    expect(await w.getByTestId("one-mode").textContent()).toBe("This website has one mode.");
+    expect(await w.getByTestId("ask-both").textContent()).toContain("Add light & dark");
+    expect(await w.getByTestId("one-mode").textContent()).toBe("Your website or app has one mode.");
     expect(await w.getByText("asks you how they choose").count()).toBe(1);
     // In its own section, Modes, at the head of the tab, above the palettes.
     expect((await w.getByTestId("ask-both").boundingBox())!.y).toBeLessThan((await tile("own").boundingBox())!.y);

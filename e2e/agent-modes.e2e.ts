@@ -1,12 +1,12 @@
 // Light & dark with a real agent (ADR 0017, Q564-Q570): the Theme tab's
 // requests, as a maker makes them, on two websites.
 //
-// - A bakery, light: "Give the website light & dark", the maker answering that
+// - A bakery, light: "Add light & dark", the maker answering that
 //   visitors get a switch in the header. Its theme gets a dark block, the agent
 //   saves the palette among the website's, writes the switch, and the exported
 //   site shows the device's mode, then the visitor's choice, kept.
 // - A cocktail bar, likely dark: "Ask for a light palette" replaces its
-//   palette, the site keeping one mode; then "Give the website light & dark", the
+//   palette, the site keeping one mode; then "Add light & dark", the
 //   maker keeping the recommended choice, gives it its dark block back.
 //
 // Opt-in, as the other checks with a real agent:

@@ -15,7 +15,7 @@ export const NAMING_DEFAULTS: Record<AgentAccount, string> = {
 };
 
 export const NAMING_INSTRUCTIONS =
-  "You name websites. Given what a maker wrote about the website they want, answer with a name for it, and nothing else: " +
+  "You name websites and web apps. Given what a maker wrote about the website or app they want, answer with a name for it, and nothing else: " +
   "two to five words, in the language they wrote in, the business's or the person's own name if they gave one. " +
   "No quotes, no punctuation at the end, no explanation.";
 

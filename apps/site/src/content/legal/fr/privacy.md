@@ -33,15 +33,15 @@ Pour savoir quelles parties de Spaka servent, l'app envoie des statistiques anon
 Chacune porte la version de l'app, le nom et la version du système, et c'est l'un de ces événements :
 
 - Spaka lancé, une fois par jour ;
-- un site créé, et le template de Spaka dont il est parti ;
+- la création d'un site ou d'une app, et le template de Spaka de départ ;
 - un message envoyé, et le type de compte de son agent (Claude, ChatGPT, Gemini…) ;
 - une modification dans la page, un bloc ajouté, le thème changé, le contenu changé ;
-- un site publié, et comment ;
+- la publication d'un site ou d'une app, et comment ;
 - la visite guidée terminée ou passée ;
 - une mise à jour installée ;
 - une erreur, et son type.
 
-Jamais un message, le contenu d'un site, un nom de fichier ou une adresse. Elles ne portent aucun identifiant : les événements d'une même utilisation de l'app sont regroupés sous un nombre tiré au hasard, gardé en mémoire seulement et oublié quand vous quittez l'app.
+Jamais un message, le contenu d'un site ou d'une app, un nom de fichier ou une adresse. Elles ne portent aucun identifiant : les événements d'une même utilisation de l'app sont regroupés sous un nombre tiré au hasard, gardé en mémoire seulement et oublié quand vous quittez l'app.
 
 ### Templates et mises à jour
 

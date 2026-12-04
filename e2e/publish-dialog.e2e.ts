@@ -92,7 +92,7 @@ describe("the Publish dialog at spaka.app", () => {
     await launched.capture("publish-spaka-success");
   });
 
-  test("once online, the dialog shows the website's state: its address, Update the website, and what visitors sent", async () => {
+  test("once online, the dialog shows the website's state: its address, Publish the changes (Q623), and what visitors sent", async () => {
     await w.getByTestId("spaka-done").click();
     await w.getByTestId("spaka-online").waitFor();
     expect(await w.getByTestId("spaka-url").textContent()).toBe("bakery.spaka.app");
@@ -123,7 +123,7 @@ describe("the Publish dialog at spaka.app", () => {
     await w.getByTestId("spaka-cancel-publish").click();
     await w.getByTestId("spaka-online").waitFor({ timeout: 30_000 });
     expect(await w.getByTestId("export-error").textContent()).toBe(
-      "Publishing was stopped. The website online is the one before.",
+      "Publishing was stopped. The version online is the one before.",
     );
     expect(hosting.finalized).toHaveLength(2);
     await w.getByTestId("export-close").click();

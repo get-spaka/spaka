@@ -366,13 +366,13 @@ test("the detailed output style's details: what was run or searched", () => {
   expect(activityDetail("Bash", { command: "x".repeat(500) })?.length).toBe(400);
 });
 
-test("the reply style is added to the instructions, and says the website does not change", async () => {
+test("the reply style is added to the instructions, and says the website or app does not change", async () => {
   expect(instructionsFor("short").startsWith(SPAKA_INSTRUCTIONS)).toBe(true);
   // When the agent asks, for Claude and the harness's families alike (Q288, Q289, Q291, Q295).
   for (const family of ["claude", "openai", "gemini"] as const)
     expect(instructionsFor("short", family)).toMatch(/# Questions to the maker[\s\S]*one card per turn at most/i);
   expect(instructionsFor("teaching")).toContain("how they could do it themselves");
-  expect(instructionsFor("explained")).toContain("the website is written the same way");
+  expect(instructionsFor("explained")).toContain("the website or app is written the same way");
   const { s, fake } = session([], { instructions: () => instructionsFor("teaching") });
   s.start();
   expect((fake.runs[0]!.options.systemPrompt as { prompt: string }).prompt).toBe(instructionsFor("teaching"));
@@ -419,7 +419,7 @@ test("models, project names, sign-in output", () => {
     { id: "claude-sonnet-5-5", name: "Sonnet 5.5", efforts: [], account: "claude" },
   ]);
   expect(projectNameFrom("a bakery in Lyon. With a menu page")).toBe("A bakery in Lyon");
-  expect(projectNameFrom("   ")).toBe("Untitled website");
+  expect(projectNameFrom("   ")).toBe("Untitled");
   // Never cut in the middle of a clause, nor ending on a word that leads to the next.
   expect(projectNameFrom("A website for Terra Lenta, a ceramics studio in Lisbon, with a shop.")).toBe(
     "A website for Terra Lenta",

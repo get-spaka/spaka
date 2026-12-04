@@ -180,7 +180,9 @@ describe.skipIf(SHOWN)("a template's adaptation, page by page", () => {
     expect(last).toMatch(/find_blocks, then use_block into pages\/shop\.liquid/);
     // Over: the list goes, a notice says so, the adaptation's folder is gone.
     await until(async () => (await w.getByTestId("adaptation-bar").count()) === 0);
-    await expect(w.locator('[data-testid="notice"]').last().textContent()).resolves.toMatch(/Your website is adapted/);
+    await expect(w.locator('[data-testid="notice"]').last().textContent()).resolves.toMatch(
+      /Your website or app is adapted/,
+    );
     expect(existsSync(join(root, ".spaka/adaptation"))).toBe(false);
     // Then the tour, from its first step; Skip ends it.
     await w.getByTestId("tour").waitFor();

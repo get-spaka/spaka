@@ -473,6 +473,6 @@ describe("a project folder in the preview", () => {
     expect(JSON.parse(readFileSync(file, "utf8")).model).toBe("claude-opus-5-5");
     await expect
       .poll(() => w.getByTestId("notice").allTextContents())
-      .toContain("Opus 4.8 is no longer offered: this website now uses Opus 5.5.");
+      .toContain("Opus 4.8 is no longer offered: this website or app now uses Opus 5.5.");
   });
 });

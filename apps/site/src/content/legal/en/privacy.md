@@ -33,15 +33,15 @@ To learn which parts of Spaka are used, the app sends anonymous statistics to [A
 Each one carries the app's version and the system's name and version, and is one of these:
 
 - Spaka launched, once a day;
-- a website created, and which of Spaka's templates it started from;
+- a website or app created, and which of Spaka's templates it started from;
 - a message sent, and the kind of account of its agent (Claude, ChatGPT, Gemini…);
 - an edit in the page, a block added, the theme changed, content changed;
-- a website published, and how;
+- a website or app published, and how;
 - the tour finished or skipped;
 - an update installed;
 - an error, and its kind.
 
-Never a message, a website's content, a file name or an address. They carry no identifier: the events of one use of the app are grouped under a number drawn at random, kept in memory only and forgotten when you quit.
+Never a message, the content of a website or app, a file name or an address. They carry no identifier: the events of one use of the app are grouped under a number drawn at random, kept in memory only and forgotten when you quit.
 
 ### Templates and updates
 
