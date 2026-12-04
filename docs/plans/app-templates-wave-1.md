@@ -18,7 +18,7 @@ Décidée avec Matt le 2026-12-03 (Q624-Q644, consignées dans `docs/v2.0-decisi
 | 9. making-templates apprend les apps | ✅ construite | b3e7181 (#84) ; templates 1ba801a (get-spaka/templates#12, FORMAT.md : seeds, tâches, le guide d'une app) |
 | 10. Les tendances et les six briefs | ✅ | 7e29740 (#82, Q680-Q682 : les noms définitifs, clair et sombre) |
 | 11. Lot 1 : Shim, Dowel, Fingerpost | ✅ | templates a39e17e (Shim, #15), 467cf54 (Dowel, #13), 53e16a2 (Fingerpost, #14), publiés sur R2 ; relus par Matt, corrigés après sa relecture |
-| 12. Basecoat pour les apps, un kit par projet (ADR 0022, Q710) | | |
+| 12. Basecoat pour les apps, un kit par projet (ADR 0022, Q710) | ✅ | 168f3cd…26d1dc4 (à merger) |
 | 13. making-templates : l'allure d'une app (Q707-Q709) | ✅ | 4977b3f (à merger) |
 | 14. Le lot 1 refait : Shim, Dowel, Fingerpost (Q711) | | |
 | 15. Les blocs d'app de la galerie (Q712) | | |
@@ -202,8 +202,8 @@ Une fois construites, Shim, Dowel et Fingerpost ressemblaient à des sites, avec
 | 12.1 Un `package.json` toujours là ; son champ `spaka` tient le kit et les réglages des plugins (Q713) | ✅ | 168f3cd |
 | 12.2 Basecoat compilé avec la variante `dark` de Spaka, servi par l'aperçu et compilé par les builders selon le kit | ✅ | c31238b |
 | 12.3 L'agent : ses instructions selon le kit, `set_kit` pour un projet sans page, la galerie et `template:check` selon le kit | ✅ | 4bb8b6b |
-| 12.4 L'onglet Thème pour un projet en Basecoat, après ses propositions visuelles | | |
-| 12.5 Les contrôles de toute l'app : un projet en Basecoat dans l'aperçu et l'export, clair et sombre, un swap htmx | | |
+| 12.4 L'onglet Thème pour un projet en Basecoat, après ses propositions visuelles (Q714, version A) | ✅ | ad77fc6 |
+| 12.5 Les contrôles de toute l'app : un projet en Basecoat dans l'aperçu et l'export, clair et sombre, un swap htmx | ✅ | 26d1dc4 |
 
 - Un projet a un kit, choisi à sa création : Basecoat pour une app, qu'elle vienne d'un template ou d'une demande du maker ; daisyUI pour un site. Il est écrit dans le champ `spaka` du `package.json` du site, `"spaka": { "kit": "basecoat" }`, absent pour daisyUI ; tout projet a donc un `package.json`, écrit à sa création ou à son ouverture (Q713).
 - Les réglages des plugins quittent `.spaka/plugins.json` pour ce même champ, `"spaka": { "plugins": { "@get-spaka/email": { … } } }` ; le fichier d'un site existant y est repris à son ouverture, puis retiré (Q713).
