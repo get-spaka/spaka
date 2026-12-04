@@ -277,6 +277,14 @@ export class GitSync {
   }
 
   /** Stops syncing: the repository and the project stay as they are; the local repository, the settings and the token are forgotten (Q721). */
+  /** The repository's branches, by name (Q727). */
+  async branches(project: { id: string; path: string }): Promise<string[]> {
+    const settings = this.settings(project.id);
+    if (!settings) throw new GitSyncError("failed", "This website or app isn't synced with a repository.");
+    const engine = await this.engine(project);
+    return Object.keys((await engine.probe(settings.url)).branches).sort();
+  }
+
   disconnect(id: string): Promise<void> {
     return this.one(id, async () => {
       rmSync(this.gitDir(id), { recursive: true, force: true });

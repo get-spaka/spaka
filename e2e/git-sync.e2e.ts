@@ -41,15 +41,16 @@ describe.skipIf(!hasGit)("a website kept in step with its git repository", () =>
       ([channel, args]) => (window as any).spaka.invoke(channel, ...(args as unknown[])),
       [channel, args] as const,
     ) as Promise<T>;
-  /** A developer's commit, pushed to the repository. */
-  const push = (file: string, content: string, message: string) => {
+  /** A developer's commit, pushed to the repository: on main, or a branch of theirs. */
+  const push = (file: string, content: string, message: string, branch = "main") => {
     const clone = join(scratch, `dev-${Math.random().toString(36).slice(2)}`);
     sh(scratch, "clone", "-q", repo, clone);
+    if (branch !== "main") sh(clone, "checkout", "-q", "-b", branch);
     mkdirSync(join(clone, file, ".."), { recursive: true });
     writeFileSync(join(clone, file), content);
     sh(clone, "add", "-A");
     sh(clone, "commit", "-qm", message);
-    sh(clone, "push", "-q", "origin", "main");
+    sh(clone, "push", "-q", "origin", branch);
   };
   const button = () => launched.window.getByTestId("git-sync-button");
   const syncNow = async () => {
@@ -155,5 +156,39 @@ describe.skipIf(!hasGit)("a website kept in step with its git repository", () =>
     await until(() => sh(scratch, "--git-dir", repo, "show", "main:theme.css").includes("/* blue */"));
     expect(sh(scratch, "--git-dir", repo, "log", "-1", "--format=%s", "main")).toMatch(/^Restored /);
     await until(async () => (await w.getByTestId("git-sync-notice").count()) === 0);
+  });
+
+  test("another branch from the settings: the website takes its version; a new branch starts from this version (Q727)", async () => {
+    const w = launched.window;
+    const index = join(path, "pages", "index.liquid");
+    const mine = readFileSync(index, "utf8");
+    push("pages/index.liquid", "<h1>Redesign</h1>\n", "Start the redesign", "redesign");
+    await w.getByTestId("header-site-settings").click();
+    await w.getByTestId("git-sync").waitFor();
+    await w.getByTestId("git-sync-branch-menu").click();
+    await w.locator('[data-testid="git-sync-branch"]', { hasText: "redesign" }).waitFor();
+    await new Promise((r) => setTimeout(r, 300)); // its fade-in
+    await launched.capture("git-sync-branches");
+    await w.locator('[data-testid="git-sync-branch"]', { hasText: "redesign" }).click();
+    await until(async () => (await w.getByTestId("git-sync-branch-name").textContent()) === "redesign");
+    expect(readFileSync(index, "utf8")).toBe("<h1>Redesign</h1>\n");
+
+    await w.getByTestId("git-sync-branch-menu").click();
+    await w.getByTestId("git-sync-new-branch").click();
+    await w.getByTestId("git-sync-new-branch-name").fill("try-out");
+    await launched.capture("git-sync-new-branch");
+    await w.getByTestId("git-sync-create-branch").click();
+    await until(async () => (await w.getByTestId("git-sync-branch-name").textContent()) === "try-out");
+    expect(sh(scratch, "--git-dir", repo, "show", "try-out:pages/index.liquid")).toBe("<h1>Redesign</h1>");
+
+    await w.getByTestId("git-sync-branch-menu").click();
+    await w.locator('[data-testid="git-sync-branch"]', { hasText: "main" }).click();
+    await until(async () => (await w.getByTestId("git-sync-branch-name").textContent()) === "main");
+    expect(readFileSync(index, "utf8")).toBe(mine);
+    await w.getByTestId("site-settings-done").click();
+    await until(
+      async () =>
+        (await button().getAttribute("aria-label")) === "main" || (await button().textContent())?.includes("main"),
+    );
   });
 });

@@ -274,6 +274,7 @@ export function App() {
             status={status}
             skills={skills}
             connectors={connectors}
+            working={isWorking(items) && !isWaiting(items)}
             onClose={() => setSiteOpen(false)}
           />
         )}

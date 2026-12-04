@@ -67,6 +67,10 @@ export type GitSyncErrorKind =
   | "rejected"
   /** Connecting: the project is already synced. */
   | "connected"
+  /** Switching branch during the agent's turn (Q727). */
+  | "busy"
+  /** Switching branch: what waits couldn't be sent first (Q727). */
+  | "unsent"
   | "failed";
 
 export class GitSyncError extends Error {
