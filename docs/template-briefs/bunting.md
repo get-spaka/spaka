@@ -1,6 +1,6 @@
 # Bunting: brief
 
-One of the six app templates of wave 1 (Q624-Q644), in batch 2: a sign-up sheet (`app`). One page lists what an event needs, shifts and things to bring, each saying how many are needed and showing the first names already in. "I'll take it" opens two fields in the row, and the row fills without leaving the page. A private link lets a person step out, and the row opens again. It is **gentle**: its signature is a garland of pennants across the top, one for each row, which takes its color when the row is full.
+One of the six app templates of wave 1 (Q624-Q644), in batch 2: a sign-up sheet (`app`), written with Basecoat (ADR 0022). One page holds the event on the left and the sheet on the right: what it needs, shifts and things to bring, each row with a meter of how many are in, their initials and first names. **Take it** opens two fields in the row, and the row fills without leaving the page. A private link lets a person step out, and the row opens again. It is **still**. Its signature is a small tally of pennants beside the event, one for each row, which takes its color when the row is full. Redrawn as an app on direction A before it was built (Q719); its first brief followed a website's rules (Q707).
 
 ## The name
 
@@ -29,104 +29,81 @@ Eleven sign-up tools read in December 2026 (public sheets and help pages): SignU
 | Pattern | Seen on | What Bunting does with it |
 |---|---|---|
 | No account: a shared link is the way in | signup.com/help/how-participants-access-signup, perfectpotluck.com/help.php, volunteersignup.org/help, help.doodle.com (sign-up sheets) | The page itself; a first name and an e-mail |
-| Each row says "N of M" and closes when full | signupgenius.com/blog/hide-number-wanted-feature.cfm, help.trackitforward.com/doc/checking-event-shift-availability, the FormSpots add-on | "2 of 3", and a full row says so and shows its pennant colored |
-| Rows grouped by kind of help, one column, made for phones | evite.com/signup-sheets, perfectpotluck.com/help.php, volunteersignup.org/help, signupgenius.com/webapp | Three groups in one column, the same on a phone |
+| Each row says "N of M" and closes when full | signupgenius.com/blog/hide-number-wanted-feature.cfm, help.trackitforward.com/doc/checking-event-shift-availability, the FormSpots add-on | "2/3" beside a meter, and a full row says so and colors its pennant in the tally |
+| Rows grouped by kind of help, one column, made for phones | evite.com/signup-sheets, perfectpotluck.com/help.php, volunteersignup.org/help, signupgenius.com/webapp | Three groups in one panel, one column on a phone |
 | Names shown short, contact details to the organizer only | volunteersignup.org ("John S."), signupgenius.com/blog/feature-tips-hide-names, siteguide.betterimpact.com | First names only; e-mails never on the page |
 | Changing or canceling yourself, by a link | signup.com/help/how-to-change-or-cancel-your-spot, perfectpotluck.com/help.php, signupgenius.com/blog/features-you-didnt-know-about | One private link per person, for all their rows |
 | A reminder a day or two before; the organizer exports a list | blog.signup.com/help/when-are-emails-sent-from-signup, signupgenius.com/blog/feature-text-messaging, volunteersignup.org, evite.com | One reminder the day before; the CSV from the Content tab |
 
 **What it leaves out:** ads and upsells, which make a neighbor's page look like a vendor's; accounts and social sign-in (nobody makes an account to bring a pie); swaps, approvals, hour credits and waiting lists, since four rows only need "step out" and the row opens again; extra fields, payments and wish lists (a first name and an e-mail are enough).
 
-**What none of them does, and Bunting does:** the page is the street's own, not a vendor's. A line at the top says what's still needed ("Still needed: 2 desserts, 1 for clean-up, the lemonade stand at 5"). Stepping out is never silent: the organizer is told, and the row shows "1 spot open again" until someone takes it.
+**What none of them does, and Bunting does:** the page is the street's own, not a vendor's. Each group says what it still needs ("3 still needed"), and the tally says how much of the street is covered ("22 of 37 spots taken"). Stepping out is never silent: the organizer is told, and the row shows "1 spot open again" until someone takes it.
 
-## Direction and move
+## Layout pattern and signature (Q719, direction A)
 
-- **Direction:** bright, homemade and neighborly. A sheet taped to a door, with a pen on a string.
-- **Move:** the friendly checklist. Under the garland, the event's name and date, then the "still needed" line, then the rows as a checklist: each with its count, the first names in it and **I'll take it**.
+Redrawn on direction A of the proposals (https://claude.ai/artifact/6QWc9cAdnoXenixzHrYT8s), as a product rather than a website (Q707): the event page that Luma and Partiful share, with the sheet in place of the guest list.
 
-## Type
+- **Layout pattern:** two columns on the first screen, on the alternate ground. Left, the event: a date tile ("MAY 22 / SAT"), the name, the date and hours, the place, the tally, and Theo's note in a muted quote. Right, one panel: a segmented control (**All**, **Still open**, **Mine**), the privacy line, then the three groups, each headed with what it still needs, and their rows: label and time, the initials stacked and the first names ("Lena, Omar & 2 more"), a meter, the count ("1/2"), and **Take it** or a "Full" badge. **Take it** opens the row in place, tinted, with its two fields and **Sign me up**. Nothing to scroll past before it.
+- **Signature: the tally of pennants**, kept small in the event's column: "22 of 37 spots taken" over eleven little pennants in a row, one per row of the sheet in its order, outlined while the row is open and flag orange once it is full, with the line "One flag per row · it fills when the row is full". The drawing is `aria-hidden`; its words are the count above it and a line for screen readers ("8 of 11 rows full").
+- **Direction:** a neighbor's sheet made by a tool, clear and warm. No garland across the top, no hand-lettered headings: the festivity is the orange of the pennants and of the button, nothing else.
 
-On Google Fonts under the OFL, with Latin Extended. Neither is in the inventory.
+## Type (Q708)
 
-| Role | Font | Setting |
-|---|---|---|
-| The event's name, the groups' titles | Grandstander | 800 for the name at `text-5xl md:text-6xl`, `leading-[0.95]`; 700 for the groups at `text-2xl` |
-| The counts ("2 of 3"), the pennants' numbers | Grandstander | 700, 1.25 rem, `tabular-nums` |
-| Rows, the "still needed" line, the fields | Nunito | 400, 600 and 800, 1.0625 rem; the row's label in 700 |
+**Figtree**, both roles, from Google Fonts under the OFL, with Latin Extended. No other app of wave 1 takes it (Geist, Instrument Sans, Schibsted Grotesk, Inter Tight, Plus Jakarta Sans); Pocket, a website, uses it for text, which an app may share (Q708). Its rounded geometry keeps the neighborly warmth the old pair had, at an app's scale.
 
-Grandstander is chunky and playful, with the bounce of a hand-lettered sign, and holds up at small sizes for the counts. Nunito is a rounded sans, clear at phone size, friendly without being childish.
-
-## Palette
-
-Flag orange and cornflower blue, the two colors of the garland, on a white with a little warmth, with a night navy for text. **Light & dark**: it follows the visitor's device, and a switch in the footer lets the visitor choose, kept in their browser (Q568, Q682); dark is a summer evening on the street. Every pair below was measured (oklch to sRGB, then the WCAG formula).
-
-**Light**
-
-| Variable | Value | Use |
-|---|---|---|
-| `--theme-color-surface` | oklch(0.985 0.01 64) | the page |
-| `--theme-color-surface-alt` | oklch(0.955 0.025 64) | the groups' bands, an open row's fields |
-| `--theme-color-text` | oklch(0.25 0.03 250) | night navy: text, the garland's string |
-| `--theme-color-primary` | oklch(0.72 0.16 64) | flag orange: full pennants, **I'll take it**, a full row's count; always under navy text |
-| `--theme-color-primary-content` | oklch(0.25 0.03 250) | navy on orange |
-| `--theme-color-secondary` | oklch(0.53 0.13 252) | cornflower: every other full pennant, "1 spot open again" |
-| `--theme-color-secondary-content` | oklch(0.99 0.004 252) | white on it |
-| `--theme-color-accent` | oklch(0.46 0.13 255) | deep cornflower: links in text |
-| `--theme-color-accent-content` | oklch(0.99 0.004 252) | white on it |
-| `--theme-color-neutral` | oklch(0.25 0.03 250) | the footer |
-| `--theme-color-neutral-content` | oklch(0.97 0.008 64) | text on it |
-| `--theme-color-border` | oklch(0.88 0.025 64) | the rows' rules, open pennants' outlines |
-
-Navy on the page 15.3:1; navy on orange 6.2:1; white on cornflower 5.1:1; links on the page 6.9:1. Orange on the page is 2.5:1: it is a ground under navy text, never a text color.
-
-**Dark**
-
-| Variable | Value |
+| Role | Setting |
 |---|---|
-| surface | oklch(0.2 0.025 255) |
-| surface-alt | oklch(0.25 0.03 255) |
-| text | oklch(0.95 0.01 64) |
-| primary | oklch(0.76 0.16 64) |
-| primary-content | oklch(0.2 0.025 255) |
-| secondary | oklch(0.72 0.11 252) |
-| secondary-content | oklch(0.2 0.025 255) |
-| accent | oklch(0.8 0.09 252) |
-| accent-content | oklch(0.2 0.025 255) |
-| neutral | oklch(0.15 0.02 255) |
-| neutral-content | oklch(0.92 0.01 64) |
-| border | oklch(0.36 0.03 255) |
+| The event's one title ("Maple Street Block Party") | 700, 28 px (`text-[1.75rem]`), `tracking-tight`, `leading-tight` |
+| The groups' heads ("SHIFTS") | 600, 12 px, uppercase, `tracking-wide`, `text-muted-foreground`; their "3 still needed" 500, 12 px |
+| The rows' labels, the tally's count | 600, 15 px |
+| Text, the fields, the answers | 400 and 500, 14 px (`text-sm`) |
+| Meta: times, first names, the privacy line, the date tile's day | 400, 12 to 13 px, `text-muted-foreground` |
+| Counts ("1/2", "22 of 37"), times, the date tile's number | `tabular-nums` |
 
-Text 15.6:1, orange on the page 8.1:1, navy on orange 8.1:1, navy on cornflower 7.3:1.
+## Palette (Q708)
 
-h 64 had no primary: Strum's tangerine (h 58) is a flat band of a music school, Saucer's marmalade (h 70) a café's yolk; Bunting's orange is a flag's, beside its blue. Cornflower (h 252) sits in a range no template holds as primary. **Shapes:** friendly: `--theme-radius: 0.75rem`, pill buttons and fields (`--theme-radius-field: 9999px`), `--theme-depth: 0`, `--theme-size: 0.25rem`, borders of 1 px.
+Flag orange on warm neutrals tinted toward it (h 55 to 70), and the states' colors (info, success, warning, error) that Spaka makes from the background, which the theme does not set (Q225, Q716): a full row's meter and its "Full" badge are success. **Light & dark**: it follows the visitor's device, and a menu in the app bar lets the visitor choose, kept in their browser (Q568, Q682); dark is a summer evening on the street. An app uses six of the theme's colors (Q716); the other six are written so that theme.css stays whole, each equal to the value named. Every pair was measured (oklch to sRGB, then the WCAG formula).
+
+| Variable | Light | Dark | Use |
+|---|---|---|---|
+| `--theme-color-surface` | oklch(0.997 0.002 70) | oklch(0.205 0.012 55) | the sheet's panel, the app bar, popovers |
+| `--theme-color-surface-alt` | oklch(0.975 0.006 70) | oklch(0.165 0.01 55) | the ground behind the panel, the meters' track, quiet buttons, the tally's box |
+| `--theme-color-border` | oklch(0.915 0.008 70) | oklch(0.30 0.014 55) | hairlines between rows, fields, an open pennant's outline |
+| `--theme-color-text` | oklch(0.22 0.02 55) | oklch(0.95 0.008 70) | text; the muted text is it mixed with the surface |
+| `--theme-color-primary` | oklch(0.66 0.18 56) | oklch(0.76 0.16 62) | flag orange: full pennants, a partial meter, **Sign me up**, the chosen segment, the focus ring, the date tile's month, the open row's tint (mixed with the surface) |
+| `--theme-color-primary-content` | oklch(0.2 0.04 50) | oklch(0.18 0.03 50) | dark text on orange |
+| secondary, its content | = surface-alt, = text | | not used by Basecoat |
+| accent, its content | = primary, = primary-content | | not used |
+| neutral, its content | = text, = surface | | not used |
+
+Text on the panel 17.2:1, on the ground 16.2:1 (dark 15.5 and 16.7); orange on the panel 3.3:1, on the ground 3.1:1 (dark 8.0 and 8.6), enough for the meters, pennants and the focus ring (3:1), never for text in light: orange carries dark text (5.6:1, dark 8.5), and the orange words of the mockup ("2 spots left") are written in the text color with an orange dot. **Take it** is an outline button in the text color.
+
+h 56 to 62 is no other app's (Dowel h 32, Fingerpost h 148, Shim h 264, Corkboard about h 295, Calends about h 345). **Shapes:** `--theme-radius: 0.5rem`, borders of 1 px, one soft shadow on the panel; the date tile and the tally's box at the large radius.
 
 ## Motion
 
-**Gentle.** CSS only, with htmx's swaps; no `scripts/` folder and no library.
+**Still.** Basecoat's own transitions (hover, focus, the segmented control, the row opening), 150 ms, and nothing else; no `scripts/` folder. When a take fills a row, the action's answer swaps the tally too (`hx-swap-oob`): that pennant is orange in the new markup, with no animation. `template.json` sets a `shoot.clock` a week before the party, so the sheet shows its seeds: eight rows of eleven full.
 
-**The signature: the garland** (`parts/garland.liquid`, an inline SVG; styles under `[data-garland]`).
-- A string sags across the top of the page in two loops, and on it hangs one pennant per row, in the rows' order: eleven at Maple Street.
-- An **open** row's pennant is outlined in the border color; a **full** one is filled, orange and cornflower in turn.
-- When a take fills a row, the action's answer swaps the garland too (`hx-swap-oob`), with that pennant marked `data-filled-now`: it colors and swings on the string, two swings of 6° settling over 700 ms (`ease-out`), then hangs still.
-- When someone steps out, that pennant goes back to its outline at once, no swing.
-- The garland has its words for screen readers ("8 of 11 rows filled"); the drawing is `aria-hidden`.
-
-**Around it:** the row that was just taken or opened again takes the alternate ground and fades back over 600 ms (htmx's `htmx-added` class). Nothing else moves.
-
-**Under reduced motion** the pennant colors with no swing, and the row has no fade. **In edit mode** the garland shows the seeds' state, still.
+Under reduced motion Basecoat's transitions go. In edit mode the sheet shows the seeds' state, one row open with its fields.
 
 ## Screens
 
-The header is the garland and the event: its name, the date, the hours, the place. The footer: who organizes (Theo, at number 412), contact, and "Your e-mail is only for the reminder and your link to step out. It's never shown here." The footer ends with the light/dark switch (Q682).
+The app bar: the mark and "Maple Street Block Party", "Theo Banks · 412 Maple St", a **My spots** button (a popover: "Your spots are behind the link in the e-mail you got when you signed up.") and the light/dark menu. Under the panel, one muted line: "Your e-mail is only for the reminder and your link to step out. It's never shown here." No footer of its own beyond that and the credits' link.
 
 | Page | What it shows |
 |---|---|
-| Home `/` | The garland, the event, the "still needed" line; the three groups, each row with its label, time, count, the first names in it ("Ana, Sam") and **I'll take it**; a full row says "Full, thank you" |
-| Your rows `/mine?t=<token>` | "Hi Sam. You're down for:" the rows taken with this e-mail, each with **Step out** (asked again in its row) |
+| Home `/` | Left: the date tile, the title, "Saturday, May 22 · 2 – 6 pm", "Maple St, between 4th & 6th · Bloomington", the tally, Theo's note. Right: the panel, with **All / Still open / Mine**, "First names only · emails stay with Theo", the three groups (Shifts, Bring something, Set up & clean up), each with "N still needed" and its rows; a full row has a success meter and a "Full" badge in place of **Take it** |
+| Your spots `/mine?t=<token>` | The same two columns: the event on the left; on the right, "Hi Sam. You're down for:" the rows taken with this e-mail, each with its time and **Step out** (asked again in the row) |
 
-- **Taking a row:** **I'll take it** opens two fields inside the row (first name, e-mail) and, for a thing to bring, an optional note ("Lemon bars, nut-free"). Sent, the row answers in place: "You're in, Sam." and the count goes up. The first time an e-mail is used, the answer also shows the private link: "Keep this link to step out of any of your rows."
-- **A row just filled by someone else:** "Someone took the last spot a moment ago." with the row as it is now.
-- **Stepping out:** the row on `/mine` says "You stepped out." and on the sheet it shows "1 spot open again".
+The segments are links (`?show=open`, `?show=mine`), so the page works with no script; htmx swaps the panel (`hx-get`, `hx-target`, `hx-push-url`). **Mine** needs the link: without it, it says where to find it.
+
+- **Taking a row:** **Take it** opens the row in place (`hx-get` of its fragment), tinted: "2 spots left · you're taking one", a "First name" field, "Email · only Theo sees it", and, for a thing to bring, an optional note ("Lemon bars, nut-free"); **Sign me up**, and **Cancel** to close it. Sent, the row answers in place (`fragments/taken.liquid`): a success badge, "You're in, Sam.", the meter and the count up, the initials one more. The first time an e-mail is used, the answer also shows the private link in a field with a Copy button: "Keep this link to step out of any of your spots." With no e-mail key, it is the only copy, and it says so.
+- **A row just filled by someone else:** an alert in the row, "Someone took the last spot a moment ago.", and the row as it is now, full.
+- **Stepping out:** the row on `/mine` says "You stepped out." and on the sheet it shows "1 spot open again" (a warning badge) until someone takes it.
+- **Edge states:** **Still open** with every row full is an empty state ("Every spot is taken. Thank you, Maple Street."); **Mine** with no spots, "You're not down for anything yet."; a private link that matches nothing, an empty state in the panel ("This link doesn't match anyone's spots. Check the e-mail you got, or write to Theo.").
+- **On a phone:** one column: a bar with "Block Party" and "May 22"; the title, the date and place in one line, the tally's box, then the segmented control and the groups. An open row stacks its fields, with a full-width **Sign me up**; the answer stays in the row. Theo's note goes under the sheet.
+
+**The gallery's app blocks it starts from** (Q717): `app-shell-app-bar`, `app-controls-segmented`, `app-lists-meter-rows`, `app-lists-stacked-people`, `app-forms-one-line`, `app-states-done`, `app-states-full`, `app-states-empty` and `app-states-dead-link`.
 
 ## Data
 
@@ -142,14 +119,14 @@ The header is the garland and the event: its name, the date, the hours, the plac
 - `0002-links.sql`: `links (token TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, created TEXT NOT NULL)`: one link per e-mail, for all of that person's rows.
 - `0003-reminded.sql`: `reminded (email TEXT PRIMARY KEY, at TEXT NOT NULL)`.
 
-**Seeds** and **test records** agree, since the page shows both: the seeds set `taken` for each row, and fourteen test records give the first names in them (Ana, Sam, Priya, Dwayne, Kim, Luis…), so that eight rows of eleven are full at the shoot. The shoot's clock is a week before the party.
+**Seeds** and **test records** agree, since the page shows both: the seeds set `taken` for each row, and twenty-two test records give the first names in them (Ana, Sam, Priya, Dwayne, Kim, Luis, Lena, Omar…), so that 22 of 37 spots are taken and eight rows of eleven are full at the shoot. The shoot's clock is a week before the party.
 
 ## Server modules
 
 | Module | Kind | What it does |
 |---|---|---|
-| `sheet.ts` | load | The groups and rows, each with its count, cap and the first names in it, from `takes` and the records; the "still needed" line; the garland's state |
-| `take.ts` | action, `answer = "taken"`, `limit = "20/10m"` (one person takes several rows) | Takes a spot, adds the record with `data.add`, makes the link if the e-mail is new, sends the e-mails; answers the row and the garland (`hx-swap-oob`) |
+| `sheet.ts` | load | The groups and rows, each with its count, cap and the first names in it, from `takes` and the records; each group's "still needed"; the tally's state |
+| `take.ts` | action, `answer = "taken"`, `limit = "20/10m"` (one person takes several rows) | Takes a spot, adds the record with `data.add`, makes the link if the e-mail is new, sends the e-mails; answers the row and the tally (`hx-swap-oob`) |
 | `mine.ts` | load (`token`) | The person's first name and rows |
 | `step-out.ts` | action, `answer = "stepped-out"` | Frees the spot, `data.set` sets the record's status to stepped-out, tells the organizer |
 | `remind.ts` | task, `schedule = "0 18 * * *"` | On the day before the party at 18:00: one e-mail per person, listing all their rows with times, not twice |
@@ -167,7 +144,7 @@ Through `@get-spaka/email`; kept and shown in the preview, never sent there. Wit
 Played by `template:flows` in the preview, the Node export and under `wrangler dev` with a local D1, at a fixed clock:
 
 1. Take a row: the count goes up, the first name shows, a record is in, the link appears in the answer, two e-mails are kept.
-2. Take the last spot of a row: it says Full, its pennant fills, the "still needed" line drops it.
+2. Take the last spot of a row: it says Full, its pennant in the tally turns orange, its group's "still needed" drops by one.
 3. Two people take the last spot at once, for real, in parallel: one is in, the other told it was just taken, `taken` equal to `cap`.
 4. The same e-mail takes a second row: no new link, `/mine` lists both.
 5. Step out: the row opens again with "1 spot open again", the record says stepped-out, the organizer's e-mail is kept.
@@ -179,24 +156,26 @@ Played by `template:flows` in the preview, the Node export and under `wrangler d
 **Home (`/`), the choices for the whole site**
 - What does the page show of people?
   1. First names (as built).
-  2. Counts only: the names go from the rows, the e-mails stay private as ever.
+  2. Counts only: the initials and names go from the rows, the meters stay, the e-mails stay private as ever.
 - Is it one day or several?
   1. One day (as built).
   2. Several dates: rows grouped by date, a reminder the day before each.
 - Can people step out themselves?
   1. Yes, by their link (as built).
-  2. They write to the organizer: `/mine`, `step-out` and `links` go, the footer says how.
+  2. They write to the organizer: `/mine`, `step-out` and `links` go, **My spots** and the **Mine** segment too, and the line under the panel says how.
 
-**Your rows (`/mine`)**: no other choice. **When removed:** as "They write to the organizer" above.
+**Your spots (`/mine`)**: no other choice. **When removed:** as "They write to the organizer" above.
 
 ## Its own blocks
 
-- `signup-bunting-sheet`: the groups of rows with their counts and **I'll take it**.
-- `banner-bunting-garland`: the garland, reading the same rows.
+- `app-lists-bunting-sheet`: the sheet's panel, the segmented control and the groups of rows with their meters, initials and **Take it**.
+- `app-stats-bunting-tally`: the tally of pennants with its count, reading the same rows.
+
+They go to the gallery's app blocks too (Q712).
 
 ## Images
 
-None. The garland is the page's picture.
+None. The tally is the page's picture, and people are their initials.
 
 ## The guide says
 
