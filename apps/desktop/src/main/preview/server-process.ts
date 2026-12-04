@@ -51,6 +51,8 @@ export type ServerProcessOptions = {
   transformTypes?: boolean;
   /** Folders the sandbox lets Electron read besides the project: the app bundle. */
   readable?: string[];
+  /** Checks: how many milliseconds a minute of the scheduled tasks lasts (Q705); unset, a real minute. */
+  taskMinuteMs?: number;
   /** On Windows, Spaka's sandbox (ADR 0019, Q610), which runs the process under a restricted token. */
   confine?: Confine;
   platform?: NodeJS.Platform;
@@ -339,6 +341,7 @@ export class ServerProcess implements ServerHost {
       ELECTRON_RUN_AS_NODE: "1",
       SPAKA_SECRET_NAMES: JSON.stringify(Object.keys(secrets)),
       ...(this.clockAt !== null ? { SPAKA_CLOCK: String(this.clockAt) } : {}),
+      ...(this.o.taskMinuteMs ? { SPAKA_TASK_MINUTE_MS: String(this.o.taskMinuteMs) } : {}),
     };
     this.stderr = "";
     const child = spawn(file, args, {

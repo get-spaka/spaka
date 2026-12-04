@@ -10,11 +10,14 @@ import { previewDriver } from "./preview-driver.ts";
 // rendered again twice as after an edit: its scripts are stopped before each
 // new rendering and started again after it (ADR 0011). Nothing should be left
 // hidden that was shown, and no error raised, at desktop and phone width.
-// Pocket, whose scripts do the most, unless SPAKA_TEMPLATE names another, or
-// is "all" (about fifteen minutes); `pnpm template:shoot <folder>` checks the
-// template it photographs (SPAKA_TEMPLATE_SHOOT).
+// Pocket's home page, whose scripts do the most (Q705), unless SPAKA_TEMPLATE
+// names another template, or is "all", whose pages are then all checked;
+// `pnpm template:shoot <folder>` checks every page of the template it
+// photographs (SPAKA_TEMPLATE_SHOOT).
 const TEMPLATES = join(import.meta.dirname, "../apps/desktop/templates");
 const only = process.env.SPAKA_TEMPLATE || "pocket";
+/** Every page of the template, or its home page alone in the whole run's default check. */
+const everyPage = !!(process.env.SPAKA_TEMPLATE || process.env.SPAKA_TEMPLATE_SHOOT);
 const folders = process.env.SPAKA_TEMPLATE_SHOOT
   ? [resolve(process.env.SPAKA_TEMPLATE_SHOOT)]
   : readdirSync(TEMPLATES, { withFileTypes: true })
@@ -54,18 +57,19 @@ const HIDDEN_NOW = `() => {
 }`;
 
 /**
- * Waits for the page to come to rest, rather than a fixed time (Q704): no
- * animation or transition with an end still running (one waiting out its
- * delay counts as running), and what is hidden the same twice, 300 ms apart.
- * Ten seconds at most: a page that never rests is looked at as it is then.
+ * Waits for the page to come to rest (Q704): no animation or transition with
+ * an end still running (one waiting out its delay counts as running), and what
+ * is hidden the same twice, 300 ms apart; at most `most` ms, the fixed time
+ * this check used to wait there, so that a page that never rests (a carousel)
+ * is looked at as before, and one at rest sooner.
  */
-const SETTLED = `async () => {
+const SETTLED = `async (most) => {
   const hiddenNow = ${HIDDEN_NOW};
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const moving = () =>
     document.getAnimations().some((a) => a.playState === "running" && a.effect?.getComputedTiming().endTime !== Infinity);
   let last = hiddenNow().join("\\n");
-  for (const started = Date.now(); Date.now() - started < 10000; ) {
+  for (const started = Date.now(); Date.now() - started < most; ) {
     await wait(300);
     const now = hiddenNow().join("\\n");
     if (now === last && !moving()) return;
@@ -83,7 +87,7 @@ const HIDDEN = `(async () => {
   for (let y = 0; y < tall; y += innerHeight * 0.7) { scrollTo({ top: y, behavior: "instant" }); await wait(180); }
   scrollTo({ top: tall, behavior: "instant" }); await wait(400);
   scrollTo({ top: 0, behavior: "instant" });
-  await (${SETTLED})();
+  await (${SETTLED})(1400);
   return (${HIDDEN_NOW})();
 })()`;
 
@@ -132,13 +136,13 @@ describe("Spaka's templates, rendered again in the preview", () => {
           `(spaka.preview.view.webContents.debugger.isAttached() || spaka.preview.view.webContents.debugger.attach("1.3"), spaka.preview.view.webContents.debugger).sendCommand("Emulation.setDeviceMetricsOverride", { width: arg.width, height: arg.height, deviceScaleFactor: 1, mobile: arg.mobile, screenWidth: arg.width, screenHeight: arg.height })`,
           device,
         );
-        for (const { route } of shotPages(files)) {
+        for (const { route } of shotPages(files).filter((p) => everyPage || p.route === "/")) {
           const at = Date.now();
           await invoke("preview:navigate", route);
           await until(() =>
             page(`location.pathname === ${JSON.stringify(route)} && window.__spakaStart?.started !== false`),
           );
-          await page(`(${SETTLED})()`);
+          await page(`(${SETTLED})(2000)`);
           const shown: string[] = await page(HIDDEN);
           const loaded = await errorsSince(at);
           // Rendered again, twice, as after an edit.
@@ -148,7 +152,7 @@ describe("Spaka's templates, rendered again in the preview", () => {
             await main(
               "(spaka.preview.refresh(true), new Promise((r) => setTimeout(r, 100)).then(() => spaka.preview.pushing))",
             );
-            await page(`(${SETTLED})()`);
+            await page(`(${SETTLED})(900)`);
           }
           const hidden: string[] = await page(HIDDEN);
           const where = `${device.name} ${route}`;

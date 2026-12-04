@@ -16,7 +16,9 @@ import { previewDriver } from "./preview-driver.ts";
 // errors and what it prints reach the agent's look at the page. A module
 // changed is run again at once. An action's limit per visitor is counted as
 // once published (Q633). A module's scheduled task runs when the agent asks,
-// and by itself at its time while the website is open (Q637).
+// and by itself at its time while the website is open (Q637): here a minute
+// of the tasks lasts a second (Q705), the real one being the unit tests' of
+// everyMinute.
 const PAGE = `<!doctype html><html lang="en"><head><title>Surf</title></head><body><main>
 {% load weather city: "Biarritz" %}
 <p id="weather">{% if weather %}{{ weather.city }}: {{ weather.swell }} m{% else %}No forecast{% endif %}</p>
@@ -74,7 +76,7 @@ describe("a site's server modules in the preview", () => {
     await new Promise<void>((r) => api.listen(0, "127.0.0.1", r));
     origin = `http://127.0.0.1:${(api.address() as AddressInfo).port}`;
 
-    launched = await launchApp();
+    launched = await launchApp({ env: { SPAKA_TASK_MINUTE_MS: "1000" } });
     await launched.window.getByTestId("message-input").waitFor();
     await invoke("conversation:send", "A bakery in Lyon. Warm colours please.");
     await until(() => launched.window.locator('[data-testid="agent-message"][data-status="done"]').count(), 30_000);
@@ -268,7 +270,7 @@ describe("a site's server modules in the preview", () => {
         return ran.value;
       }, 20_000);
       expect(ran.said).toContainEqual(`server: the evening lesson has ${ran.value} places`);
-      // By itself, at the next minute; and the task that fails at its time is said where the agent's look reads the
+      // By itself, at the next minute (a second here); and the task that fails at its time is said where the agent's look reads the
       // server's errors.
       const after = await launched.app.evaluate(() => Date.now());
       const heard = () =>
@@ -284,10 +286,10 @@ describe("a site's server modules in the preview", () => {
           lines.some((line) => /^server: the evening lesson has \d+ places$/.test(line)) &&
           lines.some((line) => /^server\/close-evening: its task failed: no evening/.test(line))
         );
-      }, 75_000);
+      }, 20_000);
       rmSync(join(path, "server/open-evening.ts"));
       rmSync(join(path, "server/close-evening.ts"));
     },
-    180_000 * SLOW,
+    60_000 * SLOW,
   );
 });

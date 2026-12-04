@@ -162,6 +162,18 @@ describe("every minute", () => {
     vi.advanceTimersByTime(300_000);
     expect(ticks).toHaveLength(2);
   });
+
+  test("a check's shorter minute ticks at the start of each of those (Q705)", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(at("2026-01-15T10:00:30.400Z"));
+    const ticks: string[] = [];
+    const stop = everyMinute((minute) => ticks.push(minute.toISOString()), undefined, 1_000);
+    vi.advanceTimersByTime(600);
+    expect(ticks).toEqual(["2026-01-15T10:00:31.000Z"]);
+    vi.advanceTimersByTime(1_000);
+    expect(ticks).toEqual(["2026-01-15T10:00:31.000Z", "2026-01-15T10:00:32.000Z"]);
+    stop();
+  });
 });
 
 describe(`POST ${TASKS_PATH} (Q655)`, () => {
