@@ -19,7 +19,7 @@ The agent runs on the AI you already have: a Claude subscription or API key, a C
 
 Publishing is where we had the most left to fix. In our first versions, it meant saving your work to a folder, then dragging that folder onto a host's page. It worked, and it was exactly the kind of handoff we meant to remove.
 
-So Spaka now hosts websites and apps itself. One button puts yours at `<name>.spaka.app`; the first time, you sign in to a Spaka account with a link sent by e-mail, without a password. GitHub Pages works with one button too, once your GitHub account is connected. Your own Cloudflare account, a server, or a folder for any host are still there, with the steps shown in the app.
+So Spaka now hosts websites and apps itself. One button puts yours at `<name>.spaka.page`; the first time, you sign in to a Spaka account with a link sent by e-mail, without a password. GitHub Pages works with one button too, once your GitHub account is connected. Your own Cloudflare account, a server, or a folder for any host are still there, with the steps shown in the app.
 
 ## It stays yours
 
@@ -30,7 +30,7 @@ The app is free and MIT licensed, and you need no account to build with it. Its 
 ## What it doesn't do yet
 
 - Run on Linux. Spaka is for Macs with Apple silicon (macOS 13 or later), and for Windows x64 as a beta.
-- Sell domain names. You buy one from a registrar and connect it to GitHub Pages, Cloudflare or your server; a website or app on spaka.app keeps its spaka.app address for now.
+- Sell domain names. You buy one from a registrar and connect it to GitHub Pages, Cloudflare or your server; a website or app on spaka.page keeps its spaka.page address for now.
 
 ## Where things stand
 

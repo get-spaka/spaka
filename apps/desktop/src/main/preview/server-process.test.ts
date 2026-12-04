@@ -182,7 +182,7 @@ describe("the preview's server process (ADR 0014)", () => {
       "server/book.ts": `
         export async function action(fields: Record<string, string>) {
           const outbox = (globalThis as any)[Symbol.for("spaka.outbox")];
-          const kept = outbox({ to: fields.email, subject: "Your fitting", html: "<p>Tuesday</p>", from: "hello@x.spaka.app" });
+          const kept = outbox({ to: fields.email, subject: "Your fitting", html: "<p>Tuesday</p>", from: "hello@x.spaka.page" });
           const refused = outbox({ to: fields.email });
           return { kept, refused };
         }`,
@@ -192,7 +192,7 @@ describe("the preview's server process (ADR 0014)", () => {
     await expect
       .poll(() => mails)
       .toEqual([
-        { from: "hello@x.spaka.app", to: ["anne@example.com"], subject: "Your fitting", html: "<p>Tuesday</p>" },
+        { from: "hello@x.spaka.page", to: ["anne@example.com"], subject: "Your fitting", html: "<p>Tuesday</p>" },
       ]);
   }, 30_000);
 

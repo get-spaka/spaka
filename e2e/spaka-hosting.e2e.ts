@@ -5,13 +5,13 @@ import { type LaunchedApp, launchApp, SLOW } from "./app.ts";
 import { type FakeHosting, fakeHosting } from "./fake-hosting.ts";
 import { previewDriver } from "./preview-driver.ts";
 
-// A website put online at <name>.spaka.app (the publish-on-spaka plan's slice
+// A website put online at <name>.spaka.page (the publish-on-spaka plan's slice
 // 5): the app, signed in to the maker's Spaka account, builds the Worker bundle
 // and sends it to Spaka's hosting, faked as its openapi.yaml says. The second
 // time, only the files that changed are sent; the modules, the migrations and
 // the secrets go with each finalization, and the site's address is kept for
 // the Content tab.
-describe("publishing at spaka.app", () => {
+describe("publishing at spaka.page", () => {
   let launched: LaunchedApp;
   let hosting: FakeHosting;
   let path = "";
@@ -57,7 +57,7 @@ describe("publishing at spaka.app", () => {
     await until(async () => (await invoke("spaka:account")).status === "signed-in");
 
     const first = await invoke("spaka:publish", "bakery");
-    expect(first.url).toBe("https://bakery.spaka.app");
+    expect(first.url).toBe("https://bakery.spaka.page");
     expect(first.pages).toContain("/");
     expect(hosting.calls).toContain("PUT /sites/bakery");
     const sentFirst = hosting.uploaded.at(-1)!;
@@ -83,9 +83,9 @@ describe("publishing at spaka.app", () => {
     expect(files["modules.mjs"]).toContain(`./${chunk}`);
     expect(files[chunk]).toContain("booked");
     // The site's address, for the Content tab (Q183).
-    expect((await invoke("projects:current")).siteUrl).toBe("https://bakery.spaka.app");
+    expect((await invoke("projects:current")).siteUrl).toBe("https://bakery.spaka.page");
     expect((await invoke("spaka:check-name", "bakery")).status).toBe("yours");
-    expect(await invoke("spaka:sites")).toEqual([{ name: "bakery", url: "https://bakery.spaka.app" }]);
+    expect(await invoke("spaka:sites")).toEqual([{ name: "bakery", url: "https://bakery.spaka.page" }]);
 
     // A page added: the files Cloudflare has are not sent again; the page goes with the Worker's site.json.
     write("pages/opening.liquid", "<main><h1>Open on Sundays</h1></main>");

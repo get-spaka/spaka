@@ -84,7 +84,7 @@ export function pluginPages(deps: PluginPagesDeps) {
     const domain = siteDomain(project);
     const place = placeOf(project);
     // Records under the website's name, on Spaka's hosting alone, the plugin the owner of its own (Q665).
-    const onSpaka = place?.service === "spaka" && !!deps.hosting && domain === `${place.id}.spaka.app`;
+    const onSpaka = place?.service === "spaka" && !!deps.hosting && domain === `${place.id}.spaka.page`;
     const values = deps.secrets.values(project.id);
     const secrets = Object.fromEntries(
       found.secrets.flatMap((s) => (values[s.name] !== undefined ? [[s.name, values[s.name]!]] : [])),

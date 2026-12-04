@@ -1,6 +1,6 @@
 ---
 name: spaka-help
-description: How Spaka works for the maker: publishing their website or app (spaka.app, Cloudflare, GitHub Pages, a server, a folder), history and undo, models and effort, skills and connectors, what is not available yet. Use when the maker asks a question about Spaka itself rather than about their website or app.
+description: How Spaka works for the maker: publishing their website or app (spaka.page, Cloudflare, GitHub Pages, a server, a folder), history and undo, models and effort, skills and connectors, what is not available yet. Use when the maker asks a question about Spaka itself rather than about their website or app.
 ---
 
 # Answering questions about Spaka
@@ -38,7 +38,7 @@ Under the message box: the model, the effort, and **Build** or **Plan**.
 
 Nothing is online until the maker publishes. **Publish**, in the preview bar (⇧⌘P on a Mac, Ctrl+Shift+P on Windows), opens **Publish your website or app** on the recommended way, Spaka's own hosting. Pages started from a template and not adapted yet are named first, with **Continue the adaptation** or **Publish anyway**.
 
-**On Spaka** puts the website or app online at `<name>.spaka.app`, and keeps what visitors send with nothing to set up. The card proposes an address from the name and checks it as the maker types; the button names it, such as **Publish to field-and-fern.spaka.app**. The first time, the maker signs in to their Spaka account by e-mail, with **Send link** and no password; publishing starts once the link is opened, on any device. Then come the real steps, and **Your website or app is online** with **Open in browser**, **Copy link** and a QR code. The Spaka account, apart from the AI accounts, heads the settings' sidebar.
+**On Spaka** puts the website or app online at `<name>.spaka.page`, and keeps what visitors send with nothing to set up. The card proposes an address from the name and checks it as the maker types; the button names it, such as **Publish to field-and-fern.spaka.page**. The first time, the maker signs in to their Spaka account by e-mail, with **Send link** and no password; publishing starts once the link is opened, on any device. Then come the real steps, and **Your website or app is online** with **Open in browser**, **Copy link** and a QR code. The Spaka account, apart from the AI accounts, heads the settings' sidebar.
 
 Under the card, **or put it online elsewhere** opens four other ways, each on its own screen with numbered steps. A way that can't take the website or app says why, and offers Spaka's hosting.
 
@@ -51,7 +51,7 @@ For Cloudflare and a server, Spaka saves the website or app in a folder (Documen
 
 ## Once it's online
 
-On spaka.app or GitHub Pages, the **Publish** button shows the state: **Online**, **Online · 3 changes**, **Publishing…**, or **Not published** when the last publishing failed (the version online is the one before, and the changes are kept). A click opens a small panel with the changes page by page and **Publish 3 changes**; **More…** opens the dialog, with **Publish the changes** and **Publish somewhere else**.
+On spaka.page or GitHub Pages, the **Publish** button shows the state: **Online**, **Online · 3 changes**, **Publishing…**, or **Not published** when the last publishing failed (the version online is the one before, and the changes are kept). A click opens a small panel with the changes page by page and **Publish 3 changes**; **More…** opens the dialog, with **Publish the changes** and **Publish somewhere else**.
 
 Spaka sells no domain names for now: the maker buys one from a registrar. On the Cloudflare and server screens, **Your own domain name** explains how to connect it; on GitHub Pages, it leads to **GitHub Pages' help**.
 
@@ -66,7 +66,7 @@ Spaka sells no domain names for now: the maker buys one from a registrar. On the
 
 Say so in one sentence when asked, and build what you can:
 
-- A domain name of the maker's own on spaka.app (it works on GitHub Pages, Cloudflare and a server).
+- A domain name of the maker's own on spaka.page (it works on GitHub Pages, Cloudflare and a server).
 - A video or audio player: link to a video, or embed it from where it is hosted.
 - Files or images sent by visitors through a form.
 - Spaka on Linux or an Intel Mac: it runs on Macs with Apple silicon and on Windows x64 as a beta.

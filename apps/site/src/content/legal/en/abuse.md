@@ -4,11 +4,11 @@ description: How to tell us about a website on Spaka's hosting used for phishing
 updated: 2026-12-04
 ---
 
-Websites published with Spaka's hosting live at an address of their own under `spaka.app`, such as `florist.spaka.app`. Each one is made and run by its own maker, not by us. If one of them is used for phishing, malware, spam or anything else that harms people, write to [abuse@spaka.app](mailto:abuse@spaka.app).
+Websites published with Spaka's hosting live at an address of their own under `spaka.page`, such as `florist.spaka.page`. Each one is made and run by its own maker, not by us. If one of them is used for phishing, malware, spam or anything else that harms people, write to [abuse@spaka.app](mailto:abuse@spaka.app).
 
 ## What to send
 
-- The full address of the website, as you saw it: `https://florist.spaka.app/…`.
+- The full address of the website, as you saw it: `https://florist.spaka.page/…`.
 - What's wrong with it, and when you saw it.
 - What shows it, when you have it: a screenshot, or the e-mail you received with its full headers.
 

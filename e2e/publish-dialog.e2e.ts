@@ -12,7 +12,7 @@ import { previewDriver } from "./preview-driver.ts";
 // of the address, publishing that starts by itself once signed in, the real
 // steps, the success with its QR code, then the website's state, which puts
 // its changes online and opens the Content tab.
-describe("the Publish dialog at spaka.app", () => {
+describe("the Publish dialog at spaka.page", () => {
   let launched: LaunchedApp;
   let hosting: FakeHosting;
   let w: Page;
@@ -43,7 +43,7 @@ describe("the Publish dialog at spaka.app", () => {
     await w.getByTestId("spaka-card").waitFor();
     expect(await w.getByTestId("spaka-name").inputValue()).toBe("a-bakery-in-lyon");
     await until(async () => (await check()) === "This address is free");
-    expect(await w.getByTestId("spaka-publish").textContent()).toBe("Publish to a-bakery-in-lyon.spaka.app");
+    expect(await w.getByTestId("spaka-publish").textContent()).toBe("Publish to a-bakery-in-lyon.spaka.page");
     // A taken name offers free ones, which a click takes.
     await w.getByTestId("spaka-name").fill("taken");
     await until(async () => (await check())?.startsWith("This address is taken."));
@@ -86,7 +86,7 @@ describe("the Publish dialog at spaka.app", () => {
     await w.keyboard.press("Escape");
     expect(await w.getByTestId("export-dialog").count()).toBe(1);
     await w.getByTestId("spaka-success").waitFor({ timeout: 30_000 });
-    expect(await w.getByTestId("spaka-url").textContent()).toBe("bakery.spaka.app");
+    expect(await w.getByTestId("spaka-url").textContent()).toBe("bakery.spaka.page");
     expect(await w.getByTestId("spaka-qr").locator("svg").count()).toBe(1);
     expect(hosting.finalized).toHaveLength(1);
     await launched.capture("publish-spaka-success");
@@ -95,7 +95,7 @@ describe("the Publish dialog at spaka.app", () => {
   test("once online, the dialog shows the website's state: its address, Publish the changes (Q623), and what visitors sent", async () => {
     await w.getByTestId("spaka-done").click();
     await w.getByTestId("spaka-online").waitFor();
-    expect(await w.getByTestId("spaka-url").textContent()).toBe("bakery.spaka.app");
+    expect(await w.getByTestId("spaka-url").textContent()).toBe("bakery.spaka.page");
     await launched.capture("publish-spaka-online");
     // Closed, the Publish button says the state (Q591); its popover's More… opens the dialog on it.
     await w.keyboard.press("Escape");
@@ -144,7 +144,7 @@ describe("the Publish dialog at spaka.app", () => {
       `Publish ${count} ${count === 1 ? "change" : "changes"}`,
     );
     // No address line: its tips give it.
-    expect(await w.getByTestId("publish-popover").textContent()).not.toContain("bakery.spaka.app");
+    expect(await w.getByTestId("publish-popover").textContent()).not.toContain("bakery.spaka.page");
     await settled();
     await launched.capture("publish-state-popover");
     await w.keyboard.press("Escape");

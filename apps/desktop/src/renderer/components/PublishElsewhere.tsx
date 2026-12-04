@@ -93,7 +93,7 @@ export function PublishElsewhere({
   working: boolean;
   host: ElsewhereHost;
   onClose: () => void;
-  /** Back to publishing at spaka.app. */
+  /** Back to publishing at spaka.page. */
   onSpaka: () => void;
   /** Back to the other hosting services. */
   onElsewhere?: () => void;

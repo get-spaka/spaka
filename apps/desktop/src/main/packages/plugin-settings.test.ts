@@ -36,28 +36,28 @@ function site() {
 }
 
 test("a default needs the website's domain when it names it", () => {
-  expect(filledDefault("hello@{domain}", "true-line.spaka.app")).toBe("hello@true-line.spaka.app");
+  expect(filledDefault("hello@{domain}", "true-line.spaka.page")).toBe("hello@true-line.spaka.page");
   expect(filledDefault("hello@{domain}", undefined)).toBeUndefined();
   expect(filledDefault("Studio", undefined)).toBe("Studio");
-  expect(filledDefault(undefined, "x.spaka.app")).toBeUndefined();
+  expect(filledDefault(undefined, "x.spaka.page")).toBeUndefined();
 });
 
 test("chosen in the website's folder, back to the default when emptied, read as env", () => {
   const root = site();
   const plugin = installedPlugin(root, "@get-spaka/email")!;
-  expect(pluginSettings(root, plugin, "true-line.spaka.app")).toEqual([
+  expect(pluginSettings(root, plugin, "true-line.spaka.page")).toEqual([
     {
       name: "EMAIL_FROM",
       label: "Sent from",
       purpose: "The address.",
-      value: "hello@true-line.spaka.app",
-      default: "hello@true-line.spaka.app",
+      value: "hello@true-line.spaka.page",
+      default: "hello@true-line.spaka.page",
       set: false,
     },
     { name: "EMAIL_NAME", label: "Sender's name", purpose: "The name.", set: false },
   ]);
   expect(settingValues(root)).toEqual({});
-  expect(settingValues(root, "true-line.spaka.app")).toEqual({ EMAIL_FROM: "hello@true-line.spaka.app" });
+  expect(settingValues(root, "true-line.spaka.page")).toEqual({ EMAIL_FROM: "hello@true-line.spaka.page" });
 
   setPluginSetting(root, plugin, "EMAIL_NAME", "  True Line Bike Fit ");
   setPluginSetting(root, plugin, "EMAIL_FROM", "studio@truelinebikefit.com");
@@ -71,7 +71,7 @@ test("chosen in the website's folder, back to the default when emptied, read as 
   expect(settingValues(root)).toEqual({ EMAIL_FROM: "studio@truelinebikefit.com", EMAIL_NAME: "True Line Bike Fit" });
 
   setPluginSetting(root, plugin, "EMAIL_FROM", "");
-  expect(pluginSettings(root, plugin, "x.spaka.app")[0]).toMatchObject({ value: "hello@x.spaka.app", set: false });
+  expect(pluginSettings(root, plugin, "x.spaka.page")[0]).toMatchObject({ value: "hello@x.spaka.page", set: false });
 
   expect(() => setPluginSetting(root, plugin, "OTHER", "x")).toThrow("@get-spaka/email has no setting OTHER.");
   expect(() => setPluginSetting(root, plugin, "EMAIL_NAME", "a\nb")).toThrow("on one line");

@@ -49,7 +49,7 @@ The app downloads the templates from `templates.spaka.app` and its own updates f
 
 ## Spaka's hosting
 
-When you publish a website at your own address on spaka.app, Spaka's hosting keeps:
+When you publish a website at your own address on spaka.page, Spaka's hosting keeps:
 
 - **your e-mail address**, to sign you in with a link sent from `hello@mail.spaka.app`;
 - **your websites' files**, to serve them;

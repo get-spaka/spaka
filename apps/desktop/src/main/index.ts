@@ -596,7 +596,7 @@ async function main() {
   const connectors = new Connectors(userData, vault);
   // Each website's management token, for its published site (Q183).
   const tokens = new ManagementTokens(userData, vault);
-  // The maker's Spaka account, for publishing at <name>.spaka.app (Q576, Q581).
+  // The maker's Spaka account, for publishing at <name>.spaka.page (Q576, Q581).
   const spakaAccount = new SpakaAccount({
     userData,
     vault,
@@ -1739,7 +1739,7 @@ async function main() {
       .slice(0, 80);
     return join(env.projectsDir, "Exports", name || "Website");
   });
-  // Spaka's own hosting, at <name>.spaka.app (Q571, Q578): its names, and the website put online there.
+  // Spaka's own hosting, at <name>.spaka.page (Q571, Q578): its names, and the website put online there.
   const spakaHosting = spakaService({
     session: () => spakaAccount.session(),
     ...(env.hostingApi ? { api: env.hostingApi } : {}),
@@ -1748,7 +1748,7 @@ async function main() {
     if (typeof name !== "string") throw new Error("No name.");
     return spakaHosting.checkName(name);
   });
-  // The website being put online at spaka.app, which Cancel stops (Q582).
+  // The website being put online at spaka.page, which Cancel stops (Q582).
   let publishing: AbortController | undefined;
   ipc.handle("spaka:publish", async (name) => {
     if (typeof name !== "string") throw new Error("No name.");
@@ -1774,7 +1774,7 @@ async function main() {
     }
   });
   ipc.handle("spaka:cancel-publish", () => publishing?.abort(new Error("Publishing was cancelled.")));
-  /** The open website's place at spaka.app: the address proposed from its name, and where it is online. */
+  /** The open website's place at spaka.page: the address proposed from its name, and where it is online. */
   ipc.handle("spaka:place", () => {
     if (!current) throw new Error("No project is open.");
     const { deployment } = publishState();

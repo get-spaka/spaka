@@ -971,7 +971,7 @@ export const en = {
       about: "About Spaka",
     },
     pageTips: {
-      spaka: "Your Spaka account, to publish your websites and apps at spaka.app",
+      spaka: "Your Spaka account, to publish your websites and apps at spaka.page",
       general: "The folder of your websites and apps, the appearance and the agent's steps",
       agent: "The accounts the agent works with, its model and its replies",
       skills: "What the agent knows how to do, for all your websites and apps",
@@ -996,9 +996,9 @@ export const en = {
     spaka: {
       signIn: "Sign in",
       withAccount: "with your Spaka account",
-      tip: "Your Spaka account, to publish your websites and apps at spaka.app",
+      tip: "Your Spaka account, to publish your websites and apps at spaka.page",
       title: "Your Spaka account",
-      pitch: "Publish your websites and apps at name.spaka.app. We e-mail you a link: no password.",
+      pitch: "Publish your websites and apps at name.spaka.page. We e-mail you a link: no password.",
       email: "E-mail address",
       placeholder: "you@example.com",
       sendLink: "Send link",
@@ -1010,8 +1010,8 @@ export const en = {
       cancel: "Cancel",
       cancelTip: "Stop waiting for the link",
       signedIn: "Signed in to Spaka on this computer.",
-      sites: "On spaka.app",
-      noSites: "No website or app published at spaka.app yet.",
+      sites: "On spaka.page",
+      noSites: "No website or app published at spaka.page yet.",
       sitesUnread: "Your websites and apps could not be read: Spaka's hosting does not answer.",
       open: "Open",
       openTip: (url: string) => `Open ${url} in your browser`,
@@ -1585,7 +1585,7 @@ export const en = {
       firstStepsTip: "The steps of a first time, with a new folder",
       back: "Spaka's hosting",
       backTechnical: "Easier: Spaka's hosting",
-      backTip: "Publish at spaka.app instead",
+      backTip: "Publish at spaka.page instead",
       domain: "Your own domain name",
       domainTip: "How to give your website or app a domain name of your own",
       refused: {
@@ -1601,7 +1601,7 @@ export const en = {
         spaka: "Or publish on Spaka: it keeps them",
       },
     },
-    // The Publish dialog's screens A and F (Q571, Q582): the address at spaka.app first, the steps, the success.
+    // The Publish dialog's screens A and F (Q571, Q582): the address at spaka.page first, the steps, the success.
     spaka: {
       intro: (name: string) => `${name} goes online in a moment.`,
       onSpaka: "On Spaka",
@@ -1634,7 +1634,7 @@ export const en = {
         folder: "A folder",
       },
       back: "Spaka's hosting",
-      backTip: "Back to publishing at spaka.app",
+      backTip: "Back to publishing at spaka.page",
       publishing: (address: string) => `Publishing to ${address}`,
       publishingNote: "This takes a moment.",
       steps: {

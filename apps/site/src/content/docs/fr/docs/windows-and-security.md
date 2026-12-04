@@ -43,7 +43,7 @@ Deux choses diffèrent du Mac :
 
 - Un site ou une app est un dossier de fichiers ordinaires sur votre ordinateur. Rien n'est mis en ligne tant que vous ne [publiez](/fr/docs/publish/) pas.
 - L'historique d'un site ou d'une app est conservé par Spaka, hors de son dossier, là où l'agent ne peut ni le lire ni le modifier.
-- Certains sites et certaines apps ont besoin d'une clé pour un autre service, comme un service de paiement ou d'e-mail. L'agent vous la demande alors sur une carte : donnez-la à cet endroit, ou plus tard dans leurs paramètres, sous **Secrets**. Un secret est conservé chiffré sur cet ordinateur, jamais dans leur dossier, et l'agent apprend seulement qu'il a été donné. Quand vous publiez sur spaka.app, Spaka envoie les secrets à son hébergement avec les fichiers. Sur Cloudflare ou sur un serveur, il les écrit dans le fichier `.env` du dossier exporté, pour que votre site ou votre app les ait une fois en ligne.
+- Certains sites et certaines apps ont besoin d'une clé pour un autre service, comme un service de paiement ou d'e-mail. L'agent vous la demande alors sur une carte : donnez-la à cet endroit, ou plus tard dans leurs paramètres, sous **Secrets**. Un secret est conservé chiffré sur cet ordinateur, jamais dans leur dossier, et l'agent apprend seulement qu'il a été donné. Quand vous publiez sur spaka.page, Spaka envoie les secrets à son hébergement avec les fichiers. Sur Cloudflare ou sur un serveur, il les écrit dans le fichier `.env` du dossier exporté, pour que votre site ou votre app les ait une fois en ligne.
 
 ## Les paquets qu'ajoute l'agent
 

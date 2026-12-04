@@ -7,7 +7,7 @@ sidebar:
 
 ## Spaka est-il gratuit ?
 
-Oui. Spaka est gratuit et open source, sous licence MIT, et vous n'avez besoin d'aucun compte Spaka pour créer des sites ou des apps. L'agent fonctionne avec votre propre compte d'IA : ce sont donc les limites de votre abonnement ou la facturation de votre fournisseur qui s'appliquent. Un compte Spaka n'est nécessaire que pour publier sur l'hébergement de Spaka, à `<name>.spaka.app`.
+Oui. Spaka est gratuit et open source, sous licence MIT, et vous n'avez besoin d'aucun compte Spaka pour créer des sites ou des apps. L'agent fonctionne avec votre propre compte d'IA : ce sont donc les limites de votre abonnement ou la facturation de votre fournisseur qui s'appliquent. Un compte Spaka n'est nécessaire que pour publier sur l'hébergement de Spaka, à `<name>.spaka.page`.
 
 ## Quelle IA puis-je utiliser ?
 
@@ -43,7 +43,7 @@ Oui, avec le sélecteur de modèle de la zone de message. Passer de Claude à un
 
 ## Puis-je utiliser mon propre nom de domaine ?
 
-Sur GitHub Pages, Cloudflare ou votre propre serveur, oui : la fenêtre Publish explique comment. L'hébergement de Spaka donne une adresse `<name>.spaka.app` ; y connecter votre propre nom de domaine n'est pas encore possible. Spaka ne vend pas de noms de domaine pour l'instant.
+Sur GitHub Pages, Cloudflare ou votre propre serveur, oui : la fenêtre Publish explique comment. L'hébergement de Spaka donne une adresse `<name>.spaka.page` ; y connecter votre propre nom de domaine n'est pas encore possible. Spaka ne vend pas de noms de domaine pour l'instant.
 
 ## Les visiteurs peuvent-ils m'envoyer des messages par mon site ou mon app ?
 

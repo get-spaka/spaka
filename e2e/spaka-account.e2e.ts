@@ -64,7 +64,7 @@ describe("the Spaka account", () => {
         if (request.url === "/account")
           return answer(200, {
             account: { id: "a", email: "maker@example.com", created: "2026-11-30" },
-            sites: [{ name: "bakery", url: "https://bakery.spaka.app" }],
+            sites: [{ name: "bakery", url: "https://bakery.spaka.page" }],
           });
         if (request.url === "/auth/sign-out") return answer(204);
         answer(404, { error: { code: "not-found", message: "No such route." } });
@@ -110,7 +110,7 @@ describe("the Spaka account", () => {
     confirmed = true;
     await until(async () => (await line()) === "maker@example.com");
     expect(await w.getByTestId("spaka-title").textContent()).toBe("maker@example.com");
-    await until(async () => (await w.getByTestId("spaka-sites").textContent())?.includes("bakery.spaka.app"));
+    await until(async () => (await w.getByTestId("spaka-sites").textContent())?.includes("bakery.spaka.page"));
     expect(asked.find((a) => a.path === "/account")?.auth).toBe("Bearer the-session");
     // Kept encrypted by the vault, never in clear.
     const kept = join(launched.dataDir, "spaka-account.bin");
@@ -118,7 +118,7 @@ describe("the Spaka account", () => {
     await launched.capture("spaka-account-signed-in");
 
     // The search finds it.
-    await w.getByTestId("settings-search").fill("spaka.app");
+    await w.getByTestId("settings-search").fill("spaka.page");
     expect(await w.getByTestId("settings-title").textContent()).toBe("Spaka account");
     await w.getByTestId("settings-search").fill("");
 

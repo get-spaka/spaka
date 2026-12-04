@@ -259,7 +259,7 @@ export type PluginStateRow = {
   state?: PluginStateKind;
   action?: { id: string; label: string };
 };
-/** A DNS record a plugin needs, its name in full: resend._domainkey.true-line.spaka.app. */
+/** A DNS record a plugin needs, its name in full: resend._domainkey.true-line.spaka.page. */
 export type PluginRecord = { type: "TXT" | "CNAME" | "MX"; name: string; content: string; priority?: number };
 /** A plugin's state, read by running its setup module. */
 export type PluginSetupState = {
@@ -609,9 +609,9 @@ export type GitHubPlace = {
 export type GitHubSite = { id: string; url: string; repoUrl: string; updatedAt?: string; website?: string };
 /** Why the last connection did not end connected, by the code the interface words. */
 export type GitHubAccountError = "code-over" | "denied" | "signed-out" | "unreachable" | "cancelled" | "failed";
-/** A website of the account, online at spaka.app. */
+/** A website of the account, online at spaka.page. */
 export type SpakaSite = { name: string; url: string };
-/** A step of putting a website online at spaka.app (Q582): the build's, then the upload and the switch. */
+/** A step of putting a website online at spaka.page (Q582): the build's, then the upload and the switch. */
 export type SpakaPublishStep = "pages" | "images" | "modules" | "files" | "upload" | "switch";
 /**
  * A change not online yet (Q591), named by page: a page (added or removed
@@ -625,7 +625,7 @@ export type PendingChange =
   | { kind: "pictures"; count: number }
   | { kind: "everywhere"; count: number };
 /**
- * The open website's state where it is online with one button, at spaka.app
+ * The open website's state where it is online with one button, at spaka.page
  * or on GitHub Pages (Q591): its address, the name it is published under,
  * when, and its changes not online yet; null changes when it was published
  * before Spaka kept what it published.
@@ -987,15 +987,15 @@ export type Invokes = {
   "spaka:sign-in": (email: string) => SpakaAccountState;
   "spaka:cancel-sign-in": () => SpakaAccountState;
   "spaka:sign-out": () => SpakaAccountState;
-  /** The account's websites at spaka.app; null when they cannot be read. */
+  /** The account's websites at spaka.page; null when they cannot be read. */
   "spaka:sites": () => SpakaSite[] | null;
-  /** Whether a name can be the open website's at spaka.app (Q571). */
+  /** Whether a name can be the open website's at spaka.page (Q571). */
   "spaka:check-name": (name: string) => SpakaNameCheck;
-  /** Builds the open website as a Worker and puts it online at <name>.spaka.app (Q578). */
+  /** Builds the open website as a Worker and puts it online at <name>.spaka.page (Q578). */
   "spaka:publish": (name: string) => ExportResult & { url: string };
   /** Stops the website being put online; what was online stays (Q582). */
   "spaka:cancel-publish": () => void;
-  /** The open website's place at spaka.app: the address proposed from its name, and where it is online. */
+  /** The open website's place at spaka.page: the address proposed from its name, and where it is online. */
   "spaka:place": () => SpakaPlace;
   "github:account": () => GitHubAccountState;
   /** Connects GitHub, the code then the app's install (Q589); the account's event says how it ends. */

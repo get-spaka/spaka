@@ -92,7 +92,7 @@ export const fr: Words = {
   "home.publish.eyebrow": "Publier",
   "home.publish.title": "Un clic, et c'est en ligne.",
   "home.publish.lead":
-    "Publiez à votre adresse sur spaka.app, ou sur Cloudflare, GitHub Pages, votre propre serveur ou dans un dossier. Ensuite, le bouton Publish vous dit ce qui a changé depuis.",
+    "Publiez à votre adresse sur spaka.page, ou sur Cloudflare, GitHub Pages, votre propre serveur ou dans un dossier. Ensuite, le bouton Publish vous dit ce qui a changé depuis.",
   "home.open.title": "Vraiment open source.",
   "home.open.lead":
     "Sous licence MIT. Lisez le code, modifiez-le, compilez Spaka vous-même. Aucun compte Spaka n'est nécessaire pour faire un site ou une app.",
