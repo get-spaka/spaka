@@ -10,7 +10,7 @@
 | 3a. Connecter un dépôt, côté app : l'adresse, les identifiants, le dépôt vide, le premier push ; déconnecter, reconnecter | ✅ | #112 ; `git-sync.test.ts` (les deux moteurs), `engine.test.ts` |
 | 3b. Connecter un dépôt, l'écran : le groupe Git sync des réglages du site, l'IPC, le e2e `git-sync-connect` | ✅ | #112 ; `e2e/git-sync-connect.e2e.ts` |
 | 4. L'envoi : un commit par snapshot, poussé aussitôt, en file hors ligne | ✅ | ce PR ; `syncer.test.ts` (les deux moteurs), `e2e/git-sync.e2e.ts` |
-| 5. Le titre des commits écrit par l'agent | | |
+| 5. Le titre des commits écrit par l'agent | ✅ (l'essai avec un vrai agent reste à faire, tranche 9) | ce PR ; `pi/tools.test.ts`, `syncer.test.ts`, `session.real.test.ts` |
 | 6. Le retour : vérifier, fusionner, appliquer entre deux tours ; les conflits à la Lovable ; les fichiers trop gros | ✅ | ce PR ; `syncer.test.ts`, `e2e/git-sync.e2e.ts` |
 | 7. Changer de branche | | |
 | 8. Ouvrir un projet depuis un dépôt git | | |
@@ -129,7 +129,16 @@ Les mêmes tests passent sur les deux moteurs :
 - **L'écran** (Q736, version A ; Q737) : `GitSyncBar.tsx`, le bouton de la barre de l'aperçu, à gauche de Publish (la branche et le point vert, orange ou rouge ; « Syncing… » ; « 2 waiting »), sa popover (l'état, **Sync**, l'adresse et la branche, les trois derniers commits avec leurs auteurs, « Checks every 5 minutes », **Settings…**) ; la notice sous la barre, d'un conflit (**Get mine back**, **Copy branch name**, **Dismiss**) ou d'une synchro arrêtée (**Sync**, **Settings…**).
 - **L'IPC** : `git-sync:status` (et son événement), `git-sync:sync`, `git-sync:dismiss`, `git-sync:mine-back`.
 - **`e2e/git-sync.e2e.ts`** : le bouton et sa popover ; un fichier changé hors de Spaka envoyé au clic sur Sync ; le commit d'un développeur revenu dans le dossier et dans l'historique ; un conflit, `spaka-sync` dans le dépôt, la version du dépôt dans le dossier, puis **Get mine back**.
-- **Pas encore** : le titre de l'agent (tranche 5) ; les limites de GitLab et Bitbucket vérifiées avant le commit, plutôt que lues dans l'erreur.
+### 5. Le titre donné par l'agent
+
+- **L'outil `title_turn(title)`**, dans `spaka-tools.ts`, donc pour les deux harnais, n'est donné qu'à un site connecté à un dépôt : la clé des outils (`toolsKey`) gagne `git`, et la session repart avec lui à la connexion ou à la déconnexion. Sa description tient lieu de consigne : un titre de commit, en anglais, à l'impératif, 72 caractères au plus, une fois à la fin d'un tour qui change des fichiers. Rien n'est ajouté aux instructions des autres projets.
+- **Le titre** est gardé jusqu'à la fin du tour, puis passé au snapshot `turn` (`{ title }`), et oublié au message suivant. La synchro le coupe à 72 caractères ; sans titre, c'est la première ligne du message du maker.
+- La ligne d'activité dit « Titling the commit: … ».
+- **L'essai avec un vrai agent** est écrit (`session.real.test.ts`, trois tours en français, deux titres en anglais attendus) mais pas encore fait : il faut le compte des essais réels. Il passe à la tranche 9, avec Gemini par Pi.
+
+### 4 et 6, la suite
+
+- **Pas encore** : les limites de GitLab et Bitbucket vérifiées avant le commit, plutôt que lues dans l'erreur.
 
 **Ce qui reste ouvert :**
 

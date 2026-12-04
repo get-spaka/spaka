@@ -57,7 +57,7 @@ export function commitMessage(snapshot: Snapshot, maker: Identity): string | und
     case "sync":
       return undefined;
     case "turn":
-      title = snapshot.title?.trim() || firstLine(snapshot.label) || words.agent;
+      title = firstLine(snapshot.title ?? "") || firstLine(snapshot.label) || words.agent;
       if (snapshot.label.trim() && snapshot.label.trim() !== title) body = snapshot.label.trim();
       break;
     case "hand":

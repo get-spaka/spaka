@@ -816,6 +816,17 @@ async function main() {
           return text;
         },
         ...(imageModelOf(project) ? { generateImage: generateFor(project) } : {}),
+        // The title of the commit the turn becomes, when the website is connected to a git repository (Q726).
+        ...(gitSync.settings(project.id)
+          ? {
+              titleTurn: (title: string) => {
+                const line = title.trim().split("\n")[0]?.trim() ?? "";
+                if (!line) return "The title is empty: give one short line saying what changed.";
+                if (history?.projectId === project.id) history.title = line;
+                return "This turn's commit will have that title.";
+              },
+            }
+          : {}),
         look: (route, options) => preview.look(route, options),
         findBlocks: findBlocksIn(project.path),
         findImages: async (query, count) => imagesAnswer(query, await images.search(query, count)),
@@ -877,6 +888,9 @@ async function main() {
     vault,
     onChange: () => void agent.signInChanged(),
   });
+  /** Which of Spaka's tools a website's agent is given: changed, its session starts again with them. */
+  const toolsKey = (project: { id: string; model?: string }) =>
+    [imageModelOf(project) && "images", gitSync.settings(project.id) && "git"].filter(Boolean).join(",");
   agent = new Agent({
     auth,
     session: {
@@ -887,7 +901,7 @@ async function main() {
       instructions: () => instructionsFor(settings.get().replyStyle),
       extraOptions: (project) => claudeExtras(kitFor(project)),
       connectors: [SPAKA_SERVER],
-      toolsKey: (project) => (imageModelOf(project) ? "images" : ""),
+      toolsKey,
       skills,
       connectorServers: connectors,
       query: (env.agentReplay ? replayQuery(env.agentReplay, env.agentReplaySpeed) : query) as never,
@@ -898,7 +912,7 @@ async function main() {
       replay: env.piReplay ? piReplay(env.piReplay, 100 * env.agentReplaySpeed) : undefined,
       deps: {
         kit: kitFor,
-        toolsKey: (project) => (imageModelOf(project) ? "images" : ""),
+        toolsKey,
         instructions: (family, listed, search) => instructionsFor(settings.get().replyStyle, family, listed, search),
         env: agentEnv,
         readable: launcher.readable,
@@ -956,7 +970,9 @@ async function main() {
       }
       // A version of the project after each turn of the agent (decisions: history).
       if (event.type === "turn-end" && history?.projectId === projectId) {
-        history.store.snapshot("turn", history.lastMessage ?? "");
+        // Titled by the agent when the website is connected to a git repository (Q726).
+        history.store.snapshot("turn", history.lastMessage ?? "", history.title ? { title: history.title } : {});
+        history.title = undefined;
         emitHistory();
         // What came back from the git repository during the turn comes in now (Q725).
         syncer?.turnEnded();
@@ -979,7 +995,7 @@ async function main() {
     },
   });
   let tap: { projectId: string; tap: FileTap } | undefined;
-  let history: { projectId: string; store: History; lastMessage?: string } | undefined;
+  let history: { projectId: string; store: History; lastMessage?: string; title?: string } | undefined;
   // What the agent is told before the next message (a return to an earlier version, edits by hand).
   // The maker's comments on the page, sent together as one message (Q95).
   const comments = new Comments();
@@ -1582,6 +1598,7 @@ async function main() {
     if (history?.projectId === project.id) {
       history.store.snapshot(history.store.list().length ? "outside" : "start", "");
       history.lastMessage = shown;
+      history.title = undefined;
     }
     // After a return to an earlier version, or edits by hand, the agent is told before the message.
     const note = notesFor(project.id).take();

@@ -322,6 +322,9 @@ describe("the words of a commit, and of a refusal", () => {
     );
     const long = "A".repeat(100);
     expect(commitMessage(snapshot("turn", long), maker)?.split("\n")[0]).toBe(`${"A".repeat(71)}…`);
+    expect(commitMessage(snapshot("turn", "Make it warmer", `${long}\nand more`), maker)?.split("\n")[0]).toBe(
+      `${"A".repeat(71)}…`,
+    );
     expect(commitMessage(snapshot("outside", ""), maker)?.split("\n")[0]).toBe(COMMIT_WORDS.outside);
     expect(commitMessage(snapshot("start", ""), maker)?.split("\n")[0]).toBe(COMMIT_WORDS.outside);
   });

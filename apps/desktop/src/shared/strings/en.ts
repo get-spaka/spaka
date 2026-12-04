@@ -393,6 +393,7 @@ export const en = {
     resetDatabase: "Making the preview's database again…",
     setKit: (kit?: string) => (kit === "basecoat" ? "Making this an app…" : "Making this a website…"),
     runTask: (name?: string) => (name ? `Running the scheduled task ${name}…` : "Running a scheduled task…"),
+    titleTurn: (title?: string) => (title ? `Titling the commit: ${title}` : "Titling the commit…"),
     skill: (name?: string) => (name ? `Following the skill ${name}` : "Following a skill…"),
     run: (what?: string) => (what ? `Running ${what}` : "Running a command…"),
     searchWeb: "Searching the web",

@@ -295,6 +295,42 @@ test("generate_image is among Spaka's tools only with an account that generates 
   expect(readsOnly("mcp__spaka__generate_image")).toBe(false);
 });
 
+test("title_turn is among Spaka's tools only for a website connected to a git repository, and keeps the title (Q726)", async () => {
+  const base = {
+    look: async () => ({ route: "/", errors: [], notes: [] }),
+    findBlocks: () => [],
+    findImages: async () => "",
+    useImage: async () => "",
+    useBlocks: () => "",
+    choosePages: async () => "",
+    addPackage: async () => "",
+    removePackage: async () => "",
+    askSecret: async () => "",
+    savePalette: async () => "",
+    resetDatabase: async () => "",
+    runTask: async () => "",
+    kit: { get: () => "daisyui" as const, set: async () => "" },
+  };
+  expect(spakaTools(base).map((d) => d.name)).not.toContain("title_turn");
+  const titles: string[] = [];
+  const tool = piSpakaTools(
+    spakaTools({
+      ...base,
+      titleTurn: (title) => {
+        titles.push(title);
+        return "This turn's commit will have that title.";
+      },
+    }),
+  ).find((t) => t.name === "title_turn")!;
+  expect(tool.description).toContain("in the imperative");
+  expect((await tool.execute("id", { title: "Add a pricing page" })).content).toEqual([
+    { type: "text", text: "This turn's commit will have that title." },
+  ]);
+  expect(titles).toEqual(["Add a pricing page"]);
+  const { readsOnly } = await import("../questions");
+  expect(readsOnly("mcp__spaka__title_turn")).toBe(false);
+});
+
 test("set_kit sets the kit, and an app's agent still finds and places blocks: its kit's (Q715, Q717)", async () => {
   let kit: "daisyui" | "basecoat" = "daisyui";
   const defs = spakaTools({
