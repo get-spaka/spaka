@@ -154,12 +154,27 @@ export function plain(value: unknown): unknown {
 
 const CACHE_LIMIT = 500;
 
+/** A load's result, from the instant it was made until it expires: a clock set elsewhere (Q690) makes it stale. */
+export type KeptLoad = { value: unknown; from: number; until: number };
+
+/**
+ * A cache the loads' results are also kept in, shared beyond one process:
+ * on Cloudflare, the Cache API of the data center (Q742). Its failures are
+ * let go: the load is then made again.
+ */
+export type SharedCache = {
+  get(key: string): Promise<KeptLoad | undefined>;
+  put(key: string, kept: KeptLoad): Promise<void>;
+};
+
 export type ModuleHostOptions = {
   /** The site's modules by name, imported when first asked for. */
   modules: Record<string, () => Promise<ServerModule>>;
   /** What each function is given; `request` is added for actions and routes. */
   context: () => ServerContext;
   now?: () => number;
+  /** Where a load's result is kept after the process's memory (Q742). */
+  shared?: SharedCache;
 };
 
 /**
@@ -167,10 +182,15 @@ export type ModuleHostOptions = {
  * says (Q519), by arguments, on the clock the modules see (Q690). The same in
  * the preview's process, the Node server and the Worker.
  */
-export function moduleHost({ modules, context, now = () => Date.now() }: ModuleHostOptions): ServerHost {
+export function moduleHost({ modules, context, now = () => Date.now(), shared }: ModuleHostOptions): ServerHost {
   const imported = new Map<string, Promise<ServerModule>>();
-  /** A load's result, from the instant it was made until it expires: a clock set elsewhere (Q690) makes it stale. */
-  const cache = new Map<string, { value: unknown; from: number; until: number }>();
+  const cache = new Map<string, KeptLoad>();
+  const keep = (key: string, kept: KeptLoad) => {
+    if (cache.size >= CACHE_LIMIT) cache.delete(cache.keys().next().value!);
+    cache.set(key, kept);
+  };
+  const fresh = (kept: KeptLoad | undefined, at: number): kept is KeptLoad =>
+    !!kept && kept.from <= at && at < kept.until;
   const module = (name: string): Promise<ServerModule> | undefined => {
     if (!MODULE_NAME.test(name) || !Object.hasOwn(modules, name)) return undefined;
     let found = imported.get(name);
@@ -198,17 +218,22 @@ export function moduleHost({ modules, context, now = () => Date.now() }: ModuleH
     },
     async load(name, args) {
       const exports = await needed(name, "load");
-      const keep = durationMs(exports.cache);
+      const lasts = durationMs(exports.cache);
+      if (!lasts) return plain(await exports.load!(args, context()));
       const key = `${name}\u0000${JSON.stringify(args)}`;
-      const kept = keep ? cache.get(key) : undefined;
       const at = now();
-      if (kept && kept.from <= at && at < kept.until) return kept.value;
-      const value = plain(await exports.load!(args, context()));
-      if (keep) {
-        if (cache.size >= CACHE_LIMIT) cache.delete(cache.keys().next().value!);
-        cache.set(key, { value, from: at, until: at + keep });
+      const kept = cache.get(key);
+      if (fresh(kept, at)) return kept.value;
+      // Another process of the same website may have made it (Q742).
+      const elsewhere = await shared?.get(key).catch(() => undefined);
+      if (fresh(elsewhere, at)) {
+        keep(key, elsewhere);
+        return elsewhere.value;
       }
-      return value;
+      const made = { value: plain(await exports.load!(args, context())), from: at, until: at + lasts };
+      keep(key, made);
+      await shared?.put(key, made).catch(() => undefined);
+      return made.value;
     },
     async action(name, fields, request) {
       const exports = await needed(name, "action");

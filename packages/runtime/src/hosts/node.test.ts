@@ -3,7 +3,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from "vitest";
 import { RECORDS_SCHEMA } from "../sql.ts";
 import { siteServer, visitorAddress } from "./node.ts";
 import type { PublishedSite } from "./site.ts";
@@ -207,6 +207,75 @@ describe("server modules once published (ADR 0014)", () => {
       '<p id="left">2</p><p id="key">sk_</p>',
     );
     expect(await (await worker.fetch(form("https://site.example"), env)).text()).toContain("<p>Booked, 1 left</p>");
+  });
+});
+
+describe("a load's cache on Cloudflare (Q742)", () => {
+  const WEATHER: PublishedSite = {
+    files: { "pages/index.liquid": '{% load weather %}<p id="calls">{{ weather.calls }}</p>' },
+    images: {},
+    server: { modules: ["weather"], secrets: [], migrations: [] },
+  };
+  const weather = () =>
+    import(
+      `data:text/javascript,${encodeURIComponent(`export const cache = "30m";
+export async function load() { globalThis.weatherCalls = (globalThis.weatherCalls ?? 0) + 1; return { calls: globalThis.weatherCalls }; }`)}`
+    );
+  const db = {
+    prepare: () => ({
+      bind: () => ({
+        all: async () => ({ results: [] }),
+        first: async () => null,
+        run: async () => ({ meta: { changes: 0 } }),
+      }),
+    }),
+  };
+  const kept = new Map<string, string>();
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    kept.clear();
+    delete (globalThis as { weatherCalls?: number }).weatherCalls;
+  });
+  const page = async (token: string) => {
+    // A new isolate: its memory empty, the data center's cache the same.
+    const worker = siteWorker(WEATHER, { modules: { weather } });
+    const answer = await worker.fetch(new Request("https://swash-surf.spaka.page/"), {
+      DB: db as never,
+      SPAKA_TOKEN: token,
+    });
+    return /<p id="calls">(\d+)<\/p>/.exec(await answer.text())?.[1];
+  };
+
+  test("a second isolate reads what the first kept, under a key only the website can make", async () => {
+    vi.stubGlobal("caches", {
+      default: {
+        match: async (key: string) => (kept.has(key) ? new Response(kept.get(key)) : undefined),
+        put: async (key: string, response: Response) => void kept.set(key, await response.text()),
+      },
+    });
+    expect(await page("token-a")).toBe("1");
+    expect(await page("token-a")).toBe("1");
+    const [key] = [...kept.keys()];
+    expect(key).toMatch(/^https:\/\/swash-surf\.spaka\.page\/_spaka\/loads\/[0-9a-f]{64}$/);
+    // Another token, as another website's would be: another key, nothing read.
+    expect(await page("token-b")).toBe("2");
+  });
+
+  test("a Cache API that fails, or none, only makes the load again", async () => {
+    vi.stubGlobal("caches", {
+      default: {
+        match: async () => {
+          throw new Error("no cache here");
+        },
+        put: async () => {
+          throw new Error("no cache here");
+        },
+      },
+    });
+    expect(await page("token-a")).toBe("1");
+    expect(await page("token-a")).toBe("2");
+    vi.unstubAllGlobals();
+    expect(await page("token-a")).toBe("3");
   });
 });
 
