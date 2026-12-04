@@ -1,8 +1,8 @@
-// The Content tab (Q148, Q162-Q166): the project's datasources, a
-// datasource's records, a record's form. Each change is written half a
-// second after typing stops and the preview follows; leaving the record
-// makes its one version. The maker adds, duplicates, deletes, reorders and
-// renames records; the fields themselves are the agent's (Q163).
+// The Content tab (Q148, Q162-Q166): the project's datasources and a
+// datasource's records. A record opens in the page's place (Q713,
+// FileRecordPane), the list staying here with it marked. The maker adds,
+// duplicates, deletes, reorders and renames records; the fields themselves
+// are the agent's (Q163).
 import {
   AlertTriangle,
   ArrowDown,
@@ -12,17 +12,17 @@ import {
   ChevronLeft,
   ChevronRight,
   Copy,
-  ExternalLink,
   GripVertical,
   Plus,
   Trash2,
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ContentDatasource, ContentField, ContentRecord, ContentRecordSummary, KeptMail } from "../../shared/ipc";
+import type { ContentDatasource, ContentField, ContentRecordSummary, KeptMail } from "../../shared/ipc";
 import { spaka } from "../lib/bridge";
 import { messageOf } from "../lib/errors";
 import { pickImage, pickImages } from "../lib/picker";
+import { currentShownRecord, showRecord } from "../lib/shown-record";
 import { t } from "../lib/strings";
 import { cn } from "../lib/utils";
 import { CollectedView } from "./CollectedView";
@@ -83,6 +83,45 @@ export function ContentTab({ working, onAsk }: { working: boolean; onAsk: (text:
       .catch((e) => setError(messageOf(e)));
   };
   const ds = open && list?.find((d) => d.name === open.datasource);
+  // A click on the record open closes it, as a published record's does (Q651).
+  const openRecord = (datasource: string, record: string | undefined) =>
+    setOpen((o) =>
+      record !== undefined && o?.datasource === datasource && o.record === record
+        ? { datasource }
+        : { datasource, record, key: Date.now() },
+    );
+
+  // The record open is shown in the page's place (Q713); the callbacks read the latest state.
+  const latest = useRef({ setOpen, setDeleted, onAsk, openRecord });
+  latest.current = { setOpen, setDeleted, onAsk, openRecord };
+  const record = ds ? open?.record : undefined;
+  const key = open?.key ?? 0;
+  const ids = ds ? listOrder(ds).join("\n") : "";
+  useEffect(() => {
+    if (!ds || record === undefined) {
+      if (currentShownRecord()?.kind === "file") showRecord(null);
+      return;
+    }
+    const name = ds.name;
+    showRecord({
+      kind: "file",
+      ds,
+      id: record,
+      key,
+      ids: ids ? ids.split("\n") : [],
+      working,
+      open: (id) => latest.current.openRecord(name, id),
+      opened: (id) => latest.current.setOpen((o) => o && { ...o, record: id }),
+      deleted: (title) => latest.current.setDeleted({ name: title, at: Date.now() }),
+      onAsk: (text) => latest.current.onAsk(text),
+    });
+  }, [ds, record, key, ids, working]);
+  useEffect(
+    () => () => {
+      if (currentShownRecord()?.kind === "file") showRecord(null);
+    },
+    [],
+  );
 
   return (
     <fieldset data-testid="content" disabled={working} className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -98,21 +137,12 @@ export function ContentTab({ working, onAsk }: { working: boolean; onAsk: (text:
           onBack={() => setMailsOpen(false)}
           onClear={() => void spaka.invoke("outbox:clear").catch((e) => setError(messageOf(e)))}
         />
-      ) : ds && open.record !== undefined ? (
-        <RecordForm
-          key={`${ds.name}/${open.key}`}
-          ds={ds}
-          id={open.record}
-          working={working}
-          onBack={() => setOpen({ datasource: ds.name })}
-          onOpened={(id) => setOpen((o) => o && { ...o, record: id })}
-          onAsk={onAsk}
-        />
       ) : ds?.collected ? (
         <CollectedView
           ds={ds}
+          selected={open?.record}
           onBack={() => setOpen(undefined)}
-          onOpen={(record) => setOpen({ datasource: ds.name, record, key: Date.now() })}
+          onOpen={(record) => openRecord(ds.name, record)}
           onAdd={() => setOpen({ datasource: ds.name, record: null, key: Date.now() })}
           onDeleteTest={(record) =>
             act(async () => {
@@ -125,8 +155,9 @@ export function ContentTab({ working, onAsk }: { working: boolean; onAsk: (text:
       ) : ds ? (
         <DatasourceView
           ds={ds}
+          selected={open?.record}
           onBack={() => setOpen(undefined)}
-          onOpen={(record) => setOpen({ datasource: ds.name, record, key: Date.now() })}
+          onOpen={(record) => openRecord(ds.name, record)}
           onAdd={() => setOpen({ datasource: ds.name, record: null, key: Date.now() })}
           onDuplicate={(id) => act(() => spaka.invoke("content:duplicate", ds.name, id))}
           onDelete={(record) =>
@@ -235,6 +266,7 @@ function Header({ title, onBack, children }: { title: string; onBack: () => void
 
 function DatasourceView({
   ds,
+  selected,
   onBack,
   onOpen,
   onAdd,
@@ -244,6 +276,8 @@ function DatasourceView({
   onAsk,
 }: {
   ds: ContentDatasource;
+  /** The record open in the page's place; null: a new one. */
+  selected?: string | null;
   onBack: () => void;
   onOpen: (id: string) => void;
   onAdd: () => void;
@@ -287,6 +321,7 @@ function DatasourceView({
               key={record.id}
               data-testid="record"
               data-id={record.id}
+              data-open={selected === record.id || undefined}
               draggable={manual && !record.skipped}
               onDragStart={(e) => {
                 setDragged(record.id);
@@ -310,6 +345,7 @@ function DatasourceView({
               }}
               className={cn(
                 "group flex items-center gap-1 rounded-md pr-1 hover:bg-accent",
+                selected === record.id && "bg-accent ring-1 ring-primary/30 ring-inset",
                 over === record.id && "ring-2 ring-ring/40",
                 dragged === record.id && "opacity-50",
               )}
@@ -320,7 +356,7 @@ function DatasourceView({
                   aria-label={t.content.dragToReorder}
                 />
               )}
-              <Tip text={t.content.openRecord}>
+              <Tip text={selected === record.id ? t.content.collected.closeRecord : t.content.openRecord}>
                 <button
                   type="button"
                   onClick={() => onOpen(record.id)}
@@ -389,282 +425,6 @@ function DatasourceView({
         </details>
       </div>
     </>
-  );
-}
-
-type Values = Record<string, unknown>;
-
-function RecordForm({
-  ds,
-  id: initialId,
-  working,
-  onBack,
-  onOpened,
-  onAsk,
-}: {
-  ds: ContentDatasource;
-  /** null: a new record, written once the maker types. */
-  id: string | null;
-  working: boolean;
-  onBack: () => void;
-  onOpened: (id: string) => void;
-  onAsk: (text: string) => void;
-}) {
-  const body = ds.body;
-  const [record, setRecord] = useState<ContentRecord>();
-  const [values, setValues] = useState<Values>({});
-  const [error, setError] = useState<string>();
-  const [status, setStatus] = useState<"saved" | "saving">();
-  // What is still to write, the record's id once it has a file, and the writes in order.
-  const pending = useRef(new Map<string, unknown>());
-  const id = useRef(initialId);
-  const chain = useRef<Promise<unknown>>(Promise.resolve());
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const lastWrite = useRef(0);
-  const opened = useRef(onOpened);
-  opened.current = onOpened;
-  // A new test record is written when the maker saves it, not as they type.
-  const onSave = !initialId && ds.collected;
-
-  const read = useCallback(() => {
-    if (!id.current) return;
-    void spaka
-      .invoke("content:record", ds.name, id.current)
-      .then((r) => {
-        setRecord(r);
-        if (!pending.current.size) setValues({ ...r.values, ...(body ? { [body]: r.body } : {}) });
-      })
-      .catch((e) => setError(messageOf(e)));
-  }, [ds.name, body]);
-  useEffect(() => {
-    read();
-    // Changed by someone else (the agent, a version brought back): read again, unless the maker is typing.
-    return spaka.on("content:changed", () => {
-      if (!pending.current.size && Date.now() - lastWrite.current > 1500) read();
-    });
-  }, [read]);
-
-  const flush = useCallback(() => {
-    clearTimeout(timer.current);
-    const changes = new Map(pending.current);
-    pending.current.clear();
-    if (!changes.size) return chain.current;
-    setStatus("saving");
-    chain.current = chain.current
-      .then(async () => {
-        lastWrite.current = Date.now();
-        if (!id.current) {
-          const added = await spaka.invoke("content:add", ds.name, Object.fromEntries(changes));
-          id.current = added.id;
-          opened.current(added.id);
-        } else
-          for (const [field, value] of changes)
-            await spaka.invoke("content:set-value", ds.name, id.current, field, value);
-        lastWrite.current = Date.now();
-        setStatus("saved");
-        setError(undefined);
-      })
-      .catch((e) => {
-        setStatus(undefined);
-        setError(messageOf(e));
-      });
-    return chain.current;
-  }, [ds.name]);
-
-  const change = (field: string, value: unknown) => {
-    setValues((v) => ({ ...v, [field]: value }));
-    if (onSave) return;
-    // A new record is written with everything typed so far.
-    if (!id.current) for (const [k, v] of Object.entries({ ...values, [field]: value })) pending.current.set(k, v);
-    else pending.current.set(field, value);
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => void flush(), WRITE_AFTER);
-  };
-
-  // Leaving the record, by Back or by another tab: what is left is written, then its version (Q162).
-  const flushing = useRef(flush);
-  flushing.current = flush;
-  useEffect(() => () => void flushing.current().then(() => spaka.invoke("content:leave")), []);
-
-  const save = () => {
-    for (const [k, v] of Object.entries(values)) pending.current.set(k, v);
-    void flush().then(() => {
-      if (id.current) onBack();
-    });
-  };
-
-  const fields = ds.fields.filter((f) => f.name !== body);
-  const bodyField = body ? ds.fields.find((f) => f.name === body) : undefined;
-  const title =
-    record || id.current
-      ? String(values[ds.fields.find((f) => f.kind === "text")?.name ?? "title"] ?? "") || (id.current ?? "")
-      : t.content.newRecord;
-  const problems = record?.error ? [record.error] : (record?.problems ?? []);
-
-  return (
-    <>
-      <Header title={title || t.content.newRecord} onBack={onBack}>
-        {onSave ? (
-          <Button
-            size="sm"
-            className="h-7"
-            disabled={working || status === "saving" || !Object.keys(values).length}
-            onClick={save}
-            tip={t.content.collected.saveTip}
-            data-testid="record-save"
-          >
-            {t.content.collected.save}
-          </Button>
-        ) : (
-          <span data-testid="record-status" className="text-[11px] text-muted-foreground">
-            {status === "saving" ? t.content.saving : status === "saved" ? t.content.saved : ""}
-          </span>
-        )}
-        {record?.route && (
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            tip={t.content.openPage}
-            onClick={() =>
-              void spaka.invoke("preview:set-view", "page").then(() => spaka.invoke("preview:navigate", record.route!))
-            }
-          >
-            <ExternalLink />
-          </Button>
-        )}
-      </Header>
-      <div data-testid="record-form" className="flex-1 space-y-4 overflow-y-auto px-4 py-3">
-        {error && <p className="text-xs text-destructive">{error}</p>}
-        {problems.length > 0 && record && (
-          <div
-            data-testid="record-problems"
-            className="rounded-md border border-warning/40 bg-warning-muted p-3 text-xs"
-          >
-            <p className="font-medium">{record.error ? t.content.skipped : t.content.problems}</p>
-            <ul className="mt-1 list-disc pl-4">
-              {problems.map((p) => (
-                <li key={p}>{p}</li>
-              ))}
-            </ul>
-            <Button
-              size="sm"
-              variant="outline"
-              className="mt-2"
-              tip={t.content.askFixTip}
-              onClick={() => onAsk(t.content.askFixMessage(record.file, problems))}
-            >
-              {t.content.askFix}
-            </Button>
-          </div>
-        )}
-        {/* A test record's id is when it was sent: it is not renamed. */}
-        {record && id.current && !ds.collected && (
-          <RecordId
-            ds={ds}
-            id={id.current}
-            route={record.route}
-            onRenamed={(to) => {
-              id.current = to;
-              onOpened(to);
-              read();
-            }}
-            onError={setError}
-          />
-        )}
-        {!record?.error &&
-          fields.map((field) => (
-            <FieldInput
-              key={field.name}
-              field={field}
-              value={values[field.name]}
-              disabled={working}
-              onChange={(v) => change(field.name, v)}
-            />
-          ))}
-        {bodyField && (
-          <FieldInput
-            field={bodyField}
-            value={values[bodyField.name]}
-            disabled={working}
-            onChange={(v) => change(bodyField.name, v)}
-            tall
-          />
-        )}
-      </div>
-    </>
-  );
-}
-
-/** The record's id, its page's address: changed on purpose, with what it breaks said (Q165). */
-function RecordId({
-  ds,
-  id,
-  route,
-  onRenamed,
-  onError,
-}: {
-  ds: ContentDatasource;
-  id: string;
-  route?: string;
-  onRenamed: (id: string) => void;
-  onError: (message: string) => void;
-}) {
-  const [editing, setEditing] = useState<string>();
-  const save = () => {
-    const to = editing?.trim();
-    setEditing(undefined);
-    if (!to || to === id) return;
-    void spaka
-      .invoke("content:leave")
-      .then(() => spaka.invoke("content:rename", ds.name, id, to))
-      .then((r) => onRenamed(r.id))
-      .catch((e) => onError(messageOf(e)));
-  };
-  return (
-    <div className="text-xs">
-      <span className="text-muted-foreground">{t.content.id}</span>
-      {editing === undefined ? (
-        <div className="mt-1 flex items-center gap-2">
-          <code data-testid="record-id" className="truncate rounded bg-muted px-1.5 py-0.5">
-            {route ?? id}
-          </code>
-          <Tip text={t.content.renameTip}>
-            <button
-              type="button"
-              className="text-muted-foreground underline"
-              onClick={() => setEditing(id)}
-              data-testid="record-rename"
-            >
-              {t.content.rename}
-            </button>
-          </Tip>
-        </div>
-      ) : (
-        <div className="mt-1 space-y-1">
-          <div className="flex items-center gap-2">
-            <input
-              data-testid="record-id-input"
-              value={editing}
-              // biome-ignore lint/a11y/noAutofocus: shown because the maker clicked "Change"
-              autoFocus
-              onChange={(e) => setEditing(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-"))}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") save();
-                if (e.key === "Escape") setEditing(undefined);
-              }}
-              className="h-7 flex-1 rounded-md border bg-background px-2 font-mono"
-            />
-            <Button size="sm" onClick={save} tip={t.content.renameSaveTip} data-testid="record-id-save">
-              {t.content.renameSave}
-            </Button>
-            <Button size="sm" variant="ghost" tip={t.content.renameCancelTip} onClick={() => setEditing(undefined)}>
-              {t.content.renameCancel}
-            </Button>
-          </div>
-          {route && <p className="text-warning">{t.content.renameWarning(route)}</p>}
-        </div>
-      )}
-    </div>
   );
 }
 
@@ -1140,4 +900,14 @@ function DatasourceList({
       )}
     </div>
   );
+}
+
+/**
+ * The records' ids in the list's order, to go through them with ↑ ↓: a
+ * datasource's records as listed, a collected one's test records newest
+ * first, as its list shows them.
+ */
+export function listOrder(ds: ContentDatasource): string[] {
+  if (!ds.collected) return ds.records.map((r) => r.id);
+  return [...ds.records].sort((a, b) => (b.submitted ?? "").localeCompare(a.submitted ?? "")).map((r) => r.id);
 }

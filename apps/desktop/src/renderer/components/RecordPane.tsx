@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { ContentField } from "../../shared/ipc";
 import { spaka } from "../lib/bridge";
 import { messageOf } from "../lib/errors";
-import type { ShownRecord } from "../lib/shown-record";
+import type { ShownPublished } from "../lib/shown-record";
 import { t } from "../lib/strings";
 import { cn } from "../lib/utils";
 import { when } from "./CollectedView";
@@ -23,7 +23,7 @@ const AT_ONCE = new Set<ContentField["kind"]>(["choice", "boolean", "date"]);
 /** Kinds taller than one line: their label stays at the top. */
 const TALL = new Set<ContentField["kind"]>(["markdown", "list", "links"]);
 
-export function RecordPane({ shown }: { shown: ShownRecord }) {
+export function RecordPane({ shown }: { shown: ShownPublished }) {
   const { ds, records, id } = shown;
   const index = records.findIndex((r) => r.id === id);
   const record = records[index];
@@ -82,25 +82,7 @@ export function RecordPane({ shown }: { shown: ShownRecord }) {
   }, []);
   const close = useCallback(() => current.current.open(undefined), []);
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || document.querySelector('[role="dialog"]')) return;
-      const target = event.target as HTMLElement;
-      const typing = !!target.closest?.("input, textarea, select, [contenteditable]");
-      if (event.key === "Escape") {
-        if (typing) target.blur();
-        else close();
-        return;
-      }
-      if (typing || event.metaKey || event.ctrlKey || event.altKey) return;
-      if (event.key === "ArrowUp" || event.key === "ArrowDown") {
-        event.preventDefault();
-        go(event.key === "ArrowUp" ? -1 : 1);
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [go, close]);
+  useRecordKeys(go, close);
 
   if (!record) return null;
   const titleField = ds.fields.find((f) => f.kind === "text")?.name;
@@ -119,48 +101,8 @@ export function RecordPane({ shown }: { shown: ShownRecord }) {
   };
 
   return (
-    <main data-testid="record-pane" data-id={record.id} className="flex min-w-0 flex-1 flex-col bg-muted/40">
-      <div className="drag-region flex h-13 shrink-0 items-center gap-2 border-b bg-background px-3 win:pr-36">
-        <span className="truncate text-xs text-muted-foreground">{ds.label}</span>
-        <span className="text-xs text-muted-foreground">·</span>
-        <span data-testid="record-position" className="shrink-0 text-xs text-muted-foreground">
-          {t.content.collected.record.position(index + 1, records.length)}
-        </span>
-        <div className="no-drag flex items-center">
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            disabled={index <= 0}
-            tip={t.content.collected.record.previous}
-            data-testid="record-previous"
-            onClick={() => go(-1)}
-          >
-            <ChevronUp />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            disabled={index >= records.length - 1}
-            tip={t.content.collected.record.next}
-            data-testid="record-next"
-            onClick={() => go(1)}
-          >
-            <ChevronDown />
-          </Button>
-        </div>
-        <div className="flex-1" />
-        <Button
-          variant="outline"
-          size="sm"
-          className="no-drag"
-          tip={t.content.collected.record.backTip}
-          data-testid="record-close"
-          onClick={close}
-        >
-          <X />
-          {t.content.collected.record.back}
-        </Button>
-      </div>
+    <main data-testid="record-pane" data-id={record.id} className="flex min-h-0 min-w-0 flex-1 flex-col bg-muted/40">
+      <RecordBar label={ds.label} index={index} total={records.length} onGo={go} onClose={close} />
       <div className="min-h-0 flex-1 overflow-y-auto px-8 py-7">
         <div className="mx-auto flex w-full max-w-[560px] flex-col gap-5">
           <div className="flex flex-col gap-0.5">
@@ -191,62 +133,29 @@ export function RecordPane({ shown }: { shown: ShownRecord }) {
               )}
             </div>
           </div>
-          <div className="grid grid-cols-[170px_minmax(0,1fr)] items-center gap-x-4 gap-y-3 text-[13px]">
-            {ds.fields.map((field) => {
-              const label = fieldLabel(field);
-              const value = values[field.name];
-              return (
-                <div key={field.name} className="contents" data-testid="record-field" data-name={field.name}>
-                  <span
-                    className={cn(
-                      "flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-muted-foreground",
-                      TALL.has(field.kind) && "self-start pt-1.5",
-                    )}
-                  >
-                    {label}
-                    {field.required ? " *" : ""}
-                    {field.private && (
-                      <Tip text={t.content.collected.record.notOnFormTip}>
-                        <span
-                          data-testid="not-on-form"
-                          className="inline-flex items-center gap-1 rounded bg-primary/10 px-1.5 py-px text-[10px] font-medium text-primary"
-                        >
-                          <EyeOff className="size-2.5" />
-                          {t.content.collected.record.notOnForm}
-                        </span>
-                      </Tip>
-                    )}
-                  </span>
-                  {field.kind === "choice" && (field.choices?.length ?? 0) <= SEGMENTED ? (
-                    <fieldset
-                      aria-label={label}
-                      data-testid={`field-${field.name}`}
-                      className="grid max-w-80 auto-cols-fr grid-flow-col rounded-lg bg-muted p-0.5"
-                    >
-                      {(field.choices ?? []).map((choice) => (
-                        <Tip key={choice} text={t.content.collected.record.choose(label, choice)}>
-                          <button
-                            type="button"
-                            aria-pressed={value === choice}
-                            data-value={choice}
-                            // A second click clears a choice the form does not require.
-                            onClick={() => change(field, value === choice && !field.required ? null : choice)}
-                            className={cn(
-                              "h-6.5 truncate rounded-md px-2 text-xs font-medium text-muted-foreground hover:text-foreground",
-                              value === choice && "bg-background text-foreground shadow-sm",
-                            )}
-                          >
-                            {choice}
-                          </button>
-                        </Tip>
-                      ))}
-                    </fieldset>
-                  ) : (
-                    <FieldInput bare field={field} value={value} disabled={false} onChange={(v) => change(field, v)} />
-                  )}
-                </div>
-              );
-            })}
+          <div className={FIELDS_GRID}>
+            {ds.fields.map((field) => (
+              <FieldRow
+                key={field.name}
+                field={field}
+                value={values[field.name]}
+                disabled={false}
+                onChange={(v) => change(field, v)}
+                mark={
+                  field.private && (
+                    <Tip text={t.content.collected.record.notOnFormTip}>
+                      <span
+                        data-testid="not-on-form"
+                        className="inline-flex items-center gap-1 rounded bg-primary/10 px-1.5 py-px text-[10px] font-medium text-primary"
+                      >
+                        <EyeOff className="size-2.5" />
+                        {t.content.collected.record.notOnForm}
+                      </span>
+                    </Tip>
+                  )
+                }
+              />
+            ))}
           </div>
           {error ? (
             <p data-testid="record-pane-error" className="text-xs text-destructive">
@@ -301,4 +210,164 @@ export function RecordPane({ shown }: { shown: ShownRecord }) {
       </div>
     </main>
   );
+}
+
+/** The two columns of a record's fields: their labels, their inputs. */
+export const FIELDS_GRID = "grid grid-cols-[170px_minmax(0,1fr)] items-center gap-x-4 gap-y-3 text-[13px]";
+
+/** One field of a record in the page's place: its label, then its input (a short choice as a row of buttons). */
+export function FieldRow({
+  field,
+  value,
+  disabled,
+  onChange,
+  mark,
+  tall,
+}: {
+  field: ContentField;
+  value: unknown;
+  disabled: boolean;
+  onChange: (value: unknown) => void;
+  /** Said beside the label. */
+  mark?: React.ReactNode;
+  /** The record's long text, given more room. */
+  tall?: boolean;
+}) {
+  const label = fieldLabel(field);
+  return (
+    <div className="contents" data-testid="record-field" data-name={field.name}>
+      <span
+        className={cn(
+          "flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-muted-foreground",
+          TALL.has(field.kind) && "self-start pt-1.5",
+        )}
+      >
+        {label}
+        {field.required ? " *" : ""}
+        {mark}
+      </span>
+      {field.kind === "choice" && (field.choices?.length ?? 0) <= SEGMENTED ? (
+        <fieldset
+          aria-label={label}
+          data-testid={`field-${field.name}`}
+          disabled={disabled}
+          className="grid max-w-80 auto-cols-fr grid-flow-col rounded-lg bg-muted p-0.5"
+        >
+          {(field.choices ?? []).map((choice) => (
+            <Tip key={choice} text={t.content.collected.record.choose(label, choice)}>
+              <button
+                type="button"
+                aria-pressed={value === choice}
+                data-value={choice}
+                // A second click clears a choice the form does not require.
+                onClick={() => onChange(value === choice && !field.required ? null : choice)}
+                className={cn(
+                  "h-6.5 truncate rounded-md px-2 text-xs font-medium text-muted-foreground hover:text-foreground disabled:opacity-60",
+                  value === choice && "bg-background text-foreground shadow-sm",
+                )}
+              >
+                {choice}
+              </button>
+            </Tip>
+          ))}
+        </fieldset>
+      ) : (
+        <FieldInput bare field={field} value={value} disabled={disabled} onChange={onChange} tall={tall} />
+      )}
+    </div>
+  );
+}
+
+/**
+ * The bar of a record in the page's place: its datasource, its place in the
+ * list with ↑ ↓, what the caller adds, and Back to the page.
+ */
+export function RecordBar({
+  label,
+  index,
+  total,
+  onGo,
+  onClose,
+  children,
+  end,
+}: {
+  label: string;
+  /** -1: a new record, not in the list yet. */
+  index: number;
+  total: number;
+  onGo: (step: -1 | 1) => void;
+  onClose: () => void;
+  /** After ↑ ↓. */
+  children?: React.ReactNode;
+  /** Before Back to the page. */
+  end?: React.ReactNode;
+}) {
+  return (
+    <div className="drag-region flex h-13 shrink-0 items-center gap-2 border-b bg-background px-3 win:pr-36">
+      <span className="truncate text-xs text-muted-foreground">{label}</span>
+      <span className="text-xs text-muted-foreground">·</span>
+      <span data-testid="record-position" className="shrink-0 text-xs text-muted-foreground">
+        {index < 0 ? t.content.newRecord : t.content.collected.record.position(index + 1, total)}
+      </span>
+      <div className="no-drag flex items-center">
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          disabled={index <= 0}
+          tip={t.content.collected.record.previous}
+          data-testid="record-previous"
+          onClick={() => onGo(-1)}
+        >
+          <ChevronUp />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          disabled={index < 0 || index >= total - 1}
+          tip={t.content.collected.record.next}
+          data-testid="record-next"
+          onClick={() => onGo(1)}
+        >
+          <ChevronDown />
+        </Button>
+      </div>
+      {children}
+      <div className="flex-1" />
+      {end}
+      <Button
+        variant="outline"
+        size="sm"
+        className="no-drag"
+        tip={t.content.collected.record.backTip}
+        data-testid="record-close"
+        onClick={onClose}
+      >
+        <X />
+        {t.content.collected.record.back}
+      </Button>
+    </div>
+  );
+}
+
+/** Escape closes the record (leaves a field first), ↑ ↓ go through the records. */
+export function useRecordKeys(go: (step: -1 | 1) => void, close: () => void) {
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || document.querySelector('[role="dialog"]')) return;
+      const target = event.target as HTMLElement;
+      const typing = !!target.closest?.("input, textarea, select, [contenteditable]");
+      if (event.key === "Escape") {
+        if (typing) target.blur();
+        else close();
+        return;
+      }
+      if (typing || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+        event.preventDefault();
+        go(event.key === "ArrowUp" ? -1 : 1);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [go, close]);
 }
