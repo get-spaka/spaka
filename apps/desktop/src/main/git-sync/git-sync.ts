@@ -58,8 +58,8 @@ export type GitSyncDeps = {
   githubToken?: () => Promise<string>;
   /** The maker's git, or null for none; looked for when left out. */
   git?: FoundGit | null;
-  /** Who Spaka is in the commits (Q726). */
-  spaka: Identity;
+  /** Who Spaka is in the commits; by the repository's host when left out (Q726, Q739). */
+  spaka?: Identity;
   now?: () => number;
 };
 
@@ -172,7 +172,7 @@ export class GitSync {
         await engine.init(branch);
         const maker = request.maker ?? (await engine.identity());
         if (!maker) throw new GitSyncError("identity", "Give the name and e-mail your commits are signed with.");
-        const outcome = await this.start(engine, project, branch, probe.branches, probe.head, maker);
+        const outcome = await this.start(engine, url, project, branch, probe.branches, probe.head, maker);
         if (signIn === "token")
           writeFileSync(this.tokenFile(project.id), this.deps.vault.encrypt(request.token as string));
         const now = this.now();
@@ -196,16 +196,18 @@ export class GitSync {
   /** The repository's first commit, or this project found again in it. */
   private async start(
     engine: GitEngine,
+    url: string,
     project: { id: string; path: string },
     branch: string,
     branches: Record<string, string>,
     head: string | undefined,
     maker: Identity,
   ): Promise<ConnectOutcome> {
+    const spaka = this.deps.spaka ?? spakaFor(url);
     const files = syncedFiles(project.path);
     const message = `${FIRST_COMMIT}\n\nCo-authored-by: ${maker.name} <${maker.email}>`;
     const first = async (): Promise<ConnectOutcome> => {
-      await engine.commit(files, message, this.deps.spaka, this.deps.spaka);
+      await engine.commit(files, message, spaka, spaka);
       const pushed = await engine.push(branch);
       if (pushed.ok) return "started";
       if (pushed.reason === "behind")
@@ -247,7 +249,7 @@ export class GitSync {
     }
     if (!base) {
       // The project's own state, on no common commit: the next sync takes the conflict's way (Q728).
-      await engine.commit(files, message, this.deps.spaka, this.deps.spaka);
+      await engine.commit(files, message, spaka, spaka);
       return "diverged";
     }
     await engine.adopt(base);
@@ -282,10 +284,30 @@ function same(a: Map<string, string>, b: Map<string, string>): boolean {
   return true;
 }
 
+/** The Spaka Publish app's bot on GitHub, whose avatar GitHub shows on the commits signed with its address (Q739). */
+export const SPAKA_ON_GITHUB: Identity = {
+  name: "Spaka",
+  email: "363476366+spaka-publish[bot]@users.noreply.github.com",
+};
+/** Spaka on any other host (Q739). */
+export const SPAKA: Identity = { name: "Spaka", email: "noreply@spaka.app" };
+
+/** Who Spaka is in the commits of a repository, by its host (Q739). */
+export function spakaFor(url: string): Identity {
+  return host(url) === "github.com" ? SPAKA_ON_GITHUB : SPAKA;
+}
+
+/** The host of a repository's address, HTTPS or SSH, in lower case. */
+function host(url: string): string {
+  const scp = /^[\w.-]+@([^:/]+):/.exec(url);
+  if (scp) return scp[1]!.toLowerCase();
+  return /^[a-z+]+:\/\/(?:[^@/]*@)?([^/:]+)/i.exec(url)?.[1]?.toLowerCase() ?? "";
+}
+
 /** The user name a host takes with an access token over HTTPS: the token is what signs in. */
 export function tokenUser(url: string): string {
-  const host = /^https?:\/\/(?:[^@/]*@)?([^/:]+)/i.exec(url)?.[1]?.toLowerCase() ?? "";
-  if (host === "bitbucket.org") return "x-token-auth";
-  if (host === "gitlab.com" || host.startsWith("gitlab.")) return "oauth2";
+  const name = host(url);
+  if (name === "bitbucket.org") return "x-token-auth";
+  if (name === "gitlab.com" || name.startsWith("gitlab.")) return "oauth2";
   return "x-access-token";
 }

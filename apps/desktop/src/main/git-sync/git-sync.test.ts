@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import type { Vault } from "../connectors/connectors";
 import type { Identity } from "./engine";
-import { type ConnectRequest, FIRST_COMMIT, GitSync, tokenUser } from "./git-sync";
+import { type ConnectRequest, FIRST_COMMIT, GitSync, SPAKA, SPAKA_ON_GITHUB, spakaFor, tokenUser } from "./git-sync";
 import { type FoundGit, findGit, withoutRepositoryEnv } from "./system-git";
 import { type GitServer, gitServer } from "./test-git-server";
 
@@ -295,6 +295,14 @@ describe("isomorphic-git asks for what the maker's git would know", () => {
     await expect(s().connect(project, { url: server.url(name), maker, github: true })).rejects.toMatchObject({
       kind: "failed",
     });
+  });
+
+  test("Spaka signs as the Spaka Publish bot on github.com, as noreply@spaka.app elsewhere (Q739)", () => {
+    expect(spakaFor("https://github.com/camille/bakery.git")).toBe(SPAKA_ON_GITHUB);
+    expect(spakaFor("git@github.com:camille/bakery.git")).toBe(SPAKA_ON_GITHUB);
+    expect(spakaFor("ssh://git@github.com/camille/bakery.git")).toBe(SPAKA_ON_GITHUB);
+    expect(spakaFor("https://gitlab.com/camille/bakery.git")).toBe(SPAKA);
+    expect(spakaFor("https://git.example.com/github.com/bakery.git")).toBe(SPAKA);
   });
 
   test("the user name that goes with a token, by host", () => {

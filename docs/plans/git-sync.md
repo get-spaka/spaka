@@ -5,9 +5,9 @@
 | Tranche | Fait | Commits |
 |---|---|---|
 | 0. Les propositions visuelles et les choix de Matt (Q736, Q737) | ✅ | [propositions](https://claude.ai/artifact/6d7PKUrEXvrDrRHViwJ6WR) |
-| 1. Les décisions (Q720-Q731, Q736-Q737), l'ADR 0023, le glossaire, ce plan | ⏳ | #104 |
+| 1. Les décisions (Q720-Q731, Q736-Q737, Q739), l'ADR 0023, le glossaire, ce plan | ⏳ | #104 |
 | 2. Le moteur git : le git du maker, isomorphic-git en repli, une seule interface | ✅ | #109 ; `engine.test.ts` (les deux moteurs contre `git http-backend`), `synced.test.ts` |
-| 3a. Connecter un dépôt, côté app : l'adresse, les identifiants, le dépôt vide, le premier push ; déconnecter, reconnecter | ✅ | `git-sync.test.ts` (les deux moteurs), `engine.test.ts` |
+| 3a. Connecter un dépôt, côté app : l'adresse, les identifiants, le dépôt vide, le premier push ; déconnecter, reconnecter | ✅ | #112 ; `git-sync.test.ts` (les deux moteurs), `engine.test.ts` |
 | 3b. Connecter un dépôt, l'écran : le groupe Git sync des réglages du site, l'IPC, le e2e `git-sync-connect` | | |
 | 4. L'envoi : un commit par snapshot, poussé aussitôt, en file hors ligne | | |
 | 5. Le titre des commits écrit par l'agent | | |
@@ -53,7 +53,7 @@ Voir `docs/v2.0-decisions.md`, section « Git sync » (Q720-Q731), et l'[ADR 002
   - « Synced 2 min ago » affiché ;
   - le retour s'applique entre deux tours de l'agent, en un snapshot à lui.
 - **Les commits** (Q726) :
-  - auteur Spaka, le maker en `Co-authored-by` ;
+  - auteur Spaka, le maker en `Co-authored-by` ; Spaka signe avec le bot de Spaka Publish sur github.com, `noreply@spaka.app` ailleurs (Q739) ;
   - un titre court donné par l'agent, avec le message du maker dans le corps ;
   - « Edited by hand in Spaka » et « Restored … » pour les autres snapshots.
 - **La branche** (Q727) : une seule, `main` par défaut, changeable ensuite.
@@ -101,6 +101,7 @@ Les mêmes tests passent sur les deux moteurs :
     - **une branche que le dépôt n'a pas** est faite à partir du projet tel qu'il est, au-dessus de l'état retrouvé ou du sommet de la branche regardée (Q727).
   - L'identité du maker vient de la config de son git (`user.name`, `user.email`). Avec isomorphic-git, ou si son git ne la donne pas, elle est demandée (`identity`) et gardée dans les réglages.
   - Le jeton est scellé par le coffre dans `git-sync-token.bin` ; la connexion GitHub est relue à chaque ouverture, son jeton ne durant que 8 heures. L'utilisateur qui va avec un jeton dépend de l'hôte (`x-access-token`, `oauth2` pour GitLab, `x-token-auth` pour Bitbucket).
+  - Spaka signe avec l'adresse du bot de Spaka Publish sur github.com, pour son avatar, et `noreply@spaka.app` ailleurs (`spakaFor(url)`, Q739).
   - `disconnect` oublie le dépôt local, les réglages et le jeton ; le dépôt et le dossier restent tels quels.
   - `engine(project)` rouvre le moteur gardé, signé comme à la connexion.
   - Une seule opération à la fois par projet.
@@ -108,7 +109,6 @@ Les mêmes tests passent sur les deux moteurs :
 
 **Ce qui reste ouvert :**
 
-- L'adresse e-mail de Spaka comme auteur des commits n'est pas encore choisie. `GitSync` la reçoit de qui le construit.
 - Avec isomorphic-git et la connexion GitHub, l'app Spaka Publish n'atteint que les dépôts qu'elle a créés ou que le maker lui a donnés (Q587 amendé). L'écran (3b) doit le dire et mener à la page de l'installation de l'app quand GitHub refuse.
 
 ## Les tranches
