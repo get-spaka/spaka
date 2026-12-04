@@ -10,10 +10,68 @@ An app template (category `app`, Q629) is a tool a maker adapts to what they run
 ## What an app is
 
 - **The tool alone** (Q626): the home page is the tool, from the first screen, between a short header and a short footer (where, who, contact). No showcase pages around it, no hero to scroll past: a visitor comes to book, sign up or vote, and does it on the page they land on.
-- **Calm** (Q627): movement level still or gentle. Its signature lives in the tool itself (how a place is taken, a vote counted, a slot filled), never in an animated hero. Its hue is one no template owns in `docs/template-briefs/inventory.md`.
+- **Calm** (Q627): movement level still or gentle. Its signature lives in the tool itself (how a place is taken, a vote counted, a slot filled), never in an animated hero.
+- **A product, not a website** (Q707): it looks like a tool people already use, as "How an app looks" below says, and is styled with Basecoat, not daisyUI (ADR 0022, Q710).
 - **Published on a server**: Spaka's hosting, Node or Cloudflare. A static export refuses it, as it refuses actions and tasks. The guide's first part, what it is and whom it suits, says so: the agent reads it before building and tells the maker (Q644).
 - **Working with no secret**: no e-mail key, no service key. What an e-mail would carry, the answer shows on the page; e-mails go once the maker sets up the e-mail plugin (Q644).
 - `"app": "0.2.0"` in `template.json`.
+
+## How an app looks (Q707-Q709)
+
+Shim, Dowel and Fingerpost were first built by the website rules and read as websites, with poor fonts and muted colors (Q707). An app is a tool a visitor operates, scanned and used rather than read from top to bottom. These rules replace the web-design skill's for its look; that skill's contrast and light & dark rules still hold.
+
+### Study products
+
+Step 1 studies products of the app's kind, from the past year or two, for their look as much as their flows. Use the tools people already know: Cal.com, Calendly, Luma, Partiful, Notion Calendar, Linear, Rallly, Fresha, Airbnb, Raycast, and screens on Mobbin or Refero. Note, for each, the layout pattern (three columns, a list beside a map, a panel beside a cover), the controls, how a state shows (free, full, open), the type and the color. Take what several share, never one product's screen, words or marks.
+
+**Done when** you have a layout pattern seen on at least two products, and the controls and states they use for this task.
+
+### The brief's look, approved on mockups (Q709)
+
+An app's brief has no move and no hero. It says instead:
+
+- **The layout pattern**, from the products studied: what the first screen holds, and where the action is.
+- **The signature**: the one detail of the tool that is this app's alone (a day drawn as a ruler, the list reordering at each letter), kept small and inside the tool.
+- **Its type and its colors**, by the rules below.
+
+Before the tables of values, draw the main screen in two or three directions, side by side, in light and dark, at desktop and phone width. Publish them as an artifact (the proposals of Q707 are the model: https://claude.ai/artifact/SF8wNHYPqaN9Li9PThyLVQ). Ask the author to choose, then write the brief for the direction chosen.
+
+### The shell
+
+- **A short app bar**: the mark and name, one line of where or who, and at most one action. No navigation of pages that do not exist.
+- **The tool on the first screen**, in a panel or in columns (a booking panel, a list beside a map, a cover beside a registration panel), on a quiet ground of the surface's alternate. Nothing to scroll past before it.
+- **No showcase**: no "How it works" in steps, no testimonials, no biography with a photo in the footer. What the visitor needs to know (where, when, the policy) is one line in the tool or a muted line under it.
+- **No section from the gallery**: they are a website's. The app is built from Basecoat's components and, once slice 15 has made them, the gallery's app blocks.
+
+### Type (Q708)
+
+- **One interface family**, both roles, chosen from: Geist, Inter, Inter Tight, Instrument Sans, Figtree, Hanken Grotesk, Schibsted Grotesk, Plus Jakarta Sans. Another sans made for screens and figures may be added to this list with the author's agreement. No display face, slab or serif.
+- An app may share its font with any website template. Two apps of one wave do not share one.
+- **A small scale**: text at 14 or 15 px, labels and meta at 12 or 13, one title of 24 to 32 px per screen, weights 400 to 600, `tracking-tight` only on the title.
+- **Tabular figures** (`tabular-nums`) wherever times, prices, counts or dates line up.
+
+### Colors (Q708)
+
+- **Neutrals** slightly tinted toward the accent's hue: the surface, its alternate as the ground, the border, the text and a muted text.
+- **One clear accent**, chroma 0.14 or more, for the main action, the selection and the focus ring. It appears in few places: a screen where everything is tinted has no accent.
+- **The states' colors**, apart from the accent: free or open in green, last places or opening soon in amber, full or closed in red or grey, each a badge or a dot so a state reads at a glance. They come from the theme's status colors (Q225).
+- An app's accent hue need differ only from the other apps' in `docs/template-briefs/inventory.md`, not from the websites'.
+
+### Components
+
+Basecoat's (ADR 0022), restyled through the theme, not imitated in utilities: `.btn` with its `data-variant`, `.card` with its `header`, `section` and `footer`, `.item` for a row to choose, `.badge` for a state, `.field` and `.input`, `.tabs`, `.table`, `.progress`, `.avatar`, `.empty`, `.sheet` and `.drawer`, `.toast`, `.kbd`. A choice of a few options is a segmented control or chips, never a select; a choice among many with its details is a list of `.item`; a form of more than three fields opens in a sheet or a second step, not under the tool.
+
+### States
+
+Each one drawn, in the tool's place, never as a page of its own: the tool full of seeds (Q636); empty, with what will appear and how to add the first; full, with the waiting list or the next free time; the send done, with the private link to keep; a problem (the time taken meanwhile, a field missing), next to what caused it; the private link unknown, cancelled or past.
+
+### On a phone
+
+The same tool in one column, not a website's stack of sections: the choices as horizontal chips or a strip of days, the list first and the map behind a button, and the action in a bar kept at the bottom (`sticky`, safe-area insets respected) that says what will happen ("Book Wed 9 at 10:30").
+
+### The check
+
+At step 5, set each picture of the shoot beside Cal.com or Luma: does it pass for a product? A hero, a showcase section, a website's font or a washed-out color is a fault to fix.
 
 ## Where each thing lives (Q644)
 
