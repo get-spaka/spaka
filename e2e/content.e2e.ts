@@ -98,9 +98,35 @@ describe("the Content tab", () => {
     );
     await until(() => page("document.body.innerText.includes('First of all')"));
     expect(await hand()).toBe(versions);
-    await w().getByTestId("content-back").click();
+    await w().getByTestId("record-close").click();
     await until(async () => (await last())?.label === "Edited First of all");
     expect(await hand()).toBe(versions + 1);
+  });
+
+  test("a record in the page's place, the list beside it; Page shows its page, ↑ ↓ going from one to the next (Q713)", async () => {
+    await w().locator('[data-testid="record"][data-id="first"] button').first().click();
+    const pane = w().getByTestId("file-record-pane");
+    await until(async () => (await w().getByTestId("field-title").inputValue()) === "First of all");
+    // The page's place holds the record, the Content tab its list with the record marked.
+    expect(await w().getByTestId("preview").isHidden()).toBe(true);
+    expect(await w().locator('[data-testid="record"][data-id="first"]').getAttribute("data-open")).toBe("true");
+    expect(await w().getByTestId("record-position").textContent()).toBe("2 of 2");
+    await w().getByTestId("record-view-page").click();
+    await until(async () => (await pane.getAttribute("data-view")) === "page");
+    expect(await w().getByTestId("preview").isVisible()).toBe(true);
+    await until(() => page("location.pathname === '/blog/first'"));
+    await w().keyboard.press("ArrowUp");
+    await until(async () => (await pane.getAttribute("data-id")) === "second");
+    await until(() => page("location.pathname === '/blog/second'"));
+    expect(await pane.getAttribute("data-view")).toBe("page");
+    await w().getByTestId("record-view-fields").click();
+    await until(async () => (await w().getByTestId("field-title").inputValue()) === "Second post");
+    expect(await w().getByTestId("preview").isHidden()).toBe(true);
+    // Escape shows the page again, the list still open.
+    await w().keyboard.press("Escape");
+    await until(async () => (await pane.count()) === 0);
+    expect(await w().getByTestId("preview").isVisible()).toBe(true);
+    expect(await records()).toEqual(["second", "first"]);
   });
 
   test("a record added, its id from its title (Q165); its page grouped with the others", async () => {
@@ -110,7 +136,7 @@ describe("the Content tab", () => {
     await until(() => Promise.resolve(existsSync(join(path, "data/posts/third-post.md"))));
     await until(async () => file("data/posts/third-post.md").includes("date: 2026-11-09"));
     expect(file("data/posts/third-post.md")).toBe("---\ntitle: Third post!\ndate: 2026-11-09\n---\n");
-    await w().getByTestId("content-back").click();
+    await w().getByTestId("record-close").click();
     await until(async () => (await last())?.label === "Added Third post!");
     await until(async () => (await records()).join() === "third-post,second,first");
     const routes = (await launched.app.evaluate(
@@ -136,7 +162,7 @@ describe("the Content tab", () => {
     expect(existsSync(join(path, "data/posts/third-post.md"))).toBe(false);
     await until(async () => (await w().getByTestId("record-id").textContent()) === "/blog/third");
     expect((await last())?.label).toBe("Record renamed");
-    await w().getByTestId("content-back").click();
+    await w().getByTestId("record-close").click();
   });
 
   test("a manual order dragged, kept in the definition (Q153)", async () => {
@@ -159,7 +185,7 @@ describe("the Content tab", () => {
     await until(async () => (await records()).includes("broken"));
     await w().locator('[data-testid="record"][data-id="untitled"] button').first().click();
     await expect(w().getByTestId("record-problems").textContent()).resolves.toContain("title is required");
-    await w().getByTestId("content-back").click();
+    // Another record of the list opens in its place.
     await w().locator('[data-testid="record"][data-id="broken"] button').first().click();
     await w().getByTestId("record-problems").waitFor();
     await launched.capture("content-record-problem");

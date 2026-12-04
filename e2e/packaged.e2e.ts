@@ -386,7 +386,7 @@ describe.runIf(built && (process.platform === "darwin" || process.platform === "
           async () => readFileSync(join(path, "data", ds, `${id}.md`), "utf8").includes("Edited by hand"),
           5_000,
         );
-        await w.getByTestId("content-back").click();
+        await w.getByTestId("record-close").click();
         await until(async () => (await last()) === "Edited Edited by hand", 5_000);
         log("a record's field changed in the Content tab");
         await w
