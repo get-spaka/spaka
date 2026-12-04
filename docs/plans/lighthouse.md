@@ -4,13 +4,13 @@
 
 | Tranche | Fait | Commits |
 |---|---|---|
-| 0. La mesure : Lighthouse sur chaque template, servi comme une fois publié | relevé en cours | |
+| 0. La mesure : Lighthouse sur chaque template, servi comme une fois publié | premier relevé fait (41 templates, export Node) | |
 | 1. Les polices : des secours aux mêmes mesures, et le préchargement | | |
-| 2. Le cache des `load` partagé sur Cloudflare | fait : Cache API, clés faites avec le jeton du site | cette PR |
-| 3. Moins de requêtes qui bloquent l'affichage | fait : le thème et le garde dans la page | 775c923, hosting#13 |
-| 4. Le poids : CSS minifiée, cache long, htmx là où il sert | htmx seulement avec `hx-`, paquets `immutable` ; reste la minification | 775c923, cette PR, hosting#13 |
+| 2. Le cache des `load` partagé sur Cloudflare | fait : Cache API, clés faites avec le jeton du site | #121 |
+| 3. Moins de requêtes qui bloquent l'affichage | fait : le thème et le garde dans la page | #119, hosting#13 |
+| 4. Le poids : CSS minifiée, cache long, htmx là où il sert | fait : htmx seulement avec `hx-`, paquets `immutable`, `site.css` minifié par lightningcss | #119, #122, hosting#13 |
 | 5. Les scripts du site regroupés avec ce qu'ils importent, à l'export | | |
-| 6. L'icône par défaut | fait : `favicon.svg` de Spaka et son lien | 775c923 |
+| 6. L'icône par défaut | fait : `favicon.svg` de Spaka et son lien | #119 |
 | 7. Les `sizes` des images | | |
 | 8. Les défauts propres aux templates | | |
 | 9. La vérification : avant et après, sur tous les templates et sur Swash en ligne | | |

@@ -58,7 +58,11 @@ test("a site's own @layer components rules come after daisyUI's components, the 
   });
   await buildStatic({ source, outDir: out });
   const css = readFileSync(join(out, "assets/site.css"), "utf8");
-  expect(css.startsWith(LAYER_ORDER)).toBe(true);
+  // Minified, the order's statement may join the first layers' blocks: their order by first appearance is the same (Q744).
+  const named = [...css.matchAll(/@layer\s+([\w\s,.-]+?)\s*[;{]/g)].flatMap((m) =>
+    m[1]!.split(/\s*,\s*/).map((name) => name.split(".")[0]),
+  );
+  expect([...new Set(named)].slice(0, 6).join(", ")).toBe(LAYER_ORDER.slice("@layer ".length, -1));
   const btn = layersOf(css, ".btn");
   expect(btn).toContain("components");
   expect(btn.filter((l) => l !== "components").every((l) => l.startsWith("daisyui > daisyui"))).toBe(true);
@@ -159,13 +163,14 @@ test("the images the pages show get WebP copies and a srcset; the original stays
   expect(home).toContain(
     '<img class="max-md:object-[25%_50%]! md:max-lg:aspect-[4/3]! lg:[clip-path:inset(0%_50%_50%_0%_round_4px)]!" src="/media/unframed.png" alt="w">',
   );
-  const css = readFileSync(join(out, "assets/site.css"), "utf8").replace(/\s+/g, " ");
-  expect(css).toContain("object-position: 25% 50% !important");
-  expect(css).toContain("aspect-ratio: 4/3 !important");
-  expect(css).toContain("clip-path: inset(0% 50% 50% 0% round 4px) !important");
-  expect(css).toMatch(/@media \(width < 48rem\) \{ \.max-md/);
+  // Minified (Q744).
+  const css = readFileSync(join(out, "assets/site.css"), "utf8");
+  expect(css).toContain("object-position:25% 50%!important");
+  expect(css).toContain("aspect-ratio:4/3!important");
+  expect(css).toContain("clip-path:inset(0% 50% 50% 0% round 4px)!important");
+  expect(css).toMatch(/@media \(width<48rem\)\{\.max-md/);
   // What contains a zoomed image cuts what goes past it: the page does not scroll sideways for it.
-  expect(css).toMatch(/:not\(html, body\):has\(> img\[class\*="\[transform:scale\("\][^{]*\{ overflow: clip/);
+  expect(css).toMatch(/:not\(html,body\):has\(>img\[class\*="\[transform:scale\("\][^{]*\{overflow:clip/);
   expect(home).toContain('<img src="/media/shop.jpg" srcset="/media/shop.jpg 1x" alt="z">');
   expect(readFileSync(join(out, "media/cafe-960w.webp"), "utf8")).toBe("webp 960");
   expect(result.files).toContain("media/cafe-1200w.webp");

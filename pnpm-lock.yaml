@@ -80,6 +80,9 @@ importers:
       isomorphic-git:
         specifier: 1.44.17
         version: 1.44.17
+      lightningcss:
+        specifier: 1.33.0
+        version: 1.33.0
       semver:
         specifier: 7.8.6
         version: 7.8.6
@@ -235,6 +238,9 @@ importers:
       htmx.org:
         specifier: 4.0.1
         version: 4.0.1
+      lightningcss:
+        specifier: 1.33.0
+        version: 1.33.0
       tailwindcss:
         specifier: 4.3.5
         version: 4.3.5

@@ -315,7 +315,7 @@ describe("a site's scripts and stylesheet (ADR 0011)", () => {
     expect(readFileSync(join(out, "scripts/reveal.js"), "utf8")).toContain("export function start");
     const css = readFileSync(join(out, "assets/site.css"), "utf8");
     // @apply and the theme's names work in it.
-    expect(css).toMatch(/\.headline\s*\{[^}]*color: var\(--theme-color-primary[^}]*letter-spacing: -0\.04em/);
+    expect(css).toMatch(/\.headline\{[^}]*color:var\(--theme-color-primary[^}]*letter-spacing:-\.04em/);
     // Compiled into site.css, not copied as it is.
     expect(existsSync(join(out, "styles/site.css"))).toBe(false);
     expect(existsSync(join(out, "styles/edges/wave.svg"))).toBe(true);
