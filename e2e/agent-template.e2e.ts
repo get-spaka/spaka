@@ -7,12 +7,20 @@
 // one). The agent should rewrite every text and record for it, in the maker's
 // language, replace the images, keep the design and its effects, and leave
 // none of the template's sentences.
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+// SPAKA_TEMPLATES_LOCAL=1 serves the templates of this checkout's submodule,
+// published into a folder as the templates' CI would, in place of
+// templates.spaka.app: a template not yet merged is adapted the same way.
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { sentencesOf, templateTexts } from "../apps/desktop/src/main/templates/adapt.ts";
 import { readTemplateFolder } from "../apps/desktop/src/main/templates/reader.ts";
 import { agentConfigDir, type LaunchedApp, launchApp, runsDir, SLOW } from "./app.ts";
+import { maker } from "./real-maker.ts";
 
 const real = process.env.SPAKA_REAL_AGENT === "1";
 const configDir = agentConfigDir();
@@ -39,6 +47,17 @@ const CASES = [
     invented: /marlow/i,
     effects: ["data-reveal", "data-open-now"],
     lang: "fr",
+  },
+  {
+    // An app template, a directory, turned to another trade's listings.
+    name: "fingerpost",
+    template: "fingerpost",
+    message:
+      "A directory of the repair cafés and tool libraries around Burlington, Vermont, kept by me, Dana Okafor, a volunteer: people search by what gets fixed or lent (bikes, clothes, electronics, furniture, tools), see which are open now, and suggest new ones, which I check before they show.",
+    business: /repair caf|burlington/i,
+    invented: /hollis|thibodeau|witch brook|pine hollow/i,
+    effects: ["data-reorder", "data-map-panel", "data-map-toggle"],
+    lang: "en",
   },
 ];
 const only = process.env.SPAKA_TEMPLATE_CASE;
@@ -90,6 +109,30 @@ describe.skipIf(!real).each(CASES.filter((c) => !only || c.name === only))(
         .filter((c: { type: string; name?: string }) => c.type === "tool_use" && c.name === name)
         .map((c: { input: unknown }) => c.input);
 
+    let server: Server | undefined;
+    let published: string | undefined;
+    let snapshot: string | undefined;
+    const local = async (): Promise<Record<string, string>> => {
+      if (process.env.SPAKA_TEMPLATES_LOCAL !== "1") return {};
+      published = mkdtempSync(join(tmpdir(), "spaka-published-"));
+      const out = published;
+      const built = spawnSync(
+        "node",
+        ["apps/desktop/scripts/template.mjs", "publish", "--to", out, "--empty", "--offline"],
+        { cwd: join(import.meta.dirname, ".."), stdio: ["ignore", "pipe", "inherit"] },
+      );
+      if (built.status !== 0) throw new Error("pnpm template:publish failed");
+      server = createServer((req, res) => {
+        const file = /^\/((?:templates\/[\w-]+\/[\w.+-]+\/)?[\w.-]+)$/.exec(req.url ?? "")?.[1];
+        if (!file || !existsSync(join(out, file))) return void res.writeHead(404).end();
+        res.writeHead(200).end(readFileSync(join(out, file)));
+      });
+      await new Promise<void>((resolve) => server!.listen(0, "127.0.0.1", resolve));
+      const { port } = server.address() as AddressInfo;
+      snapshot = mkdtempSync(join(tmpdir(), "spaka-snapshot-"));
+      return { SPAKA_TEMPLATES_URL: `http://127.0.0.1:${port}`, SPAKA_TEMPLATES_SNAPSHOT: snapshot };
+    };
+
     beforeAll(async () => {
       mkdirSync(runsDir, { recursive: true });
       rmSync(shots, { recursive: true, force: true });
@@ -103,6 +146,7 @@ describe.skipIf(!real).each(CASES.filter((c) => !only || c.name === only))(
           SPAKA_AGENT_CONFIG_DIR: configDir,
           SPAKA_AGENT_RECORD: record,
           SPAKA_DATA_DIR: dataDir(),
+          ...(await local()),
         },
       });
       await launched.window.getByTestId("start").waitFor();
@@ -110,6 +154,8 @@ describe.skipIf(!real).each(CASES.filter((c) => !only || c.name === only))(
     afterAll(async () => {
       writeFileSync(join(runsDir, `real-agent-template-${name}.json`), JSON.stringify(report, null, 2));
       await launched?.close();
+      server?.close();
+      for (const dir of [published, snapshot]) if (dir) rmSync(dir, { recursive: true, force: true });
     });
 
     test(
@@ -117,18 +163,19 @@ describe.skipIf(!real).each(CASES.filter((c) => !only || c.name === only))(
       async () => {
         const w = launched.window;
         // Chosen on the start screen, then described, as a maker does.
+        await w.getByTestId("start-way-template").click();
         await w.locator(`[data-testid="template-card"][data-template="${TEMPLATE}"] button[aria-pressed]`).click();
         await w.getByTestId("message-input").fill(message);
         const started = Date.now();
         await w.getByTestId("message-input").press("Enter");
         await w.getByTestId("conversation").waitFor({ timeout: 120_000 });
-        for (;;) {
-          const state = await invoke("conversation:get");
-          const last = state?.items.at(-1);
-          if (last?.kind === "agent" && last.status !== "working") break;
-          if (Date.now() - started > 1_800_000) throw new Error("the agent did not finish in 30 minutes");
-          await new Promise((r) => setTimeout(r, 1000));
-        }
+        // Every page kept on the card of pages, its questions answered with the
+        // recommended choice, then Continue for each page after the first (Q303).
+        const m = maker(() => launched);
+        const turns = [(await m.drive({}, 1_800_000)).ms];
+        while (await w.getByTestId("adaptation-continue").count())
+          turns.push((await m.continueAdaptation(1_800_000)).ms);
+        report.turnsMs = turns;
         report.turnMs = Date.now() - started;
         const project = await invoke("projects:current");
         const path: string = project.path;
@@ -166,7 +213,10 @@ describe.skipIf(!real).each(CASES.filter((c) => !only || c.name === only))(
 
         // The images replaced, with their credits; none of the template's still shown.
         report.findImages = calls("mcp__spaka__find_images").length;
-        report.useImage = calls("mcp__spaka__use_image").length;
+        // use_image takes several images in one call: the images placed are counted, not the calls.
+        report.useImage = calls("mcp__spaka__use_image").flatMap(
+          (input) => (input as { images?: unknown[] }).images ?? [input],
+        ).length;
         const templateMedia = [...files.keys()].filter((f) => f.startsWith("media/") && !f.endsWith(".json"));
         const shown = siteFiles.map(read).join("\n") + read("theme.css");
         report.templateImagesShown = templateMedia.filter((f) => shown.includes(f.slice("media/".length)));
@@ -236,7 +286,7 @@ describe.skipIf(!real).each(CASES.filter((c) => !only || c.name === only))(
         report.checks = checks;
         expect(Object.entries(checks).filter(([, ok]) => !ok)).toEqual([]);
       },
-      2_000_000 * SLOW,
+      7_200_000 * SLOW,
     );
   },
 );
