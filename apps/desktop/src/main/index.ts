@@ -2575,7 +2575,9 @@ async function main() {
         /** The site's time (Q690), for a shoot at its template's clock: its pages here, its modules in their process. */
         clock: async (root: string, at: number | null) => {
           setClock(at);
-          await preview.serverOf(root)?.clock(at);
+          const server = preview.serverOf(root);
+          await server?.clock(at);
+          return server !== undefined;
         },
       },
     });

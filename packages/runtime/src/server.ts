@@ -164,12 +164,13 @@ export type ModuleHostOptions = {
 
 /**
  * Calls a site's modules, keeping a load's results for as long as its module
- * says (Q519), by arguments. The same in the preview's process, the Node
- * server and the Worker.
+ * says (Q519), by arguments, on the clock the modules see (Q690). The same in
+ * the preview's process, the Node server and the Worker.
  */
-export function moduleHost({ modules, context, now = Date.now }: ModuleHostOptions): ServerHost {
+export function moduleHost({ modules, context, now = () => Date.now() }: ModuleHostOptions): ServerHost {
   const imported = new Map<string, Promise<ServerModule>>();
-  const cache = new Map<string, { value: unknown; until: number }>();
+  /** A load's result, from the instant it was made until it expires: a clock set elsewhere (Q690) makes it stale. */
+  const cache = new Map<string, { value: unknown; from: number; until: number }>();
   const module = (name: string): Promise<ServerModule> | undefined => {
     if (!MODULE_NAME.test(name) || !Object.hasOwn(modules, name)) return undefined;
     let found = imported.get(name);
@@ -200,11 +201,12 @@ export function moduleHost({ modules, context, now = Date.now }: ModuleHostOptio
       const keep = durationMs(exports.cache);
       const key = `${name}\u0000${JSON.stringify(args)}`;
       const kept = keep ? cache.get(key) : undefined;
-      if (kept && kept.until > now()) return kept.value;
+      const at = now();
+      if (kept && kept.from <= at && at < kept.until) return kept.value;
       const value = plain(await exports.load!(args, context()));
       if (keep) {
         if (cache.size >= CACHE_LIMIT) cache.delete(cache.keys().next().value!);
-        cache.set(key, { value, until: now() + keep });
+        cache.set(key, { value, from: at, until: at + keep });
       }
       return value;
     },

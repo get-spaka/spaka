@@ -140,12 +140,17 @@ describe.skipIf(!dir)("a template's pictures", () => {
     )) as string;
     // The site's own time too, not only the windows': what its server modules compute (open now, the next
     // session) follows the template's clock.
+    // A site with server modules waits for their process, which starts after the site opens.
+    const modules = [...files.keys()].some((path) => path.startsWith("server/"));
     if (at !== undefined)
-      await launched.app.evaluate(
-        // biome-ignore lint/suspicious/noExplicitAny: the main process's globals, set for checks
-        (_electron, { root, at }) => (globalThis as any).spaka.clock(root, at),
-        { root: project.path as string, at },
-      );
+      await until(async () => {
+        const reached = await launched.app.evaluate(
+          // biome-ignore lint/suspicious/noExplicitAny: the main process's globals, set for checks
+          (_electron, { root, at }) => (globalThis as any).spaka.clock(root, at) as Promise<boolean>,
+          { root: project.path as string, at },
+        );
+        return reached || !modules;
+      }, 60_000);
   }, 300_000 * SLOW);
   afterAll(async () => {
     await launched?.close();
