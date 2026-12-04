@@ -249,6 +249,11 @@ describe("a site's server modules in the preview", () => {
           return left;
         }`,
       );
+      // And a task that fails: at the same minute as the other, so that one wait sees both.
+      write(
+        "server/close-evening.ts",
+        `export const schedule = "* * * * *";\nexport function task() { throw new Error("no evening"); }`,
+      );
       // As run_task runs it: what it returned, and what it printed, which the preview's console keeps.
       const runTask = () =>
         launched.app.evaluate(
@@ -263,7 +268,8 @@ describe("a site's server modules in the preview", () => {
         return ran.value;
       }, 20_000);
       expect(ran.said).toContainEqual(`server: the evening lesson has ${ran.value} places`);
-      // By itself, at the next minute.
+      // By itself, at the next minute; and the task that fails at its time is said where the agent's look reads the
+      // server's errors.
       const after = await launched.app.evaluate(() => Date.now());
       const heard = () =>
         launched.app.evaluate(() =>
@@ -272,21 +278,15 @@ describe("a site's server modules in the preview", () => {
             (s) => ({ at: s.at, line: `${s.source}: ${s.message}` }),
           ),
         );
-      await until(
-        async () =>
-          (await heard()).some((s) => s.at > after && /^server: the evening lesson has \d+ places$/.test(s.line)),
-        75_000,
-      );
-      // A task that fails at its time is said where the agent's look reads the server's errors.
-      write(
-        "server/open-evening.ts",
-        `export const schedule = "* * * * *";\nexport function task() { throw new Error("no evening"); }`,
-      );
-      await until(
-        async () => (await heard()).some((s) => /^server\/open-evening: its task failed: no evening/.test(s.line)),
-        75_000,
-      );
+      await until(async () => {
+        const lines = (await heard()).filter((s) => s.at > after).map((s) => s.line);
+        return (
+          lines.some((line) => /^server: the evening lesson has \d+ places$/.test(line)) &&
+          lines.some((line) => /^server\/close-evening: its task failed: no evening/.test(line))
+        );
+      }, 75_000);
       rmSync(join(path, "server/open-evening.ts"));
+      rmSync(join(path, "server/close-evening.ts"));
     },
     180_000 * SLOW,
   );

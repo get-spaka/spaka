@@ -33,16 +33,10 @@ const DEVICES = [
 ];
 
 /**
- * The page scrolled through, so that what rises into view has risen, then back
- * at its top: the texts, images and controls left hidden (an opacity under 0.1,
- * its own or a parent's), by their place in the page.
+ * The texts, images and controls left hidden (an opacity under 0.1, its own or
+ * a parent's), by their place in the page.
  */
-const HIDDEN = `(async () => {
-  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-  const tall = document.documentElement.scrollHeight;
-  for (let y = 0; y < tall; y += innerHeight * 0.7) { scrollTo({ top: y, behavior: "instant" }); await wait(180); }
-  scrollTo({ top: tall, behavior: "instant" }); await wait(400);
-  scrollTo({ top: 0, behavior: "instant" }); await wait(1400);
+const HIDDEN_NOW = `() => {
   const place = (el) => {
     const parts = [];
     for (let e = el; e && e !== document.body; e = e.parentElement)
@@ -57,6 +51,40 @@ const HIDDEN = `(async () => {
     if (opacity < 0.1) hidden.push(place(el) + " " + JSON.stringify((el.textContent || el.getAttribute("alt") || "").trim().slice(0, 40)));
   }
   return hidden;
+}`;
+
+/**
+ * Waits for the page to come to rest, rather than a fixed time (Q704): no
+ * animation or transition with an end still running (one waiting out its
+ * delay counts as running), and what is hidden the same twice, 300 ms apart.
+ * Ten seconds at most: a page that never rests is looked at as it is then.
+ */
+const SETTLED = `async () => {
+  const hiddenNow = ${HIDDEN_NOW};
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const moving = () =>
+    document.getAnimations().some((a) => a.playState === "running" && a.effect?.getComputedTiming().endTime !== Infinity);
+  let last = hiddenNow().join("\\n");
+  for (const started = Date.now(); Date.now() - started < 10000; ) {
+    await wait(300);
+    const now = hiddenNow().join("\\n");
+    if (now === last && !moving()) return;
+    last = now;
+  }
+}`;
+
+/**
+ * The page scrolled through, so that what rises into view has risen, then back
+ * at its top and at rest: what is left hidden there.
+ */
+const HIDDEN = `(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const tall = document.documentElement.scrollHeight;
+  for (let y = 0; y < tall; y += innerHeight * 0.7) { scrollTo({ top: y, behavior: "instant" }); await wait(180); }
+  scrollTo({ top: tall, behavior: "instant" }); await wait(400);
+  scrollTo({ top: 0, behavior: "instant" });
+  await (${SETTLED})();
+  return (${HIDDEN_NOW})();
 })()`;
 
 describe("Spaka's templates, rendered again in the preview", () => {
@@ -110,14 +138,17 @@ describe("Spaka's templates, rendered again in the preview", () => {
           await until(() =>
             page(`location.pathname === ${JSON.stringify(route)} && window.__spakaStart?.started !== false`),
           );
-          await new Promise((r) => setTimeout(r, 2000));
+          await page(`(${SETTLED})()`);
           const shown: string[] = await page(HIDDEN);
           const loaded = await errorsSince(at);
           // Rendered again, twice, as after an edit.
           const again = Date.now();
           for (let i = 0; i < 2; i++) {
-            await main("spaka.preview.refresh(true)");
-            await new Promise((r) => setTimeout(r, 900));
+            // Once the rendering has gone to the page (the preview's queue of renderings is done), the page at rest.
+            await main(
+              "(spaka.preview.refresh(true), new Promise((r) => setTimeout(r, 100)).then(() => spaka.preview.pushing))",
+            );
+            await page(`(${SETTLED})()`);
           }
           const hidden: string[] = await page(HIDDEN);
           const where = `${device.name} ${route}`;
