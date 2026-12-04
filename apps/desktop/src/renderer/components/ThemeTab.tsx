@@ -19,6 +19,15 @@ import { Tip } from "./ui/tip";
 
 const COLORS = Object.keys(PALETTES[0]!.colors) as (keyof PaletteColors)[];
 
+/** The colors an app written with Basecoat uses (Q714): its grounds, then its accent. The others do nothing there. */
+const APP_GROUNDS: (keyof PaletteColors)[] = [
+  "--theme-color-surface",
+  "--theme-color-surface-alt",
+  "--theme-color-border",
+  "--theme-color-text",
+];
+const APP_ACCENT: (keyof PaletteColors)[] = ["--theme-color-primary", "--theme-color-primary-content"];
+
 /** A palette offered as a tile: one of this website's (Site's own, the agent's, Q566) or one of Spaka's. */
 type Tile = { id: string; name: string; tip?: string; dark?: boolean; colors: ThemeValues };
 
@@ -41,6 +50,10 @@ export function ThemeTab({
   const [error, setError] = useState<string>();
   // Light & dark (Q564), and the mode being set (Q567): light on a site with one mode.
   const [lightAndDark, setLightAndDark] = useState(false);
+  // An app's tab (Q714): its six colors and its states, made from the background.
+  const [kit, setKit] = useState<"daisyui" | "basecoat">("daisyui");
+  const [states, setStates] = useState<{ name: string; color: string }[]>([]);
+  const app = kit === "basecoat";
   const [chosenMode, setMode] = useState<ThemeMode>("light");
   const mode: ThemeMode = lightAndDark ? chosenMode : "light";
   // While the maker is in a gesture, the theme read back from the disk does not overwrite what is shown.
@@ -53,6 +66,8 @@ export function ThemeTab({
       setFonts(got.fonts);
       setOwn(got.own);
       setLightAndDark(got.lightAndDark);
+      setKit(got.kit);
+      setStates(got.states);
     });
     void spaka.invoke("palettes:list").then(setLibrary);
   }, [theme, mode]);
@@ -136,6 +151,16 @@ export function ThemeTab({
   ];
   const shown = tiles.find((p) => matches(p.colors, values));
   const unsaved = !shown && COLORS.some((c) => values[c]);
+  const colorRow = (name: keyof PaletteColors) => (
+    <ColorRow
+      key={name}
+      name={name}
+      value={values[name] ?? ""}
+      warning={warningFor(name, values)}
+      onShow={(v) => show({ [name]: v })}
+      onApply={(v) => applyColor({ [name]: v })}
+    />
+  );
   const saveAsPalette = () =>
     void spaka
       .invoke("palettes:save", colorsOf(values), t.theme.editedName(origin.current))
@@ -162,16 +187,22 @@ export function ThemeTab({
             current ? "ring-2 ring-primary" : "hover:border-foreground/40",
           )}
         >
+          {/* An app's tile: its accent first and wider, then its alternate ground and its text (Q714). */}
           <div className="flex h-8" style={{ background: p.colors["--theme-color-surface"] }}>
-            {(
-              [
-                "--theme-color-primary",
-                "--theme-color-secondary",
-                "--theme-color-accent",
-                "--theme-color-neutral",
-              ] as const
+            {(app
+              ? (["--theme-color-primary", "--theme-color-surface-alt", "--theme-color-text"] as const)
+              : ([
+                  "--theme-color-primary",
+                  "--theme-color-secondary",
+                  "--theme-color-accent",
+                  "--theme-color-neutral",
+                ] as const)
             ).map((c) => (
-              <span key={c} className="m-1 flex-1 rounded-sm" style={{ background: p.colors[c] }} />
+              <span
+                key={c}
+                className={cn("m-1 rounded-sm", app && c === "--theme-color-primary" ? "flex-[2]" : "flex-1")}
+                style={{ background: p.colors[c] }}
+              />
             ))}
           </div>
           <div className="flex items-center gap-1 px-1.5 py-1">
@@ -339,19 +370,36 @@ export function ThemeTab({
           )
         }
       >
-        <div className="space-y-1.5">
-          {COLORS.map((name) => (
-            <ColorRow
-              key={name}
-              name={name}
-              value={values[name] ?? ""}
-              warning={warningFor(name, values)}
-              onShow={(v) => show({ [name]: v })}
-              onApply={(v) => applyColor({ [name]: v })}
-            />
-          ))}
-        </div>
+        {app ? (
+          <>
+            <SubTitle>{t.theme.grounds}</SubTitle>
+            <div className="space-y-1.5">{APP_GROUNDS.map(colorRow)}</div>
+            <SubTitle>{t.theme.accent}</SubTitle>
+            <div className="space-y-1.5">{APP_ACCENT.map(colorRow)}</div>
+          </>
+        ) : (
+          <div className="space-y-1.5">{COLORS.map(colorRow)}</div>
+        )}
       </Group>
+
+      {app && (
+        // The states, shown and not set: made from the background, they read on it in either mode (Q714, Q225).
+        <Group title={t.theme.states}>
+          <div
+            data-testid="theme-states"
+            className="flex flex-wrap gap-x-3 gap-y-1 text-xs"
+            style={{ "--theme-color-surface": values["--theme-color-surface"] } as React.CSSProperties}
+          >
+            {states.map((s) => (
+              <span key={s.name} data-name={s.name} className="inline-flex items-center gap-1.5">
+                <span className="size-2.5 rounded-full" style={{ background: s.color }} />
+                {t.theme.stateNames[s.name] ?? s.name}
+              </span>
+            ))}
+          </div>
+          <p className="text-[11px] text-muted-foreground">{t.theme.statesNote}</p>
+        </Group>
+      )}
 
       {lightAndDark && (
         <div

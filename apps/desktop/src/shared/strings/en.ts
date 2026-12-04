@@ -810,6 +810,12 @@ export const en = {
     spakas: "Spaka's",
     darkPalette: "Dark palette",
     colors: "Colors",
+    // An app's colors (Q714): the six Basecoat uses, and the states Spaka makes from the background.
+    grounds: "Grounds",
+    accent: "Accent",
+    states: "States",
+    statesNote: "Spaka makes them from the background, so they read on it: free, last places, full.",
+    stateNames: { info: "Info", success: "Success", warning: "Warning", error: "Error" } as Record<string, string>,
     shape: "Shape",
     fonts: "Fonts",
     heading: "Headings",

@@ -22,6 +22,7 @@ import {
   recordFile,
   recordOf,
   recordTitle,
+  STATUS_COLORS,
   siteAssets,
   TEST_RECORDS_DIR,
   titleField,
@@ -2070,6 +2071,11 @@ async function main() {
       fonts: fonts.list(),
       own: ownPalette(mode) as Record<string, string> | undefined,
       lightAndDark: hasDarkMode(theme),
+      kit: current ? readSiteField(current.path).kit : "daisyui",
+      states: STATUS_COLORS.filter(([n]) => !n.endsWith("-content")).map(([n, color]) => ({
+        name: n.replace("--color-", ""),
+        color,
+      })),
     };
   });
   ipc.handle("theme:show", (values, mode) => preview.showTheme(themed(values, "/__spaka/fonts", mode).css));
