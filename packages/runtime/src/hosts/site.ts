@@ -7,6 +7,7 @@ import { exportHead } from "../head.ts";
 import { Runtime } from "../runtime.ts";
 import type { SiteAssets } from "../scripts.ts";
 import type { PublishedServer, ServerHost } from "../server.ts";
+import type { Kit } from "../site-package.ts";
 import { memorySource } from "../source.ts";
 
 /** What an export writes into site.json. */
@@ -17,6 +18,8 @@ export type PublishedSite = {
   images: Record<string, number[]>;
   /** The site's scripts the head loads (ADR 0011). */
   assets?: SiteAssets;
+  /** Its kit, when it is an app's (ADR 0022): its pages then load Basecoat's script. */
+  kit?: Kit;
   /** Its server modules (ADR 0014), bundled beside the server into modules.mjs. */
   server?: PublishedServer;
 };
@@ -34,7 +37,7 @@ export function siteRuntime(
   return new Runtime(memorySource(site.files), {
     repair: false,
     trace: false,
-    head: () => exportHead(theme, site.assets),
+    head: () => exportHead(theme, site.assets, site.kit),
     images: site.images,
     collected,
     ...(managementToken ? { managementToken } : {}),

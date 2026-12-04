@@ -2,6 +2,7 @@
 // (ADR 0006), and the bridge that points daisyUI's and Tailwind's names at
 // them, so that `btn-primary`, `bg-base-200` or `font-heading` follow the theme.
 import { DARK_VARIANT, MODE_ATTRIBUTE, MODES_PROPERTY } from "./modes.ts";
+import type { Kit } from "./site-package.ts";
 
 /** daisyUI variable, theme variable, fallback used before theme.css exists. */
 export const THEME_MAP: readonly (readonly [daisy: string, theme: string, fallback: string])[] = [
@@ -114,6 +115,117 @@ ${STATUS_COLORS.map(([d, v]) => `  ${d}: ${v};`).join("\n")}
 }
 ${DARK_VARIANT}
 ${ZOOMED_IMAGE}`;
+
+/**
+ * Basecoat's variables, shadcn/ui's names (ADR 0022), and the theme's that
+ * each one follows: the variable, the theme's value, its fallback before
+ * theme.css exists. Basecoat's `secondary` and `accent` are neutral grounds
+ * (a quiet button, a hovered row), not brand colors, so they follow the
+ * surface's alternate as `muted` does: an app has one accent, the primary (Q708).
+ */
+export const BASECOAT_MAP: readonly (readonly [basecoat: string, theme: string, fallback: string])[] = [
+  ["--background", "--theme-color-surface", "#ffffff"],
+  ["--foreground", "--theme-color-text", "#18181b"],
+  ["--card", "--theme-color-surface", "#ffffff"],
+  ["--card-foreground", "--theme-color-text", "#18181b"],
+  ["--popover", "--theme-color-surface", "#ffffff"],
+  ["--popover-foreground", "--theme-color-text", "#18181b"],
+  ["--primary", "--theme-color-primary", "#4f46e5"],
+  ["--primary-foreground", "--theme-color-primary-content", "#ffffff"],
+  ["--secondary", "--theme-color-surface-alt", "#f4f4f5"],
+  ["--secondary-foreground", "--theme-color-text", "#18181b"],
+  ["--muted", "--theme-color-surface-alt", "#f4f4f5"],
+  ["--accent", "--theme-color-surface-alt", "#f4f4f5"],
+  ["--accent-foreground", "--theme-color-text", "#18181b"],
+  ["--border", "--theme-color-border", "#e4e4e7"],
+  ["--input", "--theme-color-border", "#e4e4e7"],
+  ["--ring", "--theme-color-primary", "#4f46e5"],
+  ["--sidebar", "--theme-color-surface-alt", "#f4f4f5"],
+  ["--sidebar-foreground", "--theme-color-text", "#18181b"],
+  ["--sidebar-primary", "--theme-color-primary", "#4f46e5"],
+  ["--sidebar-primary-foreground", "--theme-color-primary-content", "#ffffff"],
+  ["--sidebar-accent", "--theme-color-border", "#e4e4e7"],
+  ["--sidebar-accent-foreground", "--theme-color-text", "#18181b"],
+  ["--sidebar-border", "--theme-color-border", "#e4e4e7"],
+  ["--sidebar-ring", "--theme-color-primary", "#4f46e5"],
+  ["--radius", "--theme-radius", "0.625rem"],
+];
+
+/** Basecoat's names Tailwind gives utilities to (bg-background, text-muted-foreground…), as Basecoat's own @theme does. */
+const BASECOAT_COLORS = [
+  "background",
+  "foreground",
+  "card",
+  "card-foreground",
+  "popover",
+  "popover-foreground",
+  "primary",
+  "primary-foreground",
+  "secondary",
+  "secondary-foreground",
+  "muted",
+  "muted-foreground",
+  "accent",
+  "accent-foreground",
+  "destructive",
+  "border",
+  "input",
+  "ring",
+  "sidebar",
+  "sidebar-foreground",
+  "sidebar-primary",
+  "sidebar-primary-foreground",
+  "sidebar-accent",
+  "sidebar-accent-foreground",
+  "sidebar-border",
+  "sidebar-ring",
+  "chart-1",
+  "chart-2",
+  "chart-3",
+  "chart-4",
+  "chart-5",
+];
+
+const MUTED_FOREGROUND =
+  "color-mix(in oklch, var(--theme-color-text, #18181b) 62%, var(--theme-color-surface, #ffffff))";
+
+/** Plain CSS for an app: Basecoat's variables pointed at the theme's, the status colors, and the fonts. */
+export const BASECOAT_BRIDGE_CSS = `/* Basecoat's variables pointed at the theme's (ADR 0022) */
+:root {
+${BASECOAT_MAP.map(([b, t, f]) => `  ${b}: var(${t}, ${f});`).join("\n")}
+  --muted-foreground: ${MUTED_FOREGROUND};
+${STATUS_COLORS.map(([d, v]) => `  ${d}: ${v};`).join("\n")}
+  --destructive: var(--color-error);
+}
+body { font-family: var(--theme-font-body, ${FONT_FALLBACK}); background-color: var(--background); color: var(--foreground); }
+h1, h2, h3, h4 { font-family: var(--theme-font-heading, var(--theme-font-body, ${FONT_FALLBACK})); }
+`;
+
+/** Tailwind's `@theme` for an app: Basecoat's names, its radii, the status colors and the fonts. */
+export const BASECOAT_TAILWIND_THEME = `@theme inline {
+${BASECOAT_COLORS.map((name) => `  --color-${name}: var(--${name});`).join("\n")}
+${STATUS_COLORS.map(([d, v]) => `  ${d}: ${v};`).join("\n")}
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --font-sans: var(--theme-font-body, ${FONT_FALLBACK});
+  --font-heading: var(--theme-font-heading, var(--theme-font-body, ${FONT_FALLBACK}));
+  --font-body: var(--theme-font-body, ${FONT_FALLBACK});
+}
+${DARK_VARIANT}
+${ZOOMED_IMAGE}`;
+
+/** The bridge to the theme for a website's kit. */
+export function bridgeCss(kit: Kit): string {
+  return kit === "basecoat" ? BASECOAT_BRIDGE_CSS : BRIDGE_CSS;
+}
+
+/** Tailwind's `@theme` for a website's kit. */
+export function tailwindTheme(kit: Kit): string {
+  return kit === "basecoat" ? BASECOAT_TAILWIND_THEME : TAILWIND_THEME;
+}
 
 /** The dark palette of a site with Light & dark: a second block of theme.css, its colors only (ADR 0017, Q569). */
 export const DARK_SELECTOR = `:root[${MODE_ATTRIBUTE}="dark"]`;

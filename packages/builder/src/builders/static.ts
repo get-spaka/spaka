@@ -2,7 +2,7 @@
 // each fragment rendered once into an HTML file, served by any static file
 // host. It cannot keep what visitors send: a form sends to a form service's
 // address instead (Q178), and a page showing what visitors sent refuses it.
-import { exportHead, injectHead, type ProjectSource, siteAssets, TRAP_FIELD, withSrcset } from "@spaka/runtime";
+import { exportHead, injectHead, kitOf, type ProjectSource, siteAssets, TRAP_FIELD, withSrcset } from "@spaka/runtime";
 import type {
   Builder,
   BuildIO,
@@ -89,7 +89,7 @@ export async function buildStatic(options: {
   const all = [...pages, ...fragments];
   const html = all.map((p) => p.html).join("\n");
   const copies = await writeImageCopies(html, project, options.readFile && options.images, out, warnings, io);
-  const head = exportHead(project.source.read("theme.css"), siteAssets(project.source).assets);
+  const head = exportHead(project.source.read("theme.css"), siteAssets(project.source).assets, kitOf(project.source));
   for (const page of pages)
     out.write(
       page.rel,

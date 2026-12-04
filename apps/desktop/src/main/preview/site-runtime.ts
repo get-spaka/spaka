@@ -1,7 +1,7 @@
 // The runtime a site is served by in the preview, as the window shows it and
 // as an app template's tests meet it without a window (Q666): its pages, its
 // collected datasources' test records, and its server modules' process.
-import { Overlay, previewHead, Runtime } from "@spaka/runtime";
+import { kitOf, Overlay, previewHead, Runtime } from "@spaka/runtime";
 import { diskSource } from "@spaka/runtime/node";
 import { VENDOR_BASE } from "./server";
 import type { ServerProcess, ServerSaid } from "./server-process";
@@ -45,6 +45,7 @@ export function siteRuntime(
         theme: runtime.theme(),
         assets: runtime.assets(),
         styles: runtime.styles(),
+        kit: kitOf(overlay),
       }),
   });
   return { overlay, runtime };

@@ -8,13 +8,16 @@ import { createRequire } from "node:module";
 import { dirname, extname, join } from "node:path";
 import {
   ASSETS,
-  BRIDGE_CSS,
+  BASECOAT_JS,
+  bridgeCss,
   copyAddress,
   DEFAULT_ACTION_LIMIT,
   daisyuiBelowComponents,
   declaresSchedule,
   imagesIn,
   infoFile,
+  type Kit,
+  kitOf,
   LAYER_ORDER,
   modulesAmong,
   type ProjectSource,
@@ -32,6 +35,7 @@ import {
 } from "@spaka/runtime";
 import { compile } from "tailwindcss";
 import { cssWithBasePath, htmlWithBasePath, normalBasePath } from "./base-path.ts";
+import { basecoatTailwind } from "./basecoat.ts";
 import type {
   BuildIO,
   BuildOptions,
@@ -323,8 +327,11 @@ export async function writeAssets(
     }
   }
   const styles = assets.styles.map((p) => project.source.read(p) ?? "").join("\n");
-  out.write(`${ASSETS}/site.css`, await siteStylesheet(candidates(texts.join("\n")), styles));
+  const kit = kitOf(project.source);
+  out.write(`${ASSETS}/site.css`, await siteStylesheet(candidates(texts.join("\n")), styles, kit));
   out.write(`${ASSETS}/htmx.js`, readFileSync(resolveFrom.resolve("htmx.org/dist/htmx.min.js")));
+  if (kit === "basecoat")
+    out.write(`${ASSETS}/${BASECOAT_JS}`, readFileSync(resolveFrom.resolve("basecoat-css/all.min")));
   if (assets.modules.length) out.write(`${ASSETS}/${START_SCRIPT}`, START_JS);
   const theme = project.source.read("theme.css");
   if (theme !== undefined) out.write("theme.css", themeStyle(theme));
@@ -524,12 +531,17 @@ export function candidates(html: string): string[] {
 }
 
 /**
- * The site's stylesheet: the layers' order first, so that daisyUI's components
+ * The site's stylesheet: the layers' order first, so that the kit's components
  * come before the site's own (LAYER_ORDER, as in the preview), the bridge to
- * the theme, then Tailwind's and daisyUI's compiled for these classes.
+ * the theme, then Tailwind's and the kit's compiled for these classes:
+ * daisyUI's for a website, Basecoat's for an app (ADR 0022).
  */
-export async function siteStylesheet(classes: string[], styles = ""): Promise<string> {
-  return `${LAYER_ORDER}\n${BRIDGE_CSS}\n${daisyuiBelowComponents(await tailwind(classes, styles))}`;
+export async function siteStylesheet(classes: string[], styles = "", kit: Kit = "daisyui"): Promise<string> {
+  const compiled =
+    kit === "basecoat"
+      ? await basecoatTailwind(classes, styles)
+      : daisyuiBelowComponents(await tailwind(classes, styles));
+  return `${LAYER_ORDER}\n${bridgeCss(kit)}\n${compiled}`;
 }
 
 let base: string | undefined;
@@ -590,6 +602,7 @@ export async function writePublishedSite(
       files: siteFiles(project),
       images: Object.fromEntries(copies),
       assets: siteAssets(project.source).assets,
+      ...(kitOf(project.source) === "basecoat" ? { kit: "basecoat" } : {}),
       ...(modules ? { server: modules } : {}),
     }),
   );

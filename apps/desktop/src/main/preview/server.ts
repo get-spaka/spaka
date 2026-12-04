@@ -5,8 +5,9 @@ import { createReadStream, readFileSync, statSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { createRequire } from "node:module";
 import { extname, join, normalize, resolve, sep } from "node:path";
+import { basecoatPreviewCss } from "@spaka/builder";
 import type { PackageImport, Runtime } from "@spaka/runtime";
-import { daisyuiBelowComponents, PACKAGES_BASE, START_JS, START_SCRIPT, VENDOR } from "@spaka/runtime";
+import { BASECOAT_CSS, daisyuiBelowComponents, PACKAGES_BASE, START_JS, START_SCRIPT, VENDOR } from "@spaka/runtime";
 import type { ModuleResult } from "../packages/modules";
 
 /** Named so that it does not collide with the `require` electron-vite adds to ESM output. */
@@ -100,6 +101,13 @@ export class PreviewServer {
     if (url.pathname === `${VENDOR_BASE}/${START_SCRIPT}`) {
       res.writeHead(200, { "content-type": "text/javascript; charset=utf-8" });
       res.end(START_JS);
+      return;
+    }
+    if (url.pathname === `${VENDOR_BASE}/${BASECOAT_CSS}`) {
+      // Compiled from Basecoat's sources on first use (ADR 0022).
+      const css = await basecoatPreviewCss();
+      res.writeHead(200, { "content-type": "text/css; charset=utf-8", "cache-control": "max-age=3600" });
+      res.end(css);
       return;
     }
     if (url.pathname.startsWith(`${VENDOR_BASE}/`)) {
