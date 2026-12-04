@@ -5,9 +5,10 @@
 // repository.
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import type { GitSyncCheck, GitSyncOutcome, GitSyncRequest } from "../../shared/ipc";
 import type { Vault } from "../connectors/connectors";
 import { readProjectFile } from "../projects";
-import { blobId, checkBranch, type GitEngine, GitSyncError, type Identity } from "./engine";
+import { blobId, checkBranch, type GitEngine, GitSyncError, type Identity, type Probe } from "./engine";
 import type { HttpAuth } from "./iso-git";
 import { openEngine } from "./open";
 import { syncedFiles } from "./synced";
@@ -30,25 +31,9 @@ export type GitSyncSettings = {
   lastSynced?: number;
 };
 
-export type ConnectRequest = {
-  url: string;
-  /** `main` when left out (Q727). */
-  branch?: string;
-  /** For isomorphic-git: an access token, or the GitHub connection for a repository on github.com. */
-  token?: string;
-  github?: boolean;
-  /** Who the maker is in the commits, when their git doesn't say. */
-  maker?: Identity;
-};
-
-/**
- * Where the project and the repository stand once connected:
- * - `started`: the project's files are the repository's first commit, or a new branch's;
- * - `in-step`: the repository already holds this project as it is;
- * - `behind`: it holds this project as it was, then more commits, which come back with the next sync;
- * - `diverged`: it holds this project, but no state the project was in; the next sync settles it (Q728).
- */
-export type ConnectOutcome = "started" | "in-step" | "behind" | "diverged";
+export type ConnectRequest = GitSyncRequest;
+export type ConnectOutcome = GitSyncOutcome;
+export type { GitSyncCheck };
 
 export type GitSyncDeps = {
   /** Spaka's folder for what belongs to a project but not to its folder. */
@@ -126,7 +111,8 @@ export class GitSync {
     });
   }
 
-  private found(): FoundGit | undefined {
+  /** The maker's git, when this computer has one (Q722). */
+  found(): FoundGit | undefined {
     return this.deps.git === undefined ? findGit() : (this.deps.git ?? undefined);
   }
 
@@ -144,53 +130,71 @@ export class GitSync {
   }
 
   /**
+   * What connecting would do, without doing it: the repository reached, empty
+   * or holding this same project (Q721), and who the maker is when their git
+   * says. Refused as connecting would be; nothing is kept.
+   */
+  check(project: { id: string; path: string }, request: ConnectRequest): Promise<GitSyncCheck> {
+    return this.one(project.id, () => this.attempt(project, request, true));
+  }
+
+  /**
    * Connects a project to an empty repository, or to one that already holds
    * this same project (Q721). Nothing is kept when it fails.
    */
-  connect(project: { id: string; path: string }, request: ConnectRequest): Promise<ConnectOutcome> {
-    return this.one(project.id, async () => {
-      if (this.settings(project.id))
-        throw new GitSyncError("connected", "This website or app is already synced with a repository.");
-      const url = request.url.trim();
-      if (!url) throw new GitSyncError("failed", "Give the repository's address.");
-      const branch = checkBranch(request.branch?.trim() || "main");
-      const git = this.found();
-      const signIn = git ? undefined : request.github ? "github" : request.token ? "token" : undefined;
-      if (signIn === "github" && !/^https:\/\/github\.com\//i.test(url))
-        throw new GitSyncError("failed", "The GitHub connection only reaches repositories on github.com.");
-      const auth =
-        signIn === "github"
-          ? await this.githubAuth()
-          : signIn === "token"
-            ? { username: tokenUser(url), password: request.token as string }
-            : undefined;
-      const gitDir = this.gitDir(project.id);
-      rmSync(gitDir, { recursive: true, force: true });
-      try {
-        const engine = openEngine({ gitDir, workTree: project.path, url, auth, git: git ?? null });
-        const probe = await engine.probe(url);
-        await engine.init(branch);
-        const maker = request.maker ?? (await engine.identity());
-        if (!maker) throw new GitSyncError("identity", "Give the name and e-mail your commits are signed with.");
-        const outcome = await this.start(engine, url, project, branch, probe.branches, probe.head, maker);
-        if (signIn === "token")
-          writeFileSync(this.tokenFile(project.id), this.deps.vault.encrypt(request.token as string));
-        const now = this.now();
-        this.save(project.id, {
-          url,
-          branch,
-          engine: engine.kind,
-          ...(signIn ? { signIn } : {}),
-          ...(engine.kind === "isomorphic" ? { maker } : {}),
-          connectedAt: now,
-          ...(outcome === "started" || outcome === "in-step" ? { lastSynced: now } : {}),
-        });
-        return outcome;
-      } catch (error) {
-        rmSync(gitDir, { recursive: true, force: true });
-        throw error;
-      }
-    });
+  async connect(project: { id: string; path: string }, request: ConnectRequest): Promise<ConnectOutcome> {
+    return (await this.one(project.id, () => this.attempt(project, request, false))).outcome;
+  }
+
+  private async attempt(
+    project: { id: string; path: string },
+    request: ConnectRequest,
+    dry: boolean,
+  ): Promise<GitSyncCheck> {
+    if (this.settings(project.id))
+      throw new GitSyncError("connected", "This website or app is already synced with a repository.");
+    const url = request.url.trim();
+    if (!url) throw new GitSyncError("failed", "Give the repository's address.");
+    const branch = checkBranch(request.branch?.trim() || "main");
+    const git = this.found();
+    const signIn = git ? undefined : request.github ? "github" : request.token ? "token" : undefined;
+    if (signIn === "github" && !/^https:\/\/github\.com\//i.test(url))
+      throw new GitSyncError("failed", "The GitHub connection only reaches repositories on github.com.");
+    const auth =
+      signIn === "github"
+        ? await this.githubAuth()
+        : signIn === "token"
+          ? { username: tokenUser(url), password: request.token as string }
+          : undefined;
+    const gitDir = this.gitDir(project.id);
+    rmSync(gitDir, { recursive: true, force: true });
+    let kept = false;
+    try {
+      const engine = openEngine({ gitDir, workTree: project.path, url, auth, git: git ?? null });
+      const probe = await engine.probe(url);
+      const maker = request.maker ?? (await engine.identity());
+      if (!maker && !dry) throw new GitSyncError("identity", "Give the name and e-mail your commits are signed with.");
+      await engine.init(branch);
+      const outcome = await this.start(engine, url, project, branch, probe, maker as Identity, dry);
+      const found = { outcome, engine: engine.kind, ...(git ? { git: git.version } : {}), ...(maker ? { maker } : {}) };
+      if (dry) return found;
+      if (signIn === "token")
+        writeFileSync(this.tokenFile(project.id), this.deps.vault.encrypt(request.token as string));
+      const now = this.now();
+      this.save(project.id, {
+        url,
+        branch,
+        engine: engine.kind,
+        ...(signIn ? { signIn } : {}),
+        ...(engine.kind === "isomorphic" ? { maker } : {}),
+        connectedAt: now,
+        ...(outcome === "started" || outcome === "in-step" ? { lastSynced: now } : {}),
+      });
+      kept = true;
+      return found;
+    } finally {
+      if (!kept) rmSync(gitDir, { recursive: true, force: true });
+    }
   }
 
   /** The repository's first commit, or this project found again in it. */
@@ -199,20 +203,21 @@ export class GitSync {
     url: string,
     project: { id: string; path: string },
     branch: string,
-    branches: Record<string, string>,
-    head: string | undefined,
+    { branches, head }: Probe,
     maker: Identity,
+    dry: boolean,
   ): Promise<ConnectOutcome> {
     const spaka = this.deps.spaka ?? spakaFor(url);
     const files = syncedFiles(project.path);
-    const message = `${FIRST_COMMIT}\n\nCo-authored-by: ${maker.name} <${maker.email}>`;
+    const message = () => `${FIRST_COMMIT}\n\nCo-authored-by: ${maker.name} <${maker.email}>`;
     const first = async (): Promise<ConnectOutcome> => {
-      await engine.commit(files, message, spaka, spaka);
+      if (dry) return "started";
+      await engine.commit(files, message(), spaka, spaka);
       const pushed = await engine.push(branch);
       if (pushed.ok) return "started";
       if (pushed.reason === "behind")
         throw new GitSyncError("not-empty", "Someone pushed to this repository meanwhile. Try again.");
-      throw new GitSyncError("refused", pushed.message);
+      throw new GitSyncError("rejected", pushed.message);
     };
     const names = Object.keys(branches);
     if (!names.length) return first();
@@ -244,12 +249,13 @@ export class GitSync {
       }
     if (which !== branch) {
       // A branch it doesn't have yet: made from the project as it is (Q727), on the state it was found in, or else the branch looked at.
-      await engine.adopt(base ?? (tip as string));
+      if (!dry) await engine.adopt(base ?? (tip as string));
       return first();
     }
+    if (dry) return !base ? "diverged" : base === tip ? "in-step" : "behind";
     if (!base) {
       // The project's own state, on no common commit: the next sync takes the conflict's way (Q728).
-      await engine.commit(files, message, spaka, spaka);
+      await engine.commit(files, message(), spaka, spaka);
       return "diverged";
     }
     await engine.adopt(base);

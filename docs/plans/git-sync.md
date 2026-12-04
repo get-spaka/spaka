@@ -1,6 +1,6 @@
 # Git sync : un projet tenu à jour avec un dépôt git, dans les deux sens
 
-## État (2026-12-04) : conçu, écrans choisis ; tranche 1 en revue, tranches 2 et 3a construites
+## État (2026-12-04) : conçu, écrans choisis ; tranche 1 en revue, tranches 2 et 3 construites
 
 | Tranche | Fait | Commits |
 |---|---|---|
@@ -8,7 +8,7 @@
 | 1. Les décisions (Q720-Q731, Q736-Q737, Q739), l'ADR 0023, le glossaire, ce plan | ⏳ | #104 |
 | 2. Le moteur git : le git du maker, isomorphic-git en repli, une seule interface | ✅ | #109 ; `engine.test.ts` (les deux moteurs contre `git http-backend`), `synced.test.ts` |
 | 3a. Connecter un dépôt, côté app : l'adresse, les identifiants, le dépôt vide, le premier push ; déconnecter, reconnecter | ✅ | #112 ; `git-sync.test.ts` (les deux moteurs), `engine.test.ts` |
-| 3b. Connecter un dépôt, l'écran : le groupe Git sync des réglages du site, l'IPC, le e2e `git-sync-connect` | | |
+| 3b. Connecter un dépôt, l'écran : le groupe Git sync des réglages du site, l'IPC, le e2e `git-sync-connect` | ✅ | #112 ; `e2e/git-sync-connect.e2e.ts` |
 | 4. L'envoi : un commit par snapshot, poussé aussitôt, en file hors ligne | | |
 | 5. Le titre des commits écrit par l'agent | | |
 | 6. Le retour : vérifier, fusionner, appliquer entre deux tours ; les conflits à la Lovable ; les fichiers trop gros | | |
@@ -106,6 +106,16 @@ Les mêmes tests passent sur les deux moteurs :
   - `engine(project)` rouvre le moteur gardé, signé comme à la connexion.
   - Une seule opération à la fois par projet.
 - **Le moteur** gagne `init(branch)`, `identity()`, `log`, `files`, `read` et `adopt` (la branche locale pointe sur un commit, l'index aussi, le dossier ne bouge pas), et `blobId` calcule l'identifiant git d'un contenu sans dépôt.
+
+### 3b. Connecter, déconnecter, l'écran
+
+- **`GitSyncSettings.tsx`**, le groupe **Git sync** des réglages du site, entre **Published website or app** et **Advanced** (Q736) :
+  - avec le git du maker : l'adresse, **Connect**, qui vérifie sans rien garder (`check`), puis les coches (« The repository is empty. » ou « already holds this website or app », « Your git (2.54.0) reaches it with your own keys. »), la branche, le co-auteur lu dans son git (ou demandé), et **Connect and send this website or app** ;
+  - sans git : l'adresse en HTTPS, la connexion GitHub pour github.com ou un jeton, le nom et l'e-mail, puis le même bouton ;
+  - connecté : l'adresse, le menu ··· (**Copy address**, **Disconnect…** avec sa confirmation), la branche, l'état (« In step · synced … ») et, après une reconnexion en retard ou divergente, ce qui se passera à la prochaine synchro.
+- **L'IPC** : `git-sync:state`, `git-sync:check`, `git-sync:connect`, `git-sync:disconnect`. Les refus du service sont dits avec les mots de l'app (`strings/en.ts`, `site.gitSync.errors`), et ceux du dépôt avec ses propres mots.
+- **`e2e/git-sync-connect.e2e.ts`**, l'app en arrière-plan, le git de la machine, des dépôts nus donnés par leur chemin : le dépôt vérifié puis envoyé (auteur `Spaka <noreply@spaka.app>`, le maker en co-auteur, lu dans un `GIT_CONFIG_GLOBAL` du test) ; déconnecté puis reconnecté (« already holds ») ; un dépôt non vide refusé.
+- **Pas encore** : le bouton de la barre de l'aperçu et sa popover (Q736) arrivent avec l'envoi (tranche 4), quand il y a un état à montrer ; **Sync** avec le retour (tranche 6) ; le choix de branche en menu avec la tranche 7. La légende du groupe connecté (« Checks the repository every 5 minutes… ») ne devient vraie qu'avec les tranches 4 et 6.
 
 **Ce qui reste ouvert :**
 

@@ -760,6 +760,53 @@ export type PublishedRecord = {
   fields: Record<string, unknown>;
 };
 
+/** Who the maker is in the commits of a Git sync (Q726). */
+export type GitIdentity = { name: string; email: string };
+/** A project's Git sync, as the website's settings show it (Q720-Q731, Q736). */
+export type GitSyncState =
+  | {
+      connected: false;
+      /** The maker's git's version, when this computer has one (Q722); else Spaka's own, over HTTPS only. */
+      git?: string;
+      /** The GitHub account connected for GitHub Pages: its connection reaches repositories on github.com. */
+      github?: string;
+    }
+  | {
+      connected: true;
+      url: string;
+      branch: string;
+      engine: "system" | "isomorphic";
+      /** When the project and the repository were last in step (ISO). */
+      lastSynced?: string;
+    };
+/** What the maker gives to connect a repository. */
+export type GitSyncRequest = {
+  url: string;
+  /** `main` when left out (Q727). */
+  branch?: string;
+  /** Without git on this computer: an access token, or the GitHub connection for github.com. */
+  token?: string;
+  github?: boolean;
+  /** When their git doesn't say who they are. */
+  maker?: GitIdentity;
+};
+/**
+ * Where the project and the repository stand once connected: `started`, the
+ * project sent as the repository's first commit (or a new branch's); `in-step`,
+ * the repository already holds it as it is; `behind`, it holds it as it was,
+ * then more; `diverged`, it holds it, but in no state the project was in.
+ */
+export type GitSyncOutcome = "started" | "in-step" | "behind" | "diverged";
+/** What connecting would do (Q721, Q722). */
+export type GitSyncCheck = {
+  outcome: GitSyncOutcome;
+  engine: "system" | "isomorphic";
+  /** The maker's git's version, when it's theirs. */
+  git?: string;
+  /** Who the maker is, as given or as their git says. */
+  maker?: GitIdentity;
+};
+
 /** What the app can tell of the published site (Q183). */
 export type SiteCheck =
   | { ok: true }
@@ -1160,6 +1207,14 @@ export type Invokes = {
   "site:has-database": () => boolean;
   /** The preview's database made again, its migrations then its seeds played (Q636, Q652): what went wrong. */
   "site:reset-database": () => string[];
+  /** The open website's Git sync (Q720-Q731, Q736). */
+  "git-sync:state": () => GitSyncState;
+  /** What connecting this repository would do; refused as connecting would be. */
+  "git-sync:check": (request: GitSyncRequest) => GitSyncCheck;
+  /** Connects the repository: the project sent to it, or found again in it (Q721). */
+  "git-sync:connect": (request: GitSyncRequest) => GitSyncOutcome;
+  /** Stops syncing: the repository and the project stay as they are (Q721). */
+  "git-sync:disconnect": () => GitSyncState;
   /** The media library (Q158, Q168). */
   "media:list": () => MediaItem[];
   /** A small copy of an image of the library, as a data: URL. */
@@ -1418,6 +1473,10 @@ export const channels = {
     "site:new-token",
     "site:has-database",
     "site:reset-database",
+    "git-sync:state",
+    "git-sync:check",
+    "git-sync:connect",
+    "git-sync:disconnect",
     "media:list",
     "media:thumbnail",
     "media:add-files",

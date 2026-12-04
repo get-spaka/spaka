@@ -46,6 +46,8 @@ export type GitSyncErrorKind =
   | "other-project"
   /** Connecting: who the maker is in the commits, which their git doesn't say (Q726). */
   | "identity"
+  /** The repository refused the commits: a protected branch, a hook, a file too large. Its words. */
+  | "rejected"
   /** Connecting: the project is already synced. */
   | "connected"
   | "failed";

@@ -56,6 +56,8 @@ import {
   type ExportLink,
   type GitHubPublishStep,
   type GitHubSite,
+  type GitSyncRequest,
+  type GitSyncState,
   type HistoryEntry,
   type MediaFound,
   type MediaItem,
@@ -109,6 +111,8 @@ import { BlockPeek } from "./gallery/peek";
 import { BlockIndex, findWithDesign } from "./gallery/search";
 import { blockShown } from "./gallery/shown";
 import { Thumbnails } from "./gallery/thumbnails";
+import { GitSyncError } from "./git-sync/engine";
+import { GitSync } from "./git-sync/git-sync";
 import { History, published as isPublished } from "./history/history";
 import {
   GENERATIONS_A_TURN,
@@ -2356,6 +2360,71 @@ async function main() {
   // The preview's database, from the website's settings (Q652).
   ipc.handle("site:has-database", () => preview.hasDatabase());
   ipc.handle("site:reset-database", async () => (await preview.resetDatabase()) ?? []);
+  // The open website kept in step with a git repository of the maker's (Q720-Q731, Q736).
+  const gitSync = new GitSync({
+    dataFor: (id) => projects.dataFor(id),
+    vault,
+    githubToken: () => github.token(),
+  });
+  const syncing = () => {
+    if (!current) throw new Error("No project is open.");
+    return current;
+  };
+  const gitSyncState = (): GitSyncState => {
+    const settings = gitSync.settings(syncing().id);
+    if (settings)
+      return {
+        connected: true,
+        url: settings.url,
+        branch: settings.branch,
+        engine: settings.engine,
+        ...(settings.lastSynced ? { lastSynced: new Date(settings.lastSynced).toISOString() } : {}),
+      };
+    const account = github.state();
+    const found = gitSync.found();
+    return {
+      connected: false,
+      ...(found ? { git: found.version } : {}),
+      ...(account.status === "connected" ? { github: account.login } : {}),
+    };
+  };
+  /** A Git sync's refusal, in the app's words; the repository's own words when it gave some. */
+  const gitSyncWords = async <T>(request: GitSyncRequest, work: () => Promise<T>): Promise<T> => {
+    try {
+      return await work();
+    } catch (error) {
+      if (!(error instanceof GitSyncError)) throw error;
+      const e = t.site.gitSync.errors;
+      const words: Partial<Record<GitSyncError["kind"], string>> = {
+        "not-empty": e.notEmpty,
+        "other-project": e.otherProject,
+        "not-found": e.unreachable,
+        unreachable: e.unreachable,
+        refused: gitSync.found() ? e.refusedGit : request.github ? e.refusedGitHub : e.refusedToken,
+        "ssh-without-git": e.sshWithoutGit,
+        identity: e.identity,
+        rejected: e.rejected(error.message),
+        connected: e.connected,
+      };
+      throw new Error(words[error.kind] ?? error.message);
+    }
+  };
+  ipc.handle("git-sync:state", () => gitSyncState());
+  ipc.handle("git-sync:check", (request) => {
+    if (!request.url.trim()) throw new Error(t.site.gitSync.errors.address);
+    if (request.github && !/^https:\/\/github\.com\//i.test(request.url.trim()))
+      throw new Error(t.site.gitSync.errors.githubOnly);
+    return gitSyncWords(request, () => gitSync.check(syncing(), request));
+  });
+  ipc.handle("git-sync:connect", (request) => {
+    if (request.github && !/^https:\/\/github\.com\//i.test(request.url.trim()))
+      throw new Error(t.site.gitSync.errors.githubOnly);
+    return gitSyncWords(request, () => gitSync.connect(syncing(), request));
+  });
+  ipc.handle("git-sync:disconnect", async () => {
+    await gitSync.disconnect(syncing().id);
+    return gitSyncState();
+  });
   // The media library (Q158, Q168) and the maker's image search (Q150).
   const mediaRoot = () => {
     if (!current) throw new Error("No project is open.");

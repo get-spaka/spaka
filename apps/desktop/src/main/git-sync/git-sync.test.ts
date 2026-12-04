@@ -117,6 +117,23 @@ describe.each(engines)("%s", (_, git) => {
     expect(existsSync(join(project.path, ".git"))).toBe(false);
   });
 
+  test("checking says what connecting would do, and keeps nothing", async () => {
+    const s = sync();
+    expect(await s.check(project, { url: server.url(name), maker })).toEqual({
+      outcome: "started",
+      engine: git ? "system" : "isomorphic",
+      ...(git ? { git: git.version } : {}),
+      maker,
+    });
+    nothingKept();
+    expect(sh(root, "--git-dir", bare(), "for-each-ref")).toBe("");
+    await connect(s);
+    await s.disconnect(project.id);
+    write("theme.css", ":root{--accent:blue}\n");
+    expect((await s.check(project, { url: server.url(name), maker })).outcome).toBe("diverged");
+    nothingKept();
+  });
+
   test("another branch, when the maker picks one", async () => {
     expect(await connect(sync(), { branch: "website" })).toBe("started");
     expect(served("website")).toContain("theme.css");
@@ -224,7 +241,7 @@ describe.each(engines)("%s", (_, git) => {
       mode: 0o755,
     });
     const error = await connect(sync()).catch((e) => e);
-    expect(error.kind).toBe("refused");
+    expect(error.kind).toBe("rejected");
     // isomorphic-git doesn't hear the hook's own words, only that it declined.
     expect(error.message).toMatch(git ? /pushes are closed/ : /pre-receive hook declined/);
     nothingKept();
@@ -271,7 +288,9 @@ describe("isomorphic-git asks for what the maker's git would know", () => {
       githubToken: async () => "from-github",
     });
 
-  test("who the maker is: asked when not given, and nothing kept", async () => {
+  test("who the maker is: unknown to the check, asked when connecting, and nothing kept", async () => {
+    const check = await s().check(project, { url: server.url(name) });
+    expect(check).toEqual({ outcome: "started", engine: "isomorphic" });
     await expect(s().connect(project, { url: server.url(name) })).rejects.toMatchObject({ kind: "identity" });
     expect(existsSync(join(data, project.id, "git"))).toBe(false);
   });
