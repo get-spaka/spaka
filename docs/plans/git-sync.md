@@ -5,7 +5,7 @@
 | Tranche | Fait | Commits |
 |---|---|---|
 | 0. Les propositions visuelles et les choix de Matt | ⏳ | |
-| 1. Les décisions (Q720-Q731), l'ADR 0023, le glossaire, ce plan | ⏳ | (PR en cours) |
+| 1. Les décisions (Q720-Q731), l'ADR 0023, le glossaire, ce plan | ⏳ | #104 |
 | 2. Le moteur git : le git du maker, isomorphic-git en repli, une seule interface | | |
 | 3. Connecter un dépôt : l'adresse, les identifiants, le dépôt vide, le premier push ; déconnecter, reconnecter | | |
 | 4. L'envoi : un commit par snapshot, poussé aussitôt, en file hors ligne | | |
