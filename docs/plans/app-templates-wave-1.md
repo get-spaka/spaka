@@ -199,7 +199,7 @@ Une fois construites, Shim, Dowel et Fingerpost ressemblaient à des sites, avec
 
 | Pas | Fait | Commits |
 |---|---|---|
-| 12.1 Un `package.json` toujours là ; son champ `spaka` tient le kit et les réglages des plugins (Q713) | | |
+| 12.1 Un `package.json` toujours là ; son champ `spaka` tient le kit et les réglages des plugins (Q713) | ✅ | 168f3cd |
 | 12.2 Basecoat compilé avec la variante `dark` de Spaka, servi par l'aperçu et compilé par les builders selon le kit | | |
 | 12.3 L'agent : ses instructions selon le kit, `set_kit` pour un projet sans page, la galerie et `template:check` selon le kit | | |
 | 12.4 L'onglet Thème pour un projet en Basecoat, après ses propositions visuelles | | |
