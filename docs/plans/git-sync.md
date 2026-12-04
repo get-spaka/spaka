@@ -1,11 +1,11 @@
 # Git sync : un projet tenu à jour avec un dépôt git, dans les deux sens
 
-## État (2026-12-04) : conçu ; tranche 1 en revue
+## État (2026-12-04) : conçu, écrans choisis ; tranche 1 en revue
 
 | Tranche | Fait | Commits |
 |---|---|---|
-| 0. Les propositions visuelles et les choix de Matt | ⏳ | [propositions](https://claude.ai/artifact/6d7PKUrEXvrDrRHViwJ6WR) |
-| 1. Les décisions (Q720-Q731), l'ADR 0023, le glossaire, ce plan | ⏳ | #104 |
+| 0. Les propositions visuelles et les choix de Matt (Q736, Q737) | ✅ | [propositions](https://claude.ai/artifact/6d7PKUrEXvrDrRHViwJ6WR) |
+| 1. Les décisions (Q720-Q731, Q736-Q737), l'ADR 0023, le glossaire, ce plan | ⏳ | #104 |
 | 2. Le moteur git : le git du maker, isomorphic-git en repli, une seule interface | | |
 | 3. Connecter un dépôt : l'adresse, les identifiants, le dépôt vide, le premier push ; déconnecter, reconnecter | | |
 | 4. L'envoi : un commit par snapshot, poussé aussitôt, en file hors ligne | | |
@@ -87,7 +87,7 @@ Une page HTML publiée en artifact, dans le look de l'app, en clair et en sombre
 - **« Open from a git repository »** dans l'écran de démarrage ou le menu File, avec ses refus ;
 - **le snapshot venu du dépôt dans l'historique**.
 
-Matt choisit. Les choix deviennent des décisions à la suite de Q731, après une recherche du numéro sur les branches et les PR ouvertes.
+Matt a choisi la version A (Q736) : un bouton dans la barre de l'aperçu, à gauche de Publish, et une popover ; la connexion dans un groupe **Git sync** des réglages du site. Il garde aussi **Get mine back** sur le bandeau de conflit (Q737).
 
 ### 1. Les documents
 
