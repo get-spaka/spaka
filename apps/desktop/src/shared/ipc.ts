@@ -966,6 +966,10 @@ export type Invokes = {
   "projects:open": (id: string) => ProjectInfo;
   /** Asks the maker for a folder, then opens it. Null when they cancel. */
   "projects:choose-folder": () => ProjectInfo | null;
+  /** What opening from a git repository works with: the maker's git, the GitHub connection, where it goes (Q730). */
+  "git-sync:opening": () => { git?: string; github?: string; folder: string };
+  /** Opens a project from its git repository, its Git sync connected (Q730, Q731). */
+  "git-sync:open": (request: GitSyncRequest) => ProjectInfo;
   "projects:current": () => ProjectInfo | null;
   /** Closes the open project, back to the new-website state. */
   "projects:close": () => void;
@@ -1377,6 +1381,8 @@ export const channels = {
     "projects:create",
     "projects:open",
     "projects:choose-folder",
+    "git-sync:opening",
+    "git-sync:open",
     "projects:current",
     "projects:close",
     "projects:rename",

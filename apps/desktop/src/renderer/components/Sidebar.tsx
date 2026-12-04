@@ -1,4 +1,4 @@
-import { ArrowDownUp, FolderOpen, PanelLeft, Plus, Settings, SlidersHorizontal } from "lucide-react";
+import { ArrowDownUp, FolderOpen, GitBranch, PanelLeft, Plus, Settings, SlidersHorizontal } from "lucide-react";
 import { useState } from "react";
 import { type ListedProject, PROJECT_ORDERS, type ProjectInfo, type ProjectOrder } from "../../shared/ipc";
 import { ordered } from "../../shared/project-order";
@@ -27,6 +27,7 @@ export function Sidebar({
   onNew,
   onSettings,
   onSiteSettings,
+  onFromGit,
 }: {
   projects: ListedProject[];
   /** The websites whose agent waits for the maker's answer (Q292). */
@@ -37,6 +38,8 @@ export function Sidebar({
   onSettings: () => void;
   /** Opens a website's own settings (Q118). */
   onSiteSettings: (id: string) => void;
+  /** Open from a git repository (Q730). */
+  onFromGit: () => void;
 }) {
   const { projectOrder } = useAppSettings();
   // The website whose name is being changed in place (Q397).
@@ -79,6 +82,18 @@ export function Sidebar({
         >
           <FolderOpen />
           {t.sidebar.openFolder}
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="w-full justify-start text-muted-foreground"
+          onClick={onFromGit}
+          tip={t.sidebar.openFromGitTip}
+          tipSide="right"
+          data-testid="open-from-git-start"
+        >
+          <GitBranch />
+          {t.sidebar.openFromGit}
         </Button>
       </div>
       <div className="mt-4 flex items-center justify-between pr-2 pl-4 text-xs font-medium text-muted-foreground">

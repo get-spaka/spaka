@@ -97,6 +97,70 @@ describe.each(engines)("%s", (_, git) => {
       expect(existsSync(join(data, project.id, kept)), kept).toBe(false);
   };
 
+  /** Another computer: its own data, its own projects folder. */
+  const elsewhere = () => {
+    const other = join(root, `elsewhere-${n}`);
+    const s = new GitSync({
+      dataFor: (id) => {
+        const dir = join(other, "data", id);
+        mkdirSync(dir, { recursive: true });
+        return dir;
+      },
+      vault,
+      git,
+      spaka,
+      now: () => 2_000,
+    });
+    return { s, folder: join(other, "Spaka", "Bakery"), data: join(other, "data") };
+  };
+
+  test("opened from its repository on another computer: the same project, its files, in step (Q730, Q731)", async () => {
+    await connect(sync());
+    // A developer's own file, which Spaka doesn't sync, doesn't make it look changed (Q724).
+    const dev = developer();
+    write(".github/workflows/deploy.yml", "on: push\n", dev);
+    sh(dev, "add", "-A");
+    sh(dev, "commit", "-qm", "Deploy on push");
+    sh(dev, "push", "-q", "origin", "main");
+    const there = elsewhere();
+    const seen: unknown[] = [];
+    const opened = await there.s.clone({ url: server.url(name), maker }, (found) => {
+      seen.push(found);
+      return there.folder;
+    });
+    expect(seen).toEqual([{ id: project.id, name: "Bakery" }]);
+    expect(opened).toEqual({ id: project.id, name: "Bakery", path: there.folder });
+    expect(readFileSync(join(there.folder, "pages/index.liquid"), "utf8")).toBe("<h1>A bakery</h1>\n");
+    expect(readFileSync(join(there.folder, ".github/workflows/deploy.yml"), "utf8")).toBe("on: push\n");
+    expect(there.s.settings(project.id)).toMatchObject({ branch: "main", lastSynced: 2_000 });
+    expect(there.s.settings(project.id)?.diverged).toBeUndefined();
+    expect(existsSync(join(there.data, project.id, "git"))).toBe(true);
+  });
+
+  test("a repository without a Spaka project, or empty, doesn't open; a project already here is refused, and nothing is left", async () => {
+    const there = elsewhere();
+    await expect(there.s.clone({ url: server.url(name), maker }, () => there.folder)).rejects.toMatchObject({
+      kind: "no-project",
+    });
+    const dev = developer();
+    write("README.md", "# Mine\n", dev);
+    sh(dev, "add", "-A");
+    sh(dev, "commit", "-qm", "Start");
+    sh(dev, "push", "-q", "origin", "main");
+    await expect(there.s.clone({ url: server.url(name), maker }, () => there.folder)).rejects.toThrow(
+      "This repository doesn't hold a Spaka website or app.",
+    );
+    server.create(`${name}-b`);
+    await sync().connect(project, { url: server.url(`${name}-b`), maker });
+    await expect(
+      there.s.clone({ url: server.url(`${name}-b`), maker }, () => {
+        throw Object.assign(new Error("/Users/camille/Documents/Spaka/Bakery"), { kind: "here" });
+      }),
+    ).rejects.toMatchObject({ kind: "here" });
+    expect(existsSync(there.folder)).toBe(false);
+    expect(existsSync(join(there.data, project.id, "git"))).toBe(false);
+  });
+
   test("an empty repository: the project is its first commit, by Spaka with the maker, pushed on main", async () => {
     const s = sync();
     expect(await connect(s)).toBe("started");

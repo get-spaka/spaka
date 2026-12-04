@@ -97,6 +97,8 @@ export const en = {
     newProjectTip: "Start a new website or app, from a description or a template",
     openFolder: "Open a folder…",
     openFolderTip: "Open a website or app you already have in a folder",
+    openFromGit: "Open from a git repository…",
+    openFromGitTip: "Open a website or app kept in a git repository, and keep it in step with it",
     openProject: (path: string) => `Open this website or app, kept in ${path}; double-click to rename it`,
     openWaiting: (path: string) =>
       `The agent is waiting for your answer: open this website or app, kept in ${path}; double-click to rename it`,
@@ -1352,6 +1354,16 @@ export const en = {
       disconnectConfirm: "Disconnect",
       disconnectConfirmTip: "Stop syncing; the repository and your website or app stay as they are",
       keepTip: "Keep syncing with this repository",
+      /** Opening a website or app from its repository (Q730). */
+      open: {
+        title: "Open from a git repository",
+        where: (folder: string) => `It goes in ${folder}, and stays in step with the repository.`,
+        open: "Open",
+        openTip: "Bring this website or app here from its repository, and open it",
+        opening: "Opening…",
+        cancel: "Cancel",
+        cancelTip: "Close without opening anything",
+      },
       /** Switching branch (Q727). */
       branchTip: "Switch to another branch of the repository",
       branchBusyTip: "Not while the agent is working",
@@ -1432,6 +1444,8 @@ export const en = {
         unsent:
           "What's waiting couldn't be sent to the repository, so the branch wasn't switched. Sync, then try again.",
         rejectedBranch: (words: string) => `The repository refused the new branch. It said: ${words}`,
+        noProject: "This repository doesn't hold a Spaka website or app.",
+        here: (where: string) => `This website or app is already on this computer, in ${where}.`,
         address: "Give the repository's address.",
       },
     },
