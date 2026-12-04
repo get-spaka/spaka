@@ -31,8 +31,8 @@ Décidée avec Matt le 2026-12-03 (Q624-Q644, consignées dans `docs/v2.0-decisi
 | 16. Lot 2 : Bunting, Corkboard, Calends | 🚧 | |
 | 16.1 Propositions visuelles : trois directions par app, en Basecoat (Q709) | ✅ | choisies (Matt, 2026-12-04) : Bunting A, Corkboard B, Calends C (Q719) |
 | 16.2 Les trois briefs réécrits sur la direction choisie, et leurs lignes d'inventaire | ✅ | validés (Matt, 2026-12-04) |
-| 16.3 Les trois apps construites, chacune sur sa branche de get-spaka/templates | | |
-| 16.4 Prises de vue, looks, tests aux trois endroits, adaptation par le vrai agent, revue de l'auteur | | |
+| 16.3 Les trois apps construites, chacune sur sa branche de get-spaka/templates | ✅ | templates f15db8f (Bunting, #18), cd73cc1 (Corkboard, #19), bdccab5 (Calends, #20) ; le script des vérifications refait pour les blocs d'app, db88e6d (#21) |
+| 16.4 Prises de vue, looks, tests aux trois endroits, adaptation par le vrai agent, revue de l'auteur | 🚧 | prises de vue, looks et tests aux trois endroits passés ; revue validée (Matt, 2026-12-04) ; publiés en 1.0.0. Reste : l'adaptation par le vrai agent, et l'alerte de problème du moteur, encore en classes daisyUI sur un site Basecoat |
 
 Les tranches 1 à 5 ne dépendent pas l'une de l'autre. La 6 vient avant la 7. La 8 suppose les 3, 4, 5 et 7. Les lots attendent les tranches 1 à 9 (Q643 : plugins et e-mail d'abord). La 14 suppose les 12 et 13, la 15 sort de la 14, et le lot 2 (16) attend la 15.
 
