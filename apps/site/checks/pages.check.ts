@@ -223,7 +223,7 @@ async function visit(path: string, look: Look): Promise<Visit> {
 
 const langOf = (path: string) => (/^\/fr(\/|$)/.test(path) ? "fr" : "en");
 // The reading pages, whose visitor may pick the light theme (Q615): the help, the blog, the changelog, the legal pages.
-const READING = /^(\/fr)?\/(docs|blog|changelog|privacy|legal)\//;
+const READING = /^(\/fr)?\/(docs|blog|changelog|privacy|legal|abuse)\//;
 const NIGHT = "rgb(5, 5, 7)";
 const DAY = "rgb(255, 255, 255)";
 
@@ -364,9 +364,9 @@ describe.concurrent("each page", () => {
     }
   });
 
-  // Q718: on a phone, the gallery's kinds keep one line, so the templates stay put when Inter arrives.
+  // Q718: on a phone, the gallery's kinds keep one line, the same height in Inter and in its fallback.
   test.for(["/templates/", "/fr/templates/"])(
-    "the kinds on %s keep one line on a phone, in Inter and in its fallback, and wrap on a computer",
+    "the kinds on %s keep one line on a phone, in Inter and in its fallback, and don't scroll on a computer",
     async (path, { expect }) => {
       const measure = async (width: number, fallback: boolean) => {
         const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: "reduce" });
@@ -381,10 +381,10 @@ describe.concurrent("each page", () => {
           return await page.evaluate(() => {
             const row = document.querySelector<HTMLElement>("[data-filters]")!;
             const lines = new Set([...row.children].map((chip) => Math.round(chip.getBoundingClientRect().top))).size;
-            const grid = Math.round(document.querySelector("[data-templates]")!.getBoundingClientRect().top);
+            const height = Math.round(row.getBoundingClientRect().height);
             return {
               lines,
-              grid,
+              height,
               scrolls: row.scrollWidth > row.clientWidth,
               wide: document.documentElement.scrollWidth > innerWidth,
             };
@@ -397,7 +397,8 @@ describe.concurrent("each page", () => {
         const [inter, fallback] = await Promise.all([measure(width, false), measure(width, true)]);
         expect(inter.lines, `${path} at ${width}px in Inter`).toBe(1);
         expect(fallback.lines, `${path} at ${width}px in the fallback`).toBe(1);
-        expect(fallback.grid, `${path}'s templates at ${width}px`).toBe(inter.grid);
+        // The kinds' own height: the title above counts the catalogue's templates, and may wrap apart.
+        expect(fallback.height, `${path}'s kinds at ${width}px`).toBe(inter.height);
         expect(inter.wide, `${path} is wider than ${width}px`).toBe(false);
       }
       const computer = await measure(1280, false);

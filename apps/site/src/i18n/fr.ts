@@ -204,6 +204,7 @@ export const fr: Words = {
   "footer.legal": "Informations légales",
   "footer.privacy": "Confidentialité",
   "footer.notice": "Mentions légales",
+  "footer.abuse": "Signaler un abus",
   "footer.language": "Langue",
   "banner.text": "Cette page existe aussi en français.",
   "banner.link": "Voir en français",
