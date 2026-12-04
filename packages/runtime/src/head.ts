@@ -72,9 +72,21 @@ export function previewHead({
 
 /** What the preview's Tailwind compiles beside the classes: the theme's names for the kit, then the site's stylesheets. */
 export function tailwindStyle(styles: string, kit: Kit = "daisyui"): string {
-  const theme = tailwindTheme(kit);
+  const theme = kit === "basecoat" ? `${tailwindTheme(kit)}\n${BASECOAT_PREVIEW_BASE}` : tailwindTheme(kit);
   return styles ? `${theme}\n${styles}` : theme;
 }
+
+/**
+ * Basecoat's base colors, given again after the preview's Tailwind: its
+ * preflight comes after basecoat.css in the page, and in the same layer would
+ * draw every border in the text's color (an export compiles both at once).
+ */
+const BASECOAT_PREVIEW_BASE = `@layer base {
+  *, ::after, ::before, ::backdrop, ::file-selector-button {
+    border-color: var(--color-border);
+    outline-color: color-mix(in oklab, var(--color-ring) 50%, transparent);
+  }
+}`;
 
 /** Spaka's start script (ADR 0011), served beside the libraries in the preview, in assets/ once exported. */
 export const START_SCRIPT = "spaka-start.js";

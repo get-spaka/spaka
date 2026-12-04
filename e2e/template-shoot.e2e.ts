@@ -20,7 +20,8 @@ import { previewDriver } from "./preview-driver.ts";
 // animated sequence of it for the start screen's hover — written into its
 // pictures/, and a review sheet in e2e/.runs/template-sheets/. A template whose
 // look follows the time is photographed at its own clock (shootClock: `--clock`,
-// or `shoot.clock` in its template.json), whatever the day of the shoot.
+// or `shoot.clock` in its template.json), whatever the day of the shoot: its
+// windows' clock and its site's, its server modules' included.
 // Every image loads at once, lazy or not; a page's whole picture is taken with
 // the page held still (stillPageScript), the cover and the hover moving.
 // For a comparison (`--pages-only`, `--width`, `--into`, `--against`), the
@@ -137,6 +138,14 @@ describe.skipIf(!dir)("a template's pictures", () => {
       // biome-ignore lint/suspicious/noExplicitAny: the main process's globals, set for checks
       launched.app.evaluate(() => (globalThis as any).spaka.preview.origin as string),
     )) as string;
+    // The site's own time too, not only the windows': what its server modules compute (open now, the next
+    // session) follows the template's clock.
+    if (at !== undefined)
+      await launched.app.evaluate(
+        // biome-ignore lint/suspicious/noExplicitAny: the main process's globals, set for checks
+        (_electron, { root, at }) => (globalThis as any).spaka.clock(root, at),
+        { root: project.path as string, at },
+      );
   }, 300_000 * SLOW);
   afterAll(async () => {
     await launched?.close();
