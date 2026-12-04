@@ -2,7 +2,7 @@
 title: Frequently asked questions
 description: Find short answers to common questions about Spaka's cost, AI accounts, files and limits.
 sidebar:
-  order: 10
+  order: 11
 ---
 
 ## Is Spaka free?
@@ -16,6 +16,10 @@ Claude, with a Claude plan, a Claude Console account or an API key; ChatGPT, wit
 ## Where are my websites and apps kept?
 
 On your computer, in **Documents › Spaka**: each website or app is one folder of plain files. **Open a folder…**, at the top of the sidebar, opens one kept anywhere else. Nothing is online until you [publish](/docs/publish/).
+
+## Can a developer work on my website or app too?
+
+Yes, through a git repository. Connect one in the **Git sync** group of your website's settings: each change you make becomes a commit, and what a developer pushes comes back into Spaka. See [Keep your website or app in a git repository](/docs/git-sync/).
 
 ## Does it run on Linux, or on an Intel Mac?
 

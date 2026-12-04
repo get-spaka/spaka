@@ -2,7 +2,7 @@
 title: Windows and security
 description: Understand what Spaka's agent can reach on your computer, on a Mac and on Windows, and what Spaka keeps or sends.
 sidebar:
-  order: 9
+  order: 10
 ---
 
 Spaka's agent works on your computer: it writes files and runs commands to build your website or app. This guide says what keeps it in check on a Mac and on Windows, and what Spaka keeps or sends.

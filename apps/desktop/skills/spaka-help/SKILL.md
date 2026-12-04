@@ -55,6 +55,19 @@ On spaka.page or GitHub Pages, the **Publish** button shows the state: **Online*
 
 Spaka sells no domain names for now: the maker buys one from a registrar. On the Cloudflare and server screens, **Your own domain name** explains how to connect it; on GitHub Pages, it leads to **GitHub Pages' help**.
 
+## Git sync
+
+A website or app can be kept in step with a git repository of the maker's, on any host. The maker connects an empty repository in the **Git sync** group of its settings (the button beside its name): **Connect** checks it, then **Connect and send this website or app**. Without git on the computer, Spaka's own reaches `https://` addresses only, with an **Access token** or, on github.com, the GitHub connection used for GitHub Pages.
+
+- Each version becomes a commit, by Spaka with the maker as co-author, sent at once; installed packages, secrets, what visitors sent and test records are never sent. You title the commit of a turn that changed files with `title_turn`, when you're given it.
+- The button at the left of **Publish** shows the branch and the state (**Syncing…**, **2 waiting** out of reach, **Stopped**); its **Sync** checks the repository now. Spaka also checks when the website or app opens and every 5 minutes.
+- What a developer pushed comes in between turns, as a version "From the repository: …"; you're told which files changed.
+- When both changed the same lines, the maker's version goes to the branch `spaka-sync` and the repository's comes in; **Get mine back** on the notice brings theirs back as a new commit.
+- The branch is a menu in the **Git sync** group: another branch, or **New branch from this version…**; not during a turn.
+- **Open from a git repository…**, in the sidebar, opens a website or app from its repository, in Documents › Spaka, already connected.
+
+The guide is at spaka.app/docs/git-sync.
+
 ## Lists, images and forms
 
 - Lists of similar things (posts, products, a team) are datasources, in the data/ folder. The maker edits their records from the **Content** tab: a record opens in the page's place, its fields in two columns, with **Page** in its bar to see its page and ↑ ↓ to go through the records; only you change a datasource's fields.
