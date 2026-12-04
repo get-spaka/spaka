@@ -116,7 +116,7 @@ export class History {
       rmSync(join(this.projectDir, path), { force: true });
       this.removeEmptyParents(dirname(join(this.projectDir, path)));
     }
-    // Spaka knows the website's package.json field as restored, to put it back after the agent (Q713).
+    // Spaka knows the website's package.json field as restored, to put it back after the agent (Q715).
     readSiteField(this.projectDir);
     const snapshot: Snapshot = {
       id: randomUUID(),

@@ -14,7 +14,7 @@ An app template (category `app`, Q629) is a tool a maker adapts to what they run
 - **A product, not a website** (Q707): it looks like a tool people already use, as "How an app looks" below says, and is styled with Basecoat, not daisyUI (ADR 0022, Q710).
 - **Published on a server**: Spaka's hosting, Node or Cloudflare. A static export refuses it, as it refuses actions and tasks. The guide's first part, what it is and whom it suits, says so: the agent reads it before building and tells the maker (Q644).
 - **Working with no secret**: no e-mail key, no service key. What an e-mail would carry, the answer shows on the page; e-mails go once the maker sets up the e-mail plugin (Q644).
-- `"app": "0.2.0"` in `template.json`, and `"spaka": { "kit": "basecoat" }` in `package.json` (Q713), which `template:check` asks for. The agent's own rules for an app are `apps/desktop/skills/app-design/SKILL.md`: keep them and this page in step.
+- `"app": "0.2.0"` in `template.json`, and `"spaka": { "kit": "basecoat" }` in `package.json` (Q715), which `template:check` asks for. The agent's own rules for an app are `apps/desktop/skills/app-design/SKILL.md`: keep them and this page in step.
 
 ## How an app looks (Q707-Q709)
 

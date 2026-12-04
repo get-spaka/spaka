@@ -1,4 +1,4 @@
-// What a website says of itself in its package.json's `spaka` field (Q713):
+// What a website says of itself in its package.json's `spaka` field (Q715):
 // its kit, Basecoat for an app, daisyUI otherwise (ADR 0022, Q710), and its
 // plugins' settings (Q664). The field travels with the website, into a copy,
 // an export and a template; only Spaka writes it.

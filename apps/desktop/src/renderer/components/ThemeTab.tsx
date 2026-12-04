@@ -19,7 +19,7 @@ import { Tip } from "./ui/tip";
 
 const COLORS = Object.keys(PALETTES[0]!.colors) as (keyof PaletteColors)[];
 
-/** The colors an app written with Basecoat uses (Q714): its grounds, then its accent. The others do nothing there. */
+/** The colors an app written with Basecoat uses (Q716): its grounds, then its accent. The others do nothing there. */
 const APP_GROUNDS: (keyof PaletteColors)[] = [
   "--theme-color-surface",
   "--theme-color-surface-alt",
@@ -50,7 +50,7 @@ export function ThemeTab({
   const [error, setError] = useState<string>();
   // Light & dark (Q564), and the mode being set (Q567): light on a site with one mode.
   const [lightAndDark, setLightAndDark] = useState(false);
-  // An app's tab (Q714): its six colors and its states, made from the background.
+  // An app's tab (Q716): its six colors and its states, made from the background.
   const [kit, setKit] = useState<"daisyui" | "basecoat">("daisyui");
   const [states, setStates] = useState<{ name: string; color: string }[]>([]);
   const app = kit === "basecoat";
@@ -187,7 +187,7 @@ export function ThemeTab({
             current ? "ring-2 ring-primary" : "hover:border-foreground/40",
           )}
         >
-          {/* An app's tile: its accent first and wider, then its alternate ground and its text (Q714). */}
+          {/* An app's tile: its accent first and wider, then its alternate ground and its text (Q716). */}
           <div className="flex h-8" style={{ background: p.colors["--theme-color-surface"] }}>
             {(app
               ? (["--theme-color-primary", "--theme-color-surface-alt", "--theme-color-text"] as const)
@@ -383,7 +383,7 @@ export function ThemeTab({
       </Group>
 
       {app && (
-        // The states, shown and not set: made from the background, they read on it in either mode (Q714, Q225).
+        // The states, shown and not set: made from the background, they read on it in either mode (Q716, Q225).
         <Group title={t.theme.states}>
           <div
             data-testid="theme-states"

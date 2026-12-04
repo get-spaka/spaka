@@ -71,7 +71,7 @@ export type SavePalette = (palette: {
 export type ResetDatabase = () => Promise<string>;
 /** Runs a module's scheduled task now, in the preview (Q637): answers in text. */
 export type RunTask = (name: string) => Promise<string>;
-/** The website's kit (Q713): read, and set while it has no page (ADR 0022). */
+/** The website's kit (Q715): read, and set while it has no page (ADR 0022). */
 export type KitAccess = { get: () => Kit; set: (kit: Kit) => Promise<string> };
 export type SpakaTools = {
   look: Look;

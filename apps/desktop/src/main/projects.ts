@@ -114,7 +114,7 @@ export class Projects {
         writeProjectFile(folder, file);
       }
     }
-    // Every project has its package.json, which holds its kit (Q713).
+    // Every project has its package.json, which holds its kit (Q715).
     ensureSitePackage(folder);
     return this.remember(folder, file);
   }

@@ -713,7 +713,7 @@ async function main() {
     const checks = new TurnChecks(
       project.path,
       () =>
-        // Its dependencies and its spaka field, which only Spaka changes (Q536, Q713).
+        // Its dependencies and its spaka field, which only Spaka changes (Q536, Q715).
         [packages.putBackAfterAgent(project.path), putBackSiteField(project.path)].filter(Boolean).join("\n\n") ||
         undefined,
     );
@@ -779,7 +779,7 @@ async function main() {
           const value = ran.value === undefined ? "nothing" : JSON.stringify(ran.value);
           return `server/${name}'s task ran, and returned ${value}.${said}`;
         },
-        // The website's kit (Q713): an app is written with Basecoat, chosen before its first page (ADR 0022).
+        // The website's kit (Q715): an app is written with Basecoat, chosen before its first page (ADR 0022).
         kit: {
           get: () => readSiteField(project.path).kit,
           set: async (kit) => setKit(project.path, kit, hasPages(project.path)),

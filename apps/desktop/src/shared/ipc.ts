@@ -1090,7 +1090,7 @@ export type Invokes = {
     fonts: FontChoice[];
     own?: ThemeValues;
     lightAndDark: boolean;
-    /** The website's kit (Q713): an app's tab shows the six colors Basecoat uses and its states (Q714). */
+    /** The website's kit (Q715): an app's tab shows the six colors Basecoat uses and its states (Q716). */
     kit: "daisyui" | "basecoat";
     /** The states' colors, made from the background (Q225): each one's name and its CSS, which reads --theme-color-surface. */
     states: { name: string; color: string }[];

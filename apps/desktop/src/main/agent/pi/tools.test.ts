@@ -295,7 +295,7 @@ test("generate_image is among Spaka's tools only with an account that generates 
   expect(readsOnly("mcp__spaka__generate_image")).toBe(false);
 });
 
-test("an app's agent is told the gallery's blocks are a website's, and set_kit sets the kit (Q712, Q713)", async () => {
+test("an app's agent is told the gallery's blocks are a website's, and set_kit sets the kit (Q712, Q715)", async () => {
   let kit: "daisyui" | "basecoat" = "daisyui";
   const defs = spakaTools({
     look: async () => ({ route: "/", errors: [], notes: [] }),

@@ -1,4 +1,4 @@
-// A website's package.json, which every project has (Q713), and its `spaka`
+// A website's package.json, which every project has (Q715), and its `spaka`
 // field: the kit (ADR 0022, Q710) and the plugins' settings (Q664). Only
 // Spaka writes the field. It keeps the value it last read or wrote for each
 // website, so that it can put the field back after the agent rewrote the
@@ -7,7 +7,7 @@ import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "no
 import { join } from "node:path";
 import { type Kit, type PluginSettingsByPlugin, type SiteField, siteFieldOf } from "@spaka/runtime";
 
-/** Where the plugins' settings were kept before Q713; a website that has it gives it up when opened. */
+/** Where the plugins' settings were kept before Q715; a website that has it gives it up when opened. */
 export const OLD_PLUGIN_SETTINGS = ".spaka/plugins.json";
 
 /** The field Spaka last read or wrote for each website folder. */
@@ -78,7 +78,7 @@ export function writePluginSettings(projectDir: string, plugins: PluginSettingsB
 }
 
 /**
- * Makes sure a project has its package.json (Q713): written when missing, and
+ * Makes sure a project has its package.json (Q715): written when missing, and
  * the plugins' settings of .spaka/plugins.json moved into its field, the old
  * file then removed. Run when a project is made or opened.
  */
@@ -113,7 +113,7 @@ export function putBackSiteField(projectDir: string): string | undefined {
 }
 
 /**
- * The agent's set_kit (Q713): a project with no page yet becomes an app,
+ * The agent's set_kit (Q715): a project with no page yet becomes an app,
  * written with Basecoat (ADR 0022). Refused once a page exists, since the kit
  * never changes after that.
  */
