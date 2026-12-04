@@ -14,6 +14,8 @@ import {
   type FieldKind,
   importedSpecifiers,
   infoFile,
+  KITS,
+  type Kit,
   limitProblem,
   type ModuleKind,
   memorySource,
@@ -27,6 +29,7 @@ import {
   readTimezone,
   type ServerHost,
   scheduleProblem,
+  siteFieldOf,
   specifierPackage,
   TEST_RECORDS_DIR,
   timezoneProblem,
@@ -59,7 +62,10 @@ export type TemplateCheck = { template?: Template; errors: string[]; warnings: s
 export const PACKAGES_APP = "0.2.0";
 
 /** What a template's package.json holds: its dependencies, and maybe these. */
-const PACKAGE_FIELDS = new Set(["name", "private", "type", "dependencies"]);
+const PACKAGE_FIELDS = new Set(["name", "private", "type", "dependencies", "spaka"]);
+
+/** The app version that serves a website written with Basecoat (ADR 0022, Q710). */
+export const BASECOAT_APP = "0.2.0";
 
 /** A version written as it is installed: never a range, a tag or a pre-release (Q546). */
 export const EXACT_VERSION = /^\d+\.\d+\.\d+$/;
@@ -130,6 +136,13 @@ export async function checkTemplate(files: TemplateFiles, { finished = false } =
         );
     }
   }
+
+  // ---- its kit (ADR 0022, Q710, Q713) -----------------------------------------
+  errors.push(...kitProblems(files.get("package.json")?.toString("utf8"), manifest.category, manifest.app));
+  if (manifest.category === "app" && kitOfManifest(files.get("package.json")?.toString("utf8")) !== "basecoat")
+    warnings.push(
+      'An app is written with Basecoat (Q710): add "spaka": { "kit": "basecoat" } to package.json, and write its pages with Basecoat\'s components.',
+    );
 
   // ---- its packages (ADR 0013, Q542, Q546) -----------------------------------
   const declared = packagesProblems(files, errors);
@@ -550,6 +563,48 @@ function silentServer(modules: Record<string, ModuleKind[]>): ServerHost {
   };
 }
 
+/** The kit a template's package.json names, daisyUI when it names none or does not read. */
+function kitOfManifest(text: string | undefined): Kit {
+  try {
+    return siteFieldOf(text === undefined ? undefined : JSON.parse(text)).kit;
+  } catch {
+    return "daisyui";
+  }
+}
+
+/**
+ * What a template's `spaka` field may hold (Q713): its kit alone, since the
+ * plugins' settings are a maker's; Basecoat for an app's, and the app
+ * version that serves it.
+ */
+export function kitProblems(text: string | undefined, category: string, app: string | undefined): string[] {
+  let field: unknown;
+  try {
+    field = text === undefined ? undefined : (JSON.parse(text) as { spaka?: unknown }).spaka;
+  } catch {
+    return [];
+  }
+  if (field === undefined) return [];
+  if (!field || typeof field !== "object" || Array.isArray(field))
+    return ['package.json: "spaka" is an object, such as { "kit": "basecoat" }.'];
+  const problems: string[] = [];
+  for (const key of Object.keys(field))
+    if (key !== "kit")
+      problems.push(
+        `package.json: "spaka" holds "${key}": a template's says its kit alone; the plugins' settings are the maker's.`,
+      );
+  const kit = (field as { kit?: unknown }).kit;
+  if (kit !== undefined && !KITS.includes(kit as Kit))
+    problems.push(`package.json: "${String(kit)}" is not a kit: basecoat, or none for daisyUI.`);
+  if (kit === "basecoat" && category !== "app")
+    problems.push("package.json: Basecoat is an app's kit (Q710): a website is written with daisyUI.");
+  if (kit === "basecoat" && olderVersion(app ?? "0.0.0", BASECOAT_APP))
+    problems.push(
+      `package.json: Basecoat needs Spaka ${BASECOAT_APP} or later: add "app": "${BASECOAT_APP}" to template.json.`,
+    );
+  return problems;
+}
+
 function packagesProblems(files: TemplateFiles, errors: string[]): Map<string, string> {
   const declared = new Map<string, string>();
   const manifest = files.get("package.json")?.toString("utf8");
@@ -572,7 +627,7 @@ function packagesProblems(files: TemplateFiles, errors: string[]): Map<string, s
   for (const key of Object.keys(json))
     if (!PACKAGE_FIELDS.has(key))
       errors.push(
-        `package.json: "${key}": a template's package.json holds its dependencies only, with name, private and type.`,
+        `package.json: "${key}": a template's package.json holds its dependencies only, with name, private, type and its kit.`,
       );
   const dependencies = (json as { dependencies?: unknown }).dependencies ?? {};
   if (typeof dependencies !== "object" || Array.isArray(dependencies) || dependencies === null) {

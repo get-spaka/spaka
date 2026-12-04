@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { instructionsFor } from "../instructions";
-import { spakaTools } from "../spaka-tools";
+import { APP_HAS_NO_BLOCKS, spakaTools } from "../spaka-tools";
 import { canonicalTool, type HarnessTool, piFileTools, piSpakaTools } from "./tools";
 import { pageMarkdown } from "./web-fetch";
 
@@ -141,6 +141,7 @@ test("reads run together; a reply that changes the project runs in order", () =>
       savePalette: async () => "",
       resetDatabase: async () => "",
       runTask: async () => "",
+      kit: { get: () => "daisyui" as const, set: async () => "" },
     }),
   );
   expect(Object.fromEntries(spaka.map((t) => [t.name, t.executionMode]))).toMatchObject({
@@ -164,6 +165,7 @@ test("Spaka's tools keep their short names for the model, and the SDK's names fo
     savePalette: async () => "",
     resetDatabase: async () => "",
     runTask: async () => "",
+    kit: { get: () => "daisyui" as const, set: async () => "" },
   });
   const harness = piSpakaTools(defs);
   expect(harness.map((t) => t.name)).toEqual([
@@ -175,6 +177,7 @@ test("Spaka's tools keep their short names for the model, and the SDK's names fo
     "remove_package",
     "save_palette",
     "ask_secret",
+    "set_kit",
     "reset_database",
     "run_task",
     "choose_pages",
@@ -270,6 +273,7 @@ test("generate_image is among Spaka's tools only with an account that generates 
     savePalette: async () => "",
     resetDatabase: async () => "",
     runTask: async () => "",
+    kit: { get: () => "daisyui" as const, set: async () => "" },
   };
   expect(spakaTools(base).map((d) => d.name)).not.toContain("generate_image");
   const asked: unknown[] = [];
@@ -289,4 +293,40 @@ test("generate_image is among Spaka's tools only with an account that generates 
   const { PLAN_WRITERS, readsOnly } = await import("../questions");
   expect(PLAN_WRITERS.has("mcp__spaka__generate_image")).toBe(true);
   expect(readsOnly("mcp__spaka__generate_image")).toBe(false);
+});
+
+test("an app's agent is told the gallery's blocks are a website's, and set_kit sets the kit (Q712, Q713)", async () => {
+  let kit: "daisyui" | "basecoat" = "daisyui";
+  const defs = spakaTools({
+    look: async () => ({ route: "/", errors: [], notes: [] }),
+    findBlocks: () => [],
+    findImages: async () => "",
+    useImage: async () => "",
+    useBlocks: () => "placed",
+    choosePages: async () => "",
+    addPackage: async () => "",
+    removePackage: async () => "",
+    askSecret: async () => "",
+    savePalette: async () => "",
+    resetDatabase: async () => "",
+    runTask: async () => "",
+    kit: {
+      get: () => kit,
+      set: async (k) => {
+        kit = k;
+        return `now ${k}`;
+      },
+    },
+  });
+  const tool = (name: string) => defs.find((d) => d.name === name)!;
+  expect(await tool("use_block").run({ page: "pages/index.liquid", blocks: [] })).toEqual([
+    { type: "text", text: "placed" },
+  ]);
+  expect(await tool("set_kit").run({ kit: "basecoat" })).toEqual([{ type: "text", text: "now basecoat" }]);
+  expect(await tool("find_blocks").run({ sections: [{ query: "a hero" }] })).toEqual([
+    { type: "text", text: APP_HAS_NO_BLOCKS },
+  ]);
+  expect(await tool("use_block").run({ page: "pages/index.liquid", blocks: [] })).toEqual([
+    { type: "text", text: APP_HAS_NO_BLOCKS },
+  ]);
 });

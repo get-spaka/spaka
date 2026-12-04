@@ -3,7 +3,7 @@
 // Spaka writes the field. It keeps the value it last read or wrote for each
 // website, so that it can put the field back after the agent rewrote the
 // file, as it puts back the dependencies (Q536).
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type Kit, type PluginSettingsByPlugin, type SiteField, siteFieldOf } from "@spaka/runtime";
 
@@ -123,6 +123,15 @@ export function setKit(projectDir: string, kit: Kit, hasPages: boolean): string 
   if (hasPages) return `The website already has pages written with ${kitName(field.kit)}: its kit no longer changes.`;
   writeSiteField(projectDir, (f) => ({ ...f, kit }));
   return `The website is now written with ${kitName(kit)}.`;
+}
+
+/** Whether the website has a page yet: a .liquid file anywhere under pages/. */
+export function hasPages(projectDir: string): boolean {
+  try {
+    return readdirSync(join(projectDir, "pages"), { recursive: true }).some((f) => String(f).endsWith(".liquid"));
+  } catch {
+    return false;
+  }
 }
 
 export function kitName(kit: Kit): string {

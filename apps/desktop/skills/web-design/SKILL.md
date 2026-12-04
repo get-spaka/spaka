@@ -7,6 +7,8 @@ description: Spaka's rules for a website's design — read before a new page, a 
 
 The maker should open their site and feel it was made for their business, by a studio, this year. A site reaches that by a **direction** held everywhere: decided once, before theme.css, and kept by every later page, section and script.
 
+These rules are a website's. An app, written with Basecoat (package.json's `"spaka": { "kit": "basecoat" }`), follows the app-design skill instead; only this skill's rules for contrast and for light and dark hold for it too.
+
 ## 1. The direction
 
 Before the theme, decide from what the maker said (and guess the rest):

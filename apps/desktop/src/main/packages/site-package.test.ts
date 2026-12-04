@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { afterEach, expect, test } from "vitest";
 import {
   ensureSitePackage,
+  hasPages,
   OLD_PLUGIN_SETTINGS,
   putBackSiteField,
   readSiteField,
@@ -63,6 +64,15 @@ test("a project with no page becomes an app; with pages its kit stays (Q713)", (
   expect(setKit(root, "basecoat", false)).toMatch(/now written with Basecoat/);
   expect(manifest(root).spaka).toEqual({ kit: "basecoat" });
   expect(setKit(root, "daisyui", true)).toMatch(/no longer changes/);
+});
+
+test("a website has pages once a .liquid file is under pages/", () => {
+  const root = folder();
+  expect(hasPages(root)).toBe(false);
+  mkdirSync(join(root, "pages", "events"), { recursive: true });
+  expect(hasPages(root)).toBe(false);
+  writeFileSync(join(root, "pages", "events", "[event].liquid"), "");
+  expect(hasPages(root)).toBe(true);
 });
 
 test("the field the agent changed is put back, its other changes kept", () => {

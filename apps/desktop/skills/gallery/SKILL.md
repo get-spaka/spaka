@@ -7,6 +7,8 @@ description: How to start sections from Spaka's gallery of ready-made blocks wit
 
 Spaka ships a gallery of blocks: sections written for daisyUI and the theme, readable with any palette, light or dark, and good on a phone. The maker can drag them into a page; you find them with `find_blocks` and put them in with `use_block`, which places them exactly as a drag does.
 
+The blocks are a website's. An app, written with Basecoat, has none yet (Q712): build its sections from Basecoat's components, as the app-design skill says.
+
 ## When
 
 - Before writing a new page: one `find_blocks` call for all its sections, then one `use_block` call that creates the page with them.

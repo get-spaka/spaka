@@ -129,7 +129,7 @@ import { pluginPages, siteDomain } from "./packages/plugin-pages";
 import { declaredSecrets, pluginAddedText, requiredSecrets } from "./packages/plugins";
 import { pnpmFolders } from "./packages/pnpm";
 import { ensureRolldown } from "./packages/rolldown";
-import { putBackSiteField } from "./packages/site-package";
+import { hasPages, putBackSiteField, readSiteField, setKit } from "./packages/site-package";
 import { Outbox } from "./preview/outbox";
 import { Preview } from "./preview/preview";
 import { ServerProcess } from "./preview/server-process";
@@ -777,6 +777,11 @@ async function main() {
           if (ran.error !== undefined) return `server/${name}'s task failed: ${ran.error}${said}`;
           const value = ran.value === undefined ? "nothing" : JSON.stringify(ran.value);
           return `server/${name}'s task ran, and returned ${value}.${said}`;
+        },
+        // The website's kit (Q713): an app is written with Basecoat, chosen before its first page (ADR 0022).
+        kit: {
+          get: () => readSiteField(project.path).kit,
+          set: async (kit) => setKit(project.path, kit, hasPages(project.path)),
         },
         // A palette the agent made: into theme.css and this website's palettes (Q566, ADR 0017).
         savePalette: async (palette) => savePalette(project.path, paletteLibraryFor(project.id), palette),

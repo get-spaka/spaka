@@ -65,6 +65,7 @@ const noTools: SpakaTools = {
   savePalette: async () => "",
   resetDatabase: async () => "",
   runTask: async () => "",
+  kit: { get: () => "daisyui" as const, set: async () => "" },
 };
 
 function checks(over: Partial<Pick<TurnChecks, "afterTool" | "beforeStop">> = {}) {
