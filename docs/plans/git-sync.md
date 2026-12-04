@@ -9,9 +9,9 @@
 | 2. Le moteur git : le git du maker, isomorphic-git en repli, une seule interface | ✅ | #109 ; `engine.test.ts` (les deux moteurs contre `git http-backend`), `synced.test.ts` |
 | 3a. Connecter un dépôt, côté app : l'adresse, les identifiants, le dépôt vide, le premier push ; déconnecter, reconnecter | ✅ | #112 ; `git-sync.test.ts` (les deux moteurs), `engine.test.ts` |
 | 3b. Connecter un dépôt, l'écran : le groupe Git sync des réglages du site, l'IPC, le e2e `git-sync-connect` | ✅ | #112 ; `e2e/git-sync-connect.e2e.ts` |
-| 4. L'envoi : un commit par snapshot, poussé aussitôt, en file hors ligne | | |
+| 4. L'envoi : un commit par snapshot, poussé aussitôt, en file hors ligne | ✅ | ce PR ; `syncer.test.ts` (les deux moteurs), `e2e/git-sync.e2e.ts` |
 | 5. Le titre des commits écrit par l'agent | | |
-| 6. Le retour : vérifier, fusionner, appliquer entre deux tours ; les conflits à la Lovable ; les fichiers trop gros | | |
+| 6. Le retour : vérifier, fusionner, appliquer entre deux tours ; les conflits à la Lovable ; les fichiers trop gros | ✅ | ce PR ; `syncer.test.ts`, `e2e/git-sync.e2e.ts` |
 | 7. Changer de branche | | |
 | 8. Ouvrir un projet depuis un dépôt git | | |
 | 9. L'aide, et un essai réel sur GitHub et GitLab, macOS et Windows | | |
@@ -116,6 +116,20 @@ Les mêmes tests passent sur les deux moteurs :
 - **L'IPC** : `git-sync:state`, `git-sync:check`, `git-sync:connect`, `git-sync:disconnect`. Les refus du service sont dits avec les mots de l'app (`strings/en.ts`, `site.gitSync.errors`), et ceux du dépôt avec ses propres mots.
 - **`e2e/git-sync-connect.e2e.ts`**, l'app en arrière-plan, le git de la machine, des dépôts nus donnés par leur chemin : le dépôt vérifié puis envoyé (auteur `Spaka <noreply@spaka.app>`, le maker en co-auteur, lu dans un `GIT_CONFIG_GLOBAL` du test) ; déconnecté puis reconnecté (« already holds ») ; un dépôt non vide refusé.
 - **Pas encore** : le bouton de la barre de l'aperçu et sa popover (Q736) arrivent avec l'envoi (tranche 4), quand il y a un état à montrer ; **Sync** avec le retour (tranche 6) ; le choix de branche en menu avec la tranche 7. La légende du groupe connecté (« Checks the repository every 5 minutes… ») ne devient vraie qu'avec les tranches 4 et 6.
+
+### 4 et 6. L'envoi et le retour
+
+- **`syncer.ts`**, la classe `Syncer`, une par projet ouvert et connecté, tout son travail à la file :
+  - **l'envoi** : chaque snapshot de `History` (sauf `sync`) devient un commit des fichiers suivis, poussé aussitôt. Les fichiers du dépôt que Spaka n'envoie pas (`.github`, un `README` ajouté par un développeur…) restent dans ses commits ;
+  - **le message** (`commitMessage`) : pour un tour, le titre de l'agent (tranche 5) ou en attendant la première ligne du message du maker, coupée à 72 caractères, le message entier en corps ; « Edited by hand in Spaka » ; « Restored "…" » ; « Changes made outside Spaka ». Toujours `Co-authored-by: <maker>` ;
+  - **hors d'atteinte** : les commits attendent dans le dépôt local (la file, c'est la branche en avance), l'état passe à `waiting` (« 2 waiting »), nouvelles tentatives à 15 s, 30 s, 1 min, 2 min puis 5 min ;
+  - **le retour** : à l'ouverture, toutes les 5 minutes, au clic sur **Sync** et quand un push est en retard. Un snapshot « outside » d'abord, puis `fetch` et fusion ; si l'agent est en plein tour, la fusion attend la fin du tour (`turnEnded`). Une fusion réussie s'écrit dans le dossier, devient un snapshot `sync` au titre du commit reçu (« From the repository: … » dans l'historique), recharge l'aperçu, relance l'installation si `package.json` a changé, et l'agent en est prévenu (`AgentNotes.fromRepository`) ;
+  - **un conflit, un push refusé, une reconnexion divergente** (Q728) : l'état du projet part sur `spaka-sync`, `spaka-sync-<date>` ou `spaka-sync-<date>-<heure>` ; le dossier prend la version du dépôt, en snapshot `sync` ; l'état passe à `conflict` avec le snapshot d'avant, pour **Get mine back** (Q737), qui restaure ce snapshot, et sa restauration est un commit poussé comme un autre ;
+  - **un fichier trop gros** (Q729) : la limite de GitHub (100 Mo) est vérifiée avant de commiter ; ailleurs, l'erreur du push est lue (« File X is N MB »). La synchro s'arrête et la notice nomme le fichier.
+- **L'écran** (Q736, version A ; Q737) : `GitSyncBar.tsx`, le bouton de la barre de l'aperçu, à gauche de Publish (la branche et le point vert, orange ou rouge ; « Syncing… » ; « 2 waiting »), sa popover (l'état, **Sync**, l'adresse et la branche, les trois derniers commits avec leurs auteurs, « Checks every 5 minutes », **Settings…**) ; la notice sous la barre, d'un conflit (**Get mine back**, **Copy branch name**, **Dismiss**) ou d'une synchro arrêtée (**Sync**, **Settings…**).
+- **L'IPC** : `git-sync:status` (et son événement), `git-sync:sync`, `git-sync:dismiss`, `git-sync:mine-back`.
+- **`e2e/git-sync.e2e.ts`** : le bouton et sa popover ; un fichier changé hors de Spaka envoyé au clic sur Sync ; le commit d'un développeur revenu dans le dossier et dans l'historique ; un conflit, `spaka-sync` dans le dépôt, la version du dépôt dans le dossier, puis **Get mine back**.
+- **Pas encore** : le titre de l'agent (tranche 5) ; les limites de GitLab et Bitbucket vérifiées avant le commit, plutôt que lues dans l'erreur.
 
 **Ce qui reste ouvert :**
 

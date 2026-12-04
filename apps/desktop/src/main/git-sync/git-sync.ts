@@ -29,6 +29,8 @@ export type GitSyncSettings = {
   connectedAt: number;
   /** When the project and the repository were last in step. */
   lastSynced?: number;
+  /** Connected again to a repository that holds the project in no state it was in: the next sync settles it (Q728). */
+  diverged?: boolean;
 };
 
 export type ConnectRequest = GitSyncRequest;
@@ -83,6 +85,16 @@ export class GitSync {
     } catch {
       return undefined;
     }
+  }
+
+  /** Changes what is kept of a connected project's Git sync. */
+  update(id: string, change: Partial<GitSyncSettings>): GitSyncSettings | undefined {
+    const settings = this.settings(id);
+    if (!settings) return undefined;
+    const next = { ...settings, ...change };
+    for (const key of Object.keys(next) as (keyof GitSyncSettings)[]) if (next[key] === undefined) delete next[key];
+    this.save(id, next);
+    return next;
   }
 
   private save(id: string, settings: GitSyncSettings) {
@@ -186,9 +198,11 @@ export class GitSync {
         branch,
         engine: engine.kind,
         ...(signIn ? { signIn } : {}),
-        ...(engine.kind === "isomorphic" ? { maker } : {}),
+        // Who the maker is, when they said it, or when no git of theirs will say it again.
+        ...(request.maker || engine.kind === "isomorphic" ? { maker } : {}),
         connectedAt: now,
         ...(outcome === "started" || outcome === "in-step" ? { lastSynced: now } : {}),
+        ...(outcome === "diverged" ? { diverged: true } : {}),
       });
       kept = true;
       return found;

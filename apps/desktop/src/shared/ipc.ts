@@ -489,7 +489,7 @@ export function usableModel(status: AgentStatus, model: string): string {
 export type HistoryEntry = {
   id: string;
   at: number;
-  kind: "start" | "turn" | "outside" | "restore" | "hand";
+  kind: "start" | "turn" | "outside" | "restore" | "hand" | "sync";
   label: string;
   /** The project's files are as this version has them. */
   current: boolean;
@@ -805,6 +805,31 @@ export type GitSyncCheck = {
   git?: string;
   /** Who the maker is, as given or as their git says. */
   maker?: GitIdentity;
+};
+
+/** A commit as the Git sync's popover lists it (Q736). */
+export type GitSyncCommit = { id: string; title: string; author: string; coAuthors: string[]; at: number };
+/** The open website's Git sync at work, for the preview bar's button and its popover (Q725, Q736). */
+export type GitSyncStatus = {
+  projectId: string;
+  url: string;
+  branch: string;
+  /**
+   * `in-step`: nothing waits either way; `syncing`: at work; `waiting`: commits
+   * not sent yet, the repository out of reach; `conflict`: the project took the
+   * repository's version (Q728); `stopped`: nothing is sent until the maker acts.
+   */
+  state: "in-step" | "syncing" | "waiting" | "conflict" | "stopped";
+  /** When the project and the repository were last in step (ISO). */
+  lastSynced?: string;
+  /** Commits made here and not sent yet. */
+  waiting: number;
+  /** After a conflict or a refused push: the branch the project's version went to, and its snapshot (Q737). */
+  conflict?: { branch: string; mine?: string; refused?: string };
+  /** Why it stopped: a file too large for the host (Q729), the host's refusal, or a failure, with its words. */
+  stopped?: { reason: "too-large" | "refused" | "failed"; message: string; file?: string };
+  /** The last commits of the branch. */
+  recent: GitSyncCommit[];
 };
 
 /** What the app can tell of the published site (Q183). */
@@ -1215,6 +1240,14 @@ export type Invokes = {
   "git-sync:connect": (request: GitSyncRequest) => GitSyncOutcome;
   /** Stops syncing: the repository and the project stay as they are (Q721). */
   "git-sync:disconnect": () => GitSyncState;
+  /** The open website's sync at work, or null when it isn't connected. */
+  "git-sync:status": () => GitSyncStatus | null;
+  /** Sync: checks the repository now, and tries again when stopped (Q725). */
+  "git-sync:sync": () => GitSyncStatus | null;
+  /** Puts the conflict's notice away. */
+  "git-sync:dismiss": () => void;
+  /** Get mine back (Q737): the project's version before the repository's, restored and sent. */
+  "git-sync:mine-back": () => HistoryEntry[];
   /** The media library (Q158, Q168). */
   "media:list": () => MediaItem[];
   /** A small copy of an image of the library, as a data: URL. */
@@ -1299,6 +1332,8 @@ export type Events = {
   "agent:status": (status: AgentStatus) => void;
   "spaka:account": (state: SpakaAccountState) => void;
   "github:account": (state: GitHubAccountState) => void;
+  /** The open website's Git sync at work, or null when it has none (Q736). */
+  "git-sync:status": (status: GitSyncStatus | null) => void;
   "github:progress": (progress: { projectId: string; step: GitHubPublishStep; done: number; total: number }) => void;
   "spaka:progress": (progress: { projectId: string; step: SpakaPublishStep; done: number; total: number }) => void;
   "history:changed": (message: { projectId: string; entries: HistoryEntry[] }) => void;
@@ -1477,6 +1512,10 @@ export const channels = {
     "git-sync:check",
     "git-sync:connect",
     "git-sync:disconnect",
+    "git-sync:status",
+    "git-sync:sync",
+    "git-sync:dismiss",
+    "git-sync:mine-back",
     "media:list",
     "media:thumbnail",
     "media:add-files",
@@ -1511,6 +1550,7 @@ export const channels = {
     "agent:waiting",
     "agent:status",
     "spaka:account",
+    "git-sync:status",
     "github:account",
     "github:progress",
     "spaka:progress",

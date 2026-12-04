@@ -250,6 +250,10 @@ export function App() {
                 onPreviewOnly={setPreviewOnly}
                 waiting={isWaiting(items)}
                 hidden={(recordShown && !(fileRecord && recordPage)) || mailShown}
+                onSiteSettings={() => {
+                  setSettingsOpen(false);
+                  setSiteOpen(true);
+                }}
               />
               {publishedRecord && <RecordPane key={publishedRecord.ds.name} shown={publishedRecord} />}
               {mailShown && <MailPane shown={shownMail} />}

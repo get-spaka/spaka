@@ -7,7 +7,9 @@ import { execFile, execFileSync } from "node:child_process";
 import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import {
+  type CommitInfo,
   checkBranch,
+  coAuthors,
   errorKind,
   type GitEngine,
   GitSyncError,
@@ -16,6 +18,7 @@ import {
   type Probe,
   type PushOutcome,
 } from "./engine";
+import { synced } from "./synced";
 
 /** A git found on this computer. */
 export type FoundGit = { path: string; version: string };
@@ -155,7 +158,8 @@ export class SystemGit implements GitEngine {
   async commit(files: string[], message: string, author: Identity, committer: Identity): Promise<string | undefined> {
     const wanted = new Set(files);
     const staged = (await this.ok(["ls-files", "-z"])).stdout.split("\0").filter(Boolean);
-    const gone = staged.filter((f) => !wanted.has(f));
+    // What the repository has that Spaka doesn't send (a workflow, a hidden file) stays as it is.
+    const gone = staged.filter((f) => !wanted.has(f) && synced(f));
     if (gone.length)
       await this.ok(
         ["rm", "--cached", "-q", "--ignore-unmatch", "--pathspec-from-file=-", "--pathspec-file-nul"],
@@ -242,6 +246,47 @@ export class SystemGit implements GitEngine {
     await this.ok(["update-ref", "HEAD", commit]);
     // The index only: the work tree stays as it is.
     await this.ok(["read-tree", commit]);
+  }
+
+  async branchTo(branch: string, commit: string): Promise<void> {
+    checkBranch(branch);
+    await this.ok(["symbolic-ref", "HEAD", `refs/heads/${branch}`]);
+    await this.adopt(commit);
+  }
+
+  async ahead(branch: string): Promise<number> {
+    checkBranch(branch);
+    if (!(await this.head())) return 0;
+    const theirs = await this.run(["rev-parse", "-q", "--verify", `refs/remotes/origin/${branch}`]);
+    const range = theirs.code === 0 ? `refs/remotes/origin/${branch}..HEAD` : "HEAD";
+    return Number.parseInt((await this.ok(["rev-list", "--count", range, "--"])).stdout.trim(), 10) || 0;
+  }
+
+  async behind(branch: string): Promise<number> {
+    checkBranch(branch);
+    const theirs = await this.run(["rev-parse", "-q", "--verify", `refs/remotes/origin/${branch}`]);
+    if (theirs.code !== 0) return 0;
+    const range = (await this.head()) ? `HEAD..refs/remotes/origin/${branch}` : `refs/remotes/origin/${branch}`;
+    return Number.parseInt((await this.ok(["rev-list", "--count", range, "--"])).stdout.trim(), 10) || 0;
+  }
+
+  async recent(max: number, branch?: string): Promise<CommitInfo[]> {
+    const ref = branch ? `refs/remotes/origin/${checkBranch(branch)}` : "HEAD";
+    if ((await this.run(["rev-parse", "-q", "--verify", ref])).code !== 0) return [];
+    const out = await this.ok(["log", `-n${max}`, "-z", "--format=%H%x1f%an%x1f%at%x1f%B", ref, "--"]);
+    return out.stdout
+      .split("\0")
+      .filter(Boolean)
+      .map((entry) => {
+        const [id, author, at, message] = entry.split("\x1f") as [string, string, string, string];
+        return {
+          id,
+          title: message.split("\n")[0] ?? "",
+          author,
+          coAuthors: coAuthors(message),
+          at: Number(at) * 1000,
+        };
+      });
   }
 
   async push(branch: string, remoteBranch = branch): Promise<PushOutcome> {

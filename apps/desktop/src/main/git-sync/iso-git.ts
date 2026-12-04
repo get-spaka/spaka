@@ -5,7 +5,9 @@ import fs from "node:fs";
 import git, { type AuthCallback } from "isomorphic-git";
 import http from "isomorphic-git/http/node";
 import {
+  type CommitInfo,
   checkBranch,
+  coAuthors,
   errorKind,
   type GitEngine,
   GitSyncError,
@@ -15,6 +17,7 @@ import {
   type Probe,
   type PushOutcome,
 } from "./engine";
+import { synced } from "./synced";
 
 /** How isomorphic-git signs in to the repository's host over HTTPS. */
 export type HttpAuth = { username: string; password: string };
@@ -75,7 +78,9 @@ export class IsoGit implements GitEngine {
   async commit(files: string[], message: string, author: Identity, committer: Identity): Promise<string | undefined> {
     const wanted = new Set(files);
     const staged = await git.listFiles({ ...this.where });
-    for (const filepath of staged) if (!wanted.has(filepath)) await git.remove({ ...this.where, filepath });
+    // What the repository has that Spaka doesn't send (a workflow, a hidden file) stays as it is.
+    for (const filepath of staged)
+      if (!wanted.has(filepath) && synced(filepath)) await git.remove({ ...this.where, filepath });
     // force: the maker's .gitignore in the folder decides nothing (ADR 0023).
     if (files.length) await git.add({ ...this.where, filepath: files, force: true });
     const head = await this.head();
@@ -188,13 +193,77 @@ export class IsoGit implements GitEngine {
     for (const filepath of paths) await git.resetIndex({ ...this.where, filepath, ref: commit });
   }
 
+  async branchTo(branch: string, commit: string): Promise<void> {
+    checkBranch(branch);
+    await git.writeRef({ ...this.where, ref: "HEAD", value: `refs/heads/${branch}`, symbolic: true, force: true });
+    await this.adopt(commit);
+  }
+
+  async ahead(branch: string): Promise<number> {
+    checkBranch(branch);
+    const head = await this.head();
+    if (!head) return 0;
+    let theirs: string | undefined;
+    try {
+      theirs = await git.resolveRef({ ...this.where, ref: `refs/remotes/origin/${branch}` });
+    } catch {}
+    let count = 0;
+    for (const commit of await git.log({ ...this.where, ref: "HEAD", depth: 1000 })) {
+      if (commit.oid === theirs) break;
+      if (theirs && (await git.isDescendent({ ...this.where, oid: theirs, ancestor: commit.oid, depth: -1 }))) break;
+      count += 1;
+    }
+    return count;
+  }
+
+  async behind(branch: string): Promise<number> {
+    checkBranch(branch);
+    let theirs: string;
+    try {
+      theirs = await git.resolveRef({ ...this.where, ref: `refs/remotes/origin/${branch}` });
+    } catch {
+      return 0;
+    }
+    const head = await this.head();
+    let count = 0;
+    for (const commit of await git.log({ ...this.where, ref: theirs, depth: 1000 })) {
+      if (head && commit.oid === head) break;
+      if (head && (await git.isDescendent({ ...this.where, oid: head, ancestor: commit.oid, depth: -1 }))) break;
+      count += 1;
+    }
+    return count;
+  }
+
+  async recent(max: number, branch?: string): Promise<CommitInfo[]> {
+    let ref: string;
+    try {
+      ref = await git.resolveRef({
+        ...this.where,
+        ref: branch ? `refs/remotes/origin/${checkBranch(branch)}` : "HEAD",
+      });
+    } catch {
+      return [];
+    }
+    return (await git.log({ ...this.where, ref, depth: max })).map(({ oid, commit }) => ({
+      id: oid,
+      title: commit.message.split("\n")[0] ?? "",
+      author: commit.author.name,
+      coAuthors: coAuthors(commit.message),
+      at: commit.author.timestamp * 1000,
+    }));
+  }
+
   async push(branch: string, remoteBranch = branch): Promise<PushOutcome> {
     checkBranch(branch);
     checkBranch(remoteBranch);
+    // What the host says while it refuses (a hook's words, GitHub's on a file too large).
+    const said: string[] = [];
+    const words = (fallback: string) => [...said.map((l) => l.trim()).filter(Boolean), fallback].join("\n");
     try {
       const result = await git.push({
         ...this.where,
         ...this.remote,
+        onMessage: (line) => void said.push(line),
         remote: "origin",
         ref: branch,
         remoteRef: remoteBranch,
@@ -204,7 +273,7 @@ export class IsoGit implements GitEngine {
       return {
         ok: false,
         reason: "refused",
-        message: status?.error || result.error || "The repository refused the commits.",
+        message: words(status?.error || result.error || "The repository refused the commits."),
       };
     } catch (error) {
       if (error instanceof git.Errors.PushRejectedError) return { ok: false, reason: "behind" };
@@ -212,7 +281,7 @@ export class IsoGit implements GitEngine {
         return {
           ok: false,
           reason: "refused",
-          message: error.message.replace(/^One or more branches were not updated:\s*/i, ""),
+          message: words(error.message.replace(/^One or more branches were not updated:\s*/i, "")),
         };
       throw translate(error);
     }
