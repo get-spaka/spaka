@@ -35,7 +35,8 @@ const firstSentence = (text: string) => text.split(/(?<=[.:;])\s/)[0]!.replace(/
       {fill(w["templates.title"], { count: all.length })}
     </h1>
     <p class="mt-5 max-w-[680px] text-lg leading-relaxed text-mist">{w["templates.lead"]}</p>
-    <div class="mt-8 flex flex-wrap gap-2" role="group" aria-label={w["templates.filter"]} data-filters>
+    {/* Q718: on a phone, one row that scrolls to the screen's edges, the same height whatever the font. */}
+    <div class="sp-filters mt-8 flex gap-2" role="group" aria-label={w["templates.filter"]} data-filters>
       <button type="button" class="sp-chip" aria-pressed="true" data-kind="">{w["templates.all"]} <span>{all.length}</span></button>
       {
         kinds.map((k) => (
@@ -86,7 +87,44 @@ const firstSentence = (text: string) => text.split(/(?<=[.:;])\s/)[0]!.replace(/
 </section>
 
 <style>
+  /* Q718: on a phone, the kinds stay on one line that scrolls, from one edge of
+     the screen to the other, faded on the side where more kinds wait; from
+     640 px, they wrap as before. */
+  .sp-filters {
+    margin-inline: -1rem;
+    padding-inline: 1rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+    scroll-padding-inline: 1rem;
+  }
+  .sp-filters::-webkit-scrollbar {
+    display: none;
+  }
+  .sp-filters[data-more="end"] {
+    mask-image: linear-gradient(to right, #000 calc(100% - 3rem), transparent);
+  }
+  .sp-filters[data-more="start"] {
+    mask-image: linear-gradient(to left, #000 calc(100% - 3rem), transparent);
+  }
+  .sp-filters[data-more="both"] {
+    mask-image: linear-gradient(to right, transparent, #000 3rem, #000 calc(100% - 3rem), transparent);
+  }
+  .sp-filters > .sp-chip {
+    flex: none;
+  }
+  @media (min-width: 640px) {
+    .sp-filters {
+      flex-wrap: wrap;
+      margin-inline: 0;
+      padding-inline: 0;
+      overflow-x: visible;
+    }
+    .sp-filters[data-more] {
+      mask-image: none;
+    }
+  }
   .sp-chip {
+    white-space: nowrap;
     display: inline-flex;
     align-items: center;
     gap: 0.45rem;
@@ -138,5 +176,19 @@ const firstSentence = (text: string) => text.split(/(?<=[.:;])\s/)[0]!.replace(/
     for (const b of filters.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b === button));
     const kind = button.dataset.kind;
     for (const card of cards) card.hidden = Boolean(kind) && card.dataset.kind !== kind;
+    button.scrollIntoView({ block: "nearest", inline: "nearest" });
   });
+
+  // Q718: the row's faded side says where more kinds wait, on a phone.
+  if (filters instanceof HTMLElement) {
+    const more = () => {
+      const start = filters.scrollLeft > 1;
+      const end = filters.scrollLeft + filters.clientWidth < filters.scrollWidth - 1;
+      if (start || end) filters.dataset.more = start && end ? "both" : start ? "start" : "end";
+      else delete filters.dataset.more;
+    };
+    more();
+    filters.addEventListener("scroll", more, { passive: true });
+    addEventListener("resize", more);
+  }
 </script>

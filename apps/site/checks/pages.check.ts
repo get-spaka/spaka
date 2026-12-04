@@ -364,6 +364,47 @@ describe.concurrent("each page", () => {
     }
   });
 
+  // Q718: on a phone, the gallery's kinds keep one line, so the templates stay put when Inter arrives.
+  test.for(["/templates/", "/fr/templates/"])(
+    "the kinds on %s keep one line on a phone, in Inter and in its fallback, and wrap on a computer",
+    async (path, { expect }) => {
+      const measure = async (width: number, fallback: boolean) => {
+        const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: "reduce" });
+        await context.route(
+          (url) => url.origin !== site.url || (fallback && /\/inter-[^/]*\.woff2$/.test(url.pathname)),
+          (route) => route.fulfill({ status: 200, contentType: "image/png", body: PIXEL }),
+        );
+        const page = await context.newPage();
+        try {
+          await page.goto(`${site.url}${path}`);
+          await page.evaluate(() => document.fonts.ready);
+          return await page.evaluate(() => {
+            const row = document.querySelector<HTMLElement>("[data-filters]")!;
+            const lines = new Set([...row.children].map((chip) => Math.round(chip.getBoundingClientRect().top))).size;
+            const grid = Math.round(document.querySelector("[data-templates]")!.getBoundingClientRect().top);
+            return {
+              lines,
+              grid,
+              scrolls: row.scrollWidth > row.clientWidth,
+              wide: document.documentElement.scrollWidth > innerWidth,
+            };
+          });
+        } finally {
+          await context.close();
+        }
+      };
+      for (const width of [360, 390, 412, 430, 639]) {
+        const [inter, fallback] = await Promise.all([measure(width, false), measure(width, true)]);
+        expect(inter.lines, `${path} at ${width}px in Inter`).toBe(1);
+        expect(fallback.lines, `${path} at ${width}px in the fallback`).toBe(1);
+        expect(fallback.grid, `${path}'s templates at ${width}px`).toBe(inter.grid);
+        expect(inter.wide, `${path} is wider than ${width}px`).toBe(false);
+      }
+      const computer = await measure(1280, false);
+      expect(computer.scrolls, `${path}'s kinds at 1280px`).toBe(false);
+    },
+  );
+
   test.for(["/no-such-page/", "/fr/no-such-page/"])(
     "%s is answered with the 404 page of its language",
     async (path) => {
