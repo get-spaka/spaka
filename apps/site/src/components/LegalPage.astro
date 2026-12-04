@@ -1,13 +1,13 @@
 ---
-// The privacy page and the legal notice (the plan's slice 9), in the reading
-// column of the blog's posts.
+// The privacy page, the legal notice (the plan's slice 9) and the page for
+// reporting abuse (Q734), in the reading column of the blog's posts.
 import "../styles/reading.css";
 import { getEntry, render } from "astro:content";
 import { day, type Lang, words } from "../i18n";
 
 interface Props {
   lang: Lang;
-  page: "privacy" | "legal";
+  page: "privacy" | "legal" | "abuse";
 }
 
 const { lang, page } = Astro.props;

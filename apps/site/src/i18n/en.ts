@@ -199,6 +199,7 @@ export const en = {
   "footer.legal": "Legal",
   "footer.privacy": "Privacy",
   "footer.notice": "Legal notice",
+  "footer.abuse": "Report abuse",
   "footer.language": "Language",
   "banner.text": "This page is also in English.",
   "banner.link": "See it in English",
