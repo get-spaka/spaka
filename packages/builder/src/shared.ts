@@ -14,6 +14,7 @@ import {
   DEFAULT_ACTION_LIMIT,
   daisyuiBelowComponents,
   declaresSchedule,
+  iconAddress,
   imagesIn,
   infoFile,
   type Kit,
@@ -25,6 +26,7 @@ import {
   type PublishedTask,
   Runtime,
   type ServerHost,
+  SPAKA_ICON,
   START_JS,
   START_SCRIPT,
   siteAssets,
@@ -276,6 +278,11 @@ export async function writeImageCopies(
   return copies;
 }
 
+/** The website's icon (Q746): its own favicon.ico or favicon.svg at its root, or Spaka's. */
+export function siteIcon(project: BuildProject) {
+  return iconAddress((path) => project.source.read(path) !== undefined);
+}
+
 /**
  * The files of the project that are not templates, copied as they are: not
  * the datasources, which are in the pages (Q147), nor what is kept beside a
@@ -330,6 +337,8 @@ export async function writeAssets(
   const kit = kitOf(project.source);
   out.write(`${ASSETS}/site.css`, await siteStylesheet(candidates(texts.join("\n")), styles, kit));
   out.write(`${ASSETS}/htmx.js`, readFileSync(resolveFrom.resolve("htmx.org/dist/htmx.min.js")));
+  // A website without an icon of its own gets Spaka's (Q746).
+  if (siteIcon(project).spaka) out.write("favicon.svg", SPAKA_ICON);
   if (kit === "basecoat")
     out.write(`${ASSETS}/${BASECOAT_JS}`, readFileSync(resolveFrom.resolve("basecoat-css/all.min")));
   if (assets.modules.length) out.write(`${ASSETS}/${START_SCRIPT}`, START_JS);
@@ -604,6 +613,7 @@ export async function writePublishedSite(
       assets: siteAssets(project.source).assets,
       ...(kitOf(project.source) === "basecoat" ? { kit: "basecoat" } : {}),
       ...(modules ? { server: modules } : {}),
+      icon: siteIcon(project).href,
     }),
   );
   out.write(server, options.serverBundle);

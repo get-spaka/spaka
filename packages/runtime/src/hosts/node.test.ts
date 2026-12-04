@@ -19,6 +19,7 @@ const SITE: PublishedSite = {
     "fragments/thanks.liquid": "<p>Thanks {{ record.name }}</p>",
   },
   images: { "media/cafe.jpg": [480, 960] },
+  icon: "/favicon.svg",
 };
 const TOKEN = "a-token-long-enough";
 
@@ -55,7 +56,12 @@ describe("the Node export's server", () => {
     expect((await fetch(`${base}/../site.json`)).status).toBe(404);
     const home = await (await fetch(`${base}/`)).text();
     expect(home).toContain('<link rel="stylesheet" href="/assets/site.css">');
-    expect(home).toContain('<link rel="stylesheet" href="/theme.css">');
+    // The theme in the page (Q743); Spaka's icon for a website without one (Q746).
+    expect(home).toContain("<style>:root{}");
+    expect(home).not.toContain('href="/theme.css"');
+    expect(home).toContain('<link rel="icon" href="/favicon.svg">');
+    // Its form posts with htmx: the page loads it (Q744).
+    expect(home).toContain('<script src="/assets/htmx.js" defer>');
     expect(home).toContain('srcset="/media/cafe-480w.webp 480w, /media/cafe-960w.webp 960w"');
     expect(home).toContain('name="_website"');
     expect(home).not.toMatch(/data-spaka-/);

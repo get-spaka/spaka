@@ -49,6 +49,7 @@ export {
   tailwindStyle,
   VENDOR,
 } from "./head.ts";
+export { iconAddress, SPAKA_ICON } from "./icon.ts";
 export { daisyuiBelowComponents, LAYER_ORDER, layersOf } from "./layers.ts";
 export {
   decodeText,

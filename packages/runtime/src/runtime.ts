@@ -102,7 +102,7 @@ export type RuntimeOptions = {
   /** Mark each element with the place in the source it comes from (the preview). Default true. */
   trace?: boolean;
   /** HTML put at the top of every page's <head>: styles and scripts the runtime provides. */
-  head?: () => string;
+  head?: (page: string) => string;
   /**
    * Mark the page's own stylesheets in its head with data-spaka-page (the
    * preview), so that they can be told apart from what the runtime or a
@@ -662,7 +662,7 @@ export class Runtime {
   /** Puts the runtime's head into a rendered page. */
   decorate(html: string): string {
     const marked = this.options.markPageStyles ? markPageStyles(html) : html;
-    const head = this.options.head?.() ?? "";
+    const head = this.options.head?.(marked) ?? "";
     return head ? injectHead(marked, head) : marked;
   }
 

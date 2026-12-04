@@ -32,7 +32,8 @@ test("pages, fragments, a stylesheet with the classes used, the theme", async ()
   expect(result.warnings).toEqual([expect.stringMatching(/fragments\/search.liquid reads its parameters/)]);
 
   const home = readFileSync(join(out, "index.html"), "utf8");
-  expect(home).toContain('<link rel="stylesheet" href="/theme.css">');
+  // The theme written in the page (Q743).
+  expect(home).toMatch(/<style>[^<]*color-primary/);
   expect(home).toContain("Chez Margot");
   // No preview machinery in the export.
   expect(home).not.toMatch(/data-spaka-|tailwindcss|spaka-theme/);

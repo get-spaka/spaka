@@ -119,9 +119,11 @@ describe("the static site", () => {
       formServices: { contact: "https://example.com/f" },
     });
     const home = readFileSync(join(out, "index.html"), "utf8");
-    expect(home).toContain('<link rel="stylesheet" href="/terra-lenta/theme.css">');
     expect(home).toContain('<link rel="stylesheet" href="/terra-lenta/assets/site.css">');
-    expect(home).toContain('<script src="/terra-lenta/assets/htmx.js" defer>');
+    expect(home).toContain('<link rel="icon" href="/terra-lenta/favicon.svg">');
+    expect(readFileSync(join(out, "favicon.svg"), "utf8")).toContain("<title>Spaka</title>");
+    // A page with no hx- attribute loads no htmx (Q744).
+    expect(home).not.toContain("htmx.js");
     expect(home).toContain('<a href="/terra-lenta/about">');
     expect(home).toContain('<img src="/terra-lenta/media/logo.svg">');
     expect(home).toContain('<form action="https://example.com/f" method="post"');
