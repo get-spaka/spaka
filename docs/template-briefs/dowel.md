@@ -1,6 +1,6 @@
 # Dowel: brief
 
-One of the six app templates of wave 1 (Q624-Q644), in batch 1: registrations for an event, with a waiting list (`app`). A visitor picks a session, sees what's left of each kind of place, registers in a short form and gets a code and a private link. When a session is full, the same form puts them on the waiting list and tells them their place in it; when someone cancels, the first person waiting moves up by themself and is told. It is **still**: no script. Its signature is the places drawn as a row of chairs, one filling at each registration, the last free one marked.
+One of the six app templates of wave 1 (Q624-Q644), in batch 1: registrations for an event, with a waiting list (`app`), written with Basecoat (ADR 0022). A visitor sees the next session's cover beside its registration panel, picks a kind of place in a segmented control, registers in a short form and gets a code and a private link. When a kind is full, the same form puts them on the waiting list and tells them their place in it; when someone cancels, the first person waiting moves up by themself and is told. It is **still**. Its signature is the registered people's initials stacked beside the places left. Redone on direction A (Q711), without the first version's chairs; it followed a website's rules (Q707).
 
 ## The name
 
@@ -35,95 +35,69 @@ Nine event-registration tools read in December 2026 (help pages and public event
 
 **What none of them does, and Dowel does:** the reminder asks "Can't come after all? Free your place: the next person on the waiting list gets it." with the link that does it. And a place freed close to the start is not lost: the waiting list moves up until 18:00 the day before, when the reminders go; after that, a freed place stays open on the page for whoever walks in.
 
-## Direction and move
+## Layout pattern and signature (Q711, direction A)
 
-- **Direction:** sturdy, practical and neighborly. A workbench in the library's back room, labels on everything.
-- **Move:** local details. The home page opens on the next session as facts: its date in large slab figures, the hours, the room and the address, and its rows of chairs beside them, with "Register" under each kind.
+Redone on direction A of the proposals (https://claude.ai/artifact/SF8wNHYPqaN9Li9PThyLVQ), as a product rather than a website (Q707): the event page that Luma and Partiful share, without the grid of chairs (Matt, 2026-12-04).
 
-## Type
+- **Layout pattern:** two columns on the first screen. On the left, the cover: a square in tomato with the session's date set large, the series' name, and under it who runs it and what not to bring. On the right, the registration panel: the session's title, its date, hours and place as facts with small icons, a **segmented control** for the two kinds of place ("I'm bringing something" / "I can fix things"), what is left of the chosen kind, and the form. Under them, the next sessions as rows.
+- **Signature: the people stacked.** Beside the count, the registered people's initials as overlapping avatars with "Ana, Tom and 21 others", then the places left in words ("1 place left"; "Full · 2 waiting"). Only first names and initials show, never a surname or an e-mail: the library's patrons stay private (as built, no public guest list).
+- **Direction:** warm and practical, a neighbor's invitation. No "How it works" in steps, no biography; Rosa is an avatar and one line.
 
-On Google Fonts under the OFL, with Latin Extended. Neither is in the inventory.
+## Type (Q708)
 
-| Role | Font | Setting |
-|---|---|---|
-| The session's date, page titles, the code | Zilla Slab | 600 and 700; the next session's date at `text-5xl md:text-6xl`, `leading-none`; the code in 700 at 2 rem, `tracking-[0.08em]` |
-| Section titles, session titles | Zilla Slab | 600, `text-2xl` |
-| Text, the form, the confirmation | Asap | 400 and 500 at width 100, 1.0625 rem, `leading-relaxed` |
-| Labels, counts beside the chairs ("19 of 24 taken") | Asap | 600 at width 87.5 (`font-stretch: 87.5%`), 0.875 rem, `tabular-nums` |
+**Instrument Sans**, both roles, from Google Fonts under the OFL. No other app of wave 1 takes it.
 
-Zilla Slab is a slab with a workshop's plainness and a little warmth, sturdy at the size of a date on a poster in the library's hall. Asap is a UI sans with slightly softened corners and a width axis, so labels narrow without a third family.
-
-## Palette
-
-Machine-tool green, the gray-green of old lathes and drill presses, on a pale tint of itself, with one tag red for the last free chair. **Light & dark**: it follows the visitor's device, and a switch in the footer lets the visitor choose, kept in their browser (Q568, Q682). Every pair below was measured (oklch to sRGB, then the WCAG formula).
-
-**Light**
-
-| Variable | Value | Use |
-|---|---|---|
-| `--theme-color-surface` | oklch(0.975 0.008 182) | the page |
-| `--theme-color-surface-alt` | oklch(0.945 0.014 182) | the session cards, the form |
-| `--theme-color-text` | oklch(0.25 0.025 182) | text, the chairs' outlines |
-| `--theme-color-primary` | oklch(0.50 0.075 182) | machine green: chairs taken, buttons, links |
-| `--theme-color-primary-content` | oklch(0.985 0.005 182) | text on it |
-| `--theme-color-secondary` | oklch(0.87 0.035 182) | pale green: the code's tag, the waiting list's band |
-| `--theme-color-secondary-content` | oklch(0.25 0.025 182) | text on it |
-| `--theme-color-accent` | oklch(0.57 0.16 30) | tag red: the last free chair, "Last place" |
-| `--theme-color-accent-content` | oklch(0.985 0.005 182) | text on it |
-| `--theme-color-neutral` | oklch(0.27 0.03 182) | the footer |
-| `--theme-color-neutral-content` | oklch(0.95 0.01 182) | text on it |
-| `--theme-color-border` | oklch(0.86 0.018 182) | hairlines |
-
-Text on the page 14.8:1; machine green on the page 5.4:1 and on the cards 4.9:1; white on it 5.5:1; tag red on the page 4.5:1 and white on it 4.6:1 (the red is a mark, its words in 600).
-
-**Dark**
-
-| Variable | Value |
+| Role | Setting |
 |---|---|
-| surface | oklch(0.2 0.02 182) |
-| surface-alt | oklch(0.245 0.025 182) |
-| text | oklch(0.94 0.01 182) |
-| primary | oklch(0.74 0.08 182) |
-| primary-content | oklch(0.2 0.02 182) |
-| secondary | oklch(0.33 0.04 182) |
-| secondary-content | oklch(0.94 0.01 182) |
-| accent | oklch(0.72 0.14 32) |
-| accent-content | oklch(0.2 0.02 182) |
-| neutral | oklch(0.15 0.015 182) |
-| neutral-content | oklch(0.92 0.01 182) |
-| border | oklch(0.36 0.025 182) |
+| The cover's date | 700, 40 px, `leading-none`, `tracking-tight` (the screen's one large figure) |
+| The session's title in the panel | 600, 24 px, `tracking-tight` |
+| Facts, rows' titles | 600, 14 to 15 px |
+| Text, the form, the confirmation | 400 and 500, 14 px |
+| Meta, counts, the code | 12 to 13 px; counts and the code `tabular-nums`, the code 600 with `tracking-wider` |
 
-Text 15.2:1, green on the page 8.1:1, dark text on green 8.1:1, red on the page 6.9:1.
+## Palette (Q708)
 
-h 182 had no primary; it is low in chroma (0.075), far from Covered's bright jade (h 172) and Spindle's turquoise (h 190). The red is a mark only, as Kindly's wax and Taper's pole are. **Shapes:** `--theme-radius: 0.375rem`, `--theme-radius-field: 0.375rem`, `--theme-depth: 0`, `--theme-size: 0.25rem`, borders of 1 px; the code sits in a tag with a punched hole, drawn in CSS.
+Tomato on warm neutrals tinted toward it (h 50), and the states' colors (info, success, warning, error) that Spaka makes from the background, which the theme does not set (Q225, Q714): open in success, last places in warning, full in error. **Light & dark**: it follows the visitor's device, and a menu in the app bar lets the visitor choose, kept in their browser (Q568, Q682). An app uses six of the theme's colors (Q714); the other six are written so that theme.css stays whole, each equal to the value named. Every pair was measured (oklch to sRGB, then the WCAG formula).
+
+| Variable | Light | Dark | Use |
+|---|---|---|---|
+| `--theme-color-surface` | oklch(0.985 0.004 50) | oklch(0.17 0.01 40) | panels, the app bar |
+| `--theme-color-surface-alt` | oklch(0.965 0.008 50) | oklch(0.21 0.012 40) | the ground, the segmented control's track, rows hovered |
+| `--theme-color-border` | oklch(0.91 0.01 50) | oklch(0.31 0.014 40) | hairlines, fields |
+| `--theme-color-text` | oklch(0.22 0.015 40) | oklch(0.95 0.008 50) | text; the muted text is it mixed with the surface |
+| `--theme-color-primary` | oklch(0.56 0.2 32) | oklch(0.70 0.17 34) | tomato: the cover, the main button, the chosen kind, the focus ring |
+| `--theme-color-primary-content` | oklch(0.99 0.005 50) | oklch(0.17 0.02 40) | text on tomato, the cover's date |
+| secondary, its content | = surface-alt, = text | | not used by Basecoat |
+| accent, its content | = primary, = primary-content | | not used |
+| neutral, its content | = text, = surface | | not used |
+
+Text on the panel 16.6:1, on the ground 15.7:1 (dark 16.5 and 15.3); tomato on the panel 4.9:1, on the ground 4.6:1 (dark 6.7 and 6.2); its text on it 5.0:1 (dark 6.7). The proposals' tomato (lightness 0.61) is darkened to 0.56 so that white reads on it.
+
+h 32 is no other app's (Shim h 264, Fingerpost h 148). **Shapes:** `--theme-radius: 0.625rem`, borders of 1 px, one soft shadow on the panel.
 
 ## Motion
 
-**Still.** Hover and focus states only, 150 ms, `ease-out`, inside `@media (prefers-reduced-motion: no-preference)`. No `scripts/` folder. `template.json` sets a `shoot.clock` a few days before the first session, so the home shows it as next with its seeds' places.
+**Still.** Basecoat's own transitions (the segmented control, a dialog), 150 ms; no `scripts/` folder. `template.json` sets a `shoot.clock` a few days before the first session, so the cover shows it as next with its seeds' places, one place left among the bringers.
 
-**The signature: the chairs** (`parts/chairs.liquid`, drawn by a Liquid loop from a kind's total and taken; styles under `[data-chairs]`).
-- A kind's places are a row of small folding chairs in inline SVG, 20 px wide, in rows of eight like a room's rows.
-- A **taken** chair is filled machine green; a **free** one is its outline in text color.
-- The **last free chair** is filled tag red, with "Last place" beside the row.
-- **Full:** every chair filled, and behind the row, small stools for the people waiting ("2 waiting").
-- After registering, the answer draws the row again with **your chair** marked by a ring and "Yours".
-- Each row has its count in words for screen readers ("19 of 24 places taken"); the chairs are `aria-hidden`.
-
-Under reduced motion only the 150 ms go. In edit mode the chairs show the seeds' counts.
+Under reduced motion Basecoat's transitions go. In edit mode the panel shows the first kind chosen.
 
 ## Screens
 
-The header: the wordmark "Fix-it Saturday", "at the Elm Street Library", a link to the sessions. The footer: where (the room, the address, the bus line), who (Rosa, the library), contact, and what not to bring. The footer ends with the light/dark switch (Q682).
+The app bar: the mark and "Fix-it Saturday · Elm Street Library", and the light/dark menu. Under the page, one muted line: the address, the bus line and the library's phone.
 
 | Page | What it shows |
 |---|---|
-| Home `/` | The next session as facts with its chairs and Register for each kind; then the sessions after it as rows (date, theme, one line of chairs a kind, "Register" or "Waiting list") |
-| A session `/sessions/<id>` (a record page of `sessions`) | The date, hours, room, the program (what the fixers can do, what not to bring), the chairs, and the form: name, e-mail, kind of place, the kind's question. When the chosen kind is full, the form says "This kind is full. Join the waiting list: you'll move up by yourself if a place opens." and its button says **Join the waiting list** |
-| The private link `/registration?t=<token>` | The registration, its code, the session; **Cancel** (asked again in its row) or, waiting, **Leave the waiting list** with the rank ("You're 2nd") |
+| Home `/` | The next session: the cover and the registration panel side by side, then "Next sessions" as rows (the date as a small calendar tile, the theme, the hours, a meter with "9 of 24", **Register** or **Waiting list**) |
+| A session `/sessions/<id>` (a record page of `sessions`) | The same cover and panel for that session; the program under the cover (what the fixers can do, what not to bring) |
+| The private link `/registration?t=<token>` | A card: the registration, its code in a field, the session's facts; **Cancel** (a dialog that asks again) or, waiting, **Leave the waiting list** with the rank ("You're 2nd") |
 
-- **The answer to a registration** (`fragments/registered.liquid`): the code on its tag, "Show this code at the door, or just say your name.", the private link, "Add to my calendar", and the chairs with yours marked. On the waiting list: "You're 2nd on the waiting list for I can fix things. If a place opens before 18:00 the day before, it's yours and we'll e-mail you."
-- **A canceled registration**, later: "You canceled this place. Thanks for freeing it."
-- **After 18:00 the day before**, a freed place shows on the session as "1 place free: come by."
+The kind is a link (`?kind=`), so the page works with no script; the segmented control swaps the panel's count and question with htmx.
+
+- **A full kind:** the count turns to a "Full · 2 waiting" badge, an alert says "This kind is full. Join the waiting list: you'll move up by yourself if a place opens.", and the button says **Join the waiting list**.
+- **The answer to a registration** (`fragments/registered.liquid`) replaces the form: a success badge, the code large in its field ("Show this code at the door, or just say your name."), the private link with a Copy button, "Add to my calendar", and your initials joining the stack ("You, Ana and 22 others"). On the waiting list: "You're 2nd on the waiting list for I can fix things. If a place opens before 18:00 the day before, it's yours and we'll e-mail you."
+- **A canceled registration**, later: an empty state, "You canceled this place. Thanks for freeing it."
+- **After 18:00 the day before**, a freed place shows on the panel as a badge, "1 place free: come by."
+- **On a phone:** one column: the cover as a short band with the date, the facts, the segmented control, the stack, the form; a bar kept at the bottom ("Sat, Dec 12 · 1 place left", **Register**), safe-area insets respected.
 
 ## Data
 
@@ -172,7 +146,7 @@ Through `@get-spaka/email`; kept and shown in the preview, never sent there (Q64
 
 Played by `template:flows` in the preview, the Node export and under `wrangler dev` with a local D1, at a fixed clock:
 
-1. Register: a chair fills, a record appears (registered, a code), two e-mails are kept, the private link opens it.
+1. Register: the count drops and the stack grows, a record appears (registered, a code), two e-mails are kept, the private link opens it.
 2. A kind full: the next registration joins the waiting list with its rank, the record says waiting.
 3. Two registrations for the last place at once, for real, in parallel: one registered, one waiting, `taken` equal to `total`.
 4. Cancel a registered place with people waiting: the first one moves up (record registered, the "It's yours" e-mail kept), the count unchanged, the second now first.
@@ -196,18 +170,20 @@ Played by `template:flows` in the preview, the Node export and under `wrangler d
 
 **A session (`/sessions/<id>`)**
 - How many kinds of place?
-  1. Several, each with its question (as built). 2. One: no choice in the form, one row of chairs.
+  1. Several, each with its question (as built). 2. One: no segmented control, one count and one stack.
 
 **The private link (`/registration`)**: no choice. **When removed:** canceling goes through the organizer by e-mail, the waiting list moves only by hand, `cancel` and `links` go.
 
 ## Its own blocks
 
-- `events-dowel-next`: the next session as facts with its chairs.
-- `events-dowel-sessions`: the upcoming sessions as rows, a line of chairs a kind.
+- `events-dowel-panel`: a session's cover and registration panel, with the segmented control and the stack.
+- `events-dowel-sessions`: the next sessions as rows with their meters.
+
+They go to the gallery's app blocks too (Q712).
 
 ## Images
 
-One photo, in the footer: a repair café's table with a lamp opened up and tools around it, without faces, from Wikimedia Commons or Openverse. The chairs are the template's own drawing. No generated image.
+None: the cover is the accent and the date, Rosa an avatar of her initials. A maker who wants a photo puts it on the cover, under a tint of the accent so the date still reads.
 
 ## The guide says
 

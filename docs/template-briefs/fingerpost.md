@@ -1,6 +1,6 @@
 # Fingerpost: brief
 
-One of the six app templates of wave 1 (Q624-Q644), in batch 1: a directory people search and add to (`app`). The list filters as the visitor types and taps, the address keeps the search so it can be shared, each entry has its page, and anyone can propose an entry or a correction, shown once the maker approves it. Each entry says in words whether it's open now, from its days, hours and season. A map opens behind a toggle. It is **gentle**: its signature is the list reordering softly at each letter, the entries that leave fading out and those that stay sliding to their new place.
+One of the six app templates of wave 1 (Q624-Q644), in batch 1: a directory people search and add to (`app`). The list filters as the visitor types and taps, the address keeps the search so it can be shared, each entry has its page, and anyone can propose an entry or a correction, shown once the maker approves it. Each entry says in words whether it's open now, from its days, hours and season. A map stands beside the list (behind a button on a phone). It is **gentle**: its signature is the list reordering softly at each letter, the entries that leave fading out and those that stay sliding to their new place. Redone on direction A (Q711), written with Basecoat (ADR 0022): the list and the map side by side under a filter bar; its first version followed a website's rules (Q707).
 
 ## The name
 
@@ -35,96 +35,69 @@ Nine directories read in December 2026: LocalHarvest, Psychology Today's therapi
 
 **A change from the sheet:** the sheet gave proposals a maker's field `verified`. Following the research, the brief replaces it with `checked`, the date the maker last checked the listing, shown as "Last checked", for proposals and entries alike.
 
-## Direction and move
+## Layout pattern and signature (Q711, direction A)
 
-- **Direction:** fresh, open-air and neighborly. A painted board by the road, the kind that says EGGS and points down a lane.
-- **Move:** the search as the headline. The home page opens on a short line and the search field set large, the chips under it, the count, then the stands. Typing is the first thing to do.
+Redone on direction A of the proposals (https://claude.ai/artifact/SF8wNHYPqaN9Li9PThyLVQ), as a product rather than a website (Q707): the list and the map side by side that Airbnb and Google Maps share.
 
-## Type
+- **Layout pattern:** under the app bar, a filter bar: the search field, then chips (Open now, This weekend, Takes SNAP/EBT, then what is sold, More ▾). Under it, the list on the left (the count, "Nearest first ▾", the stands as rows) and the map on the right, filling the rest of the screen, its pins the stands of the list. A row hovered or chosen marks its pin, and a pin chosen marks its row and opens a small card on the map.
+- **Signature: the list reordering** as the visitor types or taps a chip, rows that stay sliding to their place, those that leave fading (View Transitions, `scripts/reorder.js`), kept from the first version.
+- **The states at a glance:** each row's status as a badge with a dot: "Open until 6 pm" (success), "Opens Saturday 8 am" (warning), "Closed for the season" (muted).
+- **Direction:** fresh and neighborly, a tool to find eggs on a Sunday. No headline search over a hero; the search is the filter bar's first field.
 
-On Google Fonts under the OFL, with Latin Extended. Neither is in the inventory.
+## Type (Q708)
 
-| Role | Font | Setting |
-|---|---|---|
-| The search field, the page's line, stands' names | National Park | 700 and 800; the search field at `text-3xl md:text-5xl`; names at `text-xl`, `tracking-tight` |
-| Chips, the count, the status word | National Park | 600, 0.9375 rem; the status in 700 |
-| Text, entries' descriptions, the form | Vollkorn | 400 and 600, 1.125 rem, `leading-relaxed`, `max-w-prose` |
-| Days, hours, prices | Vollkorn | 600 with lining figures (`lnum`) |
+**Schibsted Grotesk**, both roles, from Google Fonts under the OFL. No other app of wave 1 takes it.
 
-National Park was drawn after the routed wooden signs of the US National Park Service: open, sturdy, readable from a car. It is the board by the road. Vollkorn, "wholemeal" in German, is a warm serif made for reading, for a stand's few sentences about itself.
-
-## Palette
-
-Sprout green as a ground, a soil brown for text and bands, on a pale green-white. **Light & dark**: it follows the visitor's device, and a switch in the footer lets the visitor choose, kept in their browser (Q568, Q682). Every pair below was measured (oklch to sRGB, then the WCAG formula).
-
-**Light**
-
-| Variable | Value | Use |
-|---|---|---|
-| `--theme-color-surface` | oklch(0.985 0.01 116) | the page |
-| `--theme-color-surface-alt` | oklch(0.955 0.02 116) | entries' cards, the form |
-| `--theme-color-text` | oklch(0.27 0.035 70) | soil: text |
-| `--theme-color-primary` | oklch(0.74 0.16 116) | sprout green: chips chosen, the main buttons, "Open now", map pins; always under soil text, never text itself |
-| `--theme-color-primary-content` | oklch(0.27 0.035 70) | soil on sprout |
-| `--theme-color-secondary` | oklch(0.34 0.035 75) | soil: the footer band, the map toggle chosen |
-| `--theme-color-secondary-content` | oklch(0.96 0.012 116) | text on it |
-| `--theme-color-accent` | oklch(0.46 0.10 120) | leaf: links in text, the status word when open |
-| `--theme-color-accent-content` | oklch(0.985 0.01 116) | text on it |
-| `--theme-color-neutral` | oklch(0.27 0.035 70) | the header's rule, the closed status |
-| `--theme-color-neutral-content` | oklch(0.95 0.01 116) | text on it |
-| `--theme-color-border` | oklch(0.88 0.02 116) | hairlines |
-
-Soil on the page 14.5:1; soil on sprout 6.8:1; leaf on the page 6.7:1; text on the soil band 10.5:1. Sprout on the page is 2.2:1: it is a ground under soil text, never a text color.
-
-**Dark**
-
-| Variable | Value |
+| Role | Setting |
 |---|---|
-| surface | oklch(0.2 0.02 100) |
-| surface-alt | oklch(0.245 0.025 100) |
-| text | oklch(0.94 0.015 110) |
-| primary | oklch(0.8 0.17 116) |
-| primary-content | oklch(0.2 0.02 100) |
-| secondary | oklch(0.32 0.03 75) |
-| secondary-content | oklch(0.94 0.015 110) |
-| accent | oklch(0.82 0.13 116) |
-| accent-content | oklch(0.2 0.02 100) |
-| neutral | oklch(0.15 0.015 100) |
-| neutral-content | oklch(0.92 0.01 110) |
-| border | oklch(0.35 0.025 100) |
+| A stand's name on its page (the screen's title) | 600, 24 to 28 px, `tracking-tight` |
+| Rows' names, the count, the card's name | 600, 14 to 15 px |
+| Text, chips, the form | 400 and 500, 14 px |
+| Meta: town, what and how, distance, hours | 12 to 13 px, muted; distances and hours `tabular-nums` |
 
-Text 15.2:1, sprout on the page 10:1, dark text on sprout 10:1.
+## Palette (Q708)
 
-h 116 had no primary: Ruled's highlighter (h 110) is a ground behind ink, Reel's chartreuse (h 123) is on black. **Shapes:** soft and outdoorsy: `--theme-radius: 0.75rem`, chips and buttons as pills (`--theme-radius-field: 9999px`), `--theme-depth: 0`, `--theme-size: 0.25rem`, borders of 1 px.
+Leaf green on neutrals tinted toward it (h 120), and the states' colors (info, success, warning, error) that Spaka makes from the background, which the theme does not set (Q225, Q714). Open now is the success color, apart from the leaf of the accent. **Light & dark**: it follows the visitor's device, and a menu in the app bar lets the visitor choose, kept in their browser (Q568, Q682). An app uses six of the theme's colors (Q714); the other six are written so that theme.css stays whole, each equal to the value named. Every pair was measured (oklch to sRGB, then the WCAG formula).
+
+| Variable | Light | Dark | Use |
+|---|---|---|---|
+| `--theme-color-surface` | oklch(0.985 0.004 120) | oklch(0.17 0.01 140) | the list, the app bar, the map's card |
+| `--theme-color-surface-alt` | oklch(0.965 0.007 120) | oklch(0.205 0.012 140) | the filter bar's ground, chips, a hovered row |
+| `--theme-color-border` | oklch(0.91 0.008 120) | oklch(0.30 0.014 140) | hairlines between rows, fields |
+| `--theme-color-text` | oklch(0.22 0.02 140) | oklch(0.95 0.006 120) | text; the muted text is it mixed with the surface |
+| `--theme-color-primary` | oklch(0.52 0.14 148) | oklch(0.72 0.15 148) | leaf green: a chosen chip, the chosen row's edge and pin, "Add a stand", the focus ring |
+| `--theme-color-primary-content` | oklch(0.99 0.005 140) | oklch(0.16 0.02 145) | text on green |
+| secondary, its content | = surface-alt, = text | | not used by Basecoat |
+| accent, its content | = primary, = primary-content | | not used |
+| neutral, its content | = text, = surface | | not used |
+
+Text on the list 16.5:1, on the ground 15.6:1 (dark 16.5 and 15.5); green on the list 5.0:1, on the ground 4.7:1 (dark 8.2 and 7.6); its text on it 5.0:1 (dark 8.3). The proposals' green (lightness 0.55) is darkened to 0.52 so that white reads on it. The map's style is tinted at load to the surface, the ground and the border.
+
+h 148 is no other app's (Shim h 264, Dowel h 32). **Shapes:** `--theme-radius: 0.5625rem`, borders of 1 px.
 
 ## Motion
 
-**Gentle.** One script, `scripts/reorder.js`, and CSS; no library for the list.
+**Gentle.** One script for the list, `scripts/reorder.js`, and the map's, `scripts/map.js`; Basecoat's transitions (chips, the sheet).
 
-**The signature: the list reordering** (on `[data-reorder]`).
-- The results are swapped by htmx as the visitor types (200 ms after the last key) or taps a chip, with the View Transitions API (htmx's `transition:true`).
-- Each entry's card carries `view-transition-name: stand-<id>`: a card that stays slides to its new place (300 ms, `ease-out`), one that leaves fades out (150 ms), one that comes fades in. The count changes with them.
-- Browsers without view transitions swap at once; the result is the same.
-- `reorder.js` only pushes the address (`history.replaceState`) and keeps the field's focus and caret through the swap.
+**The signature: the list reordering** (on `[data-reorder]`): the results are swapped by htmx as the visitor types (200 ms after the last key) or taps a chip, with the View Transitions API (htmx's `transition:true`). Each row carries `view-transition-name: stand-<id>`: a row that stays slides to its new place (300 ms, `ease-out`), one that leaves fades out (150 ms), one that comes fades in; the pins follow the list. Browsers without view transitions swap at once. `reorder.js` only keeps the address (`history.replaceState`) and the field's focus and caret through the swap.
 
-**Around it:** the chips fill with sprout on choice (150 ms); the map's panel slides open (250 ms). Nothing else moves.
-
-**Under reduced motion** the swap is instant (`::view-transition-group(*) { animation: none }`). **In edit mode** no script runs: the home shows the whole list, the search field empty, every entry complete.
+**Under reduced motion** the swap is instant (`::view-transition-group(*) { animation: none }`). **In edit mode** no script runs: the list shows every stand, the map's place shows its static fallback (the stands' towns as a list of links).
 
 ## Screens
 
-The header: the wordmark "Hollis Farm Stands", "Farm stands, honor boxes and CSAs around Hollis, New Hampshire", and **Add a stand**. The footer: who keeps it (Meg, a volunteer), how listings are checked, contact. The footer ends with the light/dark switch (Q682).
+The app bar: the mark and "Hollis Farm Stands", "Kept by Meg Thibodeau", **Add a stand**, and the light/dark menu.
 
 | Page | What it shows |
 |---|---|
-| Home `/` | The search field large; chips: What (vegetables, fruit, eggs, meat, dairy, maple, honey, flowers), How (farm stand, honor box, CSA, pick your own, market), When (open now, open this weekend), SNAP/EBT; the count, Clear all, **List / Map**; the stands as cards: name, town, status word, what and how in short, a photo |
-| A stand `/stands/<id>` (a record page of `stands`) | Its photos, what it sells, how, the days and hours as a small week, the season, how to pay, the address with a map link, contact, "Last checked in May", **Suggest a correction** |
-| A proposed stand `/stand?id=<id>` | The same part, for a proposal the maker approved, read through the `entry` load (collected records have no record pages); no photo until the maker adds one in an entry |
-| Add a stand `/add` | The form: name, town, what, how, days, opens, closes, season, address, how to pay, a few words, the proposer's name and e-mail (never shown); then "Thanks. Meg checks every listing before it shows, usually within a week." |
+| Home `/` | The filter bar, then the list and the map side by side. Each row: a square photo, the name, the town · what · how, the status badge, the distance from Hollis and a price line where there is one. Under the list, "Know a stand that's missing? Add it. Meg checks each one before it shows." |
+| A stand `/stands/<id>` (a record page of `stands`) | A sheet-like page: its photos as a strip, the name, the status badge, what it sells as badges, how, the week as a small table with today in bold, the season, how to pay, the address with Directions, contact, "Last checked in May", **Suggest a correction** |
+| A proposed stand `/stand?id=<id>` | The same, for a proposal the maker approved, read through the `entry` load; no photo until the maker adds one |
+| Add a stand `/add` | A card with the form in two steps: the stand (name, town, what, how, address), then when and how to pay (days, opens, closes, season, payments, a few words, the proposer's name and e-mail, never shown); then "Thanks. Meg checks every listing before it shows, usually within a week." |
 
-- **Suggest a correction** opens `/add?corrects=<id>` with the entry's values filled in, and a field "What changed?". A correction never shows in the list: the maker reads it in the Content tab and changes the entry (or asks the agent to).
-- **The empty result:** "No stand sells honey on Mondays. 3 sell honey on other days." with a link that drops the day.
-- **The map:** the stands that have coordinates as pins in sprout, a pin's card on tap; under it, "Map data © OpenStreetMap contributors, OpenFreeMap". A proposal shows on the map once the maker gives it coordinates.
+- **Suggest a correction** opens `/add?corrects=<id>` filled in, with "What changed?". A correction never shows in the list.
+- **The empty result:** an empty state in the list, "No stand sells honey on Mondays. 3 sell honey on other days." with a button that drops the day.
+- **On a phone:** the list first, the filter chips as a scrolling row; a **Map** button kept at the bottom opens the map full screen, with **List** to come back; a stand's page in one column.
+- **The map:** pins as small badges, green when open, muted otherwise; the chosen one in text color with its card. "Map data © OpenStreetMap contributors, OpenFreeMap" in its corner.
 
 ## Data
 
@@ -153,7 +126,7 @@ No task. The status rules: open days and hours within the season give "Open now 
 
 A choice the adaptation keeps or removes (the sheet asked the brief to check it):
 - **MapLibre GL JS** (`maplibre-gl`, BSD-3-Clause, 6.20.0 today: 303 kB gzipped and a worker of about 560 kB) with **OpenFreeMap**'s vector tiles: no key, no account, no limit on views, commercial use allowed, attribution "OpenFreeMap © OpenMapTiles Data from OpenStreetMap" (openfreemap.org/tos). It comes as is, with no guarantee, run on donations.
-- Its weight is why the map **loads only when the visitor opens it** (`scripts/map.js` imports MapLibre then), so the list stays light. The `positron` style is tinted at load to the palette (land, water, roads), and pins are HTML markers.
+- Its weight is why the map **loads after the list** (`scripts/map.js` imports MapLibre once the page is idle on a wide screen, or when the Map button is tapped on a phone), so the list shows and works first; until then its place shows the stands' towns. The `positron` style is tinted at load to the palette (land, water, roads), and pins are HTML markers.
 - Set aside: Leaflet (43 kB) needs raster tiles, and OpenStreetMap's own tiles forbid heavy use and promise nothing to a business; Protomaps' hosted tiles are free only for non-commercial use. A file of tiles cut to the area (PMTiles) could replace OpenFreeMap later if it ever stops.
 
 ## E-mails
@@ -181,7 +154,7 @@ Played by `template:flows` in the preview, the Node export and under `wrangler d
 
 **Home (`/`), with the choices for the whole site**
 - Is there a map?
-  1. Behind a toggle, loaded on demand (as built).
+  1. Beside the list, loaded once the page is shown; on a phone behind a button (as built).
   2. No map: `scripts/map.js` and the package go, the coordinates stay unused.
 - Who adds entries?
   1. Anyone proposes, the maker approves (as built).
@@ -192,14 +165,16 @@ Played by `template:flows` in the preview, the Node export and under `wrangler d
 
 **A stand (`/stands/<id>`)**
 - Photos?
-  1. One to three per stand (as built). 2. None: the cards and the page set the name larger.
+  1. One to three per stand (as built). 2. None: the rows lose their square, the page sets the name larger.
 
 **Add a stand (`/add`)**: no choice. **When removed:** as "Only the maker" above.
 
 ## Its own blocks
 
-- `directory-fingerpost-search`: the search field, chips, count and results, for a site that wants its directory on another page.
-- `directory-fingerpost-card`: a stand's card with its status word.
+- `directory-fingerpost-split`: the filter bar, the list and the map side by side.
+- `directory-fingerpost-row`: a stand's row with its status badge.
+
+They go to the gallery's app blocks too (Q712).
 
 ## Images
 
