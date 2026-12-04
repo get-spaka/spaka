@@ -1318,6 +1318,7 @@ export const en = {
       githubTip: "Sign in to this repository with the GitHub account you publish with",
       usingGitHub: (login: string) => `Signing in as ${login} on GitHub.`,
       tokenInstead: "Use an access token instead",
+      tokenInsteadTip: "Sign in to this repository with an access token rather than your GitHub connection",
       or: "or",
       token: "Access token",
       tokenDetail: "A token that can write to this repository. Kept encrypted on this computer.",

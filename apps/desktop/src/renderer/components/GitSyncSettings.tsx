@@ -12,6 +12,7 @@ import { t } from "../lib/strings";
 import { cn } from "../lib/utils";
 import { Group, Push } from "../settings/ui";
 import { ago } from "./PublishParts";
+import { Button } from "./ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./ui/dropdown-menu";
 import { Tip } from "./ui/tip";
 
@@ -161,9 +162,11 @@ function Connect({
           {github && onGitHub ? (
             <p className="text-[11px] text-muted-foreground" data-testid="git-sync-github-on">
               {g.usingGitHub(state.github ?? "")}{" "}
-              <button type="button" className="underline underline-offset-2" onClick={() => setGithub(false)}>
-                {g.tokenInstead}
-              </button>
+              <Tip text={g.tokenInsteadTip}>
+                <button type="button" className="underline underline-offset-2" onClick={() => setGithub(false)}>
+                  {g.tokenInstead}
+                </button>
+              </Tip>
             </p>
           ) : (
             <>
@@ -273,18 +276,11 @@ function Connected({
           {state.url}
         </code>
         <DropdownMenu>
-          <Tip text={g.moreTip}>
-            <DropdownMenuTrigger asChild>
-              <button
-                type="button"
-                aria-label={g.more}
-                data-testid="git-sync-more"
-                className="flex h-6 w-7 items-center justify-center rounded-md border border-input bg-card hover:bg-accent"
-              >
-                <Ellipsis className="size-3.5" />
-              </button>
-            </DropdownMenuTrigger>
-          </Tip>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" size="icon-sm" aria-label={g.more} data-testid="git-sync-more" tip={g.moreTip}>
+              <Ellipsis className="size-3.5" />
+            </Button>
+          </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem data-testid="git-sync-copy" onClick={() => void navigator.clipboard.writeText(state.url)}>
               {g.copyAddress}
