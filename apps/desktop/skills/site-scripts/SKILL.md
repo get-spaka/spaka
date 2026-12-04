@@ -134,6 +134,10 @@ CSS alone does a great deal, in `styles/site.css`:
 
 A keyframe's `from` alone is enough: the element ends as the stylesheet has it, which is how the maker sees it while editing.
 
+## Keeping something in the browser
+
+A script keeps what a visitor chose (a theme, a closed banner) in `localStorage`, which is its website's alone. A cookie a script writes follows the rule of the server-modules skill: a name starting with `__Host-`, `Secure; Path=/`, its host alone.
+
 ## Checking
 
 The preview's visitor mode is where the page moves; the maker opens their site in it. An error in a module, or a package whose module Spaka could not make, is reported among the page's errors, which `look_at_preview` shows you: look once after writing a script.
