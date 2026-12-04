@@ -105,6 +105,7 @@ describe.runIf(built && (process.platform === "darwin" || process.platform === "
         await done(launched, 1, 30_000);
         // The skills shipped outside the archive, assembled for the agent.
         expect((await invoke("skills:list")).map((s: { name: string }) => s.name)).toEqual([
+          "app-design",
           "datasources",
           "gallery",
           "htmx-patterns",
