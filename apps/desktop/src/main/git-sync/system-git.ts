@@ -289,7 +289,10 @@ export class SystemGit implements GitEngine {
           resolve({ stdout, stderr, code });
         },
       );
-      child.stdin?.end(options.input ?? "");
+      // git may end before it reads what it is given (a refusal, a failure): its answer says so, not a broken pipe.
+      child.stdin?.on("error", () => {});
+      if (options.input === undefined) child.stdin?.end();
+      else child.stdin?.end(options.input);
     });
   }
 }
