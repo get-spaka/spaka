@@ -108,10 +108,10 @@ describe("the e-mail plugin", () => {
     );
     // Not published yet: no default for the address, and the setup says so.
     const field = pluginPage().getByTestId("plugin-setting-field");
-    await expect(field.getAttribute("placeholder")).resolves.toBe("Set it, or publish the website first");
+    await expect(field.getAttribute("placeholder")).resolves.toBe("Set it, or publish your website or app first");
     await until(async () => (await pluginPage().getByTestId("plugin-state-row").first().textContent()) === "Sent from");
     await expect(pluginPage().getByTestId("plugin-secret-kept").textContent()).resolves.toContain(
-      "Kept by Spaka for this plugin's setup, never given to the website's server",
+      "Kept by Spaka for this plugin's setup, never given to the server",
     );
 
     // The address chosen: kept in the website's folder, read by the modules at once.

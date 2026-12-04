@@ -659,7 +659,7 @@ export const en = {
         back: "Back to the page",
         backTip: "Close this record and show the page again (Esc)",
         notOnForm: "Not on the form",
-        notOnFormTip: "Visitors never see or send this field: you and the website's server modules change it",
+        notOnFormTip: "Visitors never see or send this field: you and the server modules change it",
         savedNote: "Saved as you change it. Fields marked “Not on the form” are never shown to visitors.",
         saving: "Saving…",
         keys: "↑ ↓ go through the records",
@@ -670,7 +670,7 @@ export const en = {
     // The e-mails the server modules sent in the preview, kept by Spaka (Q660).
     mails: {
       label: "E-mails",
-      openTip: "Open the e-mails the website's server modules sent in the preview",
+      openTip: "Open the e-mails the server modules sent in the preview",
       count: (n: number) => (n === 1 ? "1 e-mail" : `${n} e-mails`),
       caption: "Sent by the server modules in the preview. Spaka keeps them here instead: none leaves.",
       to: (to: string[]) => `To ${to.join(", ")}`,
@@ -682,7 +682,7 @@ export const en = {
       toLabel: "To",
       replyTo: "Reply to",
       subject: "Subject",
-      noFrom: "The website's address, once it is set",
+      noFrom: "The address of your website or app, once it is set",
       kept: "Kept, not sent",
       keptTip: "Sent in the preview: Spaka kept it, it never left this computer",
       position: (n: number, total: number) => `${n} of ${total}`,
@@ -1257,7 +1257,7 @@ export const en = {
     database: {
       title: "Preview database",
       label: "Examples and test data",
-      caption: "Reset empties it, then plays server/seeds/ again. The published site is never touched.",
+      caption: "Reset empties it, then plays server/seeds/ again. The published website or app is never touched.",
       reset: "Reset…",
       resetTip: "Empty the preview's database, then play its migrations and seeds again",
       resetting: "Resetting…",
@@ -1329,7 +1329,7 @@ export const en = {
     /** Spaka's own plugins, in a group before the other packages (Q656). */
     plugins: {
       title: "Plugins",
-      caption: "Packages published by Spaka that add what a website can do. Their secrets are in Secrets.",
+      caption: "Packages published by Spaka that add what a website or app can do. Their secrets are in Secrets.",
       secrets: (secrets: { name: string; set: boolean }[]) =>
         `${secrets.length === 1 ? "Its secret" : "Its secrets"}: ${secrets.map((s) => `${s.name}, ${s.set ? "given" : "missing"}`).join("; ")}`,
       publisher: "Published by Spaka",
@@ -1337,17 +1337,17 @@ export const en = {
       open: (name: string) => `Open ${name}'s page: its settings, secrets and state`,
       states: { ready: "Ready", waiting: "Waiting", missing: "To set up", failed: "Failed" },
       secretsMissing: (n: number) => (n === 1 ? "1 secret missing" : `${n} secrets missing`),
-      back: "Back to the website's settings",
+      back: "Back to the settings",
       about: (gives: string, version: string | undefined, license: string | undefined) =>
         [gives.replace(/\.$/, ""), version, "Published by Spaka", license].filter(Boolean).join(" · "),
       settings: "Settings",
       settingDetail: (purpose: string, name: string) =>
-        `${purpose.replace(/\.$/, "")}. In the website's folder, read by the modules as env.${name}`,
+        `${purpose.replace(/\.$/, "")}. In the folder of your website or app, read by the modules as env.${name}`,
       settingSave: "Save",
       settingSaveTip: "Save this setting: the server modules read it from now on",
-      settingNoDefault: "Set it, or publish the website first",
+      settingNoDefault: "Set it, or publish your website or app first",
       secretsTitle: "Secrets",
-      keptBySpaka: "Kept by Spaka for this plugin's setup, never given to the website's server",
+      keptBySpaka: "Kept by Spaka for this plugin's setup, never given to the server",
       optional: "optional",
       give: "Give…",
       giveTip: (name: string) => `Give ${name} its value`,
@@ -1358,7 +1358,7 @@ export const en = {
       checkAgainTip: "Read where the plugin stands again",
       showRecords: "Show the DNS records",
       hideRecords: "Hide the DNS records",
-      showRecordsTip: "The records this plugin needs under the website's domain, to look at or copy",
+      showRecordsTip: "The records this plugin needs under the domain of your website or app, to look at or copy",
       recordsToCopy: "Add these records at the domain's DNS provider, then check again.",
       recordType: "Type",
       recordName: "Name",
@@ -1367,7 +1367,7 @@ export const en = {
       copyTip: (what: string) => `Copy ${what}`,
       copied: "Copied",
       remove: "Remove it",
-      removeTip: (name: string) => `Take ${name} out of the website`,
+      removeTip: (name: string) => `Take ${name} out of your website or app`,
     },
   },
   secrets: {
