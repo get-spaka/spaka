@@ -156,6 +156,16 @@ describe("a module's cache (Q519)", () => {
     expect(durationMs("forever")).toBeUndefined();
   });
 
+  test("a clock set back makes a kept load stale (Q690): a test or a shoot at another time sees that time", async () => {
+    let now = 5 * 60_000;
+    let calls = 0;
+    const server = host({ kept: { cache: "10m", load: () => ++calls } }, () => now);
+    expect(await server.load("kept", {})).toBe(1);
+    now = 60_000;
+    expect(await server.load("kept", {})).toBe(2);
+    expect(await server.load("kept", {})).toBe(2);
+  });
+
   test("what a load gives is plain data: dates as text, functions left out", async () => {
     const server = host({ x: { load: () => ({ at: new Date("2027-01-12T00:00:00Z"), f: () => 1, big: 2n }) } });
     expect(await server.load("x", {})).toEqual({ at: "2027-01-12T00:00:00.000Z", big: 2 });

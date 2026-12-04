@@ -1,6 +1,6 @@
 # Shim: brief
 
-One of the six app templates of wave 1 (Q624-Q644), in batch 1: appointments with one person (`app`). A visitor picks a service, sees the week's free times as ticks along each day, takes one, and gets a private link to move or cancel it. The day before, a reminder goes out. It is **still**: hover and focus only, no script. Its signature is the day drawn as a ruler, where a free time is a tick you take and the chosen one is marked by a line, like the plumb line a fitter drops through the knee.
+One of the six app templates of wave 1 (Q624-Q644), in batch 1: appointments with one person (`app`), written with Basecoat (ADR 0022). A visitor picks a service, a day and a time in one booking panel, gives their name in its second step, and gets a private link to move or cancel. The day before, a reminder goes out. It is **still**. Its signature is the ruler of the day, kept small above the times, where the chosen time is marked by a plumb line. Redone on direction A (Q711); its first version followed a website's rules (Q707).
 
 ## The name
 
@@ -38,97 +38,69 @@ Ten booking tools read in December 2026: Calendly, Cal.com, SavvyCal, Acuity Sch
 
 **What none of them does, and Shim does:** a day with no free time says why ("Closed for the holidays. Back January 2.") and a week with none points to the next free time, instead of a grayed-out calendar. Every message carries the same private link and the same cutoff, and the reminder always arrives before the cutoff, so nobody is told to change a booking they can no longer change.
 
-## Direction and move
+## Layout pattern and signature (Q711, direction A)
 
-- **Direction:** precise, cool and unhurried. A fitter who measures twice and tells you plainly what she'll do.
-- **Move:** the index. The home page opens on the services as numbered rows, each with its length, its price and its next free time in tabular figures, a short line above them and nothing else. Choosing one opens its week.
+Redone on direction A of the proposals (https://claude.ai/artifact/SF8wNHYPqaN9Li9PThyLVQ), as a product rather than a website (Q707): the booking panel that Cal.com, Calendly and Fresha share.
 
-## Type
+- **Layout pattern:** one panel in three columns on the first screen, on the alternate ground: Ines and the services (each an item with its length and price), the month (free days tinted, days off struck), and the chosen day's times. Choosing a time opens the details (name, e-mail, phone, a note) in the same panel, as its second step. Nothing to scroll past before it.
+- **Signature: the ruler of the day**, kept small at the head of the times' column: a bar from opening to closing, taken spans hatched, lunch a gap, and the chosen time marked by a plumb line in cobalt. It is `aria-hidden`; the times below it are the controls.
+- **Direction:** precise and calm, a tool a fitter would use herself. No hero, no index of numbered services, no biography in the footer: Ines is an avatar and one line beside her name.
 
-Both from one family on Google Fonts under the OFL, with Latin Extended (for makers in French, Polish or Vietnamese). Neither is in the inventory.
+## Type (Q708)
 
-| Role | Font | Setting |
-|---|---|---|
-| The page's line, the services' names, section titles | Barlow Semi Condensed | 600, `text-4xl md:text-5xl` for the home's line, `tracking-tight`; services' names at `text-2xl` |
-| The ruler's hour labels, the chosen time's label | Barlow Semi Condensed | 500, 0.75 rem, uppercase days ("TUE 8"), `font-variant-numeric: tabular-nums` |
-| Text, the form, the confirmation | Barlow | 400 and 500, 1.0625 rem, `leading-relaxed`, `max-w-prose` |
-| Durations, prices, times in text | Barlow | 500 with `tabular-nums`, so the index's columns line up |
+**Geist**, both roles, from Google Fonts under the OFL. No other app of wave 1 takes it.
 
-Barlow is a grotesk drawn after California's highway and license-plate lettering: plain, a little technical, made for figures. Its semi-condensed width fits a day's hours along a ruler on a phone. The page stays small and exact: no display size beyond the home's one line.
-
-## Palette
-
-Steel blue on a cool white, one hue throughout, so that the only strong color is the line of the chosen time. **Light & dark**: it follows the visitor's device, and a switch in the footer lets the visitor choose, kept in their browser (Q568, Q682). Every pair below was measured (oklch to sRGB, then the WCAG formula).
-
-**Light**
-
-| Variable | Value | Use |
-|---|---|---|
-| `--theme-color-surface` | oklch(0.985 0.004 238) | the page |
-| `--theme-color-surface-alt` | oklch(0.955 0.009 238) | the week's band, the form |
-| `--theme-color-text` | oklch(0.26 0.035 240) | text, ticks, the ruler |
-| `--theme-color-primary` | oklch(0.50 0.095 238) | steel blue: the chosen line, buttons, links, free ticks under the pointer |
-| `--theme-color-primary-content` | oklch(0.985 0.004 238) | text on steel blue |
-| `--theme-color-secondary` | oklch(0.92 0.025 238) | pale steel: the chosen day's ground, a taken span |
-| `--theme-color-secondary-content` | oklch(0.26 0.035 240) | text on it |
-| `--theme-color-accent` | oklch(0.40 0.08 238) | deep steel: pressed buttons, the private link's box |
-| `--theme-color-accent-content` | oklch(0.985 0.004 238) | text on it |
-| `--theme-color-neutral` | oklch(0.26 0.035 240) | the footer |
-| `--theme-color-neutral-content` | oklch(0.95 0.008 238) | text on it |
-| `--theme-color-border` | oklch(0.87 0.014 238) | hairlines, minor ticks |
-
-Text on the page 14.8:1, on the alternate 13.6:1; steel blue on the page 5.7:1 and on the alternate 5.2:1; white on steel blue 5.7:1; steel blue on pale steel 4.7:1.
-
-**Dark**
-
-| Variable | Value |
+| Role | Setting |
 |---|---|
-| surface | oklch(0.2 0.02 240) |
-| surface-alt | oklch(0.245 0.024 240) |
-| text | oklch(0.94 0.01 238) |
-| primary | oklch(0.74 0.09 238) |
-| primary-content | oklch(0.2 0.02 240) |
-| secondary | oklch(0.32 0.04 238) |
-| secondary-content | oklch(0.94 0.01 238) |
-| accent | oklch(0.82 0.07 238) |
-| accent-content | oklch(0.2 0.02 240) |
-| neutral | oklch(0.15 0.015 240) |
-| neutral-content | oklch(0.92 0.01 238) |
-| border | oklch(0.36 0.025 238) |
+| The panel's one title ("Book a fitting") | 600, 24 px (`text-2xl`), `tracking-tight` |
+| Columns' heads, the services' names, the month | 600, 15 px |
+| Text, the form, the confirmation | 400 and 500, 14 px (`text-sm`) |
+| Meta: lengths, the zone, the policy line | 400, 12 to 13 px, `text-muted-foreground` |
+| Times, prices, days of the month | `tabular-nums` |
 
-Text 15.2:1, steel blue on the page 8.0:1, dark text on steel blue 8.0:1, steel blue on its pale band 5.5:1.
+## Palette (Q708)
 
-h 238 had no primary in the inventory; Swash's Pacific (h 240) is a deep second color on an orange site, and Saucer's glass blue (h 235) a mark. **Shapes:** square and flat, as a measuring tool is: `--theme-radius: 0.25rem`, `--theme-radius-field: 0.25rem`, `--theme-depth: 0`, `--theme-size: 0.25rem`, borders of 1 px.
+Cobalt on cool neutrals tinted toward it (h 265), and the states' colors (info, success, warning, error) that Spaka makes from the background, which the theme does not set (Q225, Q716). **Light & dark**: it follows the visitor's device, and a menu in the app bar lets the visitor choose, kept in their browser (Q568, Q682). An app uses six of the theme's colors (Q716); the other six are written so that theme.css stays whole, each equal to the value named. Every pair was measured (oklch to sRGB, then the WCAG formula).
+
+| Variable | Light | Dark | Use |
+|---|---|---|---|
+| `--theme-color-surface` | oklch(0.985 0.003 265) | oklch(0.17 0.012 268) | panels, the app bar, popovers |
+| `--theme-color-surface-alt` | oklch(0.965 0.006 265) | oklch(0.205 0.014 268) | the ground behind the panel, quiet buttons, free days |
+| `--theme-color-border` | oklch(0.915 0.008 265) | oklch(0.30 0.014 268) | hairlines, fields |
+| `--theme-color-text` | oklch(0.22 0.02 268) | oklch(0.95 0.006 265) | text; the muted text is it mixed with the surface |
+| `--theme-color-primary` | oklch(0.52 0.2 264) | oklch(0.68 0.16 264) | cobalt: the chosen service, day and time, the main button, the focus ring, the plumb line |
+| `--theme-color-primary-content` | oklch(0.99 0 0) | oklch(0.16 0.02 268) | text on cobalt |
+| secondary, its content | = surface-alt, = text | | not used by Basecoat |
+| accent, its content | = primary, = primary-content | | not used |
+| neutral, its content | = text, = surface | | not used |
+
+Text on the panel 16.6:1, on the ground 15.7:1 (dark 16.5 and 15.5); cobalt on the panel 5.5:1, on the ground 5.2:1 (dark 6.5 and 6.1); its text on it 5.6:1 (dark 6.6).
+
+h 264 is no other app's (Dowel h 32, Fingerpost h 148). **Shapes:** `--theme-radius: 0.5rem`, borders of 1 px, one soft shadow on the panel.
 
 ## Motion
 
-**Still.** Hover and focus states only, 150 ms, `ease-out`, inside `@media (prefers-reduced-motion: no-preference)`. The template has no `scripts/` folder. Nothing moves on its own; nothing follows the clock on the page, so `template.json` sets a `shoot.clock` only for the seeds' week to read well (a Tuesday morning).
+**Still.** Basecoat's own transitions (hover, focus, a sheet opening), 150 ms, and nothing else; no `scripts/` folder. `template.json` sets a `shoot.clock` on a Tuesday morning, so the month shows free days ahead and the seeds' taken times.
 
-**The signature: the ruler** (`parts/day-ruler.liquid`, styles under `[data-ruler]` in `styles/site.css`).
-- Each open day is a horizontal rule from opening to closing: a minor tick every quarter hour in the border color, a longer tick and its label every hour.
-- A **free time** is a taller tick in text color, and it is a radio input (`name="start"`, its label the time), so the choice is HTML and CSS alone. Under the pointer or focus it thickens to 3 px in steel blue.
-- A **taken span** is a pale steel band along the rule, with no name: the visitor sees that the time is gone, not who took it. The buffer after an appointment is part of the span.
-- **The chosen time** (`:checked`) draws a 2 px steel-blue line through the rule, rising above it to its label ("10:00"), the plumb line. The form below shows (`[data-ruler]:has(:checked) ~ form`), its button saying "Book this time".
-- A closed day is a dashed rule with its note in words. Lunch is a gap in the rule.
-- **On a phone** the ruler stands up: each day a column of free times as rows 44 px tall, the line marking the chosen row across its width.
-- With no CSS for `:has`, the form is simply always there under the rulers.
-
-Under reduced motion nothing changes but the 150 ms. In edit mode the rulers show their ticks; no time is chosen and the form shows, closed below.
+Under reduced motion Basecoat's transitions go. In edit mode the panel shows the first service and the first free day chosen.
 
 ## Screens
 
-The header is short: the wordmark, "Fort Collins · by appointment", and a Contact link to the footer. The footer says where (the address, a map link), who (Ines, one photo of her hands at a saddle) and how to reach her (phone, e-mail), with the policy line. The footer ends with the light/dark switch (Q682).
+The app bar: the mark and "True Line Bike Fit", "214 Pine Street, Fort Collins", a "Mountain Time" badge and the light/dark menu. Under the panel, one muted line: the policy and Ines's phone. No footer of its own beyond the address and the credits' link.
 
 | Page | What it shows |
 |---|---|
-| Home `/` | One line ("Book a fitting with Ines."), "Times are Mountain Time.", then the services as the index: number, name, one line, length, price, "Next free: Tue 10:00", and "Choose a time". The policy in one sentence under the index |
-| A service `/book/<service>` (a record page of `services`) | The service's summary and what to bring; the week (← this week, next →) as day rulers; the form under them; the answer in its place |
-| The private link `/appointment?t=<token>` | "Your full fit, Tuesday December 8 at 10:00", the address and what to bring; **Move** (the same week rulers, posting to `move`), **Cancel** (asked again in its row); past the cutoff, the phone number instead |
+| Home `/` | The panel. Left: Ines (avatar, "Bike fitter · by appointment"), "Book a fitting", the services as items, the chosen one outlined in cobalt. Middle: the month (‹ ›), free days tinted, today dotted, days off struck, a legend line ("Dec 24 – Jan 1: closed for the holidays"). Right: "Wed, Dec 9" with a "7 free" badge, the ruler, then the free times as a grid of buttons; the chosen one shows "Next" beside it |
+| The details (second step, `/book/<service>?start=…`) | The same panel: a summary column (service, day, time, place, price, "Change"), and the form as fields; "Book this time" |
+| The private link `/appointment?t=<token>` | A card: "Your full fit, Tuesday December 8 at 10:00", the address, what to bring; **Move** (the panel's month and times again, posting to `move`) and **Cancel** (a dialog that asks again); past the cutoff, an alert with the phone number instead |
 
-- **The answer to a booking** (`fragments/booked.liquid`) replaces the form: the summary, "Keep this link: it's how you move or cancel." with the private link in a box, "Add to my calendar" (the `.ics`), and what to bring. With no e-mail key, it is the only copy, and it says so.
-- **A time taken meanwhile:** "Someone took 10:00 a moment ago. These times are still free on Tuesday:" with that day's ruler again.
-- **A week with no free time:** "Nothing free this week. The next free time is Tuesday, January 5 at 9:00." with a link to that week.
-- **The private link, later:** canceled ("This fitting was canceled."), past ("This fitting was on December 8."), unknown ("This link doesn't match a booking. Check the e-mail you got, or call Ines.").
+Service, day and time are links (`?service=&day=`), so the page works with no script; htmx swaps the month and the times' column (`hx-get`, `hx-target`, `hx-push-url`) for a quick step.
+
+- **The answer to a booking** (`fragments/booked.liquid`) replaces the form in the panel: a success badge, the summary, "Keep this link: it's how you move or cancel." with the private link in a field and a Copy button, "Add to my calendar" (the `.ics`), what to bring. With no e-mail key, it is the only copy, and it says so.
+- **A time taken meanwhile:** an alert over the times, "Someone took 10:00 a moment ago.", and the day's times again.
+- **A day or a month with nothing free:** the times' column is an empty state, "Nothing free on Thursday." or "Nothing free in December. The next free time is Tuesday, January 5 at 9:00." with a button to it.
+- **The private link, later:** canceled, past or unknown, each an empty state in the card ("This link doesn't match a booking. Check the e-mail you got, or call Ines.").
+- **On a phone:** one column: Ines and the services as horizontal chips, a strip of days (‹ › for the month), the ruler and the times; a bar kept at the bottom ("Wed 9 · 10:30 · Full fit · $300", **Continue**), safe-area insets respected. The details open in a sheet from the bottom.
 
 ## Data
 
@@ -205,19 +177,21 @@ The choices the guide asks before adapting, the first as built.
 
 **A service (`/book/<service>`)**
 - How does a visitor pick a time?
-  1. On the day rulers (as built).
-  2. A plain list of times under each day, for a maker with a few set times a day.
+  1. A day in the month, then its free times as a grid (as built).
+  2. The week's set times as a list, for a maker with a few set times a day: the month and the ruler go.
 
 **The private link (`/appointment`)**: no choice. **When removed:** the private link goes from the answer and the e-mails, `move`, `cancel` and `links` go, and the policy says "To move or cancel, call the studio."
 
 ## Its own blocks
 
-- `services-shim-index`: the services as the numbered index, with their next free time.
-- `booking-shim-week`: a service's week of rulers with its form, for a maker who wants booking on another page.
+- `booking-shim-panel`: the booking panel (services, month, times), for a maker who wants booking on another page.
+- `booking-shim-ruler`: the ruler of the day, alone.
+
+They go to the gallery's app blocks too (Q712).
 
 ## Images
 
-From Wikimedia Commons and Openverse, under licenses a business may use: a road bike on a fit rig in a bright room; hands adjusting a saddle's rails with a hex key (Ines, without her face); cleats on a shoe's sole. No generated image.
+None: Ines is an avatar of her initials, the studio a line of text. A maker who wants a photo puts it in the avatar.
 
 ## The guide says
 

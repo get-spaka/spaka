@@ -29,7 +29,7 @@ import {
   titleOf,
   withDefaults,
 } from "@spaka/runtime";
-import { diskSource } from "@spaka/runtime/node";
+import { diskSource, setClock } from "@spaka/runtime/node";
 import {
   app,
   BrowserWindow,
@@ -2572,6 +2572,13 @@ async function main() {
         checks,
         replayed,
         kitFor,
+        /** The site's time (Q690), for a shoot at its template's clock: its pages here, its modules in their process. */
+        clock: async (root: string, at: number | null) => {
+          setClock(at);
+          const server = preview.serverOf(root);
+          await server?.clock(at);
+          return server !== undefined;
+        },
       },
     });
 

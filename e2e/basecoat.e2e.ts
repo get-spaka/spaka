@@ -18,6 +18,7 @@ const PAGE = `<!doctype html><html lang="en"><head><title>Book a fitting</title>
     <button class="btn" id="book">Book 10:30</button>
     <button class="btn" data-variant="outline" id="more" hx-get="/fragments/days" hx-target="#slot" hx-swap="innerHTML">Other days</button>
     <div id="slot"></div>
+    <div class="border-t" id="rule"></div>
     <p class="text-muted-foreground dark:text-primary" id="note">Free up to a day before.</p>
   </section>
 </article>
@@ -65,7 +66,11 @@ describe("an app written with Basecoat", () => {
     await until(() => page("!!document.querySelector('link[href$=\"/basecoat.css\"]')"));
     expect(await page("!!document.querySelector('link[href$=\"/daisyui.css\"]')")).toBe(false);
     await until(async () => (await style("#book", "backgroundColor")) === (await color("var(--theme-color-primary)")));
-    expect(await style("#panel", "borderTopColor")).toBe(await color("var(--theme-color-border)"));
+    // The bridge's border, the theme's (or its fallback when the theme has none).
+    expect(await style("#panel", "borderTopColor")).toBe(await color("var(--border)"));
+    expect(await color("var(--border)")).not.toBe(await style("#note", "color"));
+    // A plain border too, which the preview's own preflight would otherwise draw in the text's color.
+    expect(await style("#rule", "borderTopColor")).toBe(await color("var(--border)"));
     expect(await style("#book", "borderTopLeftRadius")).not.toBe("0px");
     await launched.capture("basecoat-light");
   });
