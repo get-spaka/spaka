@@ -106,7 +106,7 @@ img{width:480px;display:block;border:1px solid #bbb;background:#fff}
       const origin = new URL(
         await launched.app.evaluate(() =>
           (
-            globalThis as { spaka: { preview: { view: { webContents: { getURL(): string } } } } }
+            globalThis as unknown as { spaka: { preview: { view: { webContents: { getURL(): string } } } } }
           ).spaka.preview.view.webContents.getURL(),
         ),
       ).origin;
