@@ -4,9 +4,11 @@
 # systems Spaka is published for, whose runners cost the most: only on main,
 # on a run asked for, or for a pull request whose description has its box
 # ticked (.github/pull_request_template.md; Q447-Q449). There, the unit tests
-# and the packaged app, built unsigned and checked; then the whole-app checks
-# in four parallel shards, the agent replayed from a recording (no account, no
-# key).
+# and the packaged app, built unsigned and checked; then the whole-app checks,
+# the agent replayed from a recording (no account, no key), two files at once
+# on each runner, in shards split by the files' measured times: two on macOS,
+# whose runners GitHub's free plan gives five at once to the whole
+# organization, four on Windows (Q704).
 name: CI
 on:
   push:
@@ -66,9 +68,20 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
-      # zig builds Spaka's sandbox launcher for Windows (ADR 0019, scripts/build-sandbox.mjs).
-      - uses: mlugg/setup-zig@v2
+      # Spaka's sandbox launcher for Windows (ADR 0019), kept from a run whose source was the same:
+      # zig's first build takes one to two minutes on a runner (Q704).
+      - name: Restore Spaka's sandbox launcher
+        id: sandbox
         if: runner.os == 'Windows'
+        uses: actions/cache@v6
+        with:
+          path: |
+            apps/desktop/out/sandbox
+            apps/desktop/out/sandbox.sha256
+          key: sandbox-${{ hashFiles('apps/desktop/native/windows-sandbox/**', 'apps/desktop/scripts/build-sandbox.mjs') }}-zig-0.17.0
+      # zig builds it otherwise (scripts/build-sandbox.mjs).
+      - uses: mlugg/setup-zig@v2
+        if: runner.os == 'Windows' && steps.sandbox.outputs.cache-hit != 'true'
         with:
           version: 0.17.0
       - run: pnpm install --frozen-lockfile
@@ -100,13 +113,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
   e2e:
     # On macOS and Windows alone: on main, on a run asked for, or with the box ticked. Named by GitHub, as
-    # "e2e (macos-latest, 1)", since a name of its own would show unexpanded when the job is skipped.
+    # "e2e (macos-latest, 1/2)", since a name of its own would show unexpanded when the job is skipped.
     if: github.event_name != 'pull_request' || contains(github.event.pull_request.body, '[x] Run the checks on macOS and Windows')
     strategy:
       fail-fast: true
       matrix:
-        os: [macos-latest, windows-latest]
-        shard: [1, 2, 3, 4]
+        include:
+          - { os: macos-latest, shard: 1/2 }
+          - { os: macos-latest, shard: 2/2 }
+          - { os: windows-latest, shard: 1/4 }
+          - { os: windows-latest, shard: 2/4 }
+          - { os: windows-latest, shard: 3/4 }
+          - { os: windows-latest, shard: 4/4 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
@@ -119,9 +137,18 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
-      # zig builds Spaka's sandbox launcher for Windows (ADR 0019, scripts/build-sandbox.mjs).
-      - uses: mlugg/setup-zig@v2
+      - name: Restore Spaka's sandbox launcher
+        id: sandbox
         if: runner.os == 'Windows'
+        uses: actions/cache@v6
+        with:
+          path: |
+            apps/desktop/out/sandbox
+            apps/desktop/out/sandbox.sha256
+          key: sandbox-${{ hashFiles('apps/desktop/native/windows-sandbox/**', 'apps/desktop/scripts/build-sandbox.mjs') }}-zig-0.17.0
+      # zig builds Spaka's sandbox launcher for Windows (ADR 0019, scripts/build-sandbox.mjs) when it was not kept.
+      - uses: mlugg/setup-zig@v2
+        if: runner.os == 'Windows' && steps.sandbox.outputs.cache-hit != 'true'
         with:
           version: 0.17.0
       - run: pnpm install --frozen-lockfile
@@ -134,16 +161,19 @@ jobs:
         run: |
           Set-DisplayResolution -Width 1920 -Height 1080 -Force
           Get-CimInstance Win32_VideoController | Select-Object CurrentHorizontalResolution, CurrentVerticalResolution
-      - name: Check the whole app, shard ${{ matrix.shard }} of 4
-        run: pnpm exec vitest run --config e2e/vitest.config.ts --exclude "**/packaged.e2e.ts" --shard ${{ matrix.shard }}/4 --bail 1
+      # The JSON report gives each file's time, for scripts/e2e-durations.ts (durations.json, the shards' split).
+      - name: Check the whole app, shard ${{ matrix.shard }}
+        run: pnpm exec vitest run --config e2e/vitest.config.ts --exclude "**/packaged.e2e.ts" --shard ${{ matrix.shard }} --bail 1 --reporter=default --reporter=github-actions --reporter=json --outputFile.json=${{ github.workspace }}/e2e/.runs/report.json
         env:
           GH_TOKEN: ${{ github.token }}
-      - name: Keep the checks' pictures
+      - name: Keep the checks' pictures and their report
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: e2e-${{ matrix.os }}-${{ matrix.shard }}
-          path: e2e/.runs/*.png
+          name: e2e-${{ matrix.os }}-${{ strategy.job-index }}
+          path: |
+            e2e/.runs/*.png
+            e2e/.runs/report.json
           if-no-files-found: ignore
       - name: Stop the whole run on a failure
         if: failure()

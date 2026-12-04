@@ -75,6 +75,7 @@
       "out/**",
       "!out/hosts/**",
       "!out/sandbox/**",
+      "!out/sandbox.sha256",
       "package.json"
     ],
     "asarUnpack": [

@@ -194,14 +194,16 @@ export function declaresSchedule(code: string): boolean {
 
 /**
  * Calls tick at the start of each minute, with that minute, until stopped:
- * the preview's process and the Node server run the tasks due then.
+ * the preview's process and the Node server run the tasks due then. A check
+ * of the preview gives a shorter minute (Q705): it then ticks at the start of
+ * each of those, with that instant.
  */
-export function everyMinute(tick: (at: Date) => void, now = () => Date.now()): () => void {
+export function everyMinute(tick: (at: Date) => void, now = () => Date.now(), minute = 60_000): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let stopped = false;
   const next = () => {
     const t = now();
-    const at = Math.floor(t / 60_000) * 60_000 + 60_000;
+    const at = Math.floor(t / minute) * minute + minute;
     timer = setTimeout(() => {
       if (stopped) return;
       tick(new Date(at));

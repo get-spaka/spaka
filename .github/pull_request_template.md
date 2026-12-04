@@ -4,8 +4,9 @@
 
 <!--
 Ticked, CI runs on macOS and Windows too, at once and at each push: the unit
-tests, the packaged app and the whole-app checks, ten long jobs on the most
-costly runners. Unticked, only on Linux: lint, types and unit tests, the
-pre-push hook having run the whole-app checks this change calls for. main runs
-everything after each merge.
+tests, the packaged app and the whole-app checks, eight long jobs on the most
+costly runners. Unticked, only on Linux: lint, types and unit tests; the
+pre-push hook names the whole-app checks this change calls for, run by hand
+(pnpm e2e, or SPAKA_PUSH_E2E=1 git push). main runs everything after each
+merge.
 -->

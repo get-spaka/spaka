@@ -395,6 +395,7 @@ async function main() {
         hostFile: join(app.isPackaged ? join(process.resourcesPath, "hosts") : join(here, "../hosts"), "modules.mjs"),
         readable: [appBundle()],
         ...(sandbox ? { confine: sandbox.confine } : {}),
+        ...(env.taskMinuteMs ? { taskMinuteMs: env.taskMinuteMs } : {}),
         data,
         // The website's secrets alone, read at each start of the process (Q501), but those its plugins
         // keep from it (Q662), and its plugins' settings (Q664).

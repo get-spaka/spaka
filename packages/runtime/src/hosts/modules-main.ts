@@ -9,7 +9,8 @@
 // computer's time zone unless a module names its own (Q637, Q654). The
 // e-mails they send are kept by Spaka, never sent (Q660). For template:test,
 // Spaka can set the clock they see (Q690): SPAKA_CLOCK when it starts, its
-// `clock` call after; its tasks then run only when they are asked for.
+// `clock` call after; its tasks then run only when they are asked for. A
+// check may shorten their minute (SPAKA_TASK_MINUTE_MS, Q705).
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -191,12 +192,16 @@ void (async () => {
     }
   }
   if (tasks.length && !clockHeld)
-    stopTasks = everyMinute((at) => {
-      for (const name of dueTasks(tasks, at))
-        host
-          .task(name)
-          .catch((error) =>
-            send({ type: "error", source: `server/${name}`, message: `its task failed: ${located(error)}` }),
-          );
-    });
+    stopTasks = everyMinute(
+      (at) => {
+        for (const name of dueTasks(tasks, at))
+          host
+            .task(name)
+            .catch((error) =>
+              send({ type: "error", source: `server/${name}`, message: `its task failed: ${located(error)}` }),
+            );
+      },
+      undefined,
+      Number(process.env.SPAKA_TASK_MINUTE_MS) || undefined,
+    );
 })();

@@ -58,6 +58,12 @@ export type Environment = {
   statsLog: string | undefined;
   /** Checks: the name a model gives a new website (Q407), instead of asking one; none while the agent is replayed. */
   nameReply: string | undefined;
+  /**
+   * Checks: how many milliseconds a minute of the websites' scheduled tasks
+   * lasts in the preview (Q705), so that a check sees a task run by itself
+   * without waiting for the clock's next minute; unset, a real minute.
+   */
+  taskMinuteMs: number | undefined;
 };
 
 /**
@@ -88,5 +94,6 @@ export function readEnvironment(
     templatesUrl: env.SPAKA_TEMPLATES_URL || undefined,
     templatesSnapshot: env.SPAKA_TEMPLATES_SNAPSHOT || undefined,
     nameReply: env.SPAKA_NAME_REPLY || undefined,
+    taskMinuteMs: Number(env.SPAKA_TASK_MINUTE_MS) || undefined,
   };
 }
