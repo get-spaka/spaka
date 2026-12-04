@@ -6,7 +6,7 @@
 |---|---|---|
 | 0. Les propositions visuelles et les choix de Matt (Q736, Q737) | ✅ | [propositions](https://claude.ai/artifact/6d7PKUrEXvrDrRHViwJ6WR) |
 | 1. Les décisions (Q720-Q731, Q736-Q737), l'ADR 0023, le glossaire, ce plan | ⏳ | #104 |
-| 2. Le moteur git : le git du maker, isomorphic-git en repli, une seule interface | ✅ | (PR en cours) ; `engine.test.ts` (les deux moteurs contre `git http-backend`), `synced.test.ts` |
+| 2. Le moteur git : le git du maker, isomorphic-git en repli, une seule interface | ✅ | #109 ; `engine.test.ts` (les deux moteurs contre `git http-backend`), `synced.test.ts` |
 | 3. Connecter un dépôt : l'adresse, les identifiants, le dépôt vide, le premier push ; déconnecter, reconnecter | | |
 | 4. L'envoi : un commit par snapshot, poussé aussitôt, en file hors ligne | | |
 | 5. Le titre des commits écrit par l'agent | | |
