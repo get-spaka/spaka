@@ -213,7 +213,10 @@ describe.skipIf(!real).each(CASES.filter((c) => !only || c.name === only))(
 
         // The images replaced, with their credits; none of the template's still shown.
         report.findImages = calls("mcp__spaka__find_images").length;
-        report.useImage = calls("mcp__spaka__use_image").length;
+        // use_image takes several images in one call: the images placed are counted, not the calls.
+        report.useImage = calls("mcp__spaka__use_image").flatMap(
+          (input) => (input as { images?: unknown[] }).images ?? [input],
+        ).length;
         const templateMedia = [...files.keys()].filter((f) => f.startsWith("media/") && !f.endsWith(".json"));
         const shown = siteFiles.map(read).join("\n") + read("theme.css");
         report.templateImagesShown = templateMedia.filter((f) => shown.includes(f.slice("media/".length)));
