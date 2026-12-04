@@ -18,13 +18,13 @@ Décidée avec Matt le 2026-12-03 (Q624-Q644, consignées dans `docs/v2.0-decisi
 | 9. making-templates apprend les apps | ✅ construite | b3e7181 (#84) ; templates 1ba801a (get-spaka/templates#12, FORMAT.md : seeds, tâches, le guide d'une app) |
 | 10. Les tendances et les six briefs | ✅ | 7e29740 (#82, Q680-Q682 : les noms définitifs, clair et sombre) |
 | 11. Lot 1 : Shim, Dowel, Fingerpost | ✅ | templates a39e17e (Shim, #15), 467cf54 (Dowel, #13), 53e16a2 (Fingerpost, #14), publiés sur R2 ; relus par Matt, corrigés après sa relecture |
-| 12. Basecoat pour les apps, un kit par projet (ADR 0022, Q710) | ✅ | 168f3cd…26d1dc4 (à merger) |
-| 13. making-templates : l'allure d'une app (Q707-Q709) | ✅ | 4977b3f (à merger) |
-| 14. Le lot 1 refait : Shim, Dowel, Fingerpost (Q711) | 🚧 | |
+| 12. Basecoat pour les apps, un kit par projet (ADR 0022, Q710) | ✅ | 7981103 (#95) |
+| 13. making-templates : l'allure d'une app (Q707-Q709) | ✅ | 03aa88a (#94) |
+| 14. Le lot 1 refait : Shim, Dowel, Fingerpost (Q711) | ✅ | c15edec (#97) ; templates#16, templates#17 |
 | 14.1 Les trois briefs sur la direction A, approuvés | ✅ | dfb9f29 |
 | 14.2 Shim, Dowel, Fingerpost refaits en Basecoat (2.0.0) | ✅ | templates 1adc1f9, f0a6420 ; 1184049, et le cache des loads suivant l'horloge |
 | 14.3 Prises de vue, looks, tests aux trois endroits, revue de l'auteur | ✅ | validé (Matt, 2026-12-04) ; templates#16 |
-| 15. Les blocs d'app de la galerie (Q712) | | |
+| 15. Les blocs d'app de la galerie (Q712) | 🚧 | |
 | 16. Lot 2 : Bunting, Corkboard, Calends | | |
 
 Les tranches 1 à 5 ne dépendent pas l'une de l'autre. La 6 vient avant la 7. La 8 suppose les 3, 4, 5 et 7. Les lots attendent les tranches 1 à 9 (Q643 : plugins et e-mail d'abord). La 14 suppose les 12 et 13, la 15 sort de la 14, et le lot 2 (16) attend la 15.
