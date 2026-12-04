@@ -1,6 +1,6 @@
-import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { type LaunchedApp, launchApp, SLOW } from "./app.ts";
 
@@ -79,7 +79,7 @@ describe("the start screen", () => {
     await launched.capture("start");
   });
 
-  test("the product sites under Product; an app template among the websites, its card saying App, its chip after Product (Q629, Q630)", async () => {
+  test("the product sites under Product; the app templates among the websites, their cards saying App, their chip after Product (Q629, Q630)", async () => {
     const w = launched.window;
     if ((await w.getByTestId("start-templates").getAttribute("data-folded")) === "true")
       await w.getByTestId("start-way-template").click();
@@ -99,33 +99,19 @@ describe("the start screen", () => {
           .textContent(),
       ).resolves.toBe("Product");
 
-    // An app template, imported (Beacon in the app category), until wave 1's are made.
-    const dir = join(mkdtempSync(join(tmpdir(), "spaka-import-")), "tally");
-    cpSync(join(import.meta.dirname, "../apps/desktop/templates/beacon"), dir, { recursive: true });
-    const manifest = JSON.parse(readFileSync(join(dir, "template.json"), "utf8"));
-    writeFileSync(
-      join(dir, "template.json"),
-      JSON.stringify({ ...manifest, id: "tally", name: "Tally", category: "app" }),
-    );
-    const skills = join(dir, ".spaka/skills");
-    renameSync(join(skills, "beacon-design"), join(skills, "tally-design"));
-    const skill = join(skills, "tally-design/SKILL.md");
-    writeFileSync(skill, readFileSync(skill, "utf8").replace("name: beacon-design", "name: tally-design"));
-    await main(`globalThis.spaka.checks.importPath = ${JSON.stringify(dir)}`);
-    await w.getByTestId("template-import").click();
-    await w.getByTestId("template-import-add").click();
-    await chip("app").waitFor();
+    // The app templates, by their manifests: wave 1's (Q624), their chip the last one, after Product.
+    const apps = builtIn().filter((id) => category(id) === "app");
+    expect(apps).toEqual(expect.arrayContaining(["dowel", "fingerpost", "shim"]));
     const chips = await w.getByTestId("template-chip").evaluateAll((els) => els.map((el) => el.dataset.category));
     expect(chips.slice(-2)).toEqual(["product", "app"]);
 
-    // All: one grid, the app among the websites by name, its card saying App in the accent.
+    // All: one grid, the apps among the websites by name, each card saying App in the accent.
     await chip("all").click();
     const all = await shown();
-    expect(all).toContain("tally");
+    expect(all).toEqual(expect.arrayContaining(apps));
     expect(all).toEqual([...all].sort((a, b) => a.localeCompare(b)));
     const label = (id: string) =>
       w.locator(`[data-testid="template-card"][data-template="${id}"] [data-testid="template-category"]`);
-    await expect(label("tally").textContent()).resolves.toBe("App");
     const color = (id: string) => label(id).evaluate((el) => getComputedStyle(el).color);
     const accent = await w.evaluate(() => {
       const probe = document.createElement("span");
@@ -135,15 +121,17 @@ describe("the start screen", () => {
       probe.remove();
       return value;
     });
-    await expect(color("tally")).resolves.toBe(accent);
+    for (const id of apps) {
+      await expect(label(id).textContent()).resolves.toBe("App");
+      await expect(color(id)).resolves.toBe(accent);
+    }
     await expect(color("pocket")).resolves.not.toBe(accent);
+    // Every app template and no other: a new one changes the list.
     await chip("app").click();
-    await expect(shown()).resolves.toEqual(["tally"]);
+    await expect(chip("app").getAttribute("aria-pressed")).resolves.toBe("true");
+    expect((await shown()).sort()).toEqual(apps);
     await launched.capture("start-app-chip");
-    // Added, it was chosen: none is, for what follows.
-    await w.getByTestId("chosen-template-clear").click();
     await chip("all").click();
-    rmSync(dirname(dir), { recursive: true, force: true });
   });
 
   test("a thumbnail moves on hover; a click chooses it and the message box says so", async () => {
