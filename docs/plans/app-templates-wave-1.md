@@ -2,7 +2,7 @@
 
 Décidée avec Matt le 2026-12-03 (Q624-Q644, consignées dans `docs/v2.0-decisions.md` : « App templates » et « Plugins », avec des ajouts à « Forms and collected data », « Templates (build step 5) » et « Packages and server modules »), et [ADR 0020](../adr/0020-plugins-are-npm-packages-that-describe-themselves.md) pour les plugins. La fiche de la vague, approuvée : https://claude.ai/artifact/M2vScbWAomJx5tBTSqSrKw. Les propositions de l'écran de départ : https://claude.ai/artifact/XNocBP4mDx5jzdP8JSWPqJ (B choisie). Le vocabulaire (template d'app, champ au maker, lien privé, tâche planifiée, seed, plugin) est dans `GLOSSARY.md`.
 
-## État (2026-12-04) : tranches 0 à 11 construites ; le lot 1 est à refaire (Q707-Q712)
+## État (2026-12-04) : tranches 0 à 15 construites, le lot 1 refait en Basecoat ; le lot 2 en cours
 
 | Tranche | Fait | Commits |
 |---|---|---|
@@ -24,11 +24,15 @@ Décidée avec Matt le 2026-12-03 (Q624-Q644, consignées dans `docs/v2.0-decisi
 | 14.1 Les trois briefs sur la direction A, approuvés | ✅ | dfb9f29 |
 | 14.2 Shim, Dowel, Fingerpost refaits en Basecoat (2.0.0) | ✅ | templates 1adc1f9, f0a6420 ; 1184049, et le cache des loads suivant l'horloge |
 | 14.3 Prises de vue, looks, tests aux trois endroits, revue de l'auteur | ✅ | validé (Matt, 2026-12-04) ; templates#16 |
-| 15. Les blocs d'app de la galerie (Q712, Q717) | 🚧 | |
+| 15. Les blocs d'app de la galerie (Q712, Q717) | ✅ | a04eeb8 (#100) |
 | 15.1 Propositions visuelles de l'onglet Blocs, version A ; 81 blocs en 13 familles `app-…` (Q717) | ✅ | validé (Matt, 2026-12-04) |
-| 15.2 La galerie selon le kit : l'onglet, `find_blocks` et `use_block` offrent à une app ses blocs ; règles et licence shadcn/ui | ✅ | cette PR |
-| 15.3 Les 81 blocs, dessinés sous trois palettes et à 390 px | ✅ | cette PR ; à revoir par Matt |
-| 16. Lot 2 : Bunting, Corkboard, Calends | | |
+| 15.2 La galerie selon le kit : l'onglet, `find_blocks` et `use_block` offrent à une app ses blocs ; règles et licence shadcn/ui | ✅ | #100 |
+| 15.3 Les 81 blocs, dessinés sous trois palettes et à 390 px | ✅ | #100 ; validé (Matt, 2026-12-04) |
+| 16. Lot 2 : Bunting, Corkboard, Calends | 🚧 | |
+| 16.1 Propositions visuelles : trois directions par app, en Basecoat (Q709) | ✅ | choisies (Matt, 2026-12-04) : Bunting A, Corkboard B, Calends C (Q719) |
+| 16.2 Les trois briefs réécrits sur la direction choisie, et leurs lignes d'inventaire | ✅ | validés (Matt, 2026-12-04) |
+| 16.3 Les trois apps construites, chacune sur sa branche de get-spaka/templates | | |
+| 16.4 Prises de vue, looks, tests aux trois endroits, adaptation par le vrai agent, revue de l'auteur | | |
 
 Les tranches 1 à 5 ne dépendent pas l'une de l'autre. La 6 vient avant la 7. La 8 suppose les 3, 4, 5 et 7. Les lots attendent les tranches 1 à 9 (Q643 : plugins et e-mail d'abord). La 14 suppose les 12 et 13, la 15 sort de la 14, et le lot 2 (16) attend la 15.
 
