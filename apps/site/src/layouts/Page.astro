@@ -6,6 +6,8 @@
 import "@fontsource-variable/inter";
 import "@fontsource-variable/geist-mono";
 import "../styles/global.css";
+// Inter's Latin letters, fetched with the page rather than once its styles are read: here before the page is drawn, the fallback's lines never change under the visitor.
+import interLatin from "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url";
 import Footer from "../components/Footer.astro";
 import Header from "../components/Header.astro";
 import LanguageBanner from "../components/LanguageBanner.astro";
@@ -53,6 +55,7 @@ const address = (l: Lang) => new URL(pathIn(l, path), Astro.site).href;
     <meta name="description" content={description} />
     <meta name="theme-color" content="#050507" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href={interLatin} as="font" type="font/woff2" crossorigin />
     {
       indexed ? (
         <>

@@ -306,7 +306,8 @@ describe.concurrent("each page", () => {
   // Q617: the globe opens the languages, each leading to the same page, the page's own ticked.
   test.for(["/templates/spindle/", "/docs/install/", "/fr/blog/"])(
     "the globe on %s opens the languages, and closes on Escape or a click elsewhere",
-    async (path) => {
+    // The test's own expect: among concurrent tests, expect.poll needs it.
+    async (path, { expect }) => {
       const page = await (await contextFor(COMPUTER)).newPage();
       try {
         await page.goto(`${site.url}${path}`);
