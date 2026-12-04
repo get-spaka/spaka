@@ -108,7 +108,7 @@ describe("the media library", () => {
     await until(async () =>
       readFileSync(join(path, "data/posts/opening.md"), "utf8").includes("cover: /media/croissants-on-a-counter.jpg"),
     );
-    await w().getByTestId("content-back").click();
+    await w().getByTestId("record-close").click();
     await until(async () => (await last()) === "Edited Opening day");
     // Its licence asks for credits: the site has a credits page.
     await until(async () => (await routes()).includes("/credits"));
