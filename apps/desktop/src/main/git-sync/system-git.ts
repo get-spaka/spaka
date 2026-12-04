@@ -69,6 +69,39 @@ function developerTools(): boolean {
 
 type Run = { stdout: string; stderr: string; code: number };
 
+/**
+ * What git reads to find a repository other than the one it is told
+ * (`git rev-parse --local-env-vars`). Spaka run from a terminal inside a
+ * repository, or a check run from a git hook, inherits some of them: they
+ * would send its commands to that repository instead of the project's.
+ */
+const REPOSITORY_ENV = [
+  "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+  "GIT_CONFIG",
+  "GIT_CONFIG_PARAMETERS",
+  "GIT_CONFIG_COUNT",
+  "GIT_OBJECT_DIRECTORY",
+  "GIT_DIR",
+  "GIT_WORK_TREE",
+  "GIT_IMPLICIT_WORK_TREE",
+  "GIT_GRAFT_FILE",
+  "GIT_INDEX_FILE",
+  "GIT_NO_REPLACE_OBJECTS",
+  "GIT_REPLACE_REF_BASE",
+  "GIT_PREFIX",
+  "GIT_SHALLOW_FILE",
+  "GIT_COMMON_DIR",
+  "GIT_QUARANTINE_PATH",
+];
+
+/** An environment without what would point git at another repository. */
+export function withoutRepositoryEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const out = { ...env };
+  for (const key of Object.keys(out))
+    if (REPOSITORY_ENV.includes(key) || /^GIT_CONFIG_(KEY|VALUE)_\d+$/.test(key)) delete out[key];
+  return out;
+}
+
 export class SystemGit implements GitEngine {
   readonly kind = "system";
 
@@ -242,7 +275,7 @@ export class SystemGit implements GitEngine {
           maxBuffer: 64 * 1024 * 1024,
           timeout: 5 * 60_000,
           env: {
-            ...process.env,
+            ...withoutRepositoryEnv(process.env),
             ...options.env,
             LC_ALL: "C",
             LANG: "C",

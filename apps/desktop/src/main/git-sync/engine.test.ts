@@ -8,7 +8,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } fr
 import { type GitEngine, GitSyncError, type Identity, isSshAddress } from "./engine";
 import { openEngine } from "./open";
 import { syncedFiles } from "./synced";
-import { findGit } from "./system-git";
+import { findGit, withoutRepositoryEnv } from "./system-git";
 import { type GitServer, gitServer } from "./test-git-server";
 
 const system = findGit();
@@ -32,10 +32,8 @@ const sh = (cwd: string, ...args: string[]) =>
   execFileSync(
     "git",
     ["-c", "user.name=Léa Martin", "-c", "user.email=lea@example.com", "-c", "init.defaultBranch=main", ...args],
-    {
-      cwd,
-      encoding: "utf8",
-    },
+    // Never the GIT_DIR of a git hook the tests run from (a pre-push): it would send these commands to that repository.
+    { cwd, encoding: "utf8", env: withoutRepositoryEnv(process.env) },
   ).trim();
 
 let n = 0;
@@ -149,6 +147,23 @@ describe.each(engines)("%s", (_, make) => {
     await connected();
     expect(read(".git/HEAD")).toBe(before);
     expect(served()).not.toContain(".git/HEAD");
+  });
+
+  test("a GIT_DIR inherited from a terminal or a git hook points at nothing Spaka touches", async () => {
+    const decoy = join(root, `decoy-${n}`);
+    sh(root, "init", "-q", decoy);
+    const config = read(".git/config", decoy);
+    process.env.GIT_DIR = join(decoy, ".git");
+    process.env.GIT_INDEX_FILE = join(decoy, ".git", "index");
+    try {
+      await connected();
+    } finally {
+      delete process.env.GIT_DIR;
+      delete process.env.GIT_INDEX_FILE;
+    }
+    expect(read(".git/config", decoy)).toBe(config);
+    expect(existsSync(join(decoy, ".git", "index"))).toBe(false);
+    expect(served()).toContain("theme.css");
   });
 
   test("what a developer pushed comes back into the folder, fast-forward", async () => {

@@ -6,6 +6,7 @@ import { mkdirSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
+import { withoutRepositoryEnv } from "./system-git";
 
 export type GitServer = {
   /** The address of a repository of this server. */
@@ -34,7 +35,7 @@ export async function gitServer(root: string, token?: string): Promise<GitServer
       const url = new URL(req.url ?? "/", "http://localhost");
       const cgi = spawn("git", ["http-backend"], {
         env: {
-          ...process.env,
+          ...withoutRepositoryEnv(process.env),
           GIT_PROJECT_ROOT: root,
           GIT_HTTP_EXPORT_ALL: "1",
           PATH_INFO: decodeURIComponent(url.pathname),
@@ -75,8 +76,10 @@ export async function gitServer(root: string, token?: string): Promise<GitServer
     url: (name) => `http://127.0.0.1:${port}/${name}.git`,
     create(name) {
       const dir = join(root, `${name}.git`);
-      execFileSync("git", ["-c", "init.defaultBranch=main", "init", "-q", "--bare", dir]);
-      execFileSync("git", ["--git-dir", dir, "config", "http.receivepack", "true"]);
+      // Never the GIT_DIR of a git hook the tests run from: it would make that repository bare.
+      const env = withoutRepositoryEnv(process.env);
+      execFileSync("git", ["-c", "init.defaultBranch=main", "init", "-q", "--bare", dir], { env });
+      execFileSync("git", ["--git-dir", dir, "config", "http.receivepack", "true"], { env });
       return dir;
     },
     close: () => new Promise((resolve) => server.close(() => resolve())),
