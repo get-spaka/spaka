@@ -19,3 +19,4 @@ daisyUI is the component layer because it is MIT-licensed, ships no JavaScript (
 - daisyUI has no font variables, so fonts come straight from the theme's variables.
 - Beside its colors, fonts and roundness, a theme may set the corners of buttons and fields, relief, density and the width of borders; absent, they keep daisyUI's look. daisyUI's status colors are not theme values: they are derived from the theme's background in the browser, so that they belong to every palette (Q225-Q228).
 - A project has one palette. A second one for dark mode is added only on the maker's request. Since Q564, a project has one mode or two, light and dark ([ADR 0017](0017-light-and-dark-in-one-theme-css.md)).
+- Since Q710, an app is styled with Basecoat instead, one kit per project ([ADR 0022](0022-apps-are-styled-with-basecoat.md)); this ADR holds for websites.

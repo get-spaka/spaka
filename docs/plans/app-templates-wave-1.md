@@ -2,7 +2,7 @@
 
 Décidée avec Matt le 2026-12-03 (Q624-Q644, consignées dans `docs/v2.0-decisions.md` : « App templates » et « Plugins », avec des ajouts à « Forms and collected data », « Templates (build step 5) » et « Packages and server modules »), et [ADR 0020](../adr/0020-plugins-are-npm-packages-that-describe-themselves.md) pour les plugins. La fiche de la vague, approuvée : https://claude.ai/artifact/M2vScbWAomJx5tBTSqSrKw. Les propositions de l'écran de départ : https://claude.ai/artifact/XNocBP4mDx5jzdP8JSWPqJ (B choisie). Le vocabulaire (template d'app, champ au maker, lien privé, tâche planifiée, seed, plugin) est dans `GLOSSARY.md`.
 
-## État (2026-12-03) : tranches 0 à 9 construites
+## État (2026-12-04) : tranches 0 à 11 construites ; le lot 1 est à refaire (Q707-Q712)
 
 | Tranche | Fait | Commits |
 |---|---|---|
@@ -18,9 +18,13 @@ Décidée avec Matt le 2026-12-03 (Q624-Q644, consignées dans `docs/v2.0-decisi
 | 9. making-templates apprend les apps | ✅ construite | b3e7181 (#84) ; templates 1ba801a (get-spaka/templates#12, FORMAT.md : seeds, tâches, le guide d'une app) |
 | 10. Les tendances et les six briefs | ✅ | 7e29740 (#82, Q680-Q682 : les noms définitifs, clair et sombre) |
 | 11. Lot 1 : Shim, Dowel, Fingerpost | ✅ | templates a39e17e (Shim, #15), 467cf54 (Dowel, #13), 53e16a2 (Fingerpost, #14), publiés sur R2 ; relus par Matt, corrigés après sa relecture |
-| 12. Lot 2 : Bunting, Corkboard, Calends | | |
+| 12. Basecoat pour les apps, un kit par projet (ADR 0022, Q710) | | |
+| 13. making-templates : l'allure d'une app (Q707-Q709) | | |
+| 14. Le lot 1 refait : Shim, Dowel, Fingerpost (Q711) | | |
+| 15. Les blocs d'app de la galerie (Q712) | | |
+| 16. Lot 2 : Bunting, Corkboard, Calends | | |
 
-Les tranches 1 à 5 ne dépendent pas l'une de l'autre. La 6 vient avant la 7. La 8 suppose les 3, 4, 5 et 7. Les lots attendent les tranches 1 à 9 (Q643 : plugins et e-mail d'abord).
+Les tranches 1 à 5 ne dépendent pas l'une de l'autre. La 6 vient avant la 7. La 8 suppose les 3, 4, 5 et 7. Les lots attendent les tranches 1 à 9 (Q643 : plugins et e-mail d'abord). La 14 suppose les 12 et 13, la 15 sort de la 14, et le lot 2 (16) attend la 15.
 
 ## D'où l'on part
 
@@ -177,7 +181,7 @@ Telle que construite :
 - Chaque brief part de la fiche : écrans, données, modules, e-mails, tâches, signature, parcours, teinte de départ. Il fixe les polices, la palette et le niveau de mouvement, et vérifie le nom.
 - L'inventaire gagne les six, avec leurs teintes.
 
-### 11 et 12. Les deux lots
+### 11 et 16. Les deux lots
 
 - Chaque app est construite par une session à elle, dans sa worktree et sur sa branche `template/<id>` de get-spaka/templates, trois à la fois. Chacune est relue ici, puis mergée et publiée sur R2 par la CI (Q560).
 - Pour chacune :
@@ -186,6 +190,35 @@ Telle que construite :
   - une adaptation par le vrai agent (`e2e/agent-template.e2e.ts`) ;
   - sa ligne d'inventaire et son CHANGELOG.
 - Leur champ `app` demande la version de l'app qui a les tranches 1 à 8.
+
+### 12 à 15. Des apps qui ressemblent à des produits
+
+Une fois construites, Shim, Dowel et Fingerpost ressemblaient à des sites, avec des couleurs et des polices laides. Les causes et trois directions par app sont sur la [page des propositions](https://claude.ai/artifact/SF8wNHYPqaN9Li9PThyLVQ) ; les décisions sont Q707 à Q712, prises par Matt le 2026-12-04.
+
+**12. Basecoat pour les apps (ADR 0022, Q710).**
+- Un projet a un kit, choisi à sa création : Basecoat pour une app, qu'elle vienne d'un template ou d'une demande du maker ; daisyUI pour un site.
+- Le pont des variables de Basecoat (`--background`, `--primary`, `--muted`, `--border`, `--ring`, `--radius`…) vers celles du thème, à côté de `BRIDGE_CSS` (`packages/runtime/src/theme.ts`).
+- Basecoat compilé depuis ses sources avec la variante `dark` de Spaka (`DARK_VARIANT`), pour l'aperçu (servi comme `daisyui.css` dans `VENDOR`) et par les builders (`siteStylesheet`), ses composants sous le `@layer components` du site, comme daisyUI (`layers.ts`).
+- Son script, servi et exporté pour un projet en Basecoat.
+- L'agent, ses skills (web-design, site-scripts) et `template:check` disent les classes du kit du projet.
+- Les réglages Shape de l'onglet Thème traduits pour Basecoat, ou ceux qui ne s'y traduisent pas cachés pour une app.
+- Contrôle : un projet en Basecoat rendu dans l'aperçu et dans l'export Node, en clair et en sombre, ses composants à script (dropdown, tabs) qui tiennent après un swap htmx.
+
+**13. making-templates apprend l'allure d'une app (Q707-Q709).**
+- `APPS.md` gagne « How an app looks », qui remplace pour une app les règles du skill web-design, et `SKILL.md` y renvoie aux étapes 1, 2, 3 et 5 au lieu de parler d'un site.
+- Le brief d'une app étudie des produits pour leur allure, n'a pas de move, et s'approuve sur des maquettes en artifact (Q709).
+- `docs/template-briefs/inventory.md` dit ses nouvelles règles pour les apps : polices et teintes distinctes entre apps seulement (Q708).
+
+**14. Le lot 1 refait (Q711).**
+- Les trois briefs réécrits sur la direction A, approuvés sur les maquettes de la page des propositions, et leurs lignes d'inventaire.
+- Shim, Dowel et Fingerpost réécrits en Basecoat : pages, parts, styles, thème. Les données, les modules, les seeds, les e-mails et les tests restent.
+- Pour chacune, comme pour un lot : `template:check`, `template:shoot` et sa feuille relue par Matt ; `template:test` dans les trois endroits ; une adaptation par le vrai agent ; une nouvelle version majeure et son CHANGELOG ; la publication.
+
+**15. Les blocs d'app (Q712).**
+- Tirés des trois apps refaites : la coque, les contrôles, les listes et tableaux à états, les états, la liste et la carte.
+- Écrits en Basecoat, depuis shadcn/ui et ses blocks, la partie application de HyperUI et les nôtres, tous sous licence MIT ; leurs licences gardées à côté de la galerie et dans « Made with ».
+- Une catégorie « app » que `find_blocks` propose à un projet en Basecoat.
+- Leurs propositions visuelles d'abord.
 
 ## Ce qui reste hors de ce plan
 
