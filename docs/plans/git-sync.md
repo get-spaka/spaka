@@ -1,0 +1,201 @@
+# Git sync : un projet tenu à jour avec un dépôt git, dans les deux sens
+
+## État (2026-12-04) : conçu ; tranche 1 en revue
+
+| Tranche | Fait | Commits |
+|---|---|---|
+| 0. Les propositions visuelles et les choix de Matt | ⏳ | |
+| 1. Les décisions (Q720-Q731), l'ADR 0023, le glossaire, ce plan | ⏳ | (PR en cours) |
+| 2. Le moteur git : le git du maker, isomorphic-git en repli, une seule interface | | |
+| 3. Connecter un dépôt : l'adresse, les identifiants, le dépôt vide, le premier push ; déconnecter, reconnecter | | |
+| 4. L'envoi : un commit par snapshot, poussé aussitôt, en file hors ligne | | |
+| 5. Le titre des commits écrit par l'agent | | |
+| 6. Le retour : vérifier, fusionner, appliquer entre deux tours ; les conflits à la Lovable ; les fichiers trop gros | | |
+| 7. Changer de branche | | |
+| 8. Ouvrir un projet depuis un dépôt git | | |
+| 9. L'aide, et un essai réel sur GitHub et GitLab, macOS et Windows | | |
+
+## Contexte
+
+Matt veut que les makers à l'aise avec git puissent donner l'adresse d'un dépôt et que leur projet s'y synchronise. On a étudié Lovable ([GitHub](https://docs.lovable.dev/integrations/github), [git sync](https://docs.lovable.dev/integrations/git-sync-overview)) et Bolt ([git](https://support.bolt.new/integrations/git)) :
+
+- **Ce que fait Lovable.**
+  - Il crée toujours un dépôt neuf et ne sait pas en importer un.
+  - Il synchronise une branche dans les deux sens : chaque changement devient un commit de son bot, avec le membre en co-auteur, et un push sur GitHub revient par webhook.
+  - Quand les deux côtés ont bougé, son travail part sur une branche `lovable-sync`, et le projet prend la version de GitHub.
+- **Ce dont on se plaint chez lui.** Des changements écrasés par un push venu de GitHub, une synchro qui ne part pas, et l'impossibilité d'importer un dépôt.
+- **Ce que fait Bolt.** Il importe un dépôt existant, vérifie GitHub toutes les 30 s environ, et fait choisir le maker en cas de conflit.
+
+Spaka diffère sur deux points :
+
+- **Une app locale.** Spaka ne reçoit pas de webhook : il va voir le dépôt.
+- **Un historique sans git.** Spaka a déjà son historique en snapshots, qui reste tel quel. La Git sync s'y ajoute.
+
+## Ce qui est décidé
+
+Voir `docs/v2.0-decisions.md`, section « Git sync » (Q720-Q731), et l'[ADR 0023](../adr/0023-git-sync-runs-the-makers-git-on-a-repository-kept-outside-the-project.md). En bref :
+
+- **Le dépôt.**
+  - N'importe quel hébergeur, donné par son adresse. Le dépôt existe déjà et il est vide (Q720, Q721).
+  - Se reconnecter est permis à un dépôt qui porte déjà ce même projet, c'est-à-dire le même identifiant.
+- **Le moteur** (Q722) :
+  - le git du maker s'il est là ;
+  - sinon isomorphic-git, en HTTPS, avec un jeton gardé au coffre, ou la connexion GitHub de GitHub Pages pour github.com (Q587 amendé) ;
+  - une adresse SSH sans git installé est refusée.
+- **Le `.git`** est dans les données de Spaka, hors du dossier du projet (Q723).
+- **Le contenu** (Q724) :
+  - ce que garde l'historique, plus `.spaka/project.json`, `skills/`, `connectors.json` et `plugins.json` ;
+  - jamais `node_modules`, les secrets, les enregistrements collectés ou de test, ni les fichiers de travail de Spaka.
+- **Le rythme** (Q725) :
+  - un commit par snapshot, poussé aussitôt ;
+  - une vérification à l'ouverture, puis toutes les 5 minutes, plus un bouton **Sync** ;
+  - « Synced 2 min ago » affiché ;
+  - le retour s'applique entre deux tours de l'agent, en un snapshot à lui.
+- **Les commits** (Q726) :
+  - auteur Spaka, le maker en `Co-authored-by` ;
+  - un titre court donné par l'agent, avec le message du maker dans le corps ;
+  - « Edited by hand in Spaka » et « Restored … » pour les autres snapshots.
+- **La branche** (Q727) : une seule, `main` par défaut, changeable ensuite.
+- **Les conflits et les refus** (Q728, Q729) :
+  - un conflit se règle à la Lovable, sur `spaka-sync` ou `spaka-sync-<date>`, et l'état d'avant reste dans l'historique ;
+  - un push refusé, sur une branche protégée par exemple, prend le même chemin ;
+  - un fichier trop gros arrête la synchro en le nommant.
+- **Ouvrir depuis un dépôt** (Q730, Q731) :
+  - Spaka clone dans `Documents/Spaka/<nom>` et garde l'identifiant du dépôt ;
+  - il refuse un dépôt sans projet Spaka, ou un projet déjà présent sur cet ordinateur.
+
+## Les tranches
+
+### 0. Les propositions visuelles
+
+Une page HTML publiée en artifact, dans le look de l'app, en clair et en sombre. Deux à quatre versions côte à côte pour chaque écran, la recommandée en premier :
+
+- **où l'on connecte** :
+  - les réglages avancés du site (aujourd'hui le seul réglage avancé est le base path) ;
+  - un onglet « Git » des réglages du site ;
+  - une ligne du dialogue Publish ;
+- **la connexion** :
+  - l'adresse et sa vérification (joignable, vide) ;
+  - la branche ;
+  - le moteur trouvé ;
+  - le jeton, ou le choix de la connexion GitHub, quand isomorphic-git est utilisé ;
+  - le premier push et ses étapes réelles ;
+- **l'état** : « Synced 2 min ago », « Syncing… », « 3 changes waiting » hors ligne, une erreur, le bouton Sync. Il faut aussi choisir sa place : la barre de l'aperçu à côté de Publish, ou les réglages seulement ;
+- **la notice de conflit** : la branche `spaka-sync` et le retour possible dans l'historique ;
+- **le changement de branche** ;
+- **la notice d'un fichier trop gros** ;
+- **« Open from a git repository »** dans l'écran de démarrage ou le menu File, avec ses refus ;
+- **le snapshot venu du dépôt dans l'historique**.
+
+Matt choisit. Les choix deviennent des décisions à la suite de Q731, après une recherche du numéro sur les branches et les PR ouvertes.
+
+### 1. Les documents
+
+`docs/v2.0-decisions.md` (Q720-Q731, Q587 amendé), `docs/adr/0023-…`, `GLOSSARY.md` (**Git sync**), ce plan et sa ligne dans `docs/plans/README.md`.
+
+### 2. Le moteur git
+
+Un module `apps/desktop/src/main/git-sync/` en deux parties.
+
+**L'interface `GitEngine`**, avec deux implémentations :
+
+- **Les opérations** : `probe(url)`, joignable et vide ou non ; `clone`, `fetch`, `merge` (réussi ou en conflit, sans marqueurs), `commit(files, message, author, coAuthor)`, `push(branch)`, `pushTo(newBranch)`, `branches`, `checkout`.
+- **`SystemGit`** lance le `git` trouvé (`git --version`) avec `--git-dir`/`--work-tree` et des options complètes (`-c core.autocrlf=false`, `-c merge.ff=…`, `-c user.*`) ; rien ne dépend de la config du maker, sauf ses identifiants.
+- **`IsoGit`** utilise isomorphic-git et son client http Node, avec un `onAuth` qui lit le coffre ou le jeton GitHub de `github-account.ts`.
+- **Le choix de l'implémentation** se fait automatiquement, par projet, à la connexion. Il est gardé avec les réglages de la synchro.
+
+**Ce qui est suivi** (Q724) : le fichier `info/exclude` du dépôt local est écrit à partir de `tracked()` (`history/history.ts`), avec les exceptions de `.spaka`. Un même test vérifie que l'historique et la synchro gardent les mêmes fichiers.
+
+**Tests** :
+
+- les deux moteurs, contre un dépôt nu local : en `file://` pour le git système, derrière un petit serveur `git http-backend` pour isomorphic-git ;
+- dans `os.tmpdir()`, supprimés en `afterEach` ;
+- les cas : dépôt vide, non vide, injoignable, adresse SSH sans git.
+
+### 3. Connecter, déconnecter
+
+- **Où sont gardés les réglages** : l'adresse, la branche, le moteur et la date de la dernière synchro sont dans les données de Spaka, sous `projects/<id>/git-sync.json`, pas dans le dossier du projet. Le jeton est au coffre.
+- **Connecter** :
+  1. `probe`. Un dépôt non vide n'est accepté que s'il porte le même identifiant dans `.spaka/project.json` (Q721).
+  2. Avec isomorphic-git, Spaka demande l'identité du maker (nom, e-mail) une fois. Avec le git système, il la lit dans sa config.
+  3. Le premier commit, « Start syncing with Spaka », qui contient l'état courant, est poussé sur `main` (ou la branche choisie).
+- **Déconnecter** oublie le `.git` local, les réglages et le jeton.
+- **IPC et écrans** : ceux choisis à la tranche 0.
+- **e2e `git-sync-connect`** : l'app en mode arrière-plan, un dépôt nu local, la connexion puis le premier commit lu dans le dépôt.
+
+### 4. L'envoi
+
+- **D'un snapshot à un commit** : `History` émet un événement à chaque snapshot, et la synchro en fait un commit des fichiers suivis.
+- **Le message** : le titre (tranche 5, en attendant la première ligne du message du maker), le corps et `Co-authored-by: <maker>`.
+- **Une file persistante** des commits à pousser : un push à chaque ajout, des tentatives avec délai croissant hors ligne, l'état exposé à l'interface (« 3 changes waiting »).
+- **Les restaurations** : un retour à un snapshot est un commit comme un autre (« Restored … »). On ne fait jamais de force-push.
+- **Tests** : unitaires sur la file et le message ; e2e où un tour d'agent rejoué et une édition à la main donnent deux commits dans le dépôt nu.
+
+### 5. Le titre donné par l'agent
+
+- **Un outil `title_turn(title)`** dans les deux harnais : pour Claude, par le serveur MCP de Spaka ; pour Pi, un outil de Spaka.
+- **Une ligne dans les instructions** : à la fin d'un tour qui a changé des fichiers, donner un titre court à l'impératif, en anglais, qui dit ce qui a changé. On le demande seulement quand la Git sync est connectée, pour ne rien coûter aux autres projets.
+- **Le titre** est gardé avec le snapshot (un champ `title`). Sans titre, c'est la première ligne du message du maker, coupée à 72 caractères.
+- **Tests** : `tools.test.ts`, `session.test.ts`, et une vérification avec un vrai agent (Claude puis Gemini) sur trois tours.
+
+### 6. Le retour
+
+- **Quand vérifier** : à l'ouverture du projet, toutes les 5 minutes tant qu'il est ouvert, et au clic sur Sync. Un `fetch`, puis rien si la branche n'a pas bougé.
+- **Quand appliquer** : seulement entre deux tours. Pendant un tour, le retour attend la fin.
+- **Une fusion sans conflit** se fait, puis s'écrit dans le dossier. On prend ensuite un snapshot d'un nouveau genre, `sync`, au nom des commits reçus. L'aperçu se recharge, et un `package.json` changé lance l'installation existante (Q536). Le résultat de la fusion est poussé.
+- **Un conflit, ou un push refusé** (Q728) :
+  1. les commits du projet sont poussés sur `spaka-sync`, ou `spaka-sync-<date>` si cette branche porte des commits d'un autre ;
+  2. le dossier prend l'état du dépôt, en snapshot `sync` ;
+  3. la notice choisie à la tranche 0 s'affiche.
+- **Un fichier trop gros** (Q729) : la limite de l'hôte est connue pour GitHub (100 Mo), GitLab et Bitbucket. Ailleurs, on la lit dans l'erreur du push. La synchro s'arrête, et la notice nomme le fichier.
+- **Tests** : unitaires sur le choix fusion, `spaka-sync` ou `spaka-sync-<date>`. Le e2e `git-sync-pull` couvre :
+  - un commit poussé par un autre clone, qui revient dans l'aperçu ;
+  - un conflit, qui donne la branche, l'état du dépôt et le retour possible dans l'historique ;
+  - un push refusé par un hook `pre-receive` du dépôt nu.
+
+### 7. Changer de branche
+
+Le changement se fait en quatre temps :
+
+1. Spaka pousse ce qui attend.
+2. Il fait un `checkout` de la branche choisie, ou en crée une à partir de l'état courant.
+3. Le dossier prend l'état de cette branche, en snapshot `sync`.
+4. Les réglages retiennent la nouvelle branche.
+
+Ce n'est pas permis pendant un tour.
+
+**Test** : un e2e qui passe sur une branche, puis revient.
+
+### 8. Ouvrir depuis un dépôt
+
+« Open from a git repository » se passe ainsi :
+
+1. Le maker donne l'adresse, puis le choix du moteur et des identifiants se fait comme à la tranche 3.
+2. Spaka clone dans un dossier temporaire et vérifie que `.spaka/project.json` existe.
+3. Il refuse un identifiant déjà connu sur cet ordinateur, en disant où est ce projet (Q731).
+4. Il déplace le clone dans `Documents/Spaka/<nom>` (`<nom> 2` si le nom est pris).
+5. Il ouvre le projet avec un snapshot `start`, et la synchro reste connectée.
+
+**Le refus pour un dépôt sans projet Spaka** : « This repository doesn't hold a Spaka website or app. »
+
+**Test** : un e2e où un projet poussé par une première app s'ouvre dans une seconde app, avec ses propres données, et où les deux se synchronisent.
+
+### 9. L'aide et l'essai réel
+
+- **L'aide** : un guide « Sync your website or app with a git repository », en anglais et en français, écrit avec la skill writing-help, dans la voix de `VOICE.md`. Il dit :
+  - pour qui c'est fait ;
+  - qu'il faut un dépôt vide ;
+  - ce qui part et ce qui ne part jamais ;
+  - ce que veut dire une branche `spaka-sync`.
+- **L'essai réel**, par Matt :
+  - un dépôt GitHub en SSH avec le git du Mac ;
+  - un dépôt GitLab en HTTPS avec jeton, sans git (isomorphic-git) ;
+  - Windows sans Git for Windows, avec la connexion GitHub ;
+  - un développeur qui pousse depuis son éditeur pendant que l'agent travaille.
+
+## Hors de ce plan
+
+- Choisir un dépôt non vide qui ne porte pas ce projet, et importer un site qui n'est pas un projet Spaka.
+- Des webhooks : il faudrait un relais sur les serveurs de Spaka.
+- Résoudre un conflit par l'agent, ou par un choix du maker comme le fait Bolt.
+- Git LFS pour les gros médias.

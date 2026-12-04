@@ -69,6 +69,10 @@ _Avoid_: Onboarding, walkthrough, tutorial
 A saved state of a project that the maker can return to. One is taken after every agent turn and every manual edit, and together they form the project's history.
 _Avoid_: Checkpoint, version, commit
 
+**Git sync**:
+A project kept in step, both ways, with a git repository the maker gives by its address and that was empty at first: the project's changes go to one branch of that repository, and what is pushed to that branch comes back into the project. It is not the project's history, which stays in Spaka; a commit is what git makes of a change, not a snapshot.
+_Avoid_: Repo, remote, GitHub sync, backup, export
+
 ### What a project is made of
 
 **Page**:
