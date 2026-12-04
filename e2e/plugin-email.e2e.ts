@@ -114,12 +114,12 @@ describe("the e-mail plugin", () => {
       "Kept by Spaka for this plugin's setup, never given to the server",
     );
 
-    // The address chosen: kept in the website's folder, read by the modules at once.
+    // The address chosen: kept in the website's package.json (Q715), read by the modules at once.
     await field.fill("studio@bakery-lyon.fr");
     await pluginPage().getByTestId("plugin-setting-save").click();
     await until(
       async () =>
-        JSON.parse(readFileSync(join(path, ".spaka/plugins.json"), "utf8"))[PLUGIN]?.EMAIL_FROM ===
+        JSON.parse(readFileSync(join(path, "package.json"), "utf8")).spaka?.plugins?.[PLUGIN]?.EMAIL_FROM ===
         "studio@bakery-lyon.fr",
     );
     // The secrets given on its page; the kept one never reaches the server.
@@ -145,7 +145,7 @@ describe("the e-mail plugin", () => {
     // Back to its default.
     await field.fill("");
     await pluginPage().getByTestId("plugin-setting-save").click();
-    await until(async () => !JSON.parse(readFileSync(join(path, ".spaka/plugins.json"), "utf8"))[PLUGIN]);
+    await until(async () => !JSON.parse(readFileSync(join(path, "package.json"), "utf8")).spaka?.plugins?.[PLUGIN]);
     await pluginPage().getByTestId("plugin-back").click();
     await expect(
       settings()

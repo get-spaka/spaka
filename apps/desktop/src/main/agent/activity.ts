@@ -17,6 +17,7 @@ import {
   RESET_DATABASE_TOOL,
   RUN_TASK_TOOL,
   SAVE_PALETTE_TOOL,
+  SET_KIT_TOOL,
   USE_BLOCK_TOOL,
   USE_IMAGE_TOOL,
 } from "./spaka-tools";
@@ -146,6 +147,8 @@ export function activityLabel(name: string, input: Record<string, unknown>, proj
       return en.activity.removePackage(typeof input.name === "string" && input.name ? input.name : undefined);
     case RESET_DATABASE_TOOL:
       return en.activity.resetDatabase;
+    case SET_KIT_TOOL:
+      return en.activity.setKit(typeof input.kit === "string" ? input.kit : undefined);
     case RUN_TASK_TOOL:
       return en.activity.runTask(typeof input.name === "string" && input.name ? input.name : undefined);
     case SAVE_PALETTE_TOOL:

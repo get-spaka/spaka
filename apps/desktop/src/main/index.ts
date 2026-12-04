@@ -22,6 +22,7 @@ import {
   recordFile,
   recordOf,
   recordTitle,
+  STATUS_COLORS,
   siteAssets,
   TEST_RECORDS_DIR,
   titleField,
@@ -129,6 +130,7 @@ import { pluginPages, siteDomain } from "./packages/plugin-pages";
 import { declaredSecrets, pluginAddedText, requiredSecrets } from "./packages/plugins";
 import { pnpmFolders } from "./packages/pnpm";
 import { ensureRolldown } from "./packages/rolldown";
+import { hasPages, putBackSiteField, readSiteField, setKit } from "./packages/site-package";
 import { Outbox } from "./preview/outbox";
 import { Preview } from "./preview/preview";
 import { ServerProcess } from "./preview/server-process";
@@ -708,7 +710,13 @@ async function main() {
   };
   // What Spaka gives a project's agent, whichever layer runs it (ADR 0012): its tools and its checks.
   const kitFor = (project: { id: string; path: string; model?: string }): AgentKit => {
-    const checks = new TurnChecks(project.path, () => packages.putBackAfterAgent(project.path));
+    const checks = new TurnChecks(
+      project.path,
+      () =>
+        // Its dependencies and its spaka field, which only Spaka changes (Q536, Q715).
+        [packages.putBackAfterAgent(project.path), putBackSiteField(project.path)].filter(Boolean).join("\n\n") ||
+        undefined,
+    );
     return {
       checks,
       tools: {
@@ -770,6 +778,11 @@ async function main() {
           if (ran.error !== undefined) return `server/${name}'s task failed: ${ran.error}${said}`;
           const value = ran.value === undefined ? "nothing" : JSON.stringify(ran.value);
           return `server/${name}'s task ran, and returned ${value}.${said}`;
+        },
+        // The website's kit (Q715): an app is written with Basecoat, chosen before its first page (ADR 0022).
+        kit: {
+          get: () => readSiteField(project.path).kit,
+          set: async (kit) => setKit(project.path, kit, hasPages(project.path)),
         },
         // A palette the agent made: into theme.css and this website's palettes (Q566, ADR 0017).
         savePalette: async (palette) => savePalette(project.path, paletteLibraryFor(project.id), palette),
@@ -2058,6 +2071,11 @@ async function main() {
       fonts: fonts.list(),
       own: ownPalette(mode) as Record<string, string> | undefined,
       lightAndDark: hasDarkMode(theme),
+      kit: current ? readSiteField(current.path).kit : "daisyui",
+      states: STATUS_COLORS.filter(([n]) => !n.endsWith("-content")).map(([n, color]) => ({
+        name: n.replace("--color-", ""),
+        color,
+      })),
     };
   });
   ipc.handle("theme:show", (values, mode) => preview.showTheme(themed(values, "/__spaka/fonts", mode).css));

@@ -5,6 +5,7 @@
 // Q213-Q216), and free images found and added to the
 // project's media (Q150, Q167). Claude gets them through the Agent SDK's
 // in-process server (preview-tool.ts), the Pi harness as its own tools.
+import { KITS, type Kit } from "@spaka/runtime";
 import { z } from "zod";
 import { IMAGE_ASPECTS } from "../../shared/image-models";
 import { BLOCK_KINDS } from "../../shared/ipc";
@@ -34,6 +35,7 @@ export const ASK_SECRET_TOOL = spakaToolName("ask_secret");
 export const SAVE_PALETTE_TOOL = spakaToolName("save_palette");
 export const RESET_DATABASE_TOOL = spakaToolName("reset_database");
 export const RUN_TASK_TOOL = spakaToolName("run_task");
+export const SET_KIT_TOOL = spakaToolName("set_kit");
 
 export type Look = (route?: string, options?: LookOptions) => Promise<Seen>;
 export type FindBlocks = (query: string, kind: string | undefined, limit: number) => Block[];
@@ -69,6 +71,8 @@ export type SavePalette = (palette: {
 export type ResetDatabase = () => Promise<string>;
 /** Runs a module's scheduled task now, in the preview (Q637): answers in text. */
 export type RunTask = (name: string) => Promise<string>;
+/** The website's kit (Q715): read, and set while it has no page (ADR 0022). */
+export type KitAccess = { get: () => Kit; set: (kit: Kit) => Promise<string> };
 export type SpakaTools = {
   look: Look;
   findBlocks: FindBlocks;
@@ -84,6 +88,7 @@ export type SpakaTools = {
   savePalette: SavePalette;
   resetDatabase: ResetDatabase;
   runTask: RunTask;
+  kit: KitAccess;
 };
 
 /** What a tool answers: text, and images the model looks at. */
@@ -155,6 +160,10 @@ No block of the gallery fits: write this section yourself.`;
 
 const text = (t: string): ToolContent[] => [{ type: "text", text: t }];
 
+/** find_blocks and use_block in an app (Q712): the gallery's blocks are a website's, until it has an app's. */
+export const APP_HAS_NO_BLOCKS =
+  "This project is an app, written with Basecoat: the gallery's blocks are a website's, written with daisyUI, and do not fit it. Build the app's sections yourself from Basecoat's components, as the app-design skill says.";
+
 /** look_at_preview, as the agent reads it (Q314–Q324); nothing says when to look on a phone (Q319). */
 const LOOK_DESCRIPTION = `Looks at a page of the website as a visitor sees it, in a browser of your own that the maker does not see, and answers with a picture of one screen and, in text: the page, which screen of it this is ("screen 2 of 5") and the files of what is on it; the steps done; the problems Spaka measured on that screen, each with its file and line (the page wider than the screen, text cut off, elements still hidden once the page settled, images that did not load, links to an address no page has); the page's errors, and what Spaka had to repair or skip to render it.
 
@@ -168,7 +177,7 @@ export function spakaTools({
   findBlocks,
   findImages,
   useImage: addImages,
-  useBlocks,
+  useBlocks: placeBlocks,
   choosePages,
   generateImage,
   addPackage,
@@ -177,6 +186,7 @@ export function spakaTools({
   savePalette,
   resetDatabase,
   runTask,
+  kit,
 }: SpakaTools): SpakaToolDef[] {
   return [
     {
@@ -197,7 +207,8 @@ export function spakaTools({
           .max(BLOCK_KINDS.length),
       },
       readOnly: true,
-      run: async ({ sections }: { sections: Wanted[] }) => text(blocksAnswer(sections, findBlocks)),
+      run: async ({ sections }: { sections: Wanted[] }) =>
+        text(kit.get() === "basecoat" ? APP_HAS_NO_BLOCKS : blocksAnswer(sections, findBlocks)),
     },
     {
       name: "use_block",
@@ -222,7 +233,7 @@ export function spakaTools({
           .max(20)
           .describe("In reading order"),
       },
-      run: async (input: Placing) => text(useBlocks(input)),
+      run: async (input: Placing) => text(kit.get() === "basecoat" ? APP_HAS_NO_BLOCKS : placeBlocks(input)),
     },
     {
       name: "find_images",
@@ -365,6 +376,13 @@ export function spakaTools({
             signal,
           ),
         ),
+    },
+    {
+      name: "set_kit",
+      description:
+        "Sets what this project is written with (ADR 0022): basecoat makes it an app, a tool a visitor operates on its first screen (book a time, register, sign up for a slot, vote, take a place), styled with Basecoat's components; daisyui makes it a website, styled with daisyUI's. Only while the project has no page: call it before writing anything when the maker asks for an app, then read the app-design skill. Spaka keeps the kit in package.json's \"spaka\" field. Answers with what the project is now written with.",
+      shape: { kit: z.enum(KITS).describe("basecoat for an app, daisyui for a website") },
+      run: async ({ kit: chosen }: { kit: Kit }) => text(await kit.set(chosen)),
     },
     {
       name: "reset_database",

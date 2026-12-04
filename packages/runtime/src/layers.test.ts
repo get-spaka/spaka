@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 import { daisyuiBelowComponents, LAYER_ORDER, layersOf } from "./layers.ts";
 
 test("the layers are ordered theme, base, daisyui, components, utilities", () => {
-  expect(LAYER_ORDER).toBe("@layer theme, base, daisyui, components, utilities;");
+  expect(LAYER_ORDER).toBe("@layer theme, base, daisyui, kit, components, utilities;");
 });
 
 test("daisyUI's components leave the utilities layer for the daisyui layer, in their order; utilities stay", () => {

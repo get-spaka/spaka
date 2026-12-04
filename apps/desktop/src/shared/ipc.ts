@@ -1090,6 +1090,10 @@ export type Invokes = {
     fonts: FontChoice[];
     own?: ThemeValues;
     lightAndDark: boolean;
+    /** The website's kit (Q715): an app's tab shows the six colors Basecoat uses and its states (Q716). */
+    kit: "daisyui" | "basecoat";
+    /** The states' colors, made from the background (Q225): each one's name and its CSS, which reads --theme-color-surface. */
+    states: { name: string; color: string }[];
   };
   /** Shows these values in the preview, during a gesture, without writing them; a mode's colors in that mode. */
   "theme:show": (values: ThemeValues, mode?: ThemeMode) => void;

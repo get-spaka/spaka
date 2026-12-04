@@ -150,8 +150,10 @@ test("the start script is started once its modules have loaded and started, not 
 
 test("the cascade layers are ordered before daisyUI's stylesheet, utilities last, as in an export", () => {
   const head = previewHead({ vendorBase: "/v", theme: "" });
-  expect(head.indexOf("@layer theme, base, daisyui, components, utilities;")).toBeGreaterThan(-1);
-  expect(head.indexOf("@layer theme, base, daisyui, components, utilities;")).toBeLessThan(head.indexOf("daisyui.css"));
+  expect(head.indexOf("@layer theme, base, daisyui, kit, components, utilities;")).toBeGreaterThan(-1);
+  expect(head.indexOf("@layer theme, base, daisyui, kit, components, utilities;")).toBeLessThan(
+    head.indexOf("daisyui.css"),
+  );
 });
 
 test("what a script imports by name, not by a path or an address (ADR 0013)", () => {

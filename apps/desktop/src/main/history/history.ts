@@ -5,6 +5,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
+import { readSiteField } from "../packages/site-package";
 import { replaceFile } from "../replace-file";
 
 /** "hand": an edit the maker made in the preview, written by the app (Q94). */
@@ -115,6 +116,8 @@ export class History {
       rmSync(join(this.projectDir, path), { force: true });
       this.removeEmptyParents(dirname(join(this.projectDir, path)));
     }
+    // Spaka knows the website's package.json field as restored, to put it back after the agent (Q715).
+    readSiteField(this.projectDir);
     const snapshot: Snapshot = {
       id: randomUUID(),
       at: Date.now(),

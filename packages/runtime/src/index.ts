@@ -39,7 +39,16 @@ export {
   titleOf,
   withDefaults,
 } from "./data.ts";
-export { ASSETS, exportHead, previewHead, START_SCRIPT, tailwindStyle, VENDOR } from "./head.ts";
+export {
+  ASSETS,
+  BASECOAT_CSS,
+  BASECOAT_JS,
+  exportHead,
+  previewHead,
+  START_SCRIPT,
+  tailwindStyle,
+  VENDOR,
+} from "./head.ts";
 export { daisyuiBelowComponents, LAYER_ORDER, layersOf } from "./layers.ts";
 export {
   decodeText,
@@ -156,11 +165,24 @@ export {
   type TaskSchedule,
   VisitorLimiter,
 } from "./server.ts";
+export {
+  KITS,
+  type Kit,
+  kitOf,
+  type PluginSettingsByPlugin,
+  type SiteField,
+  siteField,
+  siteFieldOf,
+} from "./site-package.ts";
 export { memorySource, Overlay, type ProjectSource } from "./source.ts";
 export { MissingTable, RECORDS_SCHEMA, type SqlDatabase, SqlStore } from "./sql.ts";
 export { injectTrace, type Repair, repairTemplate, type Scan, scan } from "./template.ts";
 export {
+  BASECOAT_BRIDGE_CSS,
+  BASECOAT_MAP,
+  BASECOAT_TAILWIND_THEME,
   BRIDGE_CSS,
+  bridgeCss,
   DARK_SELECTOR,
   darkBlock,
   hasLightAndDark,
@@ -173,5 +195,6 @@ export {
   TAILWIND_THEME,
   THEME_MAP,
   THEME_VARIABLES,
+  tailwindTheme,
   themeStyle,
 } from "./theme.ts";

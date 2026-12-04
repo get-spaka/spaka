@@ -1,11 +1,12 @@
 // The cascade layers of a site's styles, the same in the preview and once
-// exported: Tailwind's theme and base, then daisyUI's components, then the
-// site's own `@layer components`, then the utilities. So a site that styles
-// `.btn` in its components layer restyles daisyUI's buttons, and a class such
-// as rounded-none still beats both.
+// exported: Tailwind's theme and base, then the kit's components (daisyUI's
+// for a website, Basecoat's for an app, ADR 0022), then the site's own
+// `@layer components`, then the utilities. So a site that styles `.btn` in
+// its components layer restyles the kit's buttons, and a class such as
+// rounded-none still beats both.
 
-/** The layers' order, declared before any of them. */
-export const LAYER_ORDER = "@layer theme, base, daisyui, components, utilities;";
+/** The layers' order, declared before any of them: daisyUI's components in `daisyui`, Basecoat's in `kit`. */
+export const LAYER_ORDER = "@layer theme, base, daisyui, kit, components, utilities;";
 
 /**
  * daisyUI's components moved out of Tailwind's utilities layer into the

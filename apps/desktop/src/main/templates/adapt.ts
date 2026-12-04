@@ -8,6 +8,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import { splitRecord } from "@spaka/runtime";
+import { ensureSitePackage } from "../packages/site-package";
 import { type Adaptation, removalsLeft, startAdaptation } from "./adaptation";
 import { MANIFEST, Manifest } from "./manifest";
 import { type GuidePage, type GuideSections, guideSections, HOME, pageTypes } from "./pages";
@@ -38,6 +39,8 @@ export function copyTemplate(dir: string, root: string): { manifest: Manifest; g
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, bytes);
   }
+  // The template's package.json, its kit with it (Q715), or one written for a template without.
+  ensureSitePackage(root);
   writeStored(root, { template: manifest.id, texts: templateTexts(files) });
   const guide = files.get(GUIDE)?.toString("utf8").trim() || undefined;
   startAdaptation(root, manifest.id, guide, pageTypes(copied.keys()));
