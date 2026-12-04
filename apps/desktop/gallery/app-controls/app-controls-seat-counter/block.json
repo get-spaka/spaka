@@ -1,0 +1,18 @@
+{
+  "name": "Place counter",
+  "kind": "app-controls",
+  "source": "shadcn-ui",
+  "description": "How many places, by kind: a minus, the number and a plus on each line with its price, the minus off at zero, and the total with the places left at its foot.",
+  "tags": ["stepper", "quantity", "seats", "tickets", "counter", "app"],
+  "mood": ["minimal", "professional"],
+  "synonyms": [
+    "quantity stepper",
+    "seat counter",
+    "ticket quantity",
+    "number input",
+    "compteur de places",
+    "nombre de places",
+    "quantité",
+    "plus moins"
+  ]
+}

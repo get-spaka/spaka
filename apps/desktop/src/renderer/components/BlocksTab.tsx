@@ -28,14 +28,14 @@ export function BlocksTab({
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState<BlockKind>();
   const [open, setOpen] = useState<Set<BlockKind>>(() => new Set());
-  // biome-ignore lint/correctness/useExhaustiveDependencies: another project has other blocks of its own
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another project has other blocks of its own; a project's first page settles its kit, and with it its blocks (Q717)
   useEffect(() => {
     let live = true;
     void spaka.invoke("gallery:list").then((list) => live && setBlocks(list));
     return () => {
       live = false;
     };
-  }, [projectId]);
+  }, [projectId, hasPage]);
   // The theme changes many times while the agent writes it: the thumbnails wait for it to settle.
   const [settled, setSettled] = useState(theme);
   useEffect(() => {

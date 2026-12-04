@@ -1,0 +1,32 @@
+<section class="bg-muted px-4 py-10">
+  <div class="card mx-auto max-w-xl">
+    <header>
+      <h2>Invite helpers</h2>
+      <p>They get a link by e-mail to manage sessions with you.</p>
+    </header>
+    <section class="grid gap-6">
+      <form class="flex flex-col gap-2 sm:flex-row sm:items-end">
+        <div class="field flex-1"><label for="invite-emails">E-mail addresses</label><input id="invite-emails" name="emails" type="text" placeholder="sam@example.com, lee@example.com" required></div>
+        <div class="field sm:w-36"><label for="invite-role">Role</label><select class="w-full" id="invite-role" name="role"><option>Helper</option><option>Owner</option></select></div>
+        <button type="submit" class="btn">Send invites</button>
+      </form>
+      <div>
+        <h3 class="text-xs font-medium text-muted-foreground">Waiting for an answer</h3>
+        <ul class="divide-y">
+        <li class="flex items-center gap-3 py-3">
+          <span class="avatar" data-size="sm" aria-hidden="true"><span class="bg-muted font-medium">JO</span></span>
+          <div class="min-w-0 flex-1"><p class="truncate text-sm font-medium">jordan.ortiz@example.com</p><p class="text-xs text-muted-foreground">Invited 2 days ago</p></div>
+          <span class="badge" data-variant="outline">Helper</span>
+          <button type="button" class="btn" data-variant="ghost" data-size="icon-sm" aria-label="Withdraw the invitation to jordan.ortiz@example.com"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-4" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+        </li>
+        <li class="flex items-center gap-3 py-3">
+          <span class="avatar" data-size="sm" aria-hidden="true"><span class="bg-muted font-medium">PK</span></span>
+          <div class="min-w-0 flex-1"><p class="truncate text-sm font-medium">priya.kapoor@example.com</p><p class="text-xs text-muted-foreground">Invited today</p></div>
+          <span class="badge" data-variant="outline">Owner</span>
+          <button type="button" class="btn" data-variant="ghost" data-size="icon-sm" aria-label="Withdraw the invitation to priya.kapoor@example.com"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-4" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+        </li>
+        </ul>
+      </div>
+    </section>
+  </div>
+</section>

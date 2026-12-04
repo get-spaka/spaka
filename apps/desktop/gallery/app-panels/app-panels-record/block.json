@@ -1,0 +1,9 @@
+{
+  "name": "Record card",
+  "kind": "app-panels",
+  "source": "shadcn-ui",
+  "description": "One record in full beside a list or on its own page: a picture, its name and state, its facts in rows, its week of opening hours with today marked, and two actions.",
+  "tags": ["details", "record", "place", "opening hours", "app"],
+  "mood": ["minimal", "professional"],
+  "synonyms": ["record", "detail card", "place details", "listing", "fiche", "fiche détaillée", "détails", "horaires"]
+}

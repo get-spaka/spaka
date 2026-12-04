@@ -1,0 +1,18 @@
+{
+  "name": "File drop",
+  "kind": "app-forms",
+  "source": "shadcn-ui",
+  "description": "A dashed zone to drop files on or choose them, what it accepts under it, and the files sent below, each with its size, its progress or Uploaded, and a button to remove it.",
+  "tags": ["upload", "files", "drop zone", "attachments", "app"],
+  "mood": ["minimal", "professional"],
+  "synonyms": [
+    "file upload",
+    "drag and drop",
+    "dropzone",
+    "attachments",
+    "dépôt de fichiers",
+    "envoyer des fichiers",
+    "glisser-déposer",
+    "pièces jointes"
+  ]
+}

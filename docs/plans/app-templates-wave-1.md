@@ -24,7 +24,10 @@ Décidée avec Matt le 2026-12-03 (Q624-Q644, consignées dans `docs/v2.0-decisi
 | 14.1 Les trois briefs sur la direction A, approuvés | ✅ | dfb9f29 |
 | 14.2 Shim, Dowel, Fingerpost refaits en Basecoat (2.0.0) | ✅ | templates 1adc1f9, f0a6420 ; 1184049, et le cache des loads suivant l'horloge |
 | 14.3 Prises de vue, looks, tests aux trois endroits, revue de l'auteur | ✅ | validé (Matt, 2026-12-04) ; templates#16 |
-| 15. Les blocs d'app de la galerie (Q712) | 🚧 | |
+| 15. Les blocs d'app de la galerie (Q712, Q717) | 🚧 | |
+| 15.1 Propositions visuelles de l'onglet Blocs, version A ; 81 blocs en 13 familles `app-…` (Q717) | ✅ | validé (Matt, 2026-12-04) |
+| 15.2 La galerie selon le kit : l'onglet, `find_blocks` et `use_block` offrent à une app ses blocs ; règles et licence shadcn/ui | ✅ | cette PR |
+| 15.3 Les 81 blocs, dessinés sous trois palettes et à 390 px | ✅ | cette PR ; à revoir par Matt |
 | 16. Lot 2 : Bunting, Corkboard, Calends | | |
 
 Les tranches 1 à 5 ne dépendent pas l'une de l'autre. La 6 vient avant la 7. La 8 suppose les 3, 4, 5 et 7. Les lots attendent les tranches 1 à 9 (Q643 : plugins et e-mail d'abord). La 14 suppose les 12 et 13, la 15 sort de la 14, et le lot 2 (16) attend la 15.
@@ -233,6 +236,7 @@ Une fois construites, Shim, Dowel et Fingerpost ressemblaient à des sites, avec
 - Écrits en Basecoat, depuis shadcn/ui et ses blocks, la partie application de HyperUI et les nôtres, tous sous licence MIT ; leurs licences gardées à côté de la galerie et dans « Made with ».
 - Une catégorie « app » que `find_blocks` propose à un projet en Basecoat.
 - Leurs propositions visuelles d'abord.
+- Élargi (Q717, Matt, 2026-12-04) : 81 blocs en 13 familles `app-…` (coque, contrôles, formulaires et réglages, tableaux, listes, chiffres, calendrier, colonnes et grilles, messages, fiches, accès, états, carte), inspirés des blocs d'application de shadcnblocks.com sans les copier ; l'onglet les groupe par famille (version A). Une famille `app-…` est celle d'une app : un projet en Basecoat n'est offert que celles-là, un site que les autres, les blocs du projet d'abord dans les deux cas. Un bloc d'app tient ses exemples dans son HTML, sans datasource ; l'agent les remplace par une boucle sur les `load` de l'app. Livrés en une PR. `SPAKA_GALLERY_SHEET=app` les dessine sous trois palettes.
 
 ## Ce qui reste hors de ce plan
 

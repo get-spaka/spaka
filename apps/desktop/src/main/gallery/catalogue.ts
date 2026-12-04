@@ -3,8 +3,9 @@
 // (block.json), for the maker's Blocks tab and the agent's search (Q97, Q98).
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import type { Kit } from "@spaka/runtime";
 import { z } from "zod";
-import { BLOCK_KINDS, type BlockKind, type GalleryBlock } from "../../shared/ipc";
+import { BLOCK_KINDS, type BlockKind, type GalleryBlock, kitOfKind } from "../../shared/ipc";
 
 /** Where a block's layout comes from, and the licence file kept beside the gallery for it (Q195, Q202). */
 export const BLOCK_SOURCES = {
@@ -12,6 +13,7 @@ export const BLOCK_SOURCES = {
   "meraki-ui": "LICENSE-Meraki-UI",
   "mamba-ui": "LICENSE-Mamba-UI",
   "wicked-blocks": "LICENSE-Wicked-Blocks",
+  "shadcn-ui": "LICENSE-shadcn-ui",
   spaka: undefined,
 } as const;
 
@@ -62,20 +64,36 @@ export class Gallery {
   get(id: string): Block | undefined {
     return this.list().find((b) => b.id === id);
   }
+
+  /** The blocks written with a kit (Q717): an app's in Basecoat, a website's in daisyUI. */
+  of(kit: Kit): Block[] {
+    const all = this.list();
+    if (this.byKit?.all !== all) this.byKit = { all, kits: new Map() };
+    let blocks = this.byKit.kits.get(kit);
+    if (!blocks) {
+      blocks = all.filter((b) => kitOfKind(b.kind) === kit);
+      this.byKit.kits.set(kit, blocks);
+    }
+    return blocks;
+  }
+
+  private byKit: { all: Block[]; kits: Map<Kit, Block[]> } | undefined;
 }
 
 /**
  * The blocks a project can use (Q235): its own, in its blocks/ folder (the
- * design of the template it started from), first, then the gallery's. The
- * project's are read again when a file of blocks/ changes.
+ * design of the template it started from), first, then the gallery's written
+ * with its kit (Q717). The project's are read again when a file of blocks/
+ * changes.
  */
 export class ProjectBlocks {
   private design: { root: string; blocks: Block[] } | undefined;
-  private merged: { design: Block[]; blocks: Block[] } | undefined;
+  private merged: { design: Block[]; gallery: Block[]; blocks: Block[] } | undefined;
 
   constructor(
     private readonly gallery: Gallery,
     private readonly root: () => string | undefined,
+    private readonly kit: () => Kit = () => "daisyui",
   ) {}
 
   /** The project's own blocks, marked as its design. */
@@ -90,12 +108,13 @@ export class ProjectBlocks {
     return this.design.blocks;
   }
 
-  /** Every block: the project's first, then the gallery's, a gallery block of the same id left out. */
+  /** Every block: the project's first, then the gallery's of its kit, a gallery block of the same id left out. */
   list(): Block[] {
     const design = this.designBlocks();
-    if (this.merged?.design !== design) {
+    const gallery = this.gallery.of(this.kit());
+    if (this.merged?.design !== design || this.merged.gallery !== gallery) {
       const ids = new Set(design.map((b) => b.id));
-      this.merged = { design, blocks: [...design, ...this.gallery.list().filter((b) => !ids.has(b.id))] };
+      this.merged = { design, gallery, blocks: [...design, ...gallery.filter((b) => !ids.has(b.id))] };
     }
     return this.merged.blocks;
   }

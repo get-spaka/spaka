@@ -1,0 +1,18 @@
+{
+  "name": "Get a link by e-mail",
+  "kind": "app-access",
+  "source": "shadcn-ui",
+  "description": "The owner's way in without a password: their e-mail address and a button that sends them a link to sign in, with a line on how long it lasts.",
+  "tags": ["sign in", "magic link", "login", "owner", "app"],
+  "mood": ["minimal", "professional"],
+  "synonyms": [
+    "magic link",
+    "sign in",
+    "login",
+    "passwordless",
+    "lien magique",
+    "connexion",
+    "se connecter",
+    "sans mot de passe"
+  ]
+}

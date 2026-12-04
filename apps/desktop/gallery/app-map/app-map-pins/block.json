@@ -1,0 +1,9 @@
+{
+  "name": "Map and pins",
+  "kind": "app-map",
+  "source": "spaka",
+  "description": "A map across the width with pins named after their places, a search over it and a legend of what the pins' colors mean, then the same places as a list for a phone and a screen reader. The map is a drawn placeholder for the app's own map.",
+  "tags": ["map", "pins", "places", "legend", "app"],
+  "mood": ["minimal", "friendly"],
+  "synonyms": ["map", "pins", "map with markers", "where we are", "carte", "épingles", "marqueurs", "plan"]
+}

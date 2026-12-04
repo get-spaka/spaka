@@ -1,0 +1,18 @@
+{
+  "name": "Filter chips",
+  "kind": "app-controls",
+  "source": "shadcn-ui",
+  "description": "A search field and a row of filters as chips, the ones on marked with a check, with counts; the row scrolls sideways on a phone rather than wrapping.",
+  "tags": ["filters", "chips", "search", "toggle", "app"],
+  "mood": ["minimal", "professional"],
+  "synonyms": [
+    "filter chips",
+    "filter pills",
+    "quick filters",
+    "tags filter",
+    "filtres en pastilles",
+    "pastilles",
+    "filtres rapides",
+    "étiquettes"
+  ]
+}

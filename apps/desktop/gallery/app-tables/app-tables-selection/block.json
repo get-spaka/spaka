@@ -1,0 +1,18 @@
+{
+  "name": "Table with selection",
+  "kind": "app-tables",
+  "source": "shadcn-ui",
+  "description": "A table whose rows can be ticked, all at once from its head, with a bar above it naming how many are selected and the actions for them all: send a reminder, cancel.",
+  "tags": ["table", "bulk actions", "selection", "checkboxes", "app"],
+  "mood": ["minimal", "professional"],
+  "synonyms": [
+    "bulk actions",
+    "row selection",
+    "select rows",
+    "batch edit",
+    "sélection",
+    "actions groupées",
+    "cocher des lignes",
+    "tableau à cocher"
+  ]
+}

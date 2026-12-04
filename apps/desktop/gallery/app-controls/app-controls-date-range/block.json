@@ -1,0 +1,18 @@
+{
+  "name": "Date range",
+  "kind": "app-controls",
+  "source": "shadcn-ui",
+  "description": "From and to: two fields over two months side by side, the first and last days in the accent and the days between tinted, with the length and the price before Apply. One month on a phone.",
+  "tags": ["date range", "from to", "calendar", "stay", "app"],
+  "mood": ["minimal", "professional"],
+  "synonyms": [
+    "date range",
+    "range picker",
+    "check-in check-out",
+    "from to",
+    "plage de dates",
+    "du au",
+    "séjour",
+    "dates d'arrivée et de départ"
+  ]
+}

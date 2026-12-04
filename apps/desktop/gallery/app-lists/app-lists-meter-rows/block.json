@@ -1,0 +1,18 @@
+{
+  "name": "Rows with a meter",
+  "kind": "app-lists",
+  "source": "spaka",
+  "description": "Dated rows, each with a date tile, a title and its hours, a thin meter of the places taken (warning when few are left, error when full) and an action to register or join the waiting list.",
+  "tags": ["list", "sessions", "places", "meter", "progress", "app"],
+  "mood": ["minimal", "friendly"],
+  "synonyms": [
+    "sessions list",
+    "places left",
+    "capacity",
+    "next dates",
+    "prochaines séances",
+    "places restantes",
+    "jauge",
+    "inscriptions"
+  ]
+}

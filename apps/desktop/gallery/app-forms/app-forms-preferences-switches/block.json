@@ -1,0 +1,18 @@
+{
+  "name": "Preferences with switches",
+  "kind": "app-forms",
+  "source": "shadcn-ui",
+  "description": "A card of preferences, each a title, one line on what it does and a switch: the e-mails a person gets, for example.",
+  "tags": ["preferences", "switches", "notifications", "settings", "app"],
+  "mood": ["minimal", "professional"],
+  "synonyms": [
+    "notification settings",
+    "toggles",
+    "switches",
+    "email preferences",
+    "préférences",
+    "interrupteurs",
+    "notifications",
+    "e-mails reçus"
+  ]
+}

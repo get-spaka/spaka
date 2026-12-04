@@ -1,0 +1,18 @@
+{
+  "name": "App bar",
+  "kind": "app-shell",
+  "source": "shadcn-ui",
+  "description": "A short bar at the top of an app: its mark and name, one line of who or where, a quiet link and one main action.",
+  "tags": ["app bar", "top bar", "header", "app"],
+  "mood": ["minimal", "professional"],
+  "synonyms": [
+    "app header",
+    "top bar",
+    "navbar",
+    "toolbar",
+    "barre d'app",
+    "en-tête",
+    "barre du haut",
+    "barre d'outils"
+  ]
+}

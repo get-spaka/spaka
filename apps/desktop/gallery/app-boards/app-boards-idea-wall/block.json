@@ -1,0 +1,18 @@
+{
+  "name": "Idea wall",
+  "kind": "app-boards",
+  "source": "spaka",
+  "description": "A wall of ideas as cards in columns, each with its vote count to press, who posted it and a state badge, a field to post one and a switch between the most voted and the newest.",
+  "tags": ["ideas", "votes", "board", "feedback", "app"],
+  "mood": ["friendly", "playful"],
+  "synonyms": [
+    "idea board",
+    "suggestion box",
+    "feature voting",
+    "upvotes",
+    "mur d'idées",
+    "boîte à idées",
+    "votes",
+    "suggestions"
+  ]
+}

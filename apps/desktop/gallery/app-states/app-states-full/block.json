@@ -1,0 +1,18 @@
+{
+  "name": "Full, with a waiting list",
+  "kind": "app-states",
+  "source": "shadcn-ui",
+  "description": "Every place is taken: an alert that says so in one line, how many are waiting, and a one-field form to join the waiting list, told what happens when a place frees up.",
+  "tags": ["full", "sold out", "waiting list", "waitlist", "app"],
+  "mood": ["minimal", "friendly"],
+  "synonyms": [
+    "full",
+    "sold out",
+    "no places left",
+    "waiting list",
+    "complet",
+    "liste d'attente",
+    "plus de place",
+    "épuisé"
+  ]
+}

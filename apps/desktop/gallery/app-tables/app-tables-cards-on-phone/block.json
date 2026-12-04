@@ -1,0 +1,18 @@
+{
+  "name": "Table that becomes cards",
+  "kind": "app-tables",
+  "source": "shadcn-ui",
+  "description": "A table on a wide screen that becomes a list of cards on a phone, each card the row's fields with their names, so nothing scrolls sideways.",
+  "tags": ["responsive table", "cards", "mobile", "app"],
+  "mood": ["minimal", "professional"],
+  "synonyms": [
+    "responsive table",
+    "mobile table",
+    "stacked table",
+    "card list",
+    "tableau en cartes",
+    "tableau mobile",
+    "cartes au téléphone",
+    "tableau adaptatif"
+  ]
+}

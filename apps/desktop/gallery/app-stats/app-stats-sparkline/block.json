@@ -1,0 +1,18 @@
+{
+  "name": "Figure and trend line",
+  "kind": "app-stats",
+  "source": "shadcn-ui",
+  "description": "One figure with how it moved, and a small line of its last weeks drawn under it, the area shaded in the accent; the weeks' range in a muted line.",
+  "tags": ["figure", "sparkline", "trend", "chart", "app"],
+  "mood": ["minimal", "professional"],
+  "synonyms": [
+    "sparkline",
+    "trend",
+    "figure with chart",
+    "line chart",
+    "courbe",
+    "tendance",
+    "chiffre et courbe",
+    "évolution"
+  ]
+}

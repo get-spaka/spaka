@@ -7,10 +7,10 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { Datasources, memorySource, Runtime, sections, TEST_RECORDS_DIR } from "@spaka/runtime";
 import { describe, expect, test } from "vitest";
-import { BLOCK_KINDS } from "../../shared/ipc";
+import { BLOCK_KINDS, kitOfKind } from "../../shared/ipc";
 import { dropData, isCollected } from "../editing/data-drop";
 import { BLOCK_SOURCES, readGallery } from "./catalogue";
-import { droppedFiles, FIXED_COLOUR, MOODS } from "./rules";
+import { DAISYUI_NAMES, droppedFiles, FIXED_COLOUR, MOODS } from "./rules";
 
 const GALLERY = join(__dirname, "../../../gallery");
 const blocks = readGallery(GALLERY);
@@ -78,7 +78,9 @@ describe.each(blocks.map((b) => [b.id, b] as const))("%s", (_id, b) => {
 
   test("has one root element, closed at its end", async () => {
     const root = /^\s*<(\w+)/.exec(b.source)?.[1];
-    expect(root).toBe(b.kind === "header" ? "header" : b.kind === "footer" ? "footer" : "section");
+    // An app's shell may be a bar, a navigation or a side panel (Q717).
+    if (b.kind === "app-shell") expect(["header", "nav", "aside", "footer", "section", "div"]).toContain(root);
+    else expect(root).toBe(b.kind === "header" ? "header" : b.kind === "footer" ? "footer" : "section");
     expect(b.source.trim().endsWith(`</${root}>`)).toBe(true);
     expect(sections(`<body>${b.source}</body>`)).toHaveLength(1);
     if (b.detail) expect(sections(`<body>${b.detail}</body>`)).toHaveLength(1);
@@ -90,6 +92,16 @@ describe.each(blocks.map((b) => [b.id, b] as const))("%s", (_id, b) => {
       expect(FIXED_COLOUR.exec(text)?.[0]).toBeUndefined();
     }
   });
+
+  test.runIf(kitOfKind(b.kind) === "basecoat")(
+    "an app block: Basecoat's components and color names, its examples in its markup (Q717)",
+    async () => {
+      expect(DAISYUI_NAMES.exec(b.source)?.[0]).toBeUndefined();
+      expect(b.data).toBeUndefined();
+      expect(b.detail).toBeUndefined();
+      expect(b.fragments).toBeUndefined();
+    },
+  );
 
   test("places nothing over the rest: no floating badge or sticker", async () => {
     // An absolutely placed element is only ever a hidden decoration (a blurred shape, an icon in a placeholder).

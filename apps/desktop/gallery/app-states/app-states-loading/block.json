@@ -1,0 +1,18 @@
+{
+  "name": "Loading",
+  "kind": "app-states",
+  "source": "shadcn-ui",
+  "description": "The shape of a list while it loads: a title, a filter bar and four rows drawn as soft grey bars that pulse, so the screen does not jump when the rows arrive. For htmx's hx-indicator or a list loaded after the page.",
+  "tags": ["loading", "skeleton", "placeholder", "app"],
+  "mood": ["minimal"],
+  "synonyms": [
+    "loading",
+    "skeleton",
+    "placeholder",
+    "spinner",
+    "chargement",
+    "squelette",
+    "en cours de chargement",
+    "patientez"
+  ]
+}

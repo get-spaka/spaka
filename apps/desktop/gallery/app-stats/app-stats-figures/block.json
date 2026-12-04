@@ -1,0 +1,18 @@
+{
+  "name": "Row of figures",
+  "kind": "app-stats",
+  "source": "shadcn-ui",
+  "description": "Four key figures across the top of a dashboard, two on a phone: a label, the figure, how it moved and against what.",
+  "tags": ["figures", "kpi", "metrics", "stats", "dashboard", "app"],
+  "mood": ["professional", "minimal"],
+  "synonyms": [
+    "key figures",
+    "kpi",
+    "metrics",
+    "stats cards",
+    "chiffres clés",
+    "indicateurs",
+    "statistiques",
+    "tableau de bord"
+  ]
+}

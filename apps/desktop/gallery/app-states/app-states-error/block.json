@@ -1,0 +1,18 @@
+{
+  "name": "Error, try again",
+  "kind": "app-states",
+  "source": "shadcn-ui",
+  "description": "Something did not work on the server's side: what failed in plain words, that nothing was lost, a button to try again and a way to reach a person.",
+  "tags": ["error", "failed", "retry", "something went wrong", "app"],
+  "mood": ["minimal", "friendly"],
+  "synonyms": [
+    "error",
+    "something went wrong",
+    "try again",
+    "failed",
+    "erreur",
+    "réessayer",
+    "un problème est survenu",
+    "échec"
+  ]
+}

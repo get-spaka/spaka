@@ -1,0 +1,72 @@
+<section class="px-4 py-8">
+  <div class="mx-auto grid max-w-5xl overflow-hidden rounded-xl border bg-card md:grid-cols-[22rem_1fr]">
+    <div class="md:border-r">
+      <div class="space-y-3 border-b p-4">
+        <div class="flex items-center justify-between gap-2"><h2 class="text-[15px] font-semibold">Inbox</h2><span class="badge" data-variant="secondary">2 unread</span></div>
+        <label class="flex items-center gap-2 rounded-md border bg-background px-2.5 text-muted-foreground"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" class="size-4" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg><span class="sr-only">Search messages</span><input class="h-8 flex-1 bg-transparent text-sm text-foreground outline-none" type="search" name="q" placeholder="Search messages"></label>
+      </div>
+      <ul>
+        <li><a class="flex gap-3 border-b px-4 py-3 bg-accent" href="/inbox/marco" aria-current="true">
+          <span class="avatar" data-size="sm"><span class="bg-muted">MB</span></span>
+          <span class="min-w-0 flex-1">
+            <span class="flex items-center gap-2"><span class="truncate text-sm font-semibold">Marco Bianchi</span><span class="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">09:42</span></span>
+            <span class="flex items-center gap-2"><span class="truncate text-sm font-medium">Moving my fit to Thursday?</span><i class="ml-auto size-2 shrink-0 rounded-full bg-primary" aria-label="Unread"></i></span>
+            <span class="line-clamp-1 text-xs text-muted-foreground">Hi Ines, something came up at work on Tuesday. Could we move the fit to Thursday morning if…</span>
+          </span>
+        </a></li>
+        <li><a class="flex gap-3 border-b px-4 py-3 hover:bg-accent/60" href="/inbox/aisha">
+          <span class="avatar" data-size="sm"><span class="bg-muted">AK</span></span>
+          <span class="min-w-0 flex-1">
+            <span class="flex items-center gap-2"><span class="truncate text-sm font-semibold">Aisha Khan</span><span class="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">Yesterday</span></span>
+            <span class="flex items-center gap-2"><span class="truncate text-sm font-medium">Receipt for the cleat check</span><i class="ml-auto size-2 shrink-0 rounded-full bg-primary" aria-label="Unread"></i></span>
+            <span class="line-clamp-1 text-xs text-muted-foreground">Thanks for yesterday! Could you send me a receipt with the shop's address for my employer?</span>
+          </span>
+        </a></li>
+        <li><a class="flex gap-3 border-b px-4 py-3 hover:bg-accent/60" href="/inbox/tom">
+          <span class="avatar" data-size="sm"><span class="bg-muted">TB</span></span>
+          <span class="min-w-0 flex-1">
+            <span class="flex items-center gap-2"><span class="truncate text-sm font-medium text-muted-foreground">Tom Becker</span><span class="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">Yesterday</span></span>
+            <span class="flex items-center gap-2"><span class="truncate text-sm text-muted-foreground">Re: Knee pain on climbs</span></span>
+            <span class="line-clamp-1 text-xs text-muted-foreground">The new saddle height feels much better. I rode 60 km on Sunday with no pain at all.</span>
+          </span>
+        </a></li>
+        <li><a class="flex gap-3 border-b px-4 py-3 hover:bg-accent/60" href="/inbox/lea">
+          <span class="avatar" data-size="sm"><span class="bg-muted">LP</span></span>
+          <span class="min-w-0 flex-1">
+            <span class="flex items-center gap-2"><span class="truncate text-sm font-medium text-muted-foreground">Lea Park</span><span class="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">Mon</span></span>
+            <span class="flex items-center gap-2"><span class="truncate text-sm text-muted-foreground">Demo saddle</span></span>
+            <span class="line-clamp-1 text-xs text-muted-foreground">I'll bring the demo saddle back on Friday afternoon, around 4.</span>
+          </span>
+        </a></li>
+        <li><a class="flex gap-3 border-b px-4 py-3 hover:bg-accent/60" href="/inbox/northside">
+          <span class="avatar" data-size="sm"><span class="bg-muted">NC</span></span>
+          <span class="min-w-0 flex-1">
+            <span class="flex items-center gap-2"><span class="truncate text-sm font-medium text-muted-foreground">Northside Cycling Club</span><span class="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">Jun 4</span></span>
+            <span class="flex items-center gap-2"><span class="truncate text-sm text-muted-foreground">Group booking for July</span></span>
+            <span class="line-clamp-1 text-xs text-muted-foreground">We'd like to book fits for six riders before the club race on July 18.</span>
+          </span>
+        </a></li>
+      </ul>
+    </div>
+    <article class="hidden flex-col md:flex">
+      <header class="flex items-start gap-3 border-b p-5">
+        <span class="avatar" data-size="lg"><span class="bg-muted">MB</span></span>
+        <div class="min-w-0 flex-1">
+          <h3 class="text-[15px] font-semibold">Moving my fit to Thursday?</h3>
+          <p class="text-xs text-muted-foreground">Marco Bianchi · marco.b@example.com · today at 09:42</p>
+        </div>
+        <a class="btn" data-variant="outline" data-size="sm" href="/bookings/marco">See his booking</a>
+      </header>
+      <div class="flex-1 space-y-3 p-5 text-sm leading-relaxed">
+        <p>Hi Ines,</p>
+        <p>Something came up at work on Tuesday. Could we move the fit to Thursday morning if you still have a free time? Anything before 11 works for me.</p>
+        <p>Thanks, and sorry for the short notice.<br>Marco</p>
+      </div>
+      <form class="space-y-2 border-t p-5" method="post" action="/inbox/marco/reply">
+        <label class="sr-only" for="inbox-reply">Your reply</label>
+        <textarea class="textarea min-h-20" id="inbox-reply" name="reply" placeholder="Reply to Marco…"></textarea>
+        <div class="flex justify-end gap-2"><button class="btn" data-variant="outline" data-size="sm" type="submit" name="archive" value="1">Archive</button><button class="btn" data-size="sm" type="submit">Send</button></div>
+      </form>
+    </article>
+  </div>
+</section>

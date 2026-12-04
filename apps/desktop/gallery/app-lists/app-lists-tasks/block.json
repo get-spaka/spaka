@@ -1,0 +1,9 @@
+{
+  "name": "Tasks to check",
+  "kind": "app-lists",
+  "source": "shadcn-ui",
+  "description": "A checklist: each task with a box to tick and a line of when or who, the ticked ones struck through, with how many are done at the top and a field to add one.",
+  "tags": ["tasks", "checklist", "to-do", "todo", "app"],
+  "mood": ["minimal", "friendly"],
+  "synonyms": ["to-do list", "checklist", "tasks", "todo", "liste de tâches", "à faire", "cases à cocher", "checklist"]
+}

@@ -104,8 +104,26 @@ export const BLOCK_KINDS = [
   "newsletter",
   "cta",
   "footer",
+  // An app's (Q717), offered to a project made with Basecoat alone.
+  "app-shell",
+  "app-controls",
+  "app-forms",
+  "app-tables",
+  "app-lists",
+  "app-stats",
+  "app-calendar",
+  "app-boards",
+  "app-messages",
+  "app-panels",
+  "app-access",
+  "app-states",
+  "app-map",
 ] as const;
 export type BlockKind = (typeof BLOCK_KINDS)[number];
+/** The kit a kind of block is written with (Q717): an `app-…` kind is an app's, in Basecoat; the others a website's, in daisyUI. */
+export function kitOfKind(kind: string): "daisyui" | "basecoat" {
+  return kind.startsWith("app-") ? "basecoat" : "daisyui";
+}
 /** The type of the data a block dragged from the Blocks tab carries: its id. */
 export const BLOCK_DRAG_TYPE = "application/x-spaka-block";
 /** A block of the gallery, as described in its block.json. */

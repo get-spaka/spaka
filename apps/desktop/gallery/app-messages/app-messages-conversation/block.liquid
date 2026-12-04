@@ -1,0 +1,24 @@
+<section class="px-4 py-8">
+  <article class="card mx-auto max-w-md gap-0 py-0">
+    <header class="flex flex-row items-center gap-3 border-b px-4 py-3">
+      <span class="avatar" data-size="sm"><span class="bg-muted">JM</span></span>
+      <div class="min-w-0 flex-1"><h2 class="truncate text-sm font-semibold">Julia Moreno</h2><p class="text-xs text-muted-foreground">Weekend workshop · 2 places</p></div>
+      <span class="inline-flex items-center gap-1.5 text-xs text-muted-foreground"><i class="size-2 rounded-full bg-success" aria-hidden="true"></i>Online</span>
+    </header>
+    <ol class="flex flex-col gap-1.5 p-4">
+      <li class="my-2 text-center text-xs text-muted-foreground">Yesterday</li>
+      <li class="flex max-w-[80%] flex-col items-start"><p class="rounded-2xl rounded-bl-md bg-muted px-3.5 py-2 text-sm">Hi! Is the Saturday workshop still on with this weather?</p><span class="mt-1 block text-[11px] text-muted-foreground tabular-nums">17:02</span></li>
+      <li class="ml-auto flex max-w-[80%] flex-col items-end"><p class="rounded-2xl rounded-br-md bg-primary px-3.5 py-2 text-sm text-primary-foreground">It is: we moved it indoors, to the barn next to the parking.</p></li>
+      <li class="ml-auto flex max-w-[80%] flex-col items-end"><p class="rounded-2xl rounded-br-md bg-primary px-3.5 py-2 text-sm text-primary-foreground">Bring warm socks 🙂</p><span class="mt-1 block text-[11px] text-muted-foreground tabular-nums">17:10</span></li>
+      <li class="my-2 text-center text-xs text-muted-foreground">Today</li>
+      <li class="flex max-w-[80%] flex-col items-start"><p class="rounded-2xl rounded-bl-md bg-muted px-3.5 py-2 text-sm">Great. Can my partner come too? She hasn't booked.</p></li>
+      <li class="flex max-w-[80%] flex-col items-start"><p class="rounded-2xl rounded-bl-md bg-muted px-3.5 py-2 text-sm">We'd pay at the door of course.</p><span class="mt-1 block text-[11px] text-muted-foreground tabular-nums">08:31</span></li>
+      <li class="ml-auto flex max-w-[80%] flex-col items-end"><p class="rounded-2xl rounded-br-md bg-primary px-3.5 py-2 text-sm text-primary-foreground">There's one place left, so yes. I've added her to your booking: you'll get a new link by e-mail.</p><span class="mt-1 block text-[11px] text-muted-foreground tabular-nums">08:45</span></li>
+    </ol>
+    <form class="flex items-end gap-2 border-t p-3" method="post" action="/messages/julia">
+      <label class="sr-only" for="conversation-text">Message</label>
+      <textarea class="textarea min-h-10 flex-1 resize-none" id="conversation-text" name="text" rows="1" placeholder="Write a message…" required></textarea>
+      <button class="btn" data-size="icon" type="submit" aria-label="Send"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" class="size-4" aria-hidden="true"><path d="M2.5 8h10M8.5 4l4 4-4 4"/></svg></button>
+    </form>
+  </article>
+</section>

@@ -16,6 +16,7 @@ import { query } from "@anthropic-ai/claude-agent-sdk";
 import { type BuildIO, normalBasePath, slug as siteSlug } from "@spaka/builder";
 import {
   Datasources,
+  type Kit,
   lightnessOf,
   mediaInfo,
   readRecordFile,
@@ -370,20 +371,31 @@ async function main() {
   };
   // The gallery's blocks (Q92), shipped beside the app like its skills.
   const gallery = new Gallery(app.isPackaged ? join(process.resourcesPath, "gallery") : join(here, "../../gallery"));
-  let index: BlockIndex | undefined;
-  const blockIndex = () => {
-    index ??= new BlockIndex(gallery.list());
+  // The gallery's search, one per kit: an app's blocks for a project in Basecoat, a website's otherwise (Q717).
+  const indexes = new Map<Kit, BlockIndex>();
+  const blockIndex = (kit: Kit) => {
+    let index = indexes.get(kit);
+    if (!index) {
+      index = new BlockIndex(gallery.of(kit));
+      indexes.set(kit, index);
+    }
     return index;
   };
-  // The open project's blocks (Q235): its own design's first, then the gallery's.
+  // The open project's blocks (Q235): its own design's first, then the gallery's of its kit.
   let current: ProjectInfo | undefined;
-  const blocks = new ProjectBlocks(gallery, () => current?.path);
-  /** find_blocks for a project: its own design's blocks first (Q235), read afresh, then the gallery's. */
+  const blocks = new ProjectBlocks(
+    gallery,
+    () => current?.path,
+    () => (current ? readSiteField(current.path).kit : "daisyui"),
+  );
+  /** find_blocks for a project: its own design's blocks first (Q235), read afresh, then the gallery's of its kit. */
   const findBlocksIn = (root: string) => (query: string, kind: string | undefined, limit: number | undefined) =>
-    findWithDesign(new BlockIndex(new ProjectBlocks(gallery, () => root).designBlocks()), blockIndex(), query, {
-      kind,
-      limit,
-    });
+    findWithDesign(
+      new BlockIndex(new ProjectBlocks(gallery, () => root).designBlocks()),
+      blockIndex(readSiteField(root).kit),
+      query,
+      { kind, limit },
+    );
   // The open fonts the Theme tab offers (Q93), shipped the same way.
   const fonts = new Fonts(app.isPackaged ? join(process.resourcesPath, "fonts") : join(here, "../../fonts"));
   let contentTimer: NodeJS.Timeout | undefined;
@@ -798,7 +810,11 @@ async function main() {
         useImage: (wanted) => addFoundImages(images, project.path, wanted),
         useBlocks: (input) => {
           const { text, samples, files } = useBlocks(project.path, input, (id) =>
-            new ProjectBlocks(gallery, () => project.path).get(id),
+            new ProjectBlocks(
+              gallery,
+              () => project.path,
+              () => readSiteField(project.path).kit,
+            ).get(id),
           );
           checks.placed(samples, files);
           return text;

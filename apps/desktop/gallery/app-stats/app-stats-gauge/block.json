@@ -1,0 +1,9 @@
+{
+  "name": "Fill gauge",
+  "kind": "app-stats",
+  "source": "spaka",
+  "description": "How full something is, as a ring drawn in SVG with the percentage in its middle, beside the figures it comes from and a meter per kind of place.",
+  "tags": ["gauge", "capacity", "progress", "ring", "app"],
+  "mood": ["minimal", "friendly"],
+  "synonyms": ["gauge", "capacity", "fill rate", "donut", "jauge", "remplissage", "taux", "anneau"]
+}

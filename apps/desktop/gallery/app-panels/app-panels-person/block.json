@@ -1,0 +1,18 @@
+{
+  "name": "Person card",
+  "kind": "app-panels",
+  "source": "shadcn-ui",
+  "description": "One person of the app: their initials, name and role, how to reach them, three figures about them and the actions on them.",
+  "tags": ["person", "profile", "member", "contact", "app"],
+  "mood": ["minimal", "friendly"],
+  "synonyms": [
+    "person",
+    "profile card",
+    "member details",
+    "contact card",
+    "fiche personne",
+    "profil",
+    "membre",
+    "participant"
+  ]
+}

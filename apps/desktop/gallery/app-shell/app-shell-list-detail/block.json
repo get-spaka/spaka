@@ -1,0 +1,18 @@
+{
+  "name": "List and detail",
+  "kind": "app-shell",
+  "source": "shadcn-ui",
+  "description": "Two panes: a searchable list of items on the left, the chosen one marked, and its details with its actions on the right. On a phone the detail comes under the list.",
+  "tags": ["list detail", "master detail", "two panes", "inbox layout", "app"],
+  "mood": ["minimal", "professional"],
+  "synonyms": [
+    "list and detail",
+    "master detail",
+    "split view",
+    "two-pane",
+    "liste et détail",
+    "deux panneaux",
+    "vue partagée",
+    "liste et fiche"
+  ]
+}

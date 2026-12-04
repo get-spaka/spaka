@@ -26,6 +26,6 @@ test.each(COMPONENTS.filter((c) => c.package).map((c) => [c.name, c] as const))(
 test.each(COMPONENTS.filter((c) => !c.package).map((c) => [c.name] as const))(
   "%s's licence is kept beside the gallery",
   (name) => {
-    expect(existsSync(join(desktop, "gallery", `LICENSE-${name.replace(/ /g, "-")}`))).toBe(true);
+    expect(existsSync(join(desktop, "gallery", `LICENSE-${name.replace(/[ /]/g, "-")}`))).toBe(true);
   },
 );

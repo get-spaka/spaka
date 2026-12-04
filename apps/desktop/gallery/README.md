@@ -31,6 +31,17 @@ Ready-made page sections the maker drags into a page and the agent finds with `f
 - Sample records are neutral but believable, in English, without remote images.
 - Headers and footers read `data.navigation` (Q206, Q208).
 
+## App blocks (Q717)
+
+The kinds named `app-…` are an app's: a project made with Basecoat is offered them, and only them, besides its own blocks. A website is never offered them. They are `app-shell`, `app-controls`, `app-forms`, `app-tables`, `app-lists`, `app-stats`, `app-calendar`, `app-boards`, `app-messages`, `app-panels`, `app-access`, `app-states` and `app-map`. They keep the rules above, except these:
+
+- **Basecoat's components** (`btn`, `badge`, `card`, `item`, `field`, `table`, `tabs`, `button-group`, `alert`, `avatar`, `progress`, `empty`, `sidebar`, `dropdown-menu`, `popover`, `kbd`, `skeleton`…), their variants given by `data-variant` and `data-size`, as the app-design skill writes them. **Basecoat's color names**: `background`, `foreground`, `card`, `muted`, `muted-foreground`, `primary`, `primary-foreground`, `secondary`, `accent`, `border`, `input`, `ring`, `destructive`, `success`, `warning`, `error`, `info`. Never daisyUI's (`base-200`, `btn-primary`, `card-body`): `gallery.test.ts` refuses them.
+- **The examples are in the markup.** An app's lists come from its server modules, so an app block has no Liquid, no datasource and no sample records: three to six believable rows written out, in English. The agent replaces them with a loop over the app's `load`.
+- **The root** is a `<section>`, and an `app-shell` block may be a `<header>`, `<nav>`, `<aside>`, `<footer>` or `<div>`.
+- **No script of their own.** What opens and closes uses `<details>`, `<dialog>` or Basecoat's components, whose script Spaka loads. A width set by a figure (a meter, a bar) is a Tailwind class, `w-[62%]`, never a `style`.
+- **A product's look**, as in Cal.com, Linear or Luma: a small type scale (`text-sm`, labels `text-xs`), `tabular-nums` on figures, icons as inline SVG at `size-4` with `aria-hidden="true"`, the accent only for the main action and the selection.
+- **Good on a phone**: what has columns stacks, a table scrolls in its own box (`overflow-x-auto`) or becomes rows.
+
 ## Sources
 
 Layouts adapted from these collections, each under the MIT licence kept beside this file, are marked by `source`:
@@ -39,4 +50,5 @@ Layouts adapted from these collections, each under the MIT licence kept beside t
 - `meraki-ui`: Meraki UI, `LICENSE-Meraki-UI`;
 - `mamba-ui`: Mamba UI, `LICENSE-Mamba-UI`;
 - `wicked-blocks`: Wicked Blocks, `LICENSE-Wicked-Blocks`;
+- `shadcn-ui`: shadcn/ui, and Basecoat's components written after it, `LICENSE-shadcn-ui`;
 - `spaka`: written by us.

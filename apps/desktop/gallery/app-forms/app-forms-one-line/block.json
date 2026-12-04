@@ -1,0 +1,18 @@
+{
+  "name": "One-line form",
+  "kind": "app-forms",
+  "source": "shadcn-ui",
+  "description": "A single field and its button on one line, stacked on a phone, with a muted line under it: get told when dates open, for example.",
+  "tags": ["inline form", "subscribe", "notify me", "app"],
+  "mood": ["minimal"],
+  "synonyms": [
+    "inline form",
+    "notify me",
+    "single field",
+    "email capture",
+    "formulaire d'une ligne",
+    "me prévenir",
+    "un champ",
+    "inscription rapide"
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "name": "Confirmation dialog",
+  "kind": "app-panels",
+  "source": "shadcn-ui",
+  "description": "The question asked before an action that cannot be undone, drawn here open: what will happen, to what, and two buttons, the dangerous one in red. The app opens it in a <dialog class=\"alert-dialog\"> when the button is pressed.",
+  "tags": ["dialog", "confirm", "cancel", "alert dialog", "app"],
+  "mood": ["minimal", "professional"],
+  "synonyms": [
+    "confirmation",
+    "are you sure",
+    "confirm dialog",
+    "modal",
+    "boîte de dialogue",
+    "confirmer",
+    "êtes-vous sûr",
+    "annuler la réservation"
+  ]
+}

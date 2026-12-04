@@ -1,0 +1,18 @@
+{
+  "name": "Lines and total",
+  "kind": "app-tables",
+  "source": "shadcn-ui",
+  "description": "An order or an invoice: its lines with quantity, unit price and amount, then the subtotal, the tax and the total at its foot, the order's number and date above.",
+  "tags": ["invoice", "order", "line items", "total", "receipt", "app"],
+  "mood": ["minimal", "professional"],
+  "synonyms": [
+    "invoice",
+    "line items",
+    "order summary",
+    "receipt",
+    "facture",
+    "lignes de commande",
+    "total",
+    "récapitulatif de commande"
+  ]
+}

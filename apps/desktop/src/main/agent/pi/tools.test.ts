@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { instructionsFor } from "../instructions";
-import { APP_HAS_NO_BLOCKS, spakaTools } from "../spaka-tools";
+import { spakaTools } from "../spaka-tools";
 import { canonicalTool, type HarnessTool, piFileTools, piSpakaTools } from "./tools";
 import { pageMarkdown } from "./web-fetch";
 
@@ -295,7 +295,7 @@ test("generate_image is among Spaka's tools only with an account that generates 
   expect(readsOnly("mcp__spaka__generate_image")).toBe(false);
 });
 
-test("an app's agent is told the gallery's blocks are a website's, and set_kit sets the kit (Q712, Q715)", async () => {
+test("set_kit sets the kit, and an app's agent still finds and places blocks: its kit's (Q715, Q717)", async () => {
   let kit: "daisyui" | "basecoat" = "daisyui";
   const defs = spakaTools({
     look: async () => ({ route: "/", errors: [], notes: [] }),
@@ -323,10 +323,7 @@ test("an app's agent is told the gallery's blocks are a website's, and set_kit s
     { type: "text", text: "placed" },
   ]);
   expect(await tool("set_kit").run({ kit: "basecoat" })).toEqual([{ type: "text", text: "now basecoat" }]);
-  expect(await tool("find_blocks").run({ sections: [{ query: "a hero" }] })).toEqual([
-    { type: "text", text: APP_HAS_NO_BLOCKS },
-  ]);
   expect(await tool("use_block").run({ page: "pages/index.liquid", blocks: [] })).toEqual([
-    { type: "text", text: APP_HAS_NO_BLOCKS },
+    { type: "text", text: "placed" },
   ]);
 });

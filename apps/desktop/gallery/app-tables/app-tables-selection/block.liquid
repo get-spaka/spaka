@@ -1,0 +1,48 @@
+<section class="px-4 py-10">
+  <form class="mx-auto max-w-4xl">
+    <div class="mb-3 flex flex-wrap items-center gap-2 rounded-lg border bg-muted px-3 py-2 text-sm">
+      <span class="font-medium tabular-nums">2 selected</span>
+      <span class="mx-1 h-4 w-px bg-border" aria-hidden="true"></span>
+      <button type="button" class="btn" data-variant="outline" data-size="sm">Send a reminder</button>
+      <button type="button" class="btn" data-variant="ghost" data-size="sm">Mark as paid</button>
+      <button type="button" class="btn ml-auto text-destructive" data-variant="ghost" data-size="sm">Cancel bookings</button>
+    </div>
+    <div class="table-container rounded-xl border bg-card">
+      <table class="table text-sm">
+        <thead class="text-xs text-muted-foreground">
+          <tr><th class="h-10 w-10 pl-4"><input type="checkbox" class="input" aria-label="Select all"></th><th class="px-3 text-left">Guest</th><th class="px-3 text-left">Place</th><th class="px-3 text-right">Amount</th><th class="px-3 pr-4 text-left">Payment</th></tr>
+        </thead>
+        <tbody>
+          <tr data-state="selected">
+            <td class="w-10 py-3 pl-4"><input type="checkbox" class="input" aria-label="Select Hannah Lee" checked></td>
+            <td class="px-3 font-medium">Hannah Lee</td>
+            <td class="px-3">Wheel</td>
+            <td class="px-3 text-right tabular-nums">$65</td>
+            <td class="px-3 pr-4"><span class="badge bg-success/15 text-success"><span class="size-1.5 rounded-full bg-current" aria-hidden="true"></span>Paid</span></td>
+          </tr>
+          <tr data-state="selected">
+            <td class="w-10 py-3 pl-4"><input type="checkbox" class="input" aria-label="Select Marcus Webb" checked></td>
+            <td class="px-3 font-medium">Marcus Webb</td>
+            <td class="px-3">Standard</td>
+            <td class="px-3 text-right tabular-nums">$45</td>
+            <td class="px-3 pr-4"><span class="badge bg-warning/15 text-warning"><span class="size-1.5 rounded-full bg-current" aria-hidden="true"></span>Pending</span></td>
+          </tr>
+          <tr>
+            <td class="w-10 py-3 pl-4"><input type="checkbox" class="input" aria-label="Select Sofia Alvarez"></td>
+            <td class="px-3 font-medium">Sofia Alvarez</td>
+            <td class="px-3">Two people</td>
+            <td class="px-3 text-right tabular-nums">$80</td>
+            <td class="px-3 pr-4"><span class="badge bg-success/15 text-success"><span class="size-1.5 rounded-full bg-current" aria-hidden="true"></span>Paid</span></td>
+          </tr>
+          <tr>
+            <td class="w-10 py-3 pl-4"><input type="checkbox" class="input" aria-label="Select Aisha Bello"></td>
+            <td class="px-3 font-medium">Aisha Bello</td>
+            <td class="px-3">Wheel</td>
+            <td class="px-3 text-right tabular-nums">$65</td>
+            <td class="px-3 pr-4"><span class="badge bg-warning/15 text-warning"><span class="size-1.5 rounded-full bg-current" aria-hidden="true"></span>Pending</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </form>
+</section>

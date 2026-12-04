@@ -1,0 +1,18 @@
+{
+  "name": "Grouped by day",
+  "kind": "app-tables",
+  "source": "shadcn-ui",
+  "description": "A table cut by day, each day a muted heading with its count, then its rows: the time, the session, who leads it and the places taken.",
+  "tags": ["table", "schedule", "grouped", "agenda", "app"],
+  "mood": ["minimal", "professional"],
+  "synonyms": [
+    "grouped table",
+    "agenda table",
+    "by date",
+    "schedule list",
+    "groupé par jour",
+    "par date",
+    "programme",
+    "planning"
+  ]
+}

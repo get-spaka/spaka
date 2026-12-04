@@ -1,0 +1,18 @@
+{
+  "name": "Timetable",
+  "kind": "app-calendar",
+  "source": "spaka",
+  "description": "The classes of a week, one column a day with each class's time, teacher and places left as a badge; on a phone the days follow one another.",
+  "tags": ["calendar", "timetable", "classes", "week", "app"],
+  "mood": ["friendly", "professional"],
+  "synonyms": [
+    "class schedule",
+    "timetable",
+    "weekly classes",
+    "course schedule",
+    "emploi du temps",
+    "planning des cours",
+    "cours de la semaine",
+    "horaires des cours"
+  ]
+}

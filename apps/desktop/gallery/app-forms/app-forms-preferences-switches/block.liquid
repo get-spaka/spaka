@@ -1,0 +1,34 @@
+<section class="bg-muted px-4 py-10">
+  <form class="card mx-auto max-w-xl">
+    <header>
+      <h2>E-mails</h2>
+      <p>Choose what we send you. Booking confirmations always go out.</p>
+    </header>
+    <section>
+      <div class="grid gap-5">
+        <div class="field" data-orientation="horizontal">
+          <section><label for="prefs-new_booking">New bookings</label><p>An e-mail each time someone books a session.</p></section>
+          <input id="prefs-new_booking" name="new_booking" type="checkbox" role="switch" checked>
+        </div>
+        <hr class="border-border">
+        <div class="field" data-orientation="horizontal">
+          <section><label for="prefs-cancellation">Cancellations</label><p>When someone cancels, with the place freed.</p></section>
+          <input id="prefs-cancellation" name="cancellation" type="checkbox" role="switch" checked>
+        </div>
+        <hr class="border-border">
+        <div class="field" data-orientation="horizontal">
+          <section><label for="prefs-daily_summary">Daily summary</label><p>Tomorrow's sessions and who is coming, at 6 pm.</p></section>
+          <input id="prefs-daily_summary" name="daily_summary" type="checkbox" role="switch">
+        </div>
+        <hr class="border-border">
+        <div class="field" data-orientation="horizontal">
+          <section><label for="prefs-waitlist">Waiting list</label><p>When a full session gets a new name on its list.</p></section>
+          <input id="prefs-waitlist" name="waitlist" type="checkbox" role="switch">
+        </div>
+      </div>
+    </section>
+    <footer class="flex justify-end">
+      <button type="submit" class="btn">Save</button>
+    </footer>
+  </form>
+</section>

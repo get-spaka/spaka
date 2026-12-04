@@ -1,0 +1,18 @@
+{
+  "name": "Choice in cards",
+  "kind": "app-forms",
+  "source": "shadcn-ui",
+  "description": "One choice among two to four, each option a card with its title, a line on what it includes and its price; the chosen card takes the accent's border.",
+  "tags": ["radio cards", "options", "plans", "choice", "app"],
+  "mood": ["minimal", "friendly"],
+  "synonyms": [
+    "radio cards",
+    "option cards",
+    "plan picker",
+    "choose a ticket",
+    "choix en cartes",
+    "options",
+    "choisir une formule",
+    "type de place"
+  ]
+}

@@ -1,0 +1,26 @@
+<section class="bg-muted px-4 py-10">
+  <div class="mx-auto max-w-lg">
+    <ol class="mb-6 flex items-center gap-2 text-xs" aria-label="Steps">
+      <li class="flex items-center gap-2 text-muted-foreground"><span class="grid size-6 place-items-center rounded-full bg-primary text-primary-foreground"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-3.5" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="hidden sm:inline">Session</span></li>
+      <li class="h-px flex-1 bg-border" aria-hidden="true"></li>
+      <li class="flex items-center gap-2 font-medium" aria-current="step"><span class="grid size-6 place-items-center rounded-full border-2 border-primary text-primary tabular-nums">2</span><span>Your details</span></li>
+      <li class="h-px flex-1 bg-border" aria-hidden="true"></li>
+      <li class="flex items-center gap-2 text-muted-foreground"><span class="grid size-6 place-items-center rounded-full border tabular-nums">3</span><span class="hidden sm:inline">Confirm</span></li>
+    </ol>
+    <form class="card">
+      <header>
+        <h2>Your details</h2>
+        <p>Pottery for beginners · Thu 12 Dec, 6:30 pm</p>
+      </header>
+      <section class="grid gap-4 sm:grid-cols-2">
+        <div class="field"><label for="steps-first">First name</label><input id="steps-first" name="first_name" type="text" autocomplete="given-name" required></div>
+        <div class="field"><label for="steps-last">Last name</label><input id="steps-last" name="last_name" type="text" autocomplete="family-name" required></div>
+        <div class="field sm:col-span-2"><label for="steps-email">E-mail</label><input id="steps-email" name="email" type="email" autocomplete="email" required><p>Your private link to change or cancel goes here.</p></div>
+      </section>
+      <footer class="flex justify-between gap-2">
+        <button type="button" class="btn" data-variant="ghost">Back</button>
+        <button type="submit" class="btn">Continue</button>
+      </footer>
+    </form>
+  </div>
+</section>

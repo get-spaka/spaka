@@ -1,0 +1,18 @@
+{
+  "name": "Date poll",
+  "kind": "app-boards",
+  "source": "spaka",
+  "description": "Finding a date together: people in rows and the proposed dates in columns, each answer yes, if need be or no, the totals under them and the best date tinted, with a last row for the visitor to tick theirs.",
+  "tags": ["poll", "dates", "scheduling", "vote", "app"],
+  "mood": ["friendly", "professional"],
+  "synonyms": [
+    "date poll",
+    "find a date",
+    "meeting poll",
+    "availability poll",
+    "sondage de dates",
+    "trouver une date",
+    "doodle",
+    "sondage"
+  ]
+}

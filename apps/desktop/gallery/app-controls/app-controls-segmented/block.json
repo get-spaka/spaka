@@ -1,0 +1,18 @@
+{
+  "name": "Segmented control",
+  "kind": "app-controls",
+  "source": "shadcn-ui",
+  "description": "Two or three choices that exclude each other, side by side in one track, each with what is left of it and its price; under it the plain form, Basecoat's button group, for a length.",
+  "tags": ["segmented control", "toggle", "radio", "choice", "app"],
+  "mood": ["minimal", "professional"],
+  "synonyms": [
+    "segmented control",
+    "toggle group",
+    "button group",
+    "switcher",
+    "contrôle segmenté",
+    "choix exclusif",
+    "groupe de boutons",
+    "bascule"
+  ]
+}

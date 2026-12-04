@@ -1,0 +1,18 @@
+{
+  "name": "Search, filters and sort",
+  "kind": "app-controls",
+  "source": "shadcn-ui",
+  "description": "The bar above a list or a table: a search with its shortcut, a state select, a filters button with its count, the sort, and a list or map switch; under it the filters in force, each removable, and the number of results.",
+  "tags": ["toolbar", "search", "filters", "sort", "app"],
+  "mood": ["minimal", "professional"],
+  "synonyms": [
+    "toolbar",
+    "filter bar",
+    "search and filter",
+    "sort",
+    "barre d'outils",
+    "recherche et filtres",
+    "trier",
+    "barre de filtres"
+  ]
+}

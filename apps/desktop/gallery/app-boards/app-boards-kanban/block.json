@@ -1,0 +1,18 @@
+{
+  "name": "Columns by state",
+  "kind": "app-boards",
+  "source": "shadcn-ui",
+  "description": "A board of cards in columns by state, To do, In progress and Done, each card with its label, due date and who has it, and a button to add one to a column; the columns scroll sideways on a phone.",
+  "tags": ["kanban", "board", "tasks", "states", "app"],
+  "mood": ["professional", "minimal"],
+  "synonyms": [
+    "kanban",
+    "task board",
+    "columns",
+    "to do list",
+    "tableau kanban",
+    "tâches",
+    "colonnes par état",
+    "suivi des tâches"
+  ]
+}

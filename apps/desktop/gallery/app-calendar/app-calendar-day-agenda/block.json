@@ -1,0 +1,18 @@
+{
+  "name": "Day agenda",
+  "kind": "app-calendar",
+  "source": "spaka",
+  "description": "One day hour by hour, as its owner sees it: each booking with who and why, lunch greyed, the free hours dashed with a link to book them, and the days before and after.",
+  "tags": ["calendar", "day", "agenda", "bookings", "app"],
+  "mood": ["minimal", "professional"],
+  "synonyms": [
+    "day view",
+    "daily agenda",
+    "today's bookings",
+    "schedule of the day",
+    "agenda du jour",
+    "journée",
+    "rendez-vous du jour",
+    "planning du jour"
+  ]
+}

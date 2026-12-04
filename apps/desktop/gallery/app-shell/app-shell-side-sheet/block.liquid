@@ -1,0 +1,36 @@
+<section class="bg-muted">
+  <div class="mx-auto grid min-h-[440px] max-w-5xl sm:grid-cols-[1fr_22rem]">
+    <div class="hidden bg-foreground/10 p-6 sm:block" aria-hidden="true">
+      <div class="grid gap-3 opacity-50">
+        <div class="h-10 rounded-lg bg-background"></div>
+        <div class="h-24 rounded-lg bg-background"></div>
+        <div class="h-24 rounded-lg bg-background"></div>
+      </div>
+    </div>
+    <div class="flex flex-col border-l bg-background shadow-lg" role="dialog" aria-labelledby="app-shell-side-sheet-title">
+      <header class="flex items-center justify-between border-b p-4">
+        <div><h2 id="app-shell-side-sheet-title" class="text-base font-semibold">More filters</h2><p class="text-xs text-muted-foreground">128 stands match</p></div>
+        <button type="button" class="btn" data-variant="ghost" data-size="icon-sm" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-4" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+      </header>
+      <div class="grid flex-1 gap-5 overflow-y-auto p-4">
+        <fieldset class="grid gap-2">
+          <legend class="mb-1 text-xs font-medium text-muted-foreground">Open</legend>
+          <div class="button-group" role="group" aria-label="Open">
+            <button class="btn" data-variant="secondary" data-size="sm" aria-pressed="true">Now</button>
+            <button class="btn" data-variant="outline" data-size="sm" aria-pressed="false">This weekend</button>
+            <button class="btn" data-variant="outline" data-size="sm" aria-pressed="false">Any time</button>
+          </div>
+        </fieldset>
+        <fieldset class="grid gap-2">
+          <legend class="mb-1 text-xs font-medium text-muted-foreground">They sell</legend>
+          <label class="flex items-center gap-2 text-sm"><input type="checkbox" class="input" checked> <span class="flex-1">Vegetables</span><span class="text-xs tabular-nums text-muted-foreground">64</span></label>
+          <label class="flex items-center gap-2 text-sm"><input type="checkbox" class="input"> <span class="flex-1">Eggs and dairy</span><span class="text-xs tabular-nums text-muted-foreground">31</span></label>
+          <label class="flex items-center gap-2 text-sm"><input type="checkbox" class="input" checked> <span class="flex-1">Honey</span><span class="text-xs tabular-nums text-muted-foreground">12</span></label>
+          <label class="flex items-center gap-2 text-sm"><input type="checkbox" class="input"> <span class="flex-1">Flowers</span><span class="text-xs tabular-nums text-muted-foreground">18</span></label>
+        </fieldset>
+        <label class="flex items-center justify-between gap-3 text-sm"><span>Card payment only</span><input type="checkbox" role="switch" class="input"></label>
+      </div>
+      <footer class="flex gap-2 border-t p-4"><button type="button" class="btn flex-1" data-variant="outline">Clear</button><button type="button" class="btn flex-1">Show 42 stands</button></footer>
+    </div>
+  </div>
+</section>

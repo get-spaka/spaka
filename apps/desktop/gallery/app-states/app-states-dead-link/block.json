@@ -1,0 +1,18 @@
+{
+  "name": "Link that opens nothing",
+  "kind": "app-states",
+  "source": "shadcn-ui",
+  "description": "A private link that matches nothing, or a booking already canceled: what may have happened in two lines, and where to go next.",
+  "tags": ["not found", "invalid link", "expired", "canceled", "app"],
+  "mood": ["minimal", "friendly"],
+  "synonyms": [
+    "link not found",
+    "invalid link",
+    "expired link",
+    "booking not found",
+    "lien introuvable",
+    "lien expiré",
+    "lien invalide",
+    "réservation annulée"
+  ]
+}

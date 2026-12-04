@@ -1,0 +1,18 @@
+{
+  "name": "Profile with photo",
+  "kind": "app-forms",
+  "source": "shadcn-ui",
+  "description": "A profile card: the person's initials as a photo to change or remove, their name, role and a short bio, saved at the card's foot.",
+  "tags": ["profile", "avatar", "account", "app"],
+  "mood": ["minimal", "friendly"],
+  "synonyms": [
+    "profile",
+    "edit profile",
+    "avatar upload",
+    "account",
+    "profil",
+    "modifier le profil",
+    "photo de profil",
+    "compte"
+  ]
+}

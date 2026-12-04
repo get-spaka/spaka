@@ -1,0 +1,27 @@
+<section class="bg-muted px-4 py-10">
+  <form class="card mx-auto max-w-xl">
+    <header>
+      <h2>Profile</h2>
+      <p>This is how guests see you on your sessions.</p>
+    </header>
+    <section class="grid gap-5">
+      <div class="flex items-center gap-4">
+        <span class="avatar" data-size="lg" aria-hidden="true"><span class="bg-muted font-medium">MR</span></span>
+        <div class="flex flex-wrap items-center gap-2">
+          <label class="btn" data-variant="outline" data-size="sm" for="profile-photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-3.5" aria-hidden="true"><path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></svg> Change photo</label>
+          <input id="profile-photo" name="photo" type="file" accept="image/*" class="sr-only">
+          <button type="button" class="btn" data-variant="ghost" data-size="sm">Remove</button>
+          <p class="w-full text-xs text-muted-foreground">A square JPG or PNG, at most 2 MB.</p>
+        </div>
+      </div>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div class="field"><label for="profile-name">Full name</label><input id="profile-name" name="name" type="text" value="Maya Rivera" autocomplete="name"></div>
+        <div class="field"><label for="profile-role">Role</label><input id="profile-role" name="role" type="text" value="Ceramics teacher"></div>
+        <div class="field sm:col-span-2"><label for="profile-bio">Bio</label><textarea id="profile-bio" name="bio" rows="3">Wheel-throwing since 2011. I teach small groups, so everyone gets time at the wheel.</textarea><p>At most 200 characters.</p></div>
+      </div>
+    </section>
+    <footer class="flex justify-end">
+      <button type="submit" class="btn">Save profile</button>
+    </footer>
+  </form>
+</section>
