@@ -4,6 +4,8 @@
 // project folder its work tree (Q723). Neither engine writes conflict
 // markers: a merge succeeds, or is undone and says which files clash (Q728).
 
+import { createHash } from "node:crypto";
+
 /** Who a commit is by. */
 export type Identity = { name: string; email: string };
 
@@ -38,6 +40,14 @@ export type GitSyncErrorKind =
   | "unreachable"
   /** An SSH address, and no git on this computer to reach it with (Q722). */
   | "ssh-without-git"
+  /** Connecting: the repository holds something other than this project (Q721). */
+  | "not-empty"
+  /** Connecting: it holds another Spaka project. */
+  | "other-project"
+  /** Connecting: who the maker is in the commits, which their git doesn't say (Q726). */
+  | "identity"
+  /** Connecting: the project is already synced. */
+  | "connected"
   | "failed";
 
 export class GitSyncError extends Error {
@@ -54,8 +64,10 @@ export interface GitEngine {
   readonly kind: "system" | "isomorphic";
   /** The repository at an address: its branches, none when it is empty. Reads, never writes. */
   probe(url: string): Promise<Probe>;
-  /** Makes the local repository, its remote `origin` at the engine's address. */
-  init(): Promise<void>;
+  /** Makes the local repository, on `branch` (by default `main`), its remote `origin` at the engine's address. */
+  init(branch?: string): Promise<void>;
+  /** The maker's name and e-mail as their own git knows them; isomorphic-git knows nothing of them. */
+  identity(): Promise<Identity | undefined>;
   /** The local branch's commit, or undefined before the first. */
   head(): Promise<string | undefined>;
   /**
@@ -68,8 +80,25 @@ export interface GitEngine {
   fetch(branch: string): Promise<string | undefined>;
   /** Merges the fetched branch into the local one, and the work tree with it. */
   merge(branch: string, message: string, identity: Identity): Promise<MergeOutcome>;
+  /** The commits of a fetched branch, newest first, at most `max`. */
+  log(branch: string, max: number): Promise<string[]>;
+  /** The files of a commit, with `/`, and the id of each one's content. */
+  files(commit: string): Promise<Map<string, string>>;
+  /** A file of a commit, or undefined when it has none at that path. */
+  read(commit: string, path: string): Promise<Buffer | undefined>;
+  /**
+   * Points the local branch at a commit, and what git has staged at its
+   * files. The work tree is left as it is: what differs from the commit is
+   * the next commit's.
+   */
+  adopt(commit: string): Promise<void>;
   /** Pushes the local branch to a branch of the repository (by default, the same). Never forced. */
   push(branch: string, remoteBranch?: string): Promise<PushOutcome>;
+}
+
+/** The id git gives a file's content (a blob, SHA-1), without a repository. */
+export function blobId(content: Buffer): string {
+  return createHash("sha1").update(`blob ${content.length}\0`).update(content).digest("hex");
 }
 
 /** Whether an address is reached by SSH, which only a git of the maker's can do (Q722). */

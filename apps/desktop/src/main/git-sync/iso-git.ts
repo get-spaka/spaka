@@ -53,10 +53,15 @@ export class IsoGit implements GitEngine {
     }
   }
 
-  async init(): Promise<void> {
+  async init(branch = "main"): Promise<void> {
+    checkBranch(branch);
     if (isSshAddress(this.url)) throw new GitSyncError("ssh-without-git", sshWithoutGit);
-    await git.init({ ...this.where, defaultBranch: "main" });
+    await git.init({ ...this.where, defaultBranch: branch });
     await git.addRemote({ ...this.where, remote: "origin", url: this.url, force: true });
+  }
+
+  async identity(): Promise<Identity | undefined> {
+    return undefined;
   }
 
   async head(): Promise<string | undefined> {
@@ -140,6 +145,47 @@ export class IsoGit implements GitEngine {
       if (error instanceof git.Errors.MergeConflictError) return { kind: "conflict", files: error.data.filepaths };
       throw translate(error);
     }
+  }
+
+  async log(branch: string, max: number): Promise<string[]> {
+    checkBranch(branch);
+    try {
+      const commits = await git.log({ ...this.where, ref: `refs/remotes/origin/${branch}`, depth: max });
+      return commits.map((c) => c.oid);
+    } catch {
+      return [];
+    }
+  }
+
+  async files(commit: string): Promise<Map<string, string>> {
+    const files = new Map<string, string>();
+    await git.walk({
+      ...this.where,
+      trees: [git.TREE({ ref: commit })],
+      map: async (path, [entry]) => {
+        if (path !== "." && (await entry?.type()) === "blob") files.set(path, (await entry?.oid()) as string);
+        return true;
+      },
+    });
+    return files;
+  }
+
+  async read(commit: string, path: string): Promise<Buffer | undefined> {
+    try {
+      const { blob } = await git.readBlob({ ...this.where, oid: commit, filepath: path });
+      return Buffer.from(blob);
+    } catch {
+      return undefined;
+    }
+  }
+
+  async adopt(commit: string): Promise<void> {
+    const branch = await git.currentBranch({ ...this.where, fullname: true });
+    if (!branch) throw new GitSyncError("failed", "The local repository is on no branch.");
+    await git.writeRef({ ...this.where, ref: branch, value: commit, force: true });
+    // The index only, path by path: the work tree stays as it is.
+    const paths = new Set([...(await git.listFiles({ ...this.where })), ...(await this.files(commit)).keys()]);
+    for (const filepath of paths) await git.resetIndex({ ...this.where, filepath, ref: commit });
   }
 
   async push(branch: string, remoteBranch = branch): Promise<PushOutcome> {

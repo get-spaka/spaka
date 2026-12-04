@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "vitest";
-import { type GitEngine, GitSyncError, type Identity, isSshAddress } from "./engine";
+import { blobId, type GitEngine, GitSyncError, type Identity, isSshAddress } from "./engine";
 import { openEngine } from "./open";
 import { syncedFiles } from "./synced";
 import { findGit, withoutRepositoryEnv } from "./system-git";
@@ -228,6 +228,46 @@ describe.each(engines)("%s", (_, make) => {
     const pushed = await engine.push("main");
     expect(pushed.ok).toBe(false);
     expect(pushed.ok === false && pushed.reason).toBe("refused");
+  });
+
+  test("a local repository made on another branch pushes to it", async () => {
+    write("theme.css", ":root{}\n");
+    const engine = make();
+    await engine.init("site");
+    await engine.commit(syncedFiles(project), "Start syncing with Spaka", spaka, spaka);
+    expect(await engine.push("site")).toEqual({ ok: true });
+    expect(served("site")).toEqual(["theme.css"]);
+  });
+
+  test("a fetched branch's commits, their files and contents; adopting one leaves the folder as it is", async () => {
+    const engine = await connected();
+    const first = await engine.head();
+    const dev = developer();
+    write("pages/about.liquid", "<h1>About</h1>", dev);
+    sh(dev, "add", "-A");
+    sh(dev, "commit", "-qm", "Add an about page");
+    sh(dev, "push", "-q");
+    const tip = sh(dev, "rev-parse", "HEAD");
+
+    // The same project, its local repository made again, as when it connects again.
+    gitDir = join(root, `data-${n}`, "again");
+    const again = make();
+    await again.init();
+    expect(await again.fetch("main")).toBe(tip);
+    expect(await again.log("main", 10)).toEqual([tip, first]);
+    expect(await again.log("main", 1)).toEqual([tip]);
+    const files = await again.files(first as string);
+    expect([...files.keys()].sort()).toEqual([".spaka/project.json", "pages/index.liquid", "theme.css"]);
+    expect(files.get("theme.css")).toBe(blobId(Buffer.from(":root{}\n")));
+    expect((await again.read(first as string, "theme.css"))?.toString()).toBe(":root{}\n");
+    expect(await again.read(first as string, "pages/about.liquid")).toBeUndefined();
+
+    await again.adopt(first as string);
+    expect(await again.head()).toBe(first);
+    expect(existsSync(join(project, "pages/about.liquid"))).toBe(false);
+    expect(await again.commit(syncedFiles(project), message, spaka, maker)).toBeUndefined();
+    expect(await again.merge("main", "Merge", spaka)).toEqual({ kind: "fast-forward", head: tip });
+    expect(read("pages/about.liquid")).toBe("<h1>About</h1>");
   });
 
   test("a branch the repository doesn't have fetches nothing", async () => {

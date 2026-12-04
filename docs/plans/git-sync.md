@@ -1,13 +1,14 @@
 # Git sync : un projet tenu à jour avec un dépôt git, dans les deux sens
 
-## État (2026-12-04) : conçu, écrans choisis ; tranche 1 en revue, tranche 2 construite
+## État (2026-12-04) : conçu, écrans choisis ; tranche 1 en revue, tranches 2 et 3a construites
 
 | Tranche | Fait | Commits |
 |---|---|---|
 | 0. Les propositions visuelles et les choix de Matt (Q736, Q737) | ✅ | [propositions](https://claude.ai/artifact/6d7PKUrEXvrDrRHViwJ6WR) |
 | 1. Les décisions (Q720-Q731, Q736-Q737), l'ADR 0023, le glossaire, ce plan | ⏳ | #104 |
 | 2. Le moteur git : le git du maker, isomorphic-git en repli, une seule interface | ✅ | #109 ; `engine.test.ts` (les deux moteurs contre `git http-backend`), `synced.test.ts` |
-| 3. Connecter un dépôt : l'adresse, les identifiants, le dépôt vide, le premier push ; déconnecter, reconnecter | | |
+| 3a. Connecter un dépôt, côté app : l'adresse, les identifiants, le dépôt vide, le premier push ; déconnecter, reconnecter | ✅ | `git-sync.test.ts` (les deux moteurs), `engine.test.ts` |
+| 3b. Connecter un dépôt, l'écran : le groupe Git sync des réglages du site, l'IPC, le e2e `git-sync-connect` | | |
 | 4. L'envoi : un commit par snapshot, poussé aussitôt, en file hors ligne | | |
 | 5. Le titre des commits écrit par l'agent | | |
 | 6. Le retour : vérifier, fusionner, appliquer entre deux tours ; les conflits à la Lovable ; les fichiers trop gros | | |
@@ -90,7 +91,25 @@ Les mêmes tests passent sur les deux moteurs :
 - le push en retard, et le push refusé par un hook ;
 - pour isomorphic-git, le jeton bon, faux ou absent.
 
-L'adresse e-mail de Spaka comme auteur des commits n'est pas encore choisie : c'est la tranche 4.
+### 3a. Connecter, déconnecter, côté app
+
+- **`git-sync.ts`**, la classe `GitSync` :
+  - `connect(project, { url, branch, token, github, maker })` sonde le dépôt, fait le dépôt local sur la branche choisie (`main` par défaut), puis :
+    - **un dépôt vide** reçoit le premier commit, « Start syncing with Spaka », par Spaka avec le maker en `Co-authored-by`, poussé aussitôt (`started`) ;
+    - **un dépôt non vide** n'est accepté que s'il porte le même identifiant dans `.spaka/project.json` (Q721, Q731). Sinon, `not-empty` ou `other-project`, et rien n'est gardé ;
+    - **le même projet** : Spaka cherche, parmi les 200 derniers commits de la branche, celui dont les fichiers sont exactement ceux du dossier. C'est le sommet (`in-step`), un commit plus ancien (`behind` : la suite revient à la prochaine synchro, tranche 6), ou aucun (`diverged` : l'état du projet est commité à part, et la prochaine synchro prend le chemin du conflit, Q728). Rien n'est poussé ;
+    - **une branche que le dépôt n'a pas** est faite à partir du projet tel qu'il est, au-dessus de l'état retrouvé ou du sommet de la branche regardée (Q727).
+  - L'identité du maker vient de la config de son git (`user.name`, `user.email`). Avec isomorphic-git, ou si son git ne la donne pas, elle est demandée (`identity`) et gardée dans les réglages.
+  - Le jeton est scellé par le coffre dans `git-sync-token.bin` ; la connexion GitHub est relue à chaque ouverture, son jeton ne durant que 8 heures. L'utilisateur qui va avec un jeton dépend de l'hôte (`x-access-token`, `oauth2` pour GitLab, `x-token-auth` pour Bitbucket).
+  - `disconnect` oublie le dépôt local, les réglages et le jeton ; le dépôt et le dossier restent tels quels.
+  - `engine(project)` rouvre le moteur gardé, signé comme à la connexion.
+  - Une seule opération à la fois par projet.
+- **Le moteur** gagne `init(branch)`, `identity()`, `log`, `files`, `read` et `adopt` (la branche locale pointe sur un commit, l'index aussi, le dossier ne bouge pas), et `blobId` calcule l'identifiant git d'un contenu sans dépôt.
+
+**Ce qui reste ouvert :**
+
+- L'adresse e-mail de Spaka comme auteur des commits n'est pas encore choisie. `GitSync` la reçoit de qui le construit.
+- Avec isomorphic-git et la connexion GitHub, l'app Spaka Publish n'atteint que les dépôts qu'elle a créés ou que le maker lui a donnés (Q587 amendé). L'écran (3b) doit le dire et mener à la page de l'installation de l'app quand GitHub refuse.
 
 ## Les tranches
 

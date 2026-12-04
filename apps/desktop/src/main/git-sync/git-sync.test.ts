@@ -1,0 +1,305 @@
+// Connecting a project to its repository, and disconnecting it (Q720, Q721,
+// Q731), with each engine, against repositories served by `git http-backend`.
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "vitest";
+import type { Vault } from "../connectors/connectors";
+import type { Identity } from "./engine";
+import { type ConnectRequest, FIRST_COMMIT, GitSync, tokenUser } from "./git-sync";
+import { type FoundGit, findGit, withoutRepositoryEnv } from "./system-git";
+import { type GitServer, gitServer } from "./test-git-server";
+
+const system = findGit();
+const spaka: Identity = { name: "Spaka", email: "spaka@example.com" };
+const maker: Identity = { name: "Camille Roux", email: "camille@example.com" };
+const vault: Vault = {
+  encrypt: (text) => Buffer.from(`sealed:${text}`),
+  decrypt: (data) => data.toString().replace(/^sealed:/, ""),
+};
+
+let root: string;
+let server: GitServer;
+let guarded: GitServer;
+beforeAll(async () => {
+  root = mkdtempSync(join(tmpdir(), "spaka-git-sync-connect-"));
+  server = await gitServer(join(root, "served"));
+  guarded = await gitServer(join(root, "guarded"), "s3cret");
+});
+afterAll(async () => {
+  await server?.close();
+  await guarded?.close();
+  rmSync(root, { recursive: true, force: true });
+});
+
+const sh = (cwd: string, ...args: string[]) =>
+  execFileSync(
+    "git",
+    ["-c", "user.name=Léa Martin", "-c", "user.email=lea@example.com", "-c", "init.defaultBranch=main", ...args],
+    { cwd, encoding: "utf8", env: withoutRepositoryEnv(process.env) },
+  ).trim();
+
+let n = 0;
+let name: string;
+let project: { id: string; path: string };
+let data: string;
+const write = (path: string, content: string, dir = project.path) => {
+  mkdirSync(join(dir, path, ".."), { recursive: true });
+  writeFileSync(join(dir, path), content);
+};
+const bare = () => join(root, "served", `${name}.git`);
+const served = (branch = "main") =>
+  sh(root, "--git-dir", bare(), "ls-tree", "-r", "--name-only", branch).split("\n").filter(Boolean).sort();
+const developer = () => {
+  const dir = join(root, `dev-${n}-${Math.random().toString(36).slice(2)}`);
+  sh(root, "clone", "-q", bare(), dir);
+  return dir;
+};
+
+beforeEach(() => {
+  n += 1;
+  name = `site-${n}`;
+  server.create(name);
+  project = { id: `p${n}`, path: join(root, `project-${n}`) };
+  data = join(root, `data-${n}`);
+  write(".spaka/project.json", JSON.stringify({ id: project.id, name: "Bakery" }));
+  write("pages/index.liquid", "<h1>A bakery</h1>\n");
+  write("theme.css", ":root{}\n");
+});
+afterEach(() => {
+  rmSync(project.path, { recursive: true, force: true });
+  rmSync(data, { recursive: true, force: true });
+});
+
+const engines: [string, FoundGit | null][] = [["isomorphic-git", null]];
+if (system) engines.unshift(["the maker's git", system]);
+
+describe.each(engines)("%s", (_, git) => {
+  const sync = (more: Partial<ConstructorParameters<typeof GitSync>[0]> = {}) =>
+    new GitSync({
+      dataFor: (id) => {
+        const dir = join(data, id);
+        mkdirSync(dir, { recursive: true });
+        return dir;
+      },
+      vault,
+      git,
+      spaka,
+      now: () => 1_000,
+      ...more,
+    });
+  const connect = (s: GitSync, request: Partial<ConnectRequest> = {}) =>
+    s.connect(project, { url: server.url(name), maker, ...request });
+  /** Nothing of a Git sync left in Spaka's data for the project. */
+  const nothingKept = () => {
+    for (const kept of ["git", "git-sync.json", "git-sync-token.bin"])
+      expect(existsSync(join(data, project.id, kept)), kept).toBe(false);
+  };
+
+  test("an empty repository: the project is its first commit, by Spaka with the maker, pushed on main", async () => {
+    const s = sync();
+    expect(await connect(s)).toBe("started");
+    expect(served()).toEqual([".spaka/project.json", "pages/index.liquid", "theme.css"]);
+    expect(sh(root, "--git-dir", bare(), "log", "-1", "--format=%an <%ae>|%B", "main")).toBe(
+      `Spaka <spaka@example.com>|${FIRST_COMMIT}\n\nCo-authored-by: Camille Roux <camille@example.com>`,
+    );
+    expect(s.settings(project.id)).toEqual({
+      url: server.url(name),
+      branch: "main",
+      engine: git ? "system" : "isomorphic",
+      ...(git ? {} : { maker }),
+      connectedAt: 1_000,
+      lastSynced: 1_000,
+    });
+    // The local repository is in Spaka's data, never in the folder (Q723).
+    expect(existsSync(join(data, project.id, "git"))).toBe(true);
+    expect(existsSync(join(project.path, ".git"))).toBe(false);
+  });
+
+  test("another branch, when the maker picks one", async () => {
+    expect(await connect(sync(), { branch: "website" })).toBe("started");
+    expect(served("website")).toContain("theme.css");
+    expect(sh(root, "--git-dir", bare(), "branch", "--list")).toBe("website");
+  });
+
+  test("a repository with something else in it is refused, and nothing is kept", async () => {
+    const dev = join(root, `dev-${n}`);
+    sh(root, "init", "-q", dev);
+    write("README.md", "# Mine", dev);
+    sh(dev, "add", "-A");
+    sh(dev, "commit", "-qm", "Start");
+    sh(dev, "push", "-q", bare(), "main");
+    const s = sync();
+    await expect(connect(s)).rejects.toMatchObject({ kind: "not-empty" });
+    expect(s.settings(project.id)).toBeUndefined();
+    nothingKept();
+  });
+
+  test("a repository with another Spaka project in it is refused", async () => {
+    const other = join(root, `other-${n}`);
+    sh(root, "init", "-q", other);
+    write(".spaka/project.json", '{"id":"someone-else"}', other);
+    sh(other, "add", "-A");
+    sh(other, "commit", "-qm", "Start syncing with Spaka");
+    sh(other, "push", "-q", bare(), "main");
+    await expect(connect(sync())).rejects.toMatchObject({ kind: "other-project" });
+    nothingKept();
+  });
+
+  test("a repository that isn't there says so, and nothing is kept", async () => {
+    await expect(connect(sync(), { url: server.url("nothing-here") })).rejects.toMatchObject({ kind: "not-found" });
+    nothingKept();
+  });
+
+  test("connected once is enough: a second connection is refused", async () => {
+    const s = sync();
+    await connect(s);
+    await expect(connect(s)).rejects.toMatchObject({ kind: "connected" });
+  });
+
+  test("disconnecting forgets the local repository and the settings; the repository and the folder stay", async () => {
+    const s = sync();
+    await connect(s);
+    await s.disconnect(project.id);
+    nothingKept();
+    expect(s.settings(project.id)).toBeUndefined();
+    expect(served()).toContain("theme.css");
+    expect(readFileSync(join(project.path, "theme.css"), "utf8")).toBe(":root{}\n");
+  });
+
+  test("connected again to the same repository, the project as it was: in step, nothing pushed", async () => {
+    const s = sync();
+    await connect(s);
+    const tip = sh(root, "--git-dir", bare(), "rev-parse", "main");
+    await s.disconnect(project.id);
+    expect(await connect(s)).toBe("in-step");
+    expect(sh(root, "--git-dir", bare(), "rev-parse", "main")).toBe(tip);
+    expect(await (await s.engine(project)).head()).toBe(tip);
+  });
+
+  test("connected again after the repository moved on: behind, and its commits come back", async () => {
+    const s = sync();
+    await connect(s);
+    await s.disconnect(project.id);
+    const dev = developer();
+    write("pages/about.liquid", "<h1>About</h1>", dev);
+    sh(dev, "add", "-A");
+    sh(dev, "commit", "-qm", "Add an about page");
+    sh(dev, "push", "-q");
+    expect(await connect(s)).toBe("behind");
+    expect(existsSync(join(project.path, "pages/about.liquid"))).toBe(false);
+    const engine = await s.engine(project);
+    expect(await engine.merge("main", "Merge", spaka)).toMatchObject({ kind: "fast-forward" });
+    expect(readFileSync(join(project.path, "pages/about.liquid"), "utf8")).toBe("<h1>About</h1>");
+  });
+
+  test("connected again after the project changed and the repository too: diverged, nothing pushed", async () => {
+    const s = sync();
+    await connect(s);
+    await s.disconnect(project.id);
+    const dev = developer();
+    write("theme.css", ":root{--accent:red}\n", dev);
+    sh(dev, "commit", "-qam", "Red");
+    sh(dev, "push", "-q");
+    write("theme.css", ":root{--accent:blue}\n");
+    expect(await connect(s)).toBe("diverged");
+    expect(sh(root, "--git-dir", bare(), "log", "-1", "--format=%s", "main")).toBe("Red");
+    expect(s.settings(project.id)?.lastSynced).toBeUndefined();
+  });
+
+  test("connected again on a branch the repository doesn't have: made from the project as it is", async () => {
+    const s = sync();
+    await connect(s);
+    const first = sh(root, "--git-dir", bare(), "rev-parse", "main");
+    await s.disconnect(project.id);
+    write("theme.css", ":root{--accent:blue}\n");
+    expect(await connect(s, { branch: "redesign" })).toBe("started");
+    expect(sh(root, "--git-dir", bare(), "rev-parse", "redesign^")).toBe(first);
+    expect(sh(root, "--git-dir", bare(), "show", "redesign:theme.css")).toBe(":root{--accent:blue}");
+  });
+
+  test("a push the repository refuses says the host's words, and nothing is kept", async () => {
+    writeFileSync(join(bare(), "hooks", "pre-receive"), "#!/bin/sh\necho 'pushes are closed' >&2\nexit 1\n", {
+      mode: 0o755,
+    });
+    const error = await connect(sync()).catch((e) => e);
+    expect(error.kind).toBe("refused");
+    // isomorphic-git doesn't hear the hook's own words, only that it declined.
+    expect(error.message).toMatch(git ? /pushes are closed/ : /pre-receive hook declined/);
+    nothingKept();
+  });
+});
+
+describe("the maker's git says who the maker is", () => {
+  test.skipIf(!system)("its user.name and user.email sign the first commit with Spaka", async () => {
+    const config = join(root, `gitconfig-${n}`);
+    writeFileSync(config, "[user]\n\tname = Noé Petit\n\temail = noe@example.com\n");
+    const before = process.env.GIT_CONFIG_GLOBAL;
+    process.env.GIT_CONFIG_GLOBAL = config;
+    try {
+      const s = new GitSync({
+        dataFor: (id) => {
+          mkdirSync(join(data, id), { recursive: true });
+          return join(data, id);
+        },
+        vault,
+        git: system,
+        spaka,
+      });
+      expect(await s.connect(project, { url: server.url(name) })).toBe("started");
+    } finally {
+      if (before === undefined) delete process.env.GIT_CONFIG_GLOBAL;
+      else process.env.GIT_CONFIG_GLOBAL = before;
+    }
+    expect(sh(root, "--git-dir", bare(), "log", "-1", "--format=%B", "main")).toContain(
+      "Co-authored-by: Noé Petit <noe@example.com>",
+    );
+  });
+});
+
+describe("isomorphic-git asks for what the maker's git would know", () => {
+  const s = () =>
+    new GitSync({
+      dataFor: (id) => {
+        mkdirSync(join(data, id), { recursive: true });
+        return join(data, id);
+      },
+      vault,
+      git: null,
+      spaka,
+      githubToken: async () => "from-github",
+    });
+
+  test("who the maker is: asked when not given, and nothing kept", async () => {
+    await expect(s().connect(project, { url: server.url(name) })).rejects.toMatchObject({ kind: "identity" });
+    expect(existsSync(join(data, project.id, "git"))).toBe(false);
+  });
+
+  test("an access token: kept sealed by the vault, and used again", async () => {
+    guarded.create(name);
+    const url = guarded.url(name);
+    const sync = s();
+    await expect(sync.connect(project, { url, maker })).rejects.toMatchObject({ kind: "refused" });
+    await expect(sync.connect(project, { url, maker, token: "wrong" })).rejects.toMatchObject({ kind: "refused" });
+    expect(await sync.connect(project, { url, maker, token: "s3cret" })).toBe("started");
+    expect(readFileSync(join(data, project.id, "git-sync-token.bin"), "utf8")).toBe("sealed:s3cret");
+    expect(sync.settings(project.id)?.signIn).toBe("token");
+    const engine = await sync.engine(project);
+    expect(Object.keys((await engine.probe(url)).branches)).toEqual(["main"]);
+    await sync.disconnect(project.id);
+    expect(existsSync(join(data, project.id, "git-sync-token.bin"))).toBe(false);
+  });
+
+  test("the GitHub connection only for github.com", async () => {
+    await expect(s().connect(project, { url: server.url(name), maker, github: true })).rejects.toMatchObject({
+      kind: "failed",
+    });
+  });
+
+  test("the user name that goes with a token, by host", () => {
+    expect(tokenUser("https://github.com/camille/bakery.git")).toBe("x-access-token");
+    expect(tokenUser("https://gitlab.com/camille/bakery.git")).toBe("oauth2");
+    expect(tokenUser("https://bitbucket.org/camille/bakery.git")).toBe("x-token-auth");
+  });
+});
