@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { exportHead, previewHead, tailwindStyle } from "./head.ts";
 
-// ADR 0022, Q713: an app's pages load Basecoat instead of daisyUI.
+// ADR 0022, Q715: an app's pages load Basecoat instead of daisyUI.
 describe("the head of an app's pages", () => {
   it("loads Basecoat's stylesheet, bridge and script in the preview", () => {
     const head = previewHead({ vendorBase: "/v/", theme: "", kit: "basecoat" });

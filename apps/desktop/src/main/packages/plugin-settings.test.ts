@@ -61,7 +61,7 @@ test("chosen in the website's folder, back to the default when emptied, read as 
 
   setPluginSetting(root, plugin, "EMAIL_NAME", "  True Line Bike Fit ");
   setPluginSetting(root, plugin, "EMAIL_FROM", "studio@truelinebikefit.com");
-  // In the website's package.json, beside its dependencies (Q713).
+  // In the website's package.json, beside its dependencies (Q715).
   expect(JSON.parse(readFileSync(join(root, "package.json"), "utf8"))).toEqual({
     dependencies: { "@get-spaka/email": "0.1.0" },
     spaka: {

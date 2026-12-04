@@ -1,9 +1,9 @@
-// A website's `spaka` field (Q713): its kit and its plugins' settings.
+// A website's `spaka` field (Q715): its kit and its plugins' settings.
 import { expect, test } from "vitest";
 import { kitOf, siteField, siteFieldOf } from "./site-package.ts";
 import { memorySource } from "./source.ts";
 
-test("a website with no field, or no package.json, is written in daisyUI (Q713)", () => {
+test("a website with no field, or no package.json, is written in daisyUI (Q715)", () => {
   expect(kitOf(memorySource({}))).toBe("daisyui");
   expect(kitOf(memorySource({ "package.json": '{"private":true}' }))).toBe("daisyui");
   expect(kitOf(memorySource({ "package.json": "{ nope" }))).toBe("daisyui");

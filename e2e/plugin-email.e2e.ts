@@ -114,7 +114,7 @@ describe("the e-mail plugin", () => {
       "Kept by Spaka for this plugin's setup, never given to the server",
     );
 
-    // The address chosen: kept in the website's package.json (Q713), read by the modules at once.
+    // The address chosen: kept in the website's package.json (Q715), read by the modules at once.
     await field.fill("studio@bakery-lyon.fr");
     await pluginPage().getByTestId("plugin-setting-save").click();
     await until(

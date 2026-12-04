@@ -1,6 +1,6 @@
 // A plugin's settings (Q664): values that are not secret, such as the address
 // a website's e-mails come from. The maker's choices are kept in the website's
-// package.json, in its `spaka` field (Q713), so they travel with it; the
+// package.json, in its `spaka` field (Q715), so they travel with it; the
 // website's server modules read them from env as they read secrets, and the
 // exports write them with them. A setting the maker left takes the plugin's
 // default, where {domain} is the website's published domain: none until it is

@@ -198,18 +198,18 @@ Telle que construite :
 
 Une fois construites, Shim, Dowel et Fingerpost ressemblaient à des sites, avec des couleurs et des polices laides. Les causes et trois directions par app sont sur la [page des propositions](https://claude.ai/artifact/SF8wNHYPqaN9Li9PThyLVQ) ; les décisions sont Q707 à Q712, prises par Matt le 2026-12-04.
 
-**12. Basecoat pour les apps (ADR 0022, Q710, Q713).** En cinq pas, chacun commité quand il marche :
+**12. Basecoat pour les apps (ADR 0022, Q710, Q715).** En cinq pas, chacun commité quand il marche :
 
 | Pas | Fait | Commits |
 |---|---|---|
-| 12.1 Un `package.json` toujours là ; son champ `spaka` tient le kit et les réglages des plugins (Q713) | ✅ | 168f3cd |
+| 12.1 Un `package.json` toujours là ; son champ `spaka` tient le kit et les réglages des plugins (Q715) | ✅ | 168f3cd |
 | 12.2 Basecoat compilé avec la variante `dark` de Spaka, servi par l'aperçu et compilé par les builders selon le kit | ✅ | c31238b |
 | 12.3 L'agent : ses instructions selon le kit, `set_kit` pour un projet sans page, la galerie et `template:check` selon le kit | ✅ | 4bb8b6b |
-| 12.4 L'onglet Thème pour un projet en Basecoat, après ses propositions visuelles (Q714, version A) | ✅ | ad77fc6 |
+| 12.4 L'onglet Thème pour un projet en Basecoat, après ses propositions visuelles (Q716, version A) | ✅ | ad77fc6 |
 | 12.5 Les contrôles de toute l'app : un projet en Basecoat dans l'aperçu et l'export, clair et sombre, un swap htmx | ✅ | 26d1dc4 |
 
-- Un projet a un kit, choisi à sa création : Basecoat pour une app, qu'elle vienne d'un template ou d'une demande du maker ; daisyUI pour un site. Il est écrit dans le champ `spaka` du `package.json` du site, `"spaka": { "kit": "basecoat" }`, absent pour daisyUI ; tout projet a donc un `package.json`, écrit à sa création ou à son ouverture (Q713).
-- Les réglages des plugins quittent `.spaka/plugins.json` pour ce même champ, `"spaka": { "plugins": { "@get-spaka/email": { … } } }` ; le fichier d'un site existant y est repris à son ouverture, puis retiré (Q713).
+- Un projet a un kit, choisi à sa création : Basecoat pour une app, qu'elle vienne d'un template ou d'une demande du maker ; daisyUI pour un site. Il est écrit dans le champ `spaka` du `package.json` du site, `"spaka": { "kit": "basecoat" }`, absent pour daisyUI ; tout projet a donc un `package.json`, écrit à sa création ou à son ouverture (Q715).
+- Les réglages des plugins quittent `.spaka/plugins.json` pour ce même champ, `"spaka": { "plugins": { "@get-spaka/email": { … } } }` ; le fichier d'un site existant y est repris à son ouverture, puis retiré (Q715).
 - Le champ `spaka` est à Spaka : l'agent qui écrit `package.json` le retrouve comme il était, comme ses dépendances (Q536). Un projet sans page peut être fait app par l'outil `set_kit` de l'agent, quand le maker en demande une ; ensuite le kit ne change plus.
 - Le pont des variables de Basecoat (`--background`, `--primary`, `--muted`, `--border`, `--ring`, `--radius`…) vers celles du thème, à côté de `BRIDGE_CSS` (`packages/runtime/src/theme.ts`).
 - Basecoat compilé depuis ses sources avec la variante `dark` de Spaka (`DARK_VARIANT`), pour l'aperçu (servi comme `daisyui.css` dans `VENDOR`) et par les builders (`siteStylesheet`), ses composants sous le `@layer components` du site, comme daisyUI (`layers.ts`).

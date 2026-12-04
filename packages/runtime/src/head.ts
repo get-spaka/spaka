@@ -43,7 +43,7 @@ export function previewHead({
 }: {
   vendorBase: string;
   theme: string;
-  /** The website's kit (Q713): daisyUI's components, or Basecoat's for an app (ADR 0022). */
+  /** The website's kit (Q715): daisyUI's components, or Basecoat's for an app (ADR 0022). */
   kit?: Kit;
   /** The site's scripts (ADR 0011); its modules start only in visitor mode. */
   assets?: SiteAssets;

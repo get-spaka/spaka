@@ -39,7 +39,7 @@ export function copyTemplate(dir: string, root: string): { manifest: Manifest; g
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, bytes);
   }
-  // The template's package.json, its kit with it (Q713), or one written for a template without.
+  // The template's package.json, its kit with it (Q715), or one written for a template without.
   ensureSitePackage(root);
   writeStored(root, { template: manifest.id, texts: templateTexts(files) });
   const guide = files.get(GUIDE)?.toString("utf8").trim() || undefined;

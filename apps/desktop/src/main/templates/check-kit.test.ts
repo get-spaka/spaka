@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { kitProblems } from "./check";
 
-// Q710, Q713: a template's package.json says its kit alone, Basecoat for an app.
+// Q710, Q715: a template's package.json says its kit alone, Basecoat for an app.
 const pkg = (spaka: unknown) => JSON.stringify({ private: true, type: "module", spaka });
 
 test("an app written with Basecoat, for an app that serves it, passes", () => {

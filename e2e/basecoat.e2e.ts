@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { type LaunchedApp, launchApp, runsDir, SLOW } from "./app.ts";
 import { previewDriver } from "./preview-driver.ts";
 
-// An app written with Basecoat (ADR 0022, Q710, Q713, Q714): the recorded
+// An app written with Basecoat (ADR 0022, Q710, Q715, Q716): the recorded
 // bakery made an app by its package.json, its page written with Basecoat's
 // components. The preview loads Basecoat instead of daisyUI and paints its
 // components with the theme, in light and in dark; Basecoat's script sets up
@@ -95,7 +95,7 @@ describe("an app written with Basecoat", () => {
     );
   });
 
-  test("the Theme tab shows an app's six colors and its states (Q714)", async () => {
+  test("the Theme tab shows an app's six colors and its states (Q716)", async () => {
     await launched.window.getByTestId("tab-theme").click();
     const tab = launched.window.getByTestId("theme");
     await tab.waitFor();

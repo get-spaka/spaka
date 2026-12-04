@@ -137,7 +137,7 @@ export async function checkTemplate(files: TemplateFiles, { finished = false } =
     }
   }
 
-  // ---- its kit (ADR 0022, Q710, Q713) -----------------------------------------
+  // ---- its kit (ADR 0022, Q710, Q715) -----------------------------------------
   errors.push(...kitProblems(files.get("package.json")?.toString("utf8"), manifest.category, manifest.app));
   if (manifest.category === "app" && kitOfManifest(files.get("package.json")?.toString("utf8")) !== "basecoat")
     warnings.push(
@@ -573,7 +573,7 @@ function kitOfManifest(text: string | undefined): Kit {
 }
 
 /**
- * What a template's `spaka` field may hold (Q713): its kit alone, since the
+ * What a template's `spaka` field may hold (Q715): its kit alone, since the
  * plugins' settings are a maker's; Basecoat for an app's, and the app
  * version that serves it.
  */

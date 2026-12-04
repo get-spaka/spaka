@@ -1,4 +1,4 @@
-// Every project's package.json and its `spaka` field (Q713): the kit and the
+// Every project's package.json and its `spaka` field (Q715): the kit and the
 // plugins' settings, moved from .spaka/plugins.json, kept from the agent.
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -56,7 +56,7 @@ test("a package.json that does not read is left for the maker, and the old file 
   expect(existsSync(join(root, OLD_PLUGIN_SETTINGS))).toBe(true);
 });
 
-test("a project with no page becomes an app; with pages its kit stays (Q713)", () => {
+test("a project with no page becomes an app; with pages its kit stays (Q715)", () => {
   const root = folder();
   ensureSitePackage(root);
   expect(setKit(root, "basecoat", true)).toMatch(/no longer changes/);
