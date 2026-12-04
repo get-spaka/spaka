@@ -135,6 +135,16 @@ A module imports a package by its name, added first with add_package (`import { 
 
 It reads the project and writes only in its `files` folder: it cannot start a program, read the maker's other files or write in the project. The network is open: call only the services the site needs, and send them nothing a visitor did not agree to.
 
+## Cookies
+
+The websites published with Spaka share one domain, `spaka.page`. A cookie that matters (a visitor's session, a sign-in, a cart) stays its website's own when its name starts with `__Host-` and it is set with `Secure` and `Path=/`, its host alone, with no `Domain`:
+
+```ts
+headers.append("set-cookie", `__Host-session=${id}; Secure; HttpOnly; SameSite=Lax; Path=/; Max-Age=2592000`);
+```
+
+No other website can then set or replace it. The preview, on `localhost`, keeps such a cookie as a published website does.
+
 ## Once published
 
 Publish bundles `server/` with the packages it imports, for the way the maker picks:
