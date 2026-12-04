@@ -19,7 +19,7 @@ Décidée avec Matt le 2026-12-03 (Q624-Q644, consignées dans `docs/v2.0-decisi
 | 10. Les tendances et les six briefs | ✅ | 7e29740 (#82, Q680-Q682 : les noms définitifs, clair et sombre) |
 | 11. Lot 1 : Shim, Dowel, Fingerpost | ✅ | templates a39e17e (Shim, #15), 467cf54 (Dowel, #13), 53e16a2 (Fingerpost, #14), publiés sur R2 ; relus par Matt, corrigés après sa relecture |
 | 12. Basecoat pour les apps, un kit par projet (ADR 0022, Q710) | | |
-| 13. making-templates : l'allure d'une app (Q707-Q709) | | |
+| 13. making-templates : l'allure d'une app (Q707-Q709) | ✅ | 4977b3f (à merger) |
 | 14. Le lot 1 refait : Shim, Dowel, Fingerpost (Q711) | | |
 | 15. Les blocs d'app de la galerie (Q712) | | |
 | 16. Lot 2 : Bunting, Corkboard, Calends | | |
