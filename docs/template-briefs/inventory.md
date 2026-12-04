@@ -1,6 +1,8 @@
 # Templates inventory
 
-A new brief reads this inventory before it is written, so that no subject, font, signature effect or move is repeated, and each template merged adds its row here. The six app templates of wave 1 (Bunting, Calends, Corkboard, Dowel, Fingerpost, Shim) were put in from their approved briefs before they were built, so that their fonts and hues were held: Dowel, Fingerpost and Shim are merged and published (2026-12-04), Bunting, Calends and Corkboard are still to be built. The moves and movement levels of the templates made before the moves list existed (the 28 before wave 5) were assigned afterwards from their pages, read with their briefs and scripts.
+A new brief reads this inventory before it is written, so that no subject, font, signature effect or move is repeated, and each template merged adds its row here. The six app templates of wave 1 (Bunting, Calends, Corkboard, Dowel, Fingerpost, Shim) were put in from their approved briefs before they were built, so that their fonts and hues were held: Dowel, Fingerpost and Shim are merged and published (2026-12-04), Bunting, Calends and Corkboard are still to be built. Dowel, Fingerpost and Shim are to be redone (Q711), and their rows will change with their new briefs.
+
+An app template is held to the other apps alone (Q708): its interface font must differ from the other apps' of its wave, and its accent hue from the other apps', while it may share a font or a hue with any website template. A website template still takes no font, color, move or signature effect listed here. An app's row gives its layout pattern in the Move column, since an app has no move (Q707). The moves and movement levels of the templates made before the moves list existed (the 28 before wave 5) were assigned afterwards from their pages, read with their briefs and scripts.
 
 | Template | Category | Fonts | Owned color | Move (first screen) | Movement level | Signature effect |
 |---|---|---|---|---|---|---|
