@@ -5,7 +5,7 @@
 // migration), the management token a required secret. Node.js compatibility
 // comes with the compatibility date: from 2026-08-04 on, Workers turn on
 // nodejs_compat by default, for the npm packages a site may use one day.
-import { RECORDS_SCHEMA } from "@spaka/runtime";
+import { PACKAGES_HEADERS, RECORDS_SCHEMA } from "@spaka/runtime";
 import type { Builder } from "../builder.ts";
 import {
   analyse,
@@ -185,6 +185,8 @@ export const cloudflareBuilder: Builder = {
         2,
       )}\n`,
     );
+    // Wrangler reads it from public/ and sends it with the assets, never as one (Q744).
+    out.write("public/_headers", PACKAGES_HEADERS);
     out.write("migrations/0001_records.sql", RECORDS_SCHEMA);
     // The server modules' migrations after it, in their order (Q515): D1 applies each once.
     const { migrations } = serverOf(project);

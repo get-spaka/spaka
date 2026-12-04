@@ -41,6 +41,8 @@ describe("the Node export's server", () => {
     writeFileSync(join(dir, "site.json"), JSON.stringify(SITE));
     mkdirSync(join(dir, "public/assets"), { recursive: true });
     writeFileSync(join(dir, "public/assets/site.css"), "body{}");
+    mkdirSync(join(dir, "public/assets/packages"), { recursive: true });
+    writeFileSync(join(dir, "public/assets/packages/motion@14.9.0.js"), "export {};");
     return siteServer({ dir, dataDir: join(dir, "data"), managementToken: TOKEN });
   })();
   beforeAll(async () => {
@@ -53,6 +55,10 @@ describe("the Node export's server", () => {
     const css = await fetch(`${base}/assets/site.css`);
     expect(css.headers.get("content-type")).toMatch(/text\/css/);
     expect(await css.text()).toBe("body{}");
+    expect(css.headers.get("cache-control")).toBe("public, max-age=300");
+    // A package's file changes its name with its version: kept a year (Q744).
+    const motion = await fetch(`${base}/assets/packages/motion@14.9.0.js`);
+    expect(motion.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
     expect((await fetch(`${base}/../site.json`)).status).toBe(404);
     const home = await (await fetch(`${base}/`)).text();
     expect(home).toContain('<link rel="stylesheet" href="/assets/site.css">');

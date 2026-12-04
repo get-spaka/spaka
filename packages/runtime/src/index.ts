@@ -133,6 +133,8 @@ export {
   moduleSpecifiers,
   NO_ASSETS,
   PACKAGES_BASE,
+  PACKAGES_CACHE,
+  PACKAGES_HEADERS,
   type PackageImport,
   packageImports,
   packageUrl,

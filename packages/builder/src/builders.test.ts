@@ -248,6 +248,8 @@ describe("the Cloudflare export", () => {
     });
     expect(config.compatibility_flags).toBeUndefined();
     expect(read("worker.mjs")).toBe("// the worker");
+    // The packages' files kept a year by the browser, by Cloudflare's _headers (Q744).
+    expect(read("public/_headers")).toBe("/assets/packages/*\n  Cache-Control: public, max-age=31536000, immutable\n");
     const pkg = JSON.parse(read("package.json"));
     expect(pkg.devDependencies.wrangler).toMatch(/^\d+\.\d+\.\d+$/);
     // The deploy sends the token in .env as the Worker's secret (Q191).
