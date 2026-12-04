@@ -19,7 +19,7 @@ L'agent fonctionne avec l'IA que vous avez déjà : un abonnement Claude ou une 
 
 C'est la publication qui nous restait le plus à régler. Dans nos premières versions, il fallait enregistrer votre travail dans un dossier, puis faire glisser ce dossier sur la page d'un hébergeur. Cela marchait, et c'était exactement le genre de passage de relais que nous voulions supprimer.
 
-Spaka héberge donc désormais lui-même les sites et les apps. Un bouton met votre site ou votre app en ligne à l'adresse `<name>.spaka.app` ; la première fois, vous vous connectez à un compte Spaka par un lien envoyé par e-mail, sans mot de passe. GitHub Pages fonctionne aussi en un bouton, une fois votre compte GitHub connecté. Votre propre compte Cloudflare, un serveur ou un dossier pour n'importe quel hébergeur restent possibles, avec les étapes affichées dans l'app.
+Spaka héberge donc désormais lui-même les sites et les apps. Un bouton met votre site ou votre app en ligne à l'adresse `<name>.spaka.page` ; la première fois, vous vous connectez à un compte Spaka par un lien envoyé par e-mail, sans mot de passe. GitHub Pages fonctionne aussi en un bouton, une fois votre compte GitHub connecté. Votre propre compte Cloudflare, un serveur ou un dossier pour n'importe quel hébergeur restent possibles, avec les étapes affichées dans l'app.
 
 ## Tout reste à vous
 
@@ -30,7 +30,7 @@ L'app est gratuite et sous licence MIT, et aucun compte n'est nécessaire pour c
 ## Ce qu'elle ne fait pas encore
 
 - Tourner sous Linux. Spaka est faite pour les Mac avec Apple silicon (macOS 13 ou plus récent), et pour Windows x64 en bêta.
-- Vendre des noms de domaine. Vous en achetez un chez un registrar et vous le reliez à GitHub Pages, à Cloudflare ou à votre serveur ; un site ou une app sur spaka.app garde son adresse spaka.app pour l'instant.
+- Vendre des noms de domaine. Vous en achetez un chez un registrar et vous le reliez à GitHub Pages, à Cloudflare ou à votre serveur ; un site ou une app sur spaka.page garde son adresse spaka.page pour l'instant.
 
 ## Où en est Spaka
 

@@ -1,5 +1,5 @@
 // The Publish dialog (Q571, Q582: version A, one dialog whose content
-// changes): it opens on the website's address at spaka.app, proposed from its
+// changes): it opens on the website's address at spaka.page, proposed from its
 // name and checked while typed, with one button; the other hosting services
 // are a row of their logos underneath, those that cannot run the website
 // marked, with why. Without a Spaka account, the card of the address asks for
@@ -111,7 +111,7 @@ export function PublishDialog({
   const publish = async (name: string) => {
     setError(null);
     setProgress({});
-    setAddress(`${name}.spaka.app`);
+    setAddress(`${name}.spaka.page`);
     setView("publishing");
     try {
       const result = await spaka.invoke("spaka:publish", name);
@@ -409,7 +409,7 @@ function FirstTime({
               className="min-w-0 flex-1 bg-transparent font-medium outline-none"
               data-testid="spaka-name"
             />
-            <span className="text-muted-foreground">.spaka.app</span>
+            <span className="text-muted-foreground">.spaka.page</span>
           </label>
           <NameLine check={check} onPick={setName} />
           <Button
@@ -420,7 +420,7 @@ function FirstTime({
             onClick={start}
           >
             <Upload />
-            {s.publish(`${name}.spaka.app`)}
+            {s.publish(`${name}.spaka.page`)}
           </Button>
         </>
       )}

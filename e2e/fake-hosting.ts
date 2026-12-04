@@ -44,7 +44,7 @@ export async function fakeHosting({ slow = 0 }: { slow?: number } = {}): Promise
   const deployments = new Map<string, { manifest: Record<string, { sha256: string }>; missing: string[][] }>();
   const records = new Map<string, DnsRecord[]>();
   const listed = (site: string) => ({
-    records: (records.get(site) ?? []).map((r) => ({ ...r, fqdn: `${r.name}.${site}.spaka.app` })),
+    records: (records.get(site) ?? []).map((r) => ({ ...r, fqdn: `${r.name}.${site}.spaka.page` })),
   });
 
   const server = createServer(async (request, response) => {
@@ -80,19 +80,19 @@ export async function fakeHosting({ slow = 0 }: { slow?: number } = {}): Promise
     const name = /^\/names\/([^/]+)$/.exec(path)?.[1];
     if (method === "GET" && name) {
       if (name === "taken") return answer(200, { name, status: "taken", suggestions: ["taken-2", "taken-site"] });
-      if (sites.has(name)) return answer(200, { name, status: "yours", url: `https://${name}.spaka.app` });
+      if (sites.has(name)) return answer(200, { name, status: "yours", url: `https://${name}.spaka.page` });
       return answer(200, { name, status: /^[a-z][a-z0-9-]{1,61}[a-z0-9]$/.test(name) ? "free" : "invalid" });
     }
     if (!signedIn) return answer(401, { error: { code: "signed-out", message: "Sign in to your Spaka account." } });
     if (method === "GET" && path === "/account")
       return answer(200, {
         account: { id: "a", email: "maker@example.com", created: "2026-11-30" },
-        sites: [...sites].map((s) => ({ name: s, url: `https://${s}.spaka.app` })),
+        sites: [...sites].map((s) => ({ name: s, url: `https://${s}.spaka.page` })),
       });
     const site = /^\/sites\/([^/]+)$/.exec(path)?.[1];
     if (method === "PUT" && site) {
       sites.add(site);
-      return answer(201, { site: { id: site, name: site, url: `https://${site}.spaka.app` } });
+      return answer(201, { site: { id: site, name: site, url: `https://${site}.spaka.page` } });
     }
     const dns = /^\/sites\/([^/]+)\/dns$/.exec(path);
     if (dns) {
@@ -157,7 +157,7 @@ export async function fakeHosting({ slow = 0 }: { slow?: number } = {}): Promise
       finalized.push({ settings: JSON.parse(String(files.get("deploy"))), files: sent });
       const siteName = [...sites].at(-1);
       return answer(200, {
-        url: `https://${siteName}.spaka.app`,
+        url: `https://${siteName}.spaka.page`,
         deployment: { id: finalize[1], status: "live", finalized: new Date().toISOString() },
       });
     }

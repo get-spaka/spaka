@@ -25,6 +25,7 @@ export const SETTINGS: SettingEntry[] = [
       "email",
       "publish",
       "spaka.app",
+      "spaka.page",
       "hosting",
       "compte",
       "connexion",

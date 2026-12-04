@@ -15,7 +15,7 @@ afterEach(() => {
 test("an e-mail as a module gave it: recipients, a subject, a text or HTML, bounded", () => {
   expect(
     outboxMail({
-      from: " Studio <hello@true-line.spaka.app> ",
+      from: " Studio <hello@true-line.spaka.page> ",
       to: "anne@example.com",
       subject: "Your fitting",
       text: "See you Tuesday.",
@@ -23,7 +23,7 @@ test("an e-mail as a module gave it: recipients, a subject, a text or HTML, boun
       other: 1,
     }),
   ).toEqual({
-    from: "Studio <hello@true-line.spaka.app>",
+    from: "Studio <hello@true-line.spaka.page>",
     to: ["anne@example.com"],
     subject: "Your fitting",
     text: "See you Tuesday.",

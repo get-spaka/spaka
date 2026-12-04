@@ -71,7 +71,7 @@ function hosting() {
     if (method === "PUT" && path === "/sites/taken")
       return json(409, { error: { code: "taken", message: "taken is taken.", suggestions: ["taken-2"] } });
     if (method === "PUT" && path === "/sites/swash")
-      return json(201, { site: { id: "s", name: "swash", url: "https://swash.spaka.app" } });
+      return json(201, { site: { id: "s", name: "swash", url: "https://swash.spaka.page" } });
     if (method === "POST" && path === "/sites/swash/deployments") {
       manifest = JSON.parse(String(init?.body)).manifest;
       const assets = Object.keys(manifest).filter((p) => p.startsWith("public/") && !known.has(manifest[p]!.sha256));
@@ -93,7 +93,7 @@ function hosting() {
     if (path === "/sites/swash/dns") {
       if (method === "PUT") dns = JSON.parse(String(init?.body));
       return json(200, {
-        records: (dns?.records ?? []).map((r) => ({ ...r, fqdn: `${r.name}.swash.spaka.app`, owner: dns!.owner })),
+        records: (dns?.records ?? []).map((r) => ({ ...r, fqdn: `${r.name}.swash.spaka.page`, owner: dns!.owner })),
       });
     }
     if (method === "POST" && /^\/deployments\/d\d+\/finalize$/.test(path)) {
@@ -103,7 +103,7 @@ function hosting() {
         files: [...form.keys()].filter((k) => k !== "deploy").sort(),
       });
       return json(200, {
-        url: "https://swash.spaka.app",
+        url: "https://swash.spaka.page",
         deployment: { id: "d", status: "live", finalized: "2026-11-30T12:00:00.000Z" },
       });
     }
@@ -127,7 +127,7 @@ describe("Spaka's hosting service", () => {
       onProgress: (done, total) => progress.push(`${done}/${total}`),
     });
     expect(deployment).toEqual({
-      place: { service: "spaka", id: "swash", url: "https://swash.spaka.app" },
+      place: { service: "spaka", id: "swash", url: "https://swash.spaka.page" },
       at: "2026-11-30T12:00:00.000Z",
       manifest: manifestPrint(first.manifest),
     });
@@ -188,8 +188,8 @@ describe("Spaka's hosting service", () => {
     const h = hosting();
     const spaka = spakaService({ session: () => "the-session", api: "https://api.spaka.test", fetch: h.fake });
     const records = await spaka.setDnsRecords("swash", "@get-spaka/email", [
-      { type: "TXT", name: "resend._domainkey.swash.spaka.app", content: "p=MIGf" },
-      { type: "MX", name: "send.swash.spaka.app.", content: "feedback-smtp.us-east-1.amazonses.com", priority: 10 },
+      { type: "TXT", name: "resend._domainkey.swash.spaka.page", content: "p=MIGf" },
+      { type: "MX", name: "send.swash.spaka.page.", content: "feedback-smtp.us-east-1.amazonses.com", priority: 10 },
     ]);
     expect(h.dns()).toEqual({
       owner: "@get-spaka/email",
@@ -200,7 +200,7 @@ describe("Spaka's hosting service", () => {
     });
     expect(records[1]).toEqual({
       type: "MX",
-      name: "send.swash.spaka.app",
+      name: "send.swash.spaka.page",
       content: "feedback-smtp.us-east-1.amazonses.com",
       priority: 10,
       relative: "send",
@@ -208,12 +208,12 @@ describe("Spaka's hosting service", () => {
     });
     expect(await spaka.dnsRecords("swash")).toEqual(records);
     // Never at the website's name itself, nor outside it: nothing is sent.
-    for (const name of ["swash.spaka.app", "other.spaka.app", "send.other.spaka.app"])
+    for (const name of ["swash.spaka.page", "other.spaka.page", "send.other.spaka.page"])
       await expect(
         spaka.setDnsRecords("swash", "@get-spaka/email", [{ type: "TXT", name, content: "x" }]),
       ).rejects.toMatchObject({ code: "record-not-under-site" });
     expect(h.calls.filter((c) => c.startsWith("PUT"))).toHaveLength(1);
-    expect(relativeName("_dmarc.Swash.spaka.app", "swash")).toBe("_dmarc");
+    expect(relativeName("_dmarc.Swash.spaka.page", "swash")).toBe("_dmarc");
   });
 
   test("reads the .env and the wrangler.jsonc the builder writes", () => {
@@ -222,6 +222,6 @@ describe("Spaka's hosting service", () => {
       compatibilityDate: "2026-11-10",
       runWorkerFirst: [],
     });
-    expect(spakaPlace("bakery")).toEqual({ service: "spaka", id: "bakery", url: "https://bakery.spaka.app" });
+    expect(spakaPlace("bakery")).toEqual({ service: "spaka", id: "bakery", url: "https://bakery.spaka.page" });
   });
 });

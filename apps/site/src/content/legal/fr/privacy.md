@@ -49,7 +49,7 @@ L'app télécharge les templates depuis `templates.spaka.app` et ses propres mis
 
 ## L'hébergement de Spaka
 
-Quand vous publiez un site à votre propre adresse sur spaka.app, l'hébergement de Spaka garde :
+Quand vous publiez un site à votre propre adresse sur spaka.page, l'hébergement de Spaka garde :
 
 - **votre adresse e-mail**, pour vous connecter par un lien envoyé depuis `hello@mail.spaka.app` ;
 - **les fichiers de vos sites**, pour les servir ;

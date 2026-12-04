@@ -75,19 +75,19 @@ describe("a plugin's setup module (Q663)", () => {
     );
     const state = await trial.run({
       secrets: { TRIAL_KEY: "k" },
-      settings: { TRIAL_FROM: "hello@true-line.spaka.app" },
-      site: { domain: "true-line.spaka.app", host: "spaka" },
+      settings: { TRIAL_FROM: "hello@true-line.spaka.page" },
+      site: { domain: "true-line.spaka.page", host: "spaka" },
       store: { id: "d-1" },
     });
     expect(state).toMatchObject({
       state: "waiting",
       rows: [
         { label: "Key", detail: "given", state: "ready" },
-        { label: "From hello@true-line.spaka.app", state: "waiting", action: { id: "check", label: "Check again" } },
+        { label: "From hello@true-line.spaka.page", state: "waiting", action: { id: "check", label: "Check again" } },
         { label: "Kept d-1" },
       ],
     });
-    expect(trial.lines).toEqual(["reading true-line.spaka.app"]);
+    expect(trial.lines).toEqual(["reading true-line.spaka.page"]);
   }, 30_000);
 
   test("an action runs, keeps what it keeps, sets DNS records through Spaka, then its state is read", async () => {
@@ -95,7 +95,7 @@ describe("a plugin's setup module (Q663)", () => {
     const trial = plugin(
       `export async function act(action, ctx) {
         await ctx.store.set("domain", action + "-1");
-        await ctx.dns.set([{ type: "txt", name: "_trial.True-Line.spaka.app.", content: "v=1" }, { type: "A", name: "x", content: "1.2.3.4" }]);
+        await ctx.dns.set([{ type: "txt", name: "_trial.True-Line.spaka.page.", content: "v=1" }, { type: "A", name: "x", content: "1.2.3.4" }]);
       }
       export async function state(ctx) {
         return { rows: [{ label: "Domain " + ctx.store.get("domain") }], records: await ctx.dns.get(), recordsToCopy: true };
@@ -114,11 +114,11 @@ describe("a plugin's setup module (Q663)", () => {
     });
     expect(trial.saved).toEqual([{ domain: "create-1" }]);
     // Only TXT, CNAME and MX, their names in full and in lower case.
-    expect(set).toEqual([[{ type: "TXT", name: "_trial.true-line.spaka.app", content: "v=1" }]]);
+    expect(set).toEqual([[{ type: "TXT", name: "_trial.true-line.spaka.page", content: "v=1" }]]);
     expect(state).toMatchObject({
       state: "ready",
       rows: [{ label: "Domain create-1" }],
-      records: [{ type: "TXT", name: "_trial.true-line.spaka.app", content: "v=1" }],
+      records: [{ type: "TXT", name: "_trial.true-line.spaka.page", content: "v=1" }],
       recordsToCopy: true,
     });
   }, 30_000);

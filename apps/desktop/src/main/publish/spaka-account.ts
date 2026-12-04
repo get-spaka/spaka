@@ -1,4 +1,4 @@
-// The maker's Spaka account, for publishing at <name>.spaka.app (Q576, Q580):
+// The maker's Spaka account, for publishing at <name>.spaka.page (Q576, Q580):
 // signing in by a link sent by e-mail, with no password. The app asks Spaka's
 // hosting (get-spaka/hosting, its openapi.yaml) with the maker's address and
 // the computer's name, then asks again every few seconds with the code it got

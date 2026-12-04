@@ -90,7 +90,7 @@ export const en = {
   "home.publish.eyebrow": "Publish",
   "home.publish.title": "One click, and it's online.",
   "home.publish.lead":
-    "Publish at your own address on spaka.app, or on Cloudflare, GitHub Pages, your own server or in a folder. Then the Publish button tells you what changed since.",
+    "Publish at your own address on spaka.page, or on Cloudflare, GitHub Pages, your own server or in a folder. Then the Publish button tells you what changed since.",
   "home.open.title": "Open source, for real.",
   "home.open.lead":
     "MIT licensed. Read the code, change it, build Spaka yourself. No Spaka account is needed to make a website or app.",

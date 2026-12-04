@@ -259,7 +259,7 @@ body{margin:0;background:#808080;display:flex;gap:16px;padding:16px;width:max-co
           await w.getByTestId("spaka-card").waitFor();
           await until(async () => (await w.getByTestId("spaka-name-check").textContent()) === "This address is free");
         });
-        // Signed in to the fake hosting, then put online at spaka.app: the success, then the state (Q582).
+        // Signed in to the fake hosting, then put online at spaka.page: the success, then the state (Q582).
         await invoke(launched, "spaka:sign-in", "maker@example.com");
         hosting.confirm();
         await until(async () => (await invoke<{ status: string }>(launched, "spaka:account")).status === "signed-in");

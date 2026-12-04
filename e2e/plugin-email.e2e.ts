@@ -11,7 +11,7 @@ import { previewDriver } from "./preview-driver.ts";
 // kept by Spaka and read in the Content tab, in the page's place (Q660). The
 // plugin's page in the website's settings shows its settings, its secrets,
 // one kept by Spaka from the server, and its state read by its setup module
-// (Q661-Q664). Published at spaka.app (faked), its setup sets its DNS records
+// (Q661-Q664). Published at spaka.page (faked), its setup sets its DNS records
 // under the website's name through Spaka's hosting (Q665), and neither the
 // preview's server nor the published Worker gets the kept secret.
 const STAND_IN = join(import.meta.dirname, "../apps/desktop/src/main/packages/fixtures/plugins/email");
@@ -155,18 +155,18 @@ describe("the e-mail plugin", () => {
     await w().getByTestId("site-settings-done").click();
   });
 
-  test("published at spaka.app, its setup sets its records under the website's name; the kept secret stays (Q662, Q665)", async () => {
+  test("published at spaka.page, its setup sets its records under the website's name; the kept secret stays (Q662, Q665)", async () => {
     await invoke("spaka:sign-in", "maker@example.com");
     hosting.confirm();
     await until(async () => (await invoke("spaka:account")).status === "signed-in");
     await invoke("spaka:publish", "bakery");
     const { secrets } = hosting.finalized.at(-1)!.settings;
-    expect(secrets.EMAIL_FROM).toBe("hello@bakery.spaka.app");
+    expect(secrets.EMAIL_FROM).toBe("hello@bakery.spaka.page");
     expect(secrets.RESEND_API_KEY).toBe("re_test_key");
     expect(secrets).not.toHaveProperty("POSTMARK_ACCOUNT_TOKEN");
 
     const state = await invoke("plugins:state", PLUGIN);
-    expect(state.rows[0]).toMatchObject({ label: "The domain bakery.spaka.app in Resend", state: "missing" });
+    expect(state.rows[0]).toMatchObject({ label: "The domain bakery.spaka.page in Resend", state: "missing" });
     expect(state.recordsToCopy).toBeUndefined();
     await w().getByTestId("header-site-settings").click();
     await settings().locator(`[data-testid="plugin-open"][data-name="${PLUGIN}"]`).click();
@@ -179,7 +179,7 @@ describe("the e-mail plugin", () => {
       { type: "MX", name: "send", content: "feedback-smtp.us-east-1.amazonses.com", priority: 10, owner: PLUGIN },
       { type: "TXT", name: "_dmarc", content: "v=DMARC1; p=none;", owner: PLUGIN },
     ]);
-    await expect(pluginPage().textContent()).resolves.toContain("3 records set by Spaka under bakery.spaka.app");
+    await expect(pluginPage().textContent()).resolves.toContain("3 records set by Spaka under bakery.spaka.page");
     // Set by Spaka, the records are shown on demand.
     expect(await pluginPage().getByTestId("plugin-records").count()).toBe(0);
     await pluginPage().getByTestId("plugin-records-toggle").click();

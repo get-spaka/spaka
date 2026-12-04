@@ -1,5 +1,5 @@
 // Spaka's own hosting (Q571, Q578; ADR 0018): a website's Worker bundle, made
-// by the Cloudflare builder, put online at <name>.spaka.app through the API of
+// by the Cloudflare builder, put online at <name>.spaka.page through the API of
 // get-spaka/hosting (its openapi.yaml). The name is checked and reserved for
 // the maker's Spaka account; the bundle goes in three steps: its manifest,
 // which the hosting answers with the files Cloudflare does not have yet, in
@@ -36,7 +36,7 @@ export type SpakaServiceDeps = {
 };
 
 /** The place of a website at Spaka's hosting: its name. */
-export function spakaPlace(name: string, domain = "spaka.app"): Place {
+export function spakaPlace(name: string, domain = "spaka.page"): Place {
   return { service: "spaka", id: name, url: `https://${name}.${domain}` };
 }
 
@@ -86,11 +86,11 @@ const fromWire = (r: WireRecord): HostedRecord => ({
 
 /**
  * A record's name relative to the website's at Spaka's hosting
- * (send.true-line.spaka.app is send), or undefined when it is not under it:
+ * (send.true-line.spaka.page is send), or undefined when it is not under it:
  * the website's name itself is never one, its records would stop the zone's
  * wildcard from answering it.
  */
-export function relativeName(fqdn: string, site: string, domain = "spaka.app"): string | undefined {
+export function relativeName(fqdn: string, site: string, domain = "spaka.page"): string | undefined {
   const name = fqdn.toLowerCase().replace(/\.$/, "");
   const suffix = `.${site}.${domain}`;
   return name.endsWith(suffix) && name.length > suffix.length ? name.slice(0, -suffix.length) : undefined;
@@ -141,7 +141,7 @@ export function spakaService(deps: SpakaServiceDeps): HostingService & {
     async setDnsRecords(site, owner, records) {
       const wire = records.map((r) => {
         const name = relativeName(r.name, site);
-        if (!name) throw new HostingError("record-not-under-site", `${r.name} is not under ${site}.spaka.app.`);
+        if (!name) throw new HostingError("record-not-under-site", `${r.name} is not under ${site}.spaka.page.`);
         return {
           type: r.type,
           name,

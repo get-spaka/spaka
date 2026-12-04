@@ -43,7 +43,7 @@ Two things differ from the Mac:
 
 - Each website or app is a folder of plain files on your computer. Nothing is put online until you [publish](/docs/publish/).
 - The history of a website or app is kept by Spaka, outside its folder, where the agent can neither read nor change it.
-- Some websites and apps need a key to another service, such as a payment or e-mail service. The agent then asks for it on a card: give it there, or later in their settings, under **Secrets**. A secret is kept encrypted on this computer, never in their folder, and the agent only learns that it was given. When you publish at spaka.app, Spaka sends the secrets to its hosting along with the files. On Cloudflare or a server, it writes them into the exported folder's `.env` file, so that your website or app has them once online.
+- Some websites and apps need a key to another service, such as a payment or e-mail service. The agent then asks for it on a card: give it there, or later in their settings, under **Secrets**. A secret is kept encrypted on this computer, never in their folder, and the agent only learns that it was given. When you publish at spaka.page, Spaka sends the secrets to its hosting along with the files. On Cloudflare or a server, it writes them into the exported folder's `.env` file, so that your website or app has them once online.
 
 ## Packages the agent adds
 

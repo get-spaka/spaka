@@ -1,7 +1,7 @@
 // The maker's Spaka account, at the top of the settings' sidebar, as an Apple
 // Account heads macOS System Settings (Q581): the round button says who is
 // signed in, and its page signs in by a link sent by e-mail (Q576), shows the
-// account's websites at spaka.app, and signs out; under it, the GitHub account
+// account's websites at spaka.page, and signs out; under it, the GitHub account
 // and the websites Spaka put on GitHub Pages (Q587, Q590). The agent's accounts
 // stay in the Accounts category.
 import { Ellipsis, Loader2, Mail, UserRound } from "lucide-react";

@@ -7,7 +7,7 @@ sidebar:
 
 ## Is Spaka free?
 
-Yes. Spaka is free and open source, under the MIT license, and you need no Spaka account to build websites or apps. The agent runs on your own AI account, so your plan's limits or your provider's billing apply. A Spaka account is needed only to publish on Spaka's hosting at `<name>.spaka.app`.
+Yes. Spaka is free and open source, under the MIT license, and you need no Spaka account to build websites or apps. The agent runs on your own AI account, so your plan's limits or your provider's billing apply. A Spaka account is needed only to publish on Spaka's hosting at `<name>.spaka.page`.
 
 ## Which AI can I use?
 
@@ -43,7 +43,7 @@ Yes, with the model selector in the message box. Moving between Claude and anoth
 
 ## Can I use my own domain name?
 
-On GitHub Pages, Cloudflare or a server of your own, yes: the Publish dialog explains how. Spaka's hosting gives a `<name>.spaka.app` address; connecting a domain name of your own to it is not available yet. Spaka does not sell domain names for now.
+On GitHub Pages, Cloudflare or a server of your own, yes: the Publish dialog explains how. Spaka's hosting gives a `<name>.spaka.page` address; connecting a domain name of your own to it is not available yet. Spaka does not sell domain names for now.
 
 ## Can visitors send me messages through my website or app?
 

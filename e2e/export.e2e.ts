@@ -221,7 +221,7 @@ describe("exporting the website", () => {
     await w.getByTestId("export-open").click();
     await w.getByTestId("export-dialog").waitFor();
     await until(async () => !(await main((u) => u.preview.view.getVisible())));
-    // The dialog opens on spaka.app (Q571); each hosting service of the row opens its own steps. Netlify left it (Q585).
+    // The dialog opens on spaka.page (Q571); each hosting service of the row opens its own steps. Netlify left it (Q585).
     await w.getByTestId("spaka-card").waitFor();
     expect(
       await w

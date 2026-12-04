@@ -18,7 +18,7 @@
 
 ## Contexte
 
-La revue du 2026-11-29 (l'artefact « Publier avec Spaka ») a montré que publier un site demande sept à neuf étapes, dont la moitié hors de Spaka : un dossier, Netlify Drop, un compte chez eux, puis l'adresse à recopier dans les réglages. L'app ne sait pas si le site est en ligne, et une mise à jour oblige à tout refaire. Matt veut que l'hébergement de Spaka, sur `<nom>.spaka.app`, devienne la voie recommandée, et que les autres façons restent ouvertes aux makers techniques.
+La revue du 2026-11-29 (l'artefact « Publier avec Spaka ») a montré que publier un site demande sept à neuf étapes, dont la moitié hors de Spaka : un dossier, Netlify Drop, un compte chez eux, puis l'adresse à recopier dans les réglages. L'app ne sait pas si le site est en ligne, et une mise à jour oblige à tout refaire. Matt veut que l'hébergement de Spaka, sur `<nom>.spaka.page`, devienne la voie recommandée, et que les autres façons restent ouvertes aux makers techniques.
 
 Décisions, dans `docs/v2.0-decisions.md` (section « Publishing ») :
 - **Q571, les écrans** : A, la première publication s'ouvre sur l'adresse, avec un seul bouton et les autres hébergeurs en rangée de logos. C, ensuite le bouton Publish dit l'état du site et ouvre un popover qui publie les changements. F, entre le clic et le résultat, les vraies étapes, puis un écran de réussite avec un QR code.
@@ -44,7 +44,7 @@ Décisions, dans `docs/v2.0-decisions.md` (section « Publishing ») :
 Matt les fait lui-même : l'agent ne touche à aucun compte ni à aucun jeton.
 1. Le dépôt privé `get-spaka/hosting`.
 2. Workers for Platforms sur le compte Cloudflare de Spaka (il demande le plan Workers payant), et un dispatch namespace, par exemple `spaka-sites`.
-3. Dans la zone `spaka.app` : un enregistrement générique `*.spaka.app` vers le Worker de répartition. Les noms déjà pris (`templates`, `www`, la racine) gardent leurs propres enregistrements, qui passent avant le générique.
+3. Dans la zone `spaka.page` (Q732, 2026-12-04 ; d'abord `spaka.app`) : un enregistrement générique `*.spaka.page` vers le Worker de répartition, et une règle qui redirige `spaka.page` et `www.spaka.page` vers `https://spaka.app`. Les noms de Spaka (`api`, `mail`, `templates`, le site) restent sur `spaka.app`, hors de la route.
 4. L'Email Service de Cloudflare (en bêta publique au 2026-11-30, avec le plan Workers payant) : `mail.spaka.app` ajouté comme domaine d'envoi (Compute & AI › Email Service › Onboard Domain), avec les enregistrements DNS qu'il pose sous ce nom (le MX de rebond, SPF, DKIM) et une politique DMARC sur `_dmarc.mail.spaka.app`. Un sous-domaine à part (Q592) : sa réputation d'envoi ne se mêle pas au domaine des sites. L'API envoie de `hello@mail.spaka.app`. Vérifier qu'un e-mail de connexion arrive dans une vraie boîte, hors des spams.
 5. Le jeton de la CI de get-spaka/hosting, limité aux Workers, à D1 et au namespace, dans un environnement GitHub ouvert à `main` seule.
 6. La demande d'inscription de `spaka.app` dans la Public Suffix List, à faire tôt : la revue prend des semaines. Elle isole les cookies d'un site à l'autre, et un site d'un maker ne pourra pas poser de cookie pour tous les autres. **Revu le 2026-12-04** : les sites passent à `<nom>.spaka.page` (Q732), et c'est `spaka.page` qui ira sur la liste, pas `spaka.app`. La liste demande, avant toute demande, 2 000 à 3 000 créateurs ayant un site sous le domaine, plus de deux ans d'enregistrement, une adresse de rôle qui répond sous 30 jours, `abuse@` et `security@` qui marchent, une page pour signaler les abus et un `security.txt` (Q734, faits sur spaka.app). La demande attend donc les créateurs ; d'ici là, le Worker de répartition retire l'attribut `Domain` des cookies des sites (Q733).
@@ -90,7 +90,7 @@ Dans `packages/builder` (ADR 0018). Le dialogue Publish ne change pas.
 ## Tranche 3. get-spaka/hosting : les noms, les déploiements, le Worker de répartition
 
 Dans le dépôt privé (Q579), en TypeScript sur Workers, testé avec wrangler en local. L'API est décrite dans un fichier OpenAPI, que l'app reprend pour ses types et son faux serveur.
-- **Le Worker de répartition** sur `*.spaka.app` : il lit le nom d'hôte, trouve le Worker du site dans le namespace et lui passe la requête. Un nom inconnu reçoit une page « Ce site n'existe pas » de Spaka.
+- **Le Worker de répartition** sur `*.spaka.page` (d'abord `*.spaka.app`, Q732) : il lit le nom d'hôte, trouve le Worker du site dans le namespace et lui passe la requête. Un nom inconnu reçoit une page « Ce site n'existe pas » de Spaka.
 - **Les noms** : `GET /names/:name`, qui dit libre, pris, réservé ou invalide, avec des suggestions. Règles : de 3 à 63 caractères, `a-z`, `0-9` et `-`, sans tiret en tête ni en fin. Une liste de noms réservés : `www`, `api`, `app`, `templates`, `admin`, `mail`, `status`, `docs`, `help`, `login`, `sites`, ceux de Spaka et des marques connues.
 - **Les sites** : `PUT /sites/:name` réserve le nom pour le compte. Le site a sa base D1, créée au premier déploiement.
 - **Les déploiements**, par empreinte :
@@ -111,7 +111,7 @@ Dans le dépôt privé (Q579), en TypeScript sur Workers, testé avec wrangler e
 - Cloudflare passe par une interface (`src/platform.ts`) : `src/cloudflare.ts` appelle son API, et les tests utilisent un faux.
 - Les sessions sont lues par le sha256 de leur token. Les tables sont prêtes pour la tranche 4.
 - La CI vérifie chaque PR (`pnpm check`). Elle déploie sur `main` une fois la variable `DEPLOY` mise à `true` dans l'environnement `production`, avec le jeton.
-- **À surveiller à la tranche 0** : la route `*.spaka.app/*` attrape aussi les sous-domaines de Spaka. `templates.spaka.app` (le bucket R2) a besoin d'une route sans Worker, sinon le catalogue ne serait plus servi (README, étape 3).
+- **À surveiller à la tranche 0** (jusqu'au passage à `spaka.page`, Q732) : la route `*.spaka.app/*` attrape aussi les sous-domaines de Spaka. `templates.spaka.app` (le bucket R2) a besoin d'une route sans Worker, sinon le catalogue ne serait plus servi (README, étape 3).
 - Vérifié : `pnpm check` (21 tests : l'API sur le SQLite de Node avec les mêmes migrations, le faux Cloudflare, les requêtes envoyées à l'API de Cloudflare). `wrangler deploy --dry-run` construit les deux Workers. `wrangler dev` de l'API, avec sa D1 locale, répond aux noms et refuse une réservation sans session. Rien n'est vérifié contre Cloudflare lui-même : aucun compte n'est prêt.
 
 ## Tranche 4. Les comptes Spaka : le lien par e-mail
@@ -164,7 +164,7 @@ Dans le dépôt privé (Q579), en TypeScript sur Workers, testé avec wrangler e
   - Les refus gardent leur code (`taken` avec ses suggestions, `signed-out`, `file-too-large`…). Un arrêt n'envoie plus rien.
 - L'adresse de l'API vient de `SPAKA_HOSTING_API`, et non de `SPAKA_HOSTING_URL` : c'est le nom pris à la tranche 4.
 - Dans `index.ts`, la publication est mise en commun (`publishOpen`) entre le dossier (`export:run`) et Spaka (`spaka:publish`). `spaka:check-name` vérifie un nom.
-  - Après une mise en ligne, le `siteUrl` du site devient `https://<nom>.spaka.app` : l'onglet Content lit les envois sans réglage. Le dossier choisi avant reste noté dans `publish.json`, et le déploiement dit son service (`place.service`).
+  - Après une mise en ligne, le `siteUrl` du site devient `https://<nom>.spaka.page` : l'onglet Content lit les envois sans réglage. Le dossier choisi avant reste noté dans `publish.json`, et le déploiement dit son service (`place.service`).
   - Les statistiques comptent `published` avec `way: "spaka"`.
 - Les pages d'un Worker sont dans `site.json`, et non dans `public/`. « Seuls les fichiers changés partent » vaut donc pour les styles et les images. Les pages repartent à chaque fois avec les modules, ce qui est peu de chose.
 - Vérifié :
@@ -176,7 +176,7 @@ Dans le dépôt privé (Q579), en TypeScript sur Workers, testé avec wrangler e
 ## Tranche 6. Les écrans A et F : le dialogue, la mise en ligne, la réussite
 
 D'après les maquettes A et F de l'artefact, à reprendre dans `ExportDialog.tsx`, qui devient `PublishDialog.tsx`.
-- **A, la première fois** : l'adresse proposée d'après le nom du site (le `slug` des builders), modifiable, vérifiée pendant la saisie (`names`). Puis « Publish to <nom>.spaka.app ». Sans compte, le clic commence par la connexion de la tranche 4. Le dialogue reste ouvert pendant ce temps et dit « Check your e-mail ».
+- **A, la première fois** : l'adresse proposée d'après le nom du site (le `slug` des builders), modifiable, vérifiée pendant la saisie (`names`). Puis « Publish to <nom>.spaka.page ». Sans compte, le clic commence par la connexion de la tranche 4. Le dialogue reste ouvert pendant ce temps et dit « Check your e-mail ».
 - La rangée « or put it online elsewhere » : Netlify, Cloudflare, un serveur, un dossier, avec leurs logos (Simple Icons, CC0, copiés dans `renderer/assets/hosts/`). Un clic ouvre la façon actuelle de ce service, avec ses étapes. Ceux qui ne peuvent pas prendre le site sont marqués, avec la raison donnée par `supports`.
 - **A, une fois en ligne** : l'adresse (copier, ouvrir), les changements pas encore en ligne avec « Update the website », et les envois des visiteurs. Pas de ligne pour le domaine (Q574).
 - **F** : les étapes que donnent `onProgress` et l'envoi (pages, images, fichiers envoyés sur le total, bascule), avec « Cancel ». Puis la réussite : l'adresse, « Open the website », « Copy link », et un QR code (une petite bibliothèque, choisie dans la tranche).
@@ -188,7 +188,7 @@ D'après les maquettes A et F de l'artefact, à reprendre dans `ExportDialog.tsx
 - `PublishDialog.tsx` remplace `ExportDialog.tsx`. Il s'ouvre sur l'écran A :
   - la carte « On Spaka », avec le nom proposé d'après celui du site (le `slug` des builders, par `spaka:place`) ;
   - le nom est vérifié 300 ms après la frappe : libre, déjà au maker, pris avec deux noms libres à cliquer, réservé ou invalide. Les caractères qu'un nom ne peut pas porter ne se tapent pas ;
-  - le bouton « Publish to <nom>.spaka.app ».
+  - le bouton « Publish to <nom>.spaka.page ».
 - Sans compte, la carte demande l'e-mail, puis attend le lien (« Check your e-mail », « Cancel »). La mise en ligne part toute seule dès la connexion.
 - La rangée de logos (Netlify, Cloudflare, GitHub Pages, A server, A folder) vient de Simple Icons (CC0), dans `renderer/lib/host-logos.ts` et non `assets/hosts/` : ce sont des tracés, pas des fichiers.
   - Un clic ouvre l'ancienne façon de publier, devenue `PublishElsewhere.tsx`, avec la façon du logo choisie : Netlify et GitHub Pages pour le statique, Cloudflare, et le serveur pour Node. Un lien « Spaka's hosting » ramène à l'écran A.
@@ -439,7 +439,7 @@ Décidée le 2026-12-01 (Q584), Netlify en est sorti avec Q585. Conçue le même
 
 ## Tranche 10. La vérification en vrai et la documentation
 
-- Swash publié pour de vrai sur `swash-surf.spaka.app` : les réservations gardées dans D1 et lues par l'onglet Content, une mise à jour qui n'envoie que ce qui change, un retour en arrière par l'API. À faire sur macOS et sur Windows.
+- Swash publié pour de vrai sur `swash-surf.spaka.page` : les réservations gardées dans D1 et lues par l'onglet Content, une mise à jour qui n'envoie que ce qui change, un retour en arrière par l'API. À faire sur macOS et sur Windows.
 - La skill `spaka-help`, le README, `GLOSSARY.md` (Bundle, Builder, Hosting service sont déjà réécrits) et la ligne de ce plan dans `docs/plans/README.md`.
 
 ## À trancher avant l'ouverture à tous
