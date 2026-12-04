@@ -698,7 +698,6 @@ export const en = {
     askFix: "Ask the agent to fix it",
     askFixTip: "Start a message asking the agent to fix this record",
     askFixMessage: (file: string, problems: string[]) => `Fix ${file}: ${problems.join("; ")}.`,
-    openPage: "Open this record's page in the preview",
     id: "Address",
     rename: "Change",
     renameTip: "Change this record's address",
@@ -707,6 +706,14 @@ export const en = {
     renameCancel: "Cancel",
     renameCancelTip: "Keep the address as it is",
     renameWarning: (route: string) => `Links to ${route} will no longer work.`,
+    // A record of the project's files in the page's place (Q713).
+    record: {
+      fields: "Fields",
+      fieldsTip: "Change this record's fields",
+      page: "Page",
+      pageTip: "Show this record's page; ↑ ↓ go from one record's page to the next",
+      delete: "Delete",
+    },
     listHint: "One per line",
     images: {
       add: "Add…",

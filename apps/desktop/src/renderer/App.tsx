@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { isWaiting, isWorking } from "../shared/conversation";
 import type { SettingsPage } from "../shared/ipc";
 import { Conversation } from "./components/Conversation";
+import { FileRecordPane } from "./components/FileRecordPane";
 import { MailPane } from "./components/MailPane";
 import { MediaPicker } from "./components/MediaPicker";
 import { PreviewPane } from "./components/PreviewPane";
@@ -27,7 +28,7 @@ import {
 import { spaka } from "./lib/bridge";
 import { usePickRequest } from "./lib/picker";
 import { closeShownMail, useShownMail } from "./lib/shown-mail";
-import { closeShownRecord, useShownRecord } from "./lib/shown-record";
+import { closeShownRecord, useRecordPage, useShownRecord } from "./lib/shown-record";
 import { t } from "./lib/strings";
 import { SettingsPanel } from "./settings/SettingsPanel";
 
@@ -142,9 +143,12 @@ export function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, [previewOnly]);
   const fullWidth = previewOnly && !!current;
-  // A published record opened in the Content tab, in the page's place (Q651).
+  // A record opened in the Content tab, in the page's place (Q651, Q713), or its page under its bar.
   const shownRecord = useShownRecord();
+  const recordPage = useRecordPage();
   const recordShown = !!shownRecord && !!current && !fullWidth;
+  const fileRecord = recordShown && shownRecord.kind === "file" ? shownRecord : undefined;
+  const publishedRecord = recordShown && shownRecord.kind === "published" ? shownRecord : undefined;
   // An e-mail the preview kept, opened there too (Q660).
   const shownMail = useShownMail();
   const mailShown = !recordShown && !!shownMail && !!current && !fullWidth;
@@ -229,21 +233,27 @@ export function App() {
               }}
               preview={preview}
             />
-            <PreviewPane
-              project={current}
-              state={preview}
-              working={isWorking(items)}
-              covered={siteShown || settingsOpen || shortcutsOpen || !!picking}
-              layoutKey={`${sidebarDocked}:${fullWidth}`}
-              onNeed={setNeed}
-              history={history}
-              previewOnly={fullWidth}
-              onPreviewOnly={setPreviewOnly}
-              waiting={isWaiting(items)}
-              hidden={recordShown || mailShown}
-            />
-            {recordShown && <RecordPane key={shownRecord.ds.name} shown={shownRecord} />}
-            {mailShown && <MailPane shown={shownMail} />}
+            {/* The page's place: the page, or a record or an e-mail opened in its place (Q651, Q660, Q713). */}
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+              {fileRecord && (
+                <FileRecordPane key={`${fileRecord.ds.name}/${fileRecord.key}`} shown={fileRecord} page={recordPage} />
+              )}
+              <PreviewPane
+                project={current}
+                state={preview}
+                working={isWorking(items)}
+                covered={siteShown || settingsOpen || shortcutsOpen || !!picking}
+                layoutKey={`${sidebarDocked}:${fullWidth}`}
+                onNeed={setNeed}
+                history={history}
+                previewOnly={fullWidth}
+                onPreviewOnly={setPreviewOnly}
+                waiting={isWaiting(items)}
+                hidden={(recordShown && !(fileRecord && recordPage)) || mailShown}
+              />
+              {publishedRecord && <RecordPane key={publishedRecord.ds.name} shown={publishedRecord} />}
+              {mailShown && <MailPane shown={shownMail} />}
+            </div>
           </>
         ) : (
           // No website open: the start screen, one large panel (Q245).

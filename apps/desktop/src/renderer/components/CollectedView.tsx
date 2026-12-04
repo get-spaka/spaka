@@ -9,7 +9,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ContentDatasource, ContentRecordSummary, PublishedRecord } from "../../shared/ipc";
 import { spaka } from "../lib/bridge";
 import { messageOf } from "../lib/errors";
-import { showRecord } from "../lib/shown-record";
+import { currentShownRecord, showRecord } from "../lib/shown-record";
 import { t } from "../lib/strings";
 import { cn } from "../lib/utils";
 import { Button } from "./ui/button";
@@ -29,6 +29,7 @@ export const when = (iso: string) => {
 
 export function CollectedView({
   ds,
+  selected,
   onBack,
   onOpen,
   onAdd,
@@ -36,8 +37,11 @@ export function CollectedView({
   onAsk,
 }: {
   ds: ContentDatasource;
+  /** The test record open in the page's place (Q713); null: a new one. */
+  selected?: string | null;
   onBack: () => void;
-  onOpen: (id: string) => void;
+  /** Opens a test record in the page's place, or closes the one open. */
+  onOpen: (id: string | undefined) => void;
   onAdd: () => void;
   onDeleteTest: (record: ContentRecordSummary) => void;
   onAsk: (text: string) => void;
@@ -88,13 +92,21 @@ export function CollectedView({
 
   // The record opened is shown in the page's place, as long as it is listed.
   useEffect(() => {
-    showRecord(
-      open && publishedRecords.some((r) => r.id === open)
-        ? { ds, records: publishedRecords, id: open, open: setOpen, changed: read }
-        : null,
-    );
+    if (open && publishedRecords.some((r) => r.id === open))
+      showRecord({ kind: "published", ds, records: publishedRecords, id: open, open: setOpen, changed: read });
+    // A test record open is the Content tab's.
+    else if (currentShownRecord()?.kind === "published") showRecord(null);
   }, [ds, publishedRecords, open, read]);
-  useEffect(() => () => showRecord(null), []);
+  useEffect(
+    () => () => {
+      if (currentShownRecord()?.kind === "published") showRecord(null);
+    },
+    [],
+  );
+  // A test record opened closes the published one, and the other way round.
+  useEffect(() => {
+    if (selected !== undefined) setOpen(undefined);
+  }, [selected]);
 
   return (
     <>
@@ -165,6 +177,12 @@ export function CollectedView({
         <ul data-testid="records">
           {rows.map((row) => {
             const pending = row.kind === "published" ? row.record.status === "pending" : !!row.record.pending;
+            const isOpen = row.kind === "published" ? open === row.id : selected === row.id;
+            const tip = isOpen
+              ? t.content.collected.closeRecord
+              : row.kind === "test"
+                ? t.content.collected.openTest
+                : t.content.collected.openRecord;
             const title =
               row.kind === "test"
                 ? row.record.title
@@ -176,28 +194,22 @@ export function CollectedView({
                 data-id={row.id}
                 data-kind={row.kind}
                 data-pending={pending || undefined}
-                data-open={(row.kind === "published" && open === row.id) || undefined}
+                data-open={isOpen || undefined}
                 className={cn(
                   "group rounded-md pr-1 hover:bg-accent",
-                  row.kind === "published" && open === row.id && "bg-accent ring-1 ring-primary/30 ring-inset",
+                  isOpen && "bg-accent ring-1 ring-primary/30 ring-inset",
                 )}
               >
                 <div className="flex items-center gap-1">
                   {/* A test record's tip also says what its Test badge means. */}
-                  <Tip
-                    text={
-                      row.kind === "test"
-                        ? t.content.collected.openTest
-                        : open === row.id
-                          ? t.content.collected.closeRecord
-                          : t.content.collected.openRecord
-                    }
-                  >
+                  <Tip text={tip}>
                     <button
                       type="button"
-                      onClick={() =>
-                        row.kind === "test" ? onOpen(row.id) : setOpen((o) => (o === row.id ? undefined : row.id))
-                      }
+                      onClick={() => {
+                        if (row.kind === "test") return onOpen(row.id);
+                        onOpen(undefined);
+                        setOpen((o) => (o === row.id ? undefined : row.id));
+                      }}
                       className="flex min-w-0 flex-1 items-center gap-2 py-2 pl-2 text-left text-sm"
                     >
                       <span className={cn("truncate", row.kind === "test" && row.record.skipped && "line-through")}>

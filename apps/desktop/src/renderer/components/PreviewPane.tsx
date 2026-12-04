@@ -478,7 +478,7 @@ export function PreviewPane({
     <main
       data-testid="preview"
       data-tour="page"
-      className={cn("flex min-w-0 flex-1 flex-col bg-muted/40", hidden && "hidden")}
+      className={cn("flex min-h-0 min-w-0 flex-1 flex-col bg-muted/40", hidden && "hidden")}
     >
       {/* Below the bar, the page's native view would cover its tips: the main process draws them above it. */}
       <TipOverPage.Provider value={true}>
