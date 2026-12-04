@@ -156,6 +156,15 @@ export {
   type TaskSchedule,
   VisitorLimiter,
 } from "./server.ts";
+export {
+  KITS,
+  type Kit,
+  kitOf,
+  type PluginSettingsByPlugin,
+  type SiteField,
+  siteField,
+  siteFieldOf,
+} from "./site-package.ts";
 export { memorySource, Overlay, type ProjectSource } from "./source.ts";
 export { MissingTable, RECORDS_SCHEMA, type SqlDatabase, SqlStore } from "./sql.ts";
 export { injectTrace, type Repair, repairTemplate, type Scan, scan } from "./template.ts";

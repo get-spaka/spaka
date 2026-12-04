@@ -129,6 +129,7 @@ import { pluginPages, siteDomain } from "./packages/plugin-pages";
 import { declaredSecrets, pluginAddedText, requiredSecrets } from "./packages/plugins";
 import { pnpmFolders } from "./packages/pnpm";
 import { ensureRolldown } from "./packages/rolldown";
+import { putBackSiteField } from "./packages/site-package";
 import { Outbox } from "./preview/outbox";
 import { Preview } from "./preview/preview";
 import { ServerProcess } from "./preview/server-process";
@@ -708,7 +709,13 @@ async function main() {
   };
   // What Spaka gives a project's agent, whichever layer runs it (ADR 0012): its tools and its checks.
   const kitFor = (project: { id: string; path: string; model?: string }): AgentKit => {
-    const checks = new TurnChecks(project.path, () => packages.putBackAfterAgent(project.path));
+    const checks = new TurnChecks(
+      project.path,
+      () =>
+        // Its dependencies and its spaka field, which only Spaka changes (Q536, Q713).
+        [packages.putBackAfterAgent(project.path), putBackSiteField(project.path)].filter(Boolean).join("\n\n") ||
+        undefined,
+    );
     return {
       checks,
       tools: {

@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "no
 import { basename, join, resolve } from "node:path";
 import { normalBasePath } from "@spaka/builder";
 import type { AgentMode, Effort, ListedProject, ProjectInfo } from "../shared/ipc";
+import { ensureSitePackage } from "./packages/site-package";
 import { replaceFile } from "./replace-file";
 
 export const DEFAULT_MODEL = "claude-opus-5-5";
@@ -83,6 +84,7 @@ export class Projects {
       effort: DEFAULT_EFFORT,
     };
     writeProjectFile(folder, file);
+    ensureSitePackage(folder);
     return this.remember(folder, file);
   }
 
@@ -112,6 +114,8 @@ export class Projects {
         writeProjectFile(folder, file);
       }
     }
+    // Every project has its package.json, which holds its kit (Q713).
+    ensureSitePackage(folder);
     return this.remember(folder, file);
   }
 
