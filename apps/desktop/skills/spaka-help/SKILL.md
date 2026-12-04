@@ -57,7 +57,7 @@ Spaka sells no domain names for now: the maker buys one from a registrar. On the
 
 ## Lists, images and forms
 
-- Lists of similar things (posts, products, a team) are datasources, in the data/ folder. The maker edits their records in the **Content** tab, a form per record; only you change a datasource's fields.
+- Lists of similar things (posts, products, a team) are datasources, in the data/ folder. The maker edits their records from the **Content** tab: a record opens in the page's place, its fields in two columns, with **Page** in its bar to see its page and ↑ ↓ to go through the records; only you change a datasource's fields.
 - **Media**, in the same tab: **Add files…** or **Search free images**. Each image keeps its **Alternative text** and its credits, listed on the /credits page of the website or app. A file in use can't be deleted.
 - In edit mode, an image offers **Replace the image…** and, when it can be framed, **Adjust the image**: **Zoom**, **Position**, **Shape**, and the screens it applies to (**Desktop**, **Tablet**, **Phone**).
 - What visitors send goes into a datasource of its own; a form sent in the preview makes a **Test** record, never published. Once online, the **Content** tab reads what visitors sent: the maker approves what is **Waiting for review**, deletes, or downloads a **CSV**.

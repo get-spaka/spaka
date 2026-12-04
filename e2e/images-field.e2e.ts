@@ -98,7 +98,7 @@ describe("a list of images", () => {
     await launched.capture("images-field");
 
     // Leaving the record makes its one version.
-    await w().getByTestId("content-back").click();
+    await w().getByTestId("record-close").click();
     await until(async () => (await last()) === "Edited Wren Street");
   });
 
