@@ -87,6 +87,7 @@ Buttons of their own work too: `data-spaka-mode-set="light"`, `"dark"` or `"devi
 - One section breaks the grid, on the home page: asymmetric columns, an oversized number or word, or the overlap hero when it is the move.
 - Text sits on a strong left edge; a centered column suits the hero and the closing call. One primary action per screen.
 - On a phone the page is designed, not shrunk: headings sized for it, tap targets of 44 px, nothing wider than the screen.
+- Every `<img>` narrower than the page says its width on each screen in `sizes`, so the browser downloads the copy that fits: `sizes="(min-width: 768px) 50vw, 100vw"` in one of two columns, `sizes="(min-width: 1024px) 33vw, (min-width: 768px) 50vw, 100vw"` in a grid of three, `sizes="96px"` for an avatar. A full-width image needs none.
 
 ## 5. Movement, by character
 
