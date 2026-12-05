@@ -1,11 +1,11 @@
-# Spaka v2 : plan de construction, de meilleurs scores Lighthouse pour tous les sites (Q740-Q749)
+# Spaka v2 : plan de construction, de meilleurs scores Lighthouse pour tous les sites (Q740-Q750)
 
 ## État (2026-12-04) : en construction
 
 | Tranche | Fait | Commits |
 |---|---|---|
 | 0. La mesure : Lighthouse sur chaque template, servi comme une fois publié | premier relevé fait (41 templates, export Node) | |
-| 1. Les polices : des secours aux mêmes mesures, et le préchargement | | |
+| 1. Les polices : des secours aux mêmes mesures, et le préchargement | fait : fontaine 1.0.3, secours dans `site.css`, noms dans le thème et les règles, fichiers latins du titre et du texte préchargés | #124 |
 | 2. Le cache des `load` partagé sur Cloudflare | fait : Cache API, clés faites avec le jeton du site | #121 |
 | 3. Moins de requêtes qui bloquent l'affichage | fait : le thème et le garde dans la page | #119, hosting#13 |
 | 4. Le poids : CSS minifiée, cache long, htmx là où il sert | fait : htmx seulement avec `hx-`, paquets `immutable`, `site.css` minifié par lightningcss | #119, #122, hosting#13 |
@@ -52,6 +52,7 @@ Ce qui coûte des points sur Swash :
 - **Q747.** La skill web-design fait écrire à l'agent un vrai `sizes` pour toute image qui ne prend pas toute la largeur, et les templates sont corrigés de même. `sizes="100vw"` reste le défaut pour une image sans `sizes`.
 - **Q748** (2026-12-05). L'image du haut, la plus grande peinture de la page, est marquée par qui écrit la page : la skill web-design fait mettre `fetchpriority="high"` et jamais `loading="lazy"`, et les templates sont corrigés de même. Pas de règle dans le builder, qui ne voit pas la page affichée.
 - **Q749** (2026-12-05). Les copies WebP du builder passent de la qualité 80 à 75.
+- **Q750** (2026-12-05). Une page dont le premier titre (`h1`) contient un mot en italique (`<em>`, `<i>`) précharge aussi l'italique latin de la police des titres : arrivé tard, il recoupait le titre de Linen (CLS 0,18 sur téléphone). Des secours mesurés pour l'italique ont été essayés et ont empiré les choses (Codicil de 0,016 à 0,168).
 
 ## Tranche 0. La mesure
 

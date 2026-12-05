@@ -3,6 +3,7 @@
 // same runtime as the preview's, without its repairs and marks. Portable: the
 // Node server and the Cloudflare Worker both build their runtime here.
 import type { CollectedStore } from "../collected.ts";
+import type { SiteFonts } from "../fonts.ts";
 import { exportHead } from "../head.ts";
 import { Runtime } from "../runtime.ts";
 import type { SiteAssets } from "../scripts.ts";
@@ -24,6 +25,8 @@ export type PublishedSite = {
   server?: PublishedServer;
   /** Its icon's address (Q746): its own, or Spaka's that the export wrote. */
   icon?: string;
+  /** Its fonts' fallbacks and the files its first screen needs (Q741). */
+  fonts?: SiteFonts;
 };
 
 /** What modules.mjs exports: each module, imported when first asked for. */
@@ -39,7 +42,12 @@ export function siteRuntime(
   return new Runtime(memorySource(site.files), {
     repair: false,
     trace: false,
-    head: (page) => exportHead(theme, site.assets, site.kit, { page, ...(site.icon ? { icon: site.icon } : {}) }),
+    head: (page) =>
+      exportHead(theme, site.assets, site.kit, {
+        page,
+        ...(site.icon ? { icon: site.icon } : {}),
+        ...(site.fonts ? { fonts: site.fonts } : {}),
+      }),
     images: site.images,
     collected,
     ...(managementToken ? { managementToken } : {}),

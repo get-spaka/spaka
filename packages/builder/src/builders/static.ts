@@ -13,7 +13,16 @@ import type {
   SiteNeeds,
   Support,
 } from "../builder.ts";
-import { analyse, Output, reasonLine, renderSite, siteIcon, writeAssets, writeImageCopies } from "../shared.ts";
+import {
+  analyse,
+  Output,
+  reasonLine,
+  renderSite,
+  siteFonts,
+  siteIcon,
+  writeAssets,
+  writeImageCopies,
+} from "../shared.ts";
 
 /**
  * What a static site cannot do (Q503, Q178): show what visitors send, or run
@@ -93,10 +102,11 @@ export async function buildStatic(options: {
   const { assets } = siteAssets(project.source);
   const kit = kitOf(project.source);
   const icon = siteIcon(project).href;
+  const { fonts } = await siteFonts(project);
   for (const page of pages) {
     // The head is chosen on the page as it is served, its forms sent to their services: htmx only if it still needs it.
     const html = formsToServices(withSrcset(page.html, copies), options.formServices ?? {}, page.file, warnings);
-    out.write(page.rel, injectHead(html, exportHead(theme, assets, kit, { page: html, icon })));
+    out.write(page.rel, injectHead(html, exportHead(theme, assets, kit, { page: html, icon, fonts })));
   }
   for (const f of fragments)
     out.write(f.rel, formsToServices(withSrcset(f.html, copies), options.formServices ?? {}, f.file, warnings));
