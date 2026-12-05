@@ -203,6 +203,9 @@ if (env.background) {
   // On Windows a machine without a graphics card (a CI runner) stalls the GPU process at times, and the window stops
   // drawing: a background run draws in software there.
   if (process.platform === "win32") app.disableHardwareAcceleration();
+  // On Linux without a graphics card (a CI runner, a container) Chromium gives a page no WebGL unless it may draw it in
+  // software, with SwiftShader: a template's WebGL (ogl) would fail to start there.
+  if (process.platform === "linux") app.commandLine.appendSwitch("enable-unsafe-swiftshader");
 }
 
 // An exception at start-up would otherwise open a modal dialog that waits for
