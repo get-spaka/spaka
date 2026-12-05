@@ -13,7 +13,20 @@
 | 6. L'icône par défaut | fait : `favicon.svg` de Spaka et son lien | #119 |
 | 7. Les `sizes` des images, l'image du haut (Q748), WebP à 75 (Q749) | skill et 65 blocs de la galerie faits ; restent les templates (tranche 8) | #123 |
 | 8. Les défauts propres aux templates | | |
-| 9. La vérification : avant et après, sur tous les templates et sur Swash en ligne | | |
+| 9. La vérification : avant et après, sur tous les templates et sur Swash en ligne | plateforme mesurée sur les 41 templates du premier relevé (tableau ci-dessous) ; restent les templates corrigés et Swash en ligne | |
+
+### Ce que la plateforme a gagné (tranches 1 à 7, 2026-12-05)
+
+Les 41 templates du premier relevé, mêmes versions, export Node, `pnpm lighthouse:templates --against` ; moyennes :
+
+| | Performance | Accessibilité | Bonnes pratiques | SEO | CLS | LCP |
+|---|---|---|---|---|---|---|
+| Mobile, avant | 84,5 | 98,3 | 96 | 99,8 | 0,050 | 5,0 s |
+| Mobile, après | 88,8 | 98,4 | 100 | 99,8 | 0,012 | 3,9 s |
+| Desktop, avant | 94,7 | 97,9 | 96 | 99,8 | 0,039 | 1,2 s |
+| Desktop, après | 97,8 | 98,1 | 100 | 99,8 | 0,003 | 0,9 s |
+
+Templates au-dessus de 0,1 de CLS : 9 → 2 sur mobile (Linen, Pocket), 6 → 0 sur desktop. Aucune erreur de console, scripts regroupés compris. L'export Node local ne compresse pas : le LCP mobile y reste plus long qu'en ligne.
 
 ## Contexte
 
