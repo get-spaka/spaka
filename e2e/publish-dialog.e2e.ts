@@ -131,7 +131,11 @@ describe("the Publish dialog at spaka.page", () => {
   // Screen C (Q591, version A lightened): the button says the state, its popover publishes the changes.
   test("the button counts the changes not online yet; its popover names them by page and publishes them", async () => {
     const { path } = await invoke("projects:current");
-    writeFileSync(join(path, "pages", "menu.liquid"), "<h1>Our breads</h1>\n<p>Rye, spelt and a new sourdough.</p>\n");
+    // Words of this attempt's own: a retry, after a first attempt that published, still has a change (#136).
+    writeFileSync(
+      join(path, "pages", "menu.liquid"),
+      `<h1>Our breads</h1>\n<p>Rye, spelt and a new sourdough, from ${Date.now()}.</p>\n`,
+    );
     await w.getByTestId("export-open").click();
     await w.getByTestId("publish-popover").waitFor();
     await until(async () => (await w.getByTestId("publish-popover-change").count()) > 0);
@@ -167,23 +171,30 @@ describe("the Publish dialog at spaka.page", () => {
       await w.getByTestId("preview-only").click();
       await until(async () => (await w.getByTestId("export-open").getAttribute("aria-label")) !== null);
     }
-    // Published from the popover: its steps there, then everything online.
+    // Published from the popover: its steps there, then everything online. The hosting holds the switch
+    // until the popover is closed: a quick publish would be over before the check looks (#136).
     const before = hosting.finalized.length;
-    await w.getByTestId("export-open").click();
-    await w.getByTestId("publish-popover-publish").click();
-    await w.getByTestId("popover-publishing").waitFor();
-    await until(
-      async () =>
-        (await w.locator('[data-testid="popover-step"][data-step="upload"]').getAttribute("data-state")) === "running",
-      30_000,
-    );
-    await settled();
-    await launched.capture("publish-state-steps");
-    // Closed meanwhile, the button goes on saying it.
-    await w.keyboard.press("Escape");
-    await w.getByTestId("publish-popover").waitFor({ state: "detached" });
-    expect(await w.getByTestId("export-open").getAttribute("data-state")).toBe("publishing");
-    expect(await w.getByTestId("publish-state-fill").count()).toBe(1);
+    const release = hosting.hold();
+    try {
+      await w.getByTestId("export-open").click();
+      await w.getByTestId("publish-popover-publish").click();
+      await w.getByTestId("popover-publishing").waitFor();
+      await until(
+        async () =>
+          (await w.locator('[data-testid="popover-step"][data-step="switch"]').getAttribute("data-state")) ===
+          "running",
+        30_000,
+      );
+      await settled();
+      await launched.capture("publish-state-steps");
+      // Closed meanwhile, the button goes on saying it.
+      await w.keyboard.press("Escape");
+      await w.getByTestId("publish-popover").waitFor({ state: "detached" });
+      expect(await w.getByTestId("export-open").getAttribute("data-state")).toBe("publishing");
+      expect(await w.getByTestId("publish-state-fill").count()).toBe(1);
+    } finally {
+      release();
+    }
     await until(async () => (await w.getByTestId("export-open").getAttribute("data-state")) === "online", 30_000);
     expect(hosting.finalized).toHaveLength(before + 1);
     await w.getByTestId("export-open").click();
