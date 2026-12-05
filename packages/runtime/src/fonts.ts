@@ -11,7 +11,7 @@ export type SiteFonts = {
   fallbacks: string[];
   /** The font files the first screen needs, by address. */
   preload: string[];
-  /** The heading font's Latin italic file, preloaded by a page whose first heading holds an italic word (Q750). */
+  /** The heading font's Latin italic file, preloaded by a page whose first heading holds an italic word (Q754). */
   italic?: string;
 };
 
@@ -49,7 +49,7 @@ const italicHeading = (page: string) => /<(?:em|i)\b/i.test(/<h1\b[^>]*>([\s\S]*
 /**
  * The preload tags of the font files a page's first screen needs: the heading's and the body's,
  * and the heading's italic when the page's first heading holds an italic word, which would
- * otherwise arrive late and break the heading on other lines (Q750).
+ * otherwise arrive late and break the heading on other lines (Q754).
  */
 export function fontPreloads(fonts: SiteFonts | undefined, page?: string): string {
   const italic = fonts?.italic && page !== undefined && italicHeading(page) ? [fonts.italic] : [];
