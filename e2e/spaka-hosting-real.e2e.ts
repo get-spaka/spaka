@@ -11,7 +11,7 @@ import { say } from "./real-maker.ts";
 // The app asks api.spaka.app for a sign-in link; the person who reads that
 // mailbox opens it and confirms, and the check goes on: Swash online at
 // SPAKA_REAL_HOSTING_NAME (swash-surf by default).spaka.page, with the cookie
-// guard first in its pages (Q738); a lesson booked on the live website, read
+// guard written first in its pages (Q738, Q743); a lesson booked on the live website, read
 // back by the Content tab from the website's own database; then a page
 // changed, and the second publish uploads no file again: the page goes
 // with the Worker's site.json.
@@ -47,7 +47,14 @@ describe.skipIf(!email)("Swash on spaka.page, for real", () => {
       { type: "result", subtype: "success", is_error: false, result: "Swash is ready.", total_cost_usd: 0 },
     ];
     writeFileSync(replay, lines.map((m, i) => JSON.stringify({ t: 100 + i * 20, m })).join("\n"));
-    launched = await launchApp({ env: { SPAKA_HOSTING_API: "https://api.spaka.app", SPAKA_AGENT_REPLAY: replay } });
+    launched = await launchApp({
+      env: {
+        SPAKA_HOSTING_API: "https://api.spaka.app",
+        // The templates a maker gets, not the repository's folder a development build reads.
+        SPAKA_TEMPLATES_URL: "https://templates.spaka.app",
+        SPAKA_AGENT_REPLAY: replay,
+      },
+    });
     await launched.window.getByTestId("message-input").waitFor();
     await invoke("conversation:send", "A surf school at Linda Mar.", { template: "swash" });
     await until(async () => (await invoke("projects:current"))?.template?.id === "swash", 3 * MINUTE);
@@ -87,7 +94,7 @@ describe.skipIf(!email)("Swash on spaka.page, for real", () => {
   );
 
   test(
-    "published, the cookie guard first in its pages",
+    "published, the cookie guard written first in its pages",
     async () => {
       const check = await invoke("spaka:check-name", name);
       expect(["free", "yours"]).toContain(check.status);
@@ -96,8 +103,8 @@ describe.skipIf(!email)("Swash on spaka.page, for real", () => {
       say(`Published at ${url}, ${uploads[0]} files uploaded.`);
       const home = await fetch(url);
       expect(home.status).toBe(200);
-      expect(await home.text()).toMatch(/<head[^>]*><script src="\/_spaka\/cookie-guard\.js"><\/script>/);
-      expect((await fetch(`${url}/_spaka/cookie-guard.js`)).headers.get("content-type")).toContain("javascript");
+      // The guard written first in the page by the dispatch Worker (Q743), not a file it waits for.
+      expect(await home.text()).toMatch(/<head[^>]*><script>[^<]*Document\.prototype,"cookie"/);
     },
     5 * MINUTE,
   );
