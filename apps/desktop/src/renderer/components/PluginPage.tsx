@@ -6,7 +6,7 @@
 // (Q663), with the actions it offers and the DNS records it needs, shown at
 // once when the maker must copy them, on demand otherwise. Remove it, last.
 import { ChevronLeft, ChevronRight, Copy, Lock } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { PackageInfo, PluginSetupState, PluginStateKind } from "../../shared/ipc";
 import { spaka } from "../lib/bridge";
 import { messageOf } from "../lib/errors";
@@ -96,7 +96,9 @@ export function PluginPage({ projectId, name, onBack }: { projectId: string; nam
   const p = t.packages.plugins;
   const [pkg, setPkg] = useState<PackageInfo>();
   const [state, setState] = useState<PluginSetupState>();
-  const [reading, setReading] = useState(false);
+  // From the start: the page reads its state as soon as it opens, its actions waiting for that read
+  // rather than offered, for a moment, on the state read before.
+  const [reading, setReading] = useState(true);
   const [error, setError] = useState<string>();
   const [editing, setEditing] = useState<string>();
   const [recordsShown, setRecordsShown] = useState(false);
@@ -110,13 +112,18 @@ export function PluginPage({ projectId, name, onBack }: { projectId: string; nam
       }),
     [name, onBack],
   );
+  // Each read numbered: the last one asked is shown, and ends the reading, so that an earlier one that
+  // answers after it, the page's own read at its opening while an action runs, never replaces it.
+  const reads = useRef(0);
   const read = useCallback((work: () => Promise<PluginSetupState>) => {
+    const n = ++reads.current;
+    const last = () => n === reads.current;
     setReading(true);
     setError(undefined);
     work()
-      .then(setState)
-      .catch((e) => setError(messageOf(e)))
-      .finally(() => setReading(false));
+      .then((answer) => last() && setState(answer))
+      .catch((e) => last() && setError(messageOf(e)))
+      .finally(() => last() && setReading(false));
   }, []);
   useEffect(() => {
     load();
