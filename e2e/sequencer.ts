@@ -1,19 +1,34 @@
 // The order and the shards of the whole-app checks, by how long each file
-// takes (durations.json, written by scripts/e2e-durations.ts from Vitest's
-// JSON reports). The longest files start first, so that the files running in
-// parallel end together; a CI shard takes the files whose times add up to its
-// share, rather than a quarter of the files by name, which left one shard
-// twice as long as another. A file not measured yet counts as a median one.
+// takes on the system they run on (durations.json, written by
+// scripts/e2e-durations.ts from Vitest's JSON reports). The longest files
+// start first, so that the files running in parallel end together; a CI shard
+// takes the files whose times add up to its share, rather than a quarter of
+// the files by name, which left one shard twice as long as another. A file not
+// measured yet counts as a median one. Each system has its own times: a file
+// can take three times longer on CI's macOS runners than on Windows's, and the
+// other way round (Q752).
 import { readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import type { TestSpecification } from "vitest/node";
 import { BaseSequencer } from "vitest/node";
 
-type Durations = Record<string, number>;
+export type Durations = Record<string, number>;
+
+/** The systems measured: Windows, and macOS, whose times serve a Linux computer too. */
+export type System = "macos" | "windows";
+
+export function systemOf(platform: NodeJS.Platform = process.platform): System {
+  return platform === "win32" ? "windows" : "macos";
+}
+
+/** One system's times from durations.json's content; macOS's for a system not measured. */
+export function timesOf(content: { seconds?: Partial<Record<System, Durations>> }, system: System): Durations {
+  return content.seconds?.[system] ?? content.seconds?.macos ?? {};
+}
 
 function durations(): Durations {
   try {
-    return JSON.parse(readFileSync(join(import.meta.dirname, "durations.json"), "utf8")).seconds as Durations;
+    return timesOf(JSON.parse(readFileSync(join(import.meta.dirname, "durations.json"), "utf8")), systemOf());
   } catch {
     return {};
   }

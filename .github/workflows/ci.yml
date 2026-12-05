@@ -6,9 +6,9 @@
 # ticked (.github/pull_request_template.md; Q447-Q449). There, the unit tests
 # and the packaged app, built unsigned and checked; then the whole-app checks,
 # the agent replayed from a recording (no account, no key), two files at once
-# on each runner, in shards split by the files' measured times: two on macOS,
-# whose runners GitHub's free plan gives five at once to the whole
-# organization, four on Windows (Q704).
+# on each runner, in shards split by the files' measured times on that system
+# (e2e/durations.json): three on macOS, whose runners GitHub's free plan gives
+# five at once to the whole organization, four on Windows (Q704, Q752).
 # A change of documents alone (the job "What changed" below) runs lint, and no
 # tests on any system (Q750).
 name: CI
@@ -23,8 +23,10 @@ on:
 concurrency:
   group: ci-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
-# A failing job cancels the whole run (the last step of each job), so that no
-# runner keeps working once the answer is known.
+# On main, a failing job cancels the whole run (the last step of each job), so
+# that no runner keeps working once the answer is known. Elsewhere, a pull
+# request's run above all, every job and every check goes to its end, so that
+# one run lists every failure rather than the first (Q751).
 permissions:
   contents: read
   actions: write
@@ -100,7 +102,7 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - name: Stop the whole run on a failure
-        if: failure()
+        if: failure() && github.ref == 'refs/heads/main'
         shell: bash
         run: gh run cancel ${{ github.run_id }} --repo ${{ github.repository }}
         env:
@@ -109,7 +111,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.tests == 'true'
     strategy:
-      fail-fast: true
+      fail-fast: ${{ github.ref == 'refs/heads/main' }}
       matrix:
         # Linux always; macOS and Windows on main, on a run asked for, or with the box ticked.
         os: ${{ fromJSON((github.event_name != 'pull_request' || contains(github.event.pull_request.body, '[x] Run the checks on macOS and Windows')) && '["ubuntu-latest", "macos-latest", "windows-latest"]' || '["ubuntu-latest"]') }}
@@ -151,7 +153,7 @@ jobs:
       - name: Build Spaka's sandbox launcher
         if: runner.os == 'Windows'
         run: node apps/desktop/scripts/build-sandbox.mjs --required
-      - run: pnpm exec vitest run --bail 1
+      - run: pnpm exec vitest run ${{ github.ref == 'refs/heads/main' && '--bail 1' || '' }}
       - name: Package the app, unsigned
         if: runner.os != 'Linux'
         run: pnpm --filter @spaka/desktop ${{ runner.os == 'Windows' && 'package:win' || 'package' }}
@@ -163,22 +165,23 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
       - name: Stop the whole run on a failure
-        if: failure()
+        if: failure() && github.ref == 'refs/heads/main'
         shell: bash
         run: gh run cancel ${{ github.run_id }} --repo ${{ github.repository }}
         env:
           GH_TOKEN: ${{ github.token }}
   e2e:
     # On macOS and Windows alone: on main, on a run asked for, or with the box ticked. Named by GitHub, as
-    # "e2e (macos-latest, 1/2)", since a name of its own would show unexpanded when the job is skipped.
+    # "e2e (macos-latest, 1/3)", since a name of its own would show unexpanded when the job is skipped.
     needs: changes
     if: needs.changes.outputs.tests == 'true' && (github.event_name != 'pull_request' || contains(github.event.pull_request.body, '[x] Run the checks on macOS and Windows'))
     strategy:
-      fail-fast: true
+      fail-fast: ${{ github.ref == 'refs/heads/main' }}
       matrix:
         include:
-          - { os: macos-latest, shard: 1/2 }
-          - { os: macos-latest, shard: 2/2 }
+          - { os: macos-latest, shard: 1/3 }
+          - { os: macos-latest, shard: 2/3 }
+          - { os: macos-latest, shard: 3/3 }
           - { os: windows-latest, shard: 1/4 }
           - { os: windows-latest, shard: 2/4 }
           - { os: windows-latest, shard: 3/4 }
@@ -221,7 +224,7 @@ jobs:
           Get-CimInstance Win32_VideoController | Select-Object CurrentHorizontalResolution, CurrentVerticalResolution
       # The JSON report gives each file's time, for scripts/e2e-durations.ts (durations.json, the shards' split).
       - name: Check the whole app, shard ${{ matrix.shard }}
-        run: pnpm exec vitest run --config e2e/vitest.config.ts --exclude "**/packaged.e2e.ts" --shard ${{ matrix.shard }} --bail 1 --reporter=default --reporter=github-actions --reporter=json --outputFile.json=${{ github.workspace }}/e2e/.runs/report.json
+        run: pnpm exec vitest run --config e2e/vitest.config.ts --exclude "**/packaged.e2e.ts" --shard ${{ matrix.shard }} ${{ github.ref == 'refs/heads/main' && '--bail 1' || '' }} --reporter=default --reporter=github-actions --reporter=json --outputFile.json=${{ github.workspace }}/e2e/.runs/report.json
         env:
           GH_TOKEN: ${{ github.token }}
       - name: Keep the checks' pictures and their report
@@ -232,9 +235,11 @@ jobs:
           path: |
             e2e/.runs/*.png
             e2e/.runs/report.json
+          # e2e/.runs is a hidden folder, which upload-artifact leaves out unless told.
+          include-hidden-files: true
           if-no-files-found: ignore
       - name: Stop the whole run on a failure
-        if: failure()
+        if: failure() && github.ref == 'refs/heads/main'
         shell: bash
         run: gh run cancel ${{ github.run_id }} --repo ${{ github.repository }}
         env:

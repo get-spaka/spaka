@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { shardOf, weigh } from "./sequencer.ts";
+import { shardOf, systemOf, timesOf, weigh } from "./sequencer.ts";
 
 // How the whole-app checks are split into CI's shards, by their measured times (Q704).
 describe("the shards of the whole-app checks", () => {
@@ -24,5 +24,14 @@ describe("the shards of the whole-app checks", () => {
     const weights = weigh([...files, "/repo/e2e/new.e2e.ts"], known);
     expect(weights.get("/repo/e2e/new.e2e.ts")).toBe(50);
     expect(weigh(["/repo/e2e/new.e2e.ts"], {}).get("/repo/e2e/new.e2e.ts")).toBe(1);
+  });
+
+  test("each system has its own times; a system not measured takes macOS's (Q752)", () => {
+    const content = { seconds: { macos: { "a.e2e.ts": 100 }, windows: { "a.e2e.ts": 40 } } };
+    expect(timesOf(content, systemOf("win32"))).toEqual({ "a.e2e.ts": 40 });
+    expect(timesOf(content, systemOf("darwin"))).toEqual({ "a.e2e.ts": 100 });
+    expect(timesOf(content, systemOf("linux"))).toEqual({ "a.e2e.ts": 100 });
+    expect(timesOf({ seconds: { macos: { "a.e2e.ts": 100 } } }, "windows")).toEqual({ "a.e2e.ts": 100 });
+    expect(timesOf({}, "windows")).toEqual({});
   });
 });
