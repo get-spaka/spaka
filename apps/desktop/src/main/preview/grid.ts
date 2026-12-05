@@ -7,8 +7,9 @@
 // of its own, about 125 MB (Q141). The live view takes no click on its
 // content: its script passes the click and the right click on (Q132).
 import { createHash } from "node:crypto";
-import { BrowserWindow, type NativeImage, WebContentsView } from "electron";
+import { BrowserWindow, WebContentsView } from "electron";
 import type { FromPreview, GridCell, ToPreview } from "../../shared/ipc";
+import { paintedFrame } from "../offscreen";
 
 export type ThumbnailScreen = { width: number; height: number; mobile: boolean };
 export type ThumbnailAction = Extract<FromPreview, { type: "thumb" }>["action"];
@@ -66,6 +67,8 @@ export class PageGrid {
 
   /** The pages shown, and where; null hides them (the page view, or something over the window). */
   setCells(cells: GridCell[] | null, screen?: ThumbnailScreen) {
+    // A screen with no size (the preview measured while hidden) pictures nothing: the last one is kept.
+    if (screen && (screen.width <= 0 || screen.height <= 0)) screen = undefined;
     const opening = this.cells.size === 0 && !!cells?.length;
     const resized = !!screen && JSON.stringify(screen) !== JSON.stringify(this.screen);
     if (screen) this.screen = screen;
@@ -341,26 +344,21 @@ class Camera {
     // A picture shows the page, not its scrollbar.
     await win.webContents.insertCSS("html { scrollbar-width: none !important; }");
     await win.webContents.executeJavaScript(PAGE_READY);
-    const image = await new Promise<NativeImage>((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error("The page was not drawn in time.")), 5000);
-      let frames = 0;
-      const paint = (_event: unknown, _dirty: Electron.Rectangle, frame: NativeImage) => {
+    let frames = 0;
+    const image = await paintedFrame(
+      win.webContents,
+      (frame) => {
         const size = frame.getSize();
         // The first frames may still be empty, or at the old size.
-        if (
-          ++frames < 2 ||
-          frame.isEmpty() ||
-          size.height === 0 ||
-          Math.abs(size.width / size.height - screen.width / screen.height) > 0.02
-        )
-          return win.webContents.invalidate();
-        clearTimeout(timer);
-        win.webContents.off("paint", paint);
-        resolve(frame);
-      };
-      win.webContents.on("paint", paint);
-      win.webContents.invalidate();
-    });
+        return (
+          ++frames >= 2 &&
+          !frame.isEmpty() &&
+          size.height > 0 &&
+          Math.abs(size.width / size.height - screen.width / screen.height) <= 0.02
+        );
+      },
+      "The page was not drawn in time.",
+    );
     return image.resize({ width: Math.min(PICTURE_WIDTH, image.getSize().width), quality: "best" }).toDataURL();
   }
 

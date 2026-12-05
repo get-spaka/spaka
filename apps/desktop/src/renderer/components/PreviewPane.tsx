@@ -231,6 +231,9 @@ export function PreviewPane({
     let timer: ReturnType<typeof setTimeout> | undefined;
     const measure = () => {
       const r = element.getBoundingClientRect();
+      // Hidden (a record in the page's place, Q651, Q713), the area has no size: the last one is kept, as the
+      // thumbnails shown again at once are pictured at it, and a page cannot be pictured at no size.
+      if (r.width < 1 || r.height < 1) return;
       setPanel((p) =>
         p && p.width === Math.round(r.width) && p.height === Math.round(r.height)
           ? p

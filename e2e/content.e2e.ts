@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { FLAKY_ON_MACOS_CI, type LaunchedApp, launchApp, SLOW } from "./app.ts";
+import { type LaunchedApp, launchApp, SLOW } from "./app.ts";
 import { previewDriver } from "./preview-driver.ts";
 
 // The Content tab (Q148, Q162-Q166), on the recorded bakery with a blog and
@@ -209,7 +209,7 @@ describe("the Content tab", () => {
     await launched.capture("content-records");
   });
 
-  test.skipIf(FLAKY_ON_MACOS_CI)("a menu's links edited as rows: changed, added, moved, removed (Q212)", async () => {
+  test("a menu's links edited as rows: changed, added, moved, removed (Q212)", async () => {
     const write = (name: string, text: string) => {
       mkdirSync(join(path, name, ".."), { recursive: true });
       writeFileSync(join(path, name), text);
@@ -247,34 +247,31 @@ describe("the Content tab", () => {
     await w().getByTestId("content-back").click();
   });
 
-  test.skipIf(FLAKY_ON_MACOS_CI)(
-    "a page's own list under its page; once no page shows it, marked and deleted, then brought back (Q210, Q211)",
-    async () => {
-      // Back from the navigation's records to the datasources.
-      while (await w().getByTestId("content-back").count()) await w().getByTestId("content-back").click();
-      const home = file("pages/index.liquid");
-      const loop = '<section>{% for q in data["home-faq"] %}<p>{{ q.question }}</p>{% endfor %}</section>';
-      mkdirSync(join(path, "data/home-faq"), { recursive: true });
-      writeFileSync(
-        join(path, "data/home-faq/_datasource.yaml"),
-        "label: Questions\nfields:\n  - name: question\n    kind: text\n",
-      );
-      writeFileSync(join(path, "data/home-faq/delivery.md"), "---\nquestion: Do you deliver?\n---\n");
-      writeFileSync(join(path, "pages/index.liquid"), home.replace("</body>", `${loop}\n</body>`));
-      const listed = w().locator('[data-testid="datasource-page"][data-route="/"] [data-testid="datasource"]');
-      await until(async () => (await listed.count()) === 1);
-      expect(await listed.getAttribute("data-name")).toBe("home-faq");
-      expect(await listed.getAttribute("data-unused")).toBeNull();
-      expect(await w().getByTestId("datasource-sections").textContent()).toContain("SectionsHome");
-      await launched.capture("content-sections");
-      // The section taken out of the page: the list is marked, and can go.
-      writeFileSync(join(path, "pages/index.liquid"), home);
-      await until(async () => (await listed.getAttribute("data-unused")) === "true");
-      await w().locator('[data-testid="datasource-page"] [data-testid="datasource-delete"]').click();
-      await until(() => Promise.resolve(!existsSync(join(path, "data/home-faq"))));
-      await expect(last()).resolves.toMatchObject({ kind: "hand", label: "Questions deleted" });
-      await w().getByTestId("record-deleted-undo").click();
-      await until(() => Promise.resolve(existsSync(join(path, "data/home-faq/delivery.md"))));
-    },
-  );
+  test("a page's own list under its page; once no page shows it, marked and deleted, then brought back (Q210, Q211)", async () => {
+    // Back from the navigation's records to the datasources.
+    while (await w().getByTestId("content-back").count()) await w().getByTestId("content-back").click();
+    const home = file("pages/index.liquid");
+    const loop = '<section>{% for q in data["home-faq"] %}<p>{{ q.question }}</p>{% endfor %}</section>';
+    mkdirSync(join(path, "data/home-faq"), { recursive: true });
+    writeFileSync(
+      join(path, "data/home-faq/_datasource.yaml"),
+      "label: Questions\nfields:\n  - name: question\n    kind: text\n",
+    );
+    writeFileSync(join(path, "data/home-faq/delivery.md"), "---\nquestion: Do you deliver?\n---\n");
+    writeFileSync(join(path, "pages/index.liquid"), home.replace("</body>", `${loop}\n</body>`));
+    const listed = w().locator('[data-testid="datasource-page"][data-route="/"] [data-testid="datasource"]');
+    await until(async () => (await listed.count()) === 1);
+    expect(await listed.getAttribute("data-name")).toBe("home-faq");
+    expect(await listed.getAttribute("data-unused")).toBeNull();
+    expect(await w().getByTestId("datasource-sections").textContent()).toContain("SectionsHome");
+    await launched.capture("content-sections");
+    // The section taken out of the page: the list is marked, and can go.
+    writeFileSync(join(path, "pages/index.liquid"), home);
+    await until(async () => (await listed.getAttribute("data-unused")) === "true");
+    await w().locator('[data-testid="datasource-page"] [data-testid="datasource-delete"]').click();
+    await until(() => Promise.resolve(!existsSync(join(path, "data/home-faq"))));
+    await expect(last()).resolves.toMatchObject({ kind: "hand", label: "Questions deleted" });
+    await w().getByTestId("record-deleted-undo").click();
+    await until(() => Promise.resolve(existsSync(join(path, "data/home-faq/delivery.md"))));
+  });
 });
