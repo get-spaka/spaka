@@ -56,6 +56,13 @@ export const RESET_LOCKED_ON_WINDOWS_CI = !!process.env.CI && process.platform =
 /** Whether the app shows macOS's shortcuts (⌘) or the others' (Ctrl). */
 export const MAC = process.platform === "darwin";
 
+/**
+ * Linux, where CI checks each pull request though Spaka is published for
+ * macOS and Windows alone: a check of what only those two have (the agent's
+ * shell, in Spaka's sandbox) is skipped there, saying why.
+ */
+export const LINUX = process.platform === "linux";
+
 export type LaunchedApp = {
   app: ElectronApplication;
   window: Page;

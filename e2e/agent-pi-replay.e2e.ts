@@ -7,7 +7,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { type LaunchedApp, launchApp, SLOW } from "./app.ts";
+import { type LaunchedApp, LINUX, launchApp, SLOW } from "./app.ts";
 
 const recorded = join(import.meta.dirname, "fixtures/pi-florist.jsonl");
 // On Windows the shell is PowerShell (Q606): the recorded rm -f, which
@@ -29,8 +29,9 @@ const fixture =
 // Its agent deletes the gallery's samples with rm: in sandbox-exec on macOS,
 // with PowerShell's Remove-Item under Spaka's sandbox on Windows (Q606).
 // Without a shell the samples would stay, Spaka would send the agent back to
-// work, and the recording would run out of replies.
-describe.skipIf(!existsSync(fixture))("Spaka's own harness, played back", () => {
+// work, and the recording would run out of replies. Not on Linux, then: the
+// shell runs only in Spaka's sandbox, which Linux has none of (pi/shell.ts).
+describe.skipIf(!existsSync(fixture) || LINUX)("Spaka's own harness, played back", () => {
   let launched: LaunchedApp;
   // biome-ignore lint/suspicious/noExplicitAny: the main process's globals, set for checks
   const main = <T>(fn: (spaka: any, arg: any) => T, arg?: unknown) =>
