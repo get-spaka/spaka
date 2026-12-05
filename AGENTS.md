@@ -22,6 +22,6 @@ Every change to what the maker sees (a component, an indicator, a dialog, a colo
 
 `main` is protected: every change goes through a pull request. Its body ends with the unticked box `- [ ] Run the checks on macOS and Windows`, which runs those systems' CI when ticked.
 
-- Each commit message and each pull request's title follow Conventional Commits, `fix(preview): what changes`, lowercase after the colon, 100 characters at most (Q756): a hook checks the commits, CI the title, which the squash merge makes main's commit.
+- Each commit message and each pull request's title follow Conventional Commits, `fix(preview): wait for the server process`, a verb in the imperative right after the colon (never "a", "the" or "waits"), lowercase, 100 characters at most (Q756, Q759): a hook checks the commits, CI the title, which the squash merge makes main's commit.
 - A pull request that changes the app (its code, scripts, skills, dependencies, `packages/builder`, `packages/runtime`) carries a changeset, `pnpm changeset`: its Conventional Commits line for `apps/desktop/CHANGELOG.md`, and a paragraph `Notes: …` in the voice of `VOICE.md` when a maker sees the change; `pnpm changeset --empty` when no release brings it (Q757, `.changeset/README.md`). The pull request "chore: release" makes the versions; nobody edits a version or a CHANGELOG.md by hand.
 - In the templates' submodule, a pull request that changes a template carries a changeset naming `@spaka-templates/<id>` (Q758).

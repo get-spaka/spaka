@@ -1,7 +1,8 @@
 # A pull request's title follows Conventional Commits (Q756): a squash merge
 # makes it main's commit, and Lefthook's commit-msg hook does not see it.
 # Checked again when the title is edited. commitlint runs from a folder of its
-# own, beside a copy of commitlint.config.mjs, without installing Spaka.
+# own, beside a copy of commitlint.config.mjs and of scripts/imperative.mjs,
+# its rule for the verb in the imperative (Q759), without installing Spaka.
 name: Pull request title
 on:
   pull_request:
@@ -19,6 +20,7 @@ jobs:
         with:
           sparse-checkout: |
             commitlint.config.mjs
+            scripts/imperative.mjs
             package.json
           sparse-checkout-cone-mode: false
       - uses: actions/setup-node@v7
@@ -30,7 +32,7 @@ jobs:
           at() { node -p "require('./package.json').devDependencies['$1']"; }
           packages="@commitlint/cli@$(at @commitlint/cli) @commitlint/config-conventional@$(at @commitlint/config-conventional)"
           dir="$RUNNER_TEMP/commitlint"
-          mkdir -p "$dir" && cp commitlint.config.mjs "$dir/"
+          mkdir -p "$dir/scripts" && cp commitlint.config.mjs "$dir/" && cp scripts/imperative.mjs "$dir/scripts/"
           cd "$dir" && echo '{"private":true}' > package.json
           npm install --silent --no-audit --no-fund $packages
           printf '%s\n' "$TITLE" | npx --no-install commitlint --verbose

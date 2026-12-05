@@ -8,7 +8,7 @@ Until now, a version was written by hand. The app's 0.2.0 was set in `apps/deskt
 
 **Changesets.** Each pull request adds a changeset, a small Markdown file in `.changeset/`. It names the packages the change releases, with a bump (patch, minor, major), and describes the change. A pull request "chore: release", kept up to date by changesets/action at each push to main, turns the changesets into versions and CHANGELOG.md entries. Merging it is the release decision. In get-spaka/spaka the one package released is `@spaka/desktop`; in get-spaka/templates, every template becomes a private package of a pnpm workspace, `@spaka-templates/<id>`, whose `package.json` holds the version that `template.json` repeats for the app.
 
-**Conventional Commits.** A changeset's first paragraph, each pull request's title and each commit are written `type(scope): what changes`. CI checks the title, which a squash merge makes main's commit; a commit-msg hook checks each commit. In the app's changesets, a paragraph `Notes: …` carries the maker's side of a change, and the version step assembles those paragraphs into `docs/releases/X.Y.Z.md`.
+**Conventional Commits.** A changeset's first paragraph, each pull request's title and each commit are written `type(scope): what to change`, a verb in the imperative first (`fix(preview): wait for the server process`, Q759). CI checks the title, which a squash merge makes main's commit; a commit-msg hook checks each commit. In the app's changesets, a paragraph `Notes: …` carries the maker's side of a change, and the version step assembles those paragraphs into `docs/releases/X.Y.Z.md`.
 
 ## Consequences
 

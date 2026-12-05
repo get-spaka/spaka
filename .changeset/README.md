@@ -7,7 +7,7 @@ A pull request that changes the app carries a changeset (Q757, [ADR 0024](../doc
 "@spaka/desktop": patch
 ---
 
-fix(preview): the database reset waits for the server process to exit
+fix(preview): wait for the server process to exit before resetting the database
 
 Notes: The preview no longer stops on "database is locked" when you change a server module while its data is reset.
 ```

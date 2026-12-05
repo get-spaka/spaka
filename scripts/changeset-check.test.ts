@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { appFiles, coversApp, problem } from "./changeset-check.ts";
+import { appFiles, coversApp, firstLine, problem } from "./changeset-check.ts";
 
 test("the app's files are its code, scripts, dependencies and packages, not its tests (Q757)", () => {
   expect(
@@ -33,4 +33,21 @@ test("a change to the app without a changeset is told what to do; with one, or w
   expect(problem(["modified\tapps/desktop/src/main/index.ts", "added\t.changeset/kind-owls.md"], read)).toBeUndefined();
   expect(problem(["M\tapps/desktop/src/main/index.ts", "M\t.changeset/kind-owls.md"], read)).toMatch(/no changeset/);
   expect(problem(["M\tdocs/plans/changesets.md"], read)).toBeUndefined();
+});
+
+test("a changeset's first line starts with a verb in the imperative; an empty one has none (Q759)", () => {
+  expect(
+    firstLine('---\n"@spaka/desktop": patch\n---\n\nfix(preview): wait for the server\n\nNotes: x\n'),
+  ).toBeUndefined();
+  expect(firstLine("---\n---\n")).toBeUndefined();
+  expect(firstLine('---\n"@spaka/desktop": patch\n---\n\nfeat(templates): a template\'s check takes x\n')).toMatch(
+    /"a" is no verb/,
+  );
+});
+
+test("every changeset a pull request adds is checked, even with no app files", () => {
+  const read = () => '---\n"@spaka/desktop": patch\n---\n\nfix: the reset waits\n';
+  expect(problem(["M\tdocs/plans/changesets.md", "A\t.changeset/kind-owls.md"], read)).toMatch(
+    /^\.changeset\/kind-owls\.md: .*"the" is no verb/,
+  );
 });
