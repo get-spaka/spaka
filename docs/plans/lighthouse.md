@@ -1,6 +1,6 @@
 # Spaka v2 : plan de construction, de meilleurs scores Lighthouse pour tous les sites (Q740-Q754)
 
-## État (2026-12-05) : en construction, reste Swash en ligne
+## État (2026-12-05) : fait
 
 | Tranche | Fait | Commits |
 |---|---|---|
@@ -13,7 +13,7 @@
 | 6. L'icône par défaut | fait : `favicon.svg` de Spaka et son lien | #119 |
 | 7. Les `sizes` des images, l'image du haut (Q748), WebP à 75 (Q749) | skill et 65 blocs de la galerie faits ; restent les templates (tranche 8) | #123 |
 | 8. Les défauts propres aux templates | fait : 42 templates en version de correctif (image du haut, `sizes`, contraste, libellés, décalages, blocs de Pail) ; textes estompés : Pocket, Ember et Transfer en version A, Bolster et Decal gardés | templates#22 |
-| 9. La vérification : avant et après, sur tous les templates et sur Swash en ligne | plateforme puis templates mesurés sur les 42 (tableaux ci-dessous) ; la mesure a trouvé trois défauts de plateforme, corrigés : bundle et `import.meta.resolve` (#125), minification avec daisyUI (#122), italique du titre préchargé (Q754, #124) ; reste Swash en ligne | #130 |
+| 9. La vérification : avant et après, sur tous les templates et sur Swash en ligne | plateforme puis templates mesurés sur les 42 (tableaux ci-dessous) ; la mesure a trouvé trois défauts de plateforme, corrigés : bundle et `import.meta.resolve` (#125), minification avec daisyUI (#122), italique du titre préchargé (Q754, #124) ; Swash republié et mesuré en ligne : 100 partout | #130, #133 |
 
 ### Ce que la plateforme a gagné (tranches 1 à 7, 2026-12-05)
 
@@ -40,6 +40,19 @@ Les 42 templates, avant (ceux de `main` sur la nouvelle plateforme) et après le
 | Desktop, après | 99,3 | 99,8 | 0,007 | 0,7 s |
 
 Mesuré avant le préchargement de l'italique (Q754), qui fait passer Linen de 0,18 à 0 de CLS sur mobile. Bonnes pratiques et SEO à 100 partout. Bolster et Decal restent à 96 en accessibilité, leurs textes estompés gardés par choix.
+
+### Swash en ligne (tranche 9, 2026-12-05)
+
+Swash republié sur `swash-surf.spaka.page` avec l'app construite depuis `main` (847184b) et le template téléchargé depuis `templates.spaka.app`, Swash 1.0.1. Lighthouse 13.6.0, trois passes de chaque côté, la médiane :
+
+| | Performance | Accessibilité | Bonnes pratiques | SEO | LCP | CLS |
+|---|---|---|---|---|---|---|
+| Mobile, avant | 98 | 96 | 96 | 100 | | |
+| Mobile, après | 100 | 100 | 100 | 100 | 1,7 s | 0,014 |
+| Desktop, avant | 94 | 96 | 96 | 100 | | |
+| Desktop, après | 100 | 100 | 100 | 100 | 0,4 s | 0,013 |
+
+La première passe mobile donne 99 en performance. Publiée d'abord avec Swash 1.0.0 (le sous-module du dépôt, que lit l'app en développement), la plateforme seule donnait déjà 100 en performance et en bonnes pratiques ; l'accessibilité y restait à 96, les petits libellés que corrige 1.0.1. Le seul conseil restant : 22 Ko de JavaScript inutilisé dans `scripts/ladder.js`.
 
 ## Contexte
 
