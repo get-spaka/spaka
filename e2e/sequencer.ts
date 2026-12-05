@@ -14,11 +14,11 @@ import { BaseSequencer } from "vitest/node";
 
 export type Durations = Record<string, number>;
 
-/** The systems measured: Windows, and macOS, whose times serve a Linux computer too. */
-export type System = "macos" | "windows";
+/** The systems measured; macOS's times serve a system not measured yet. */
+export type System = "macos" | "windows" | "linux";
 
 export function systemOf(platform: NodeJS.Platform = process.platform): System {
-  return platform === "win32" ? "windows" : "macos";
+  return platform === "win32" ? "windows" : platform === "linux" ? "linux" : "macos";
 }
 
 /** One system's times from durations.json's content; macOS's for a system not measured. */

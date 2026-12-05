@@ -6,8 +6,10 @@
 |---|---|---|
 | 1. Un échec ne cache plus les autres : sur une PR, ni `--bail`, ni annulation, ni matrice arrêtée ; main garde l'arrêt rapide (Q751) | ✅ | `ci.yml` |
 | 2. Les temps de chaque système (`durations.json` par macOS et Windows), trois shards sur macOS, les rapports de Vitest gardés à nouveau (Q752) | ✅ | `ci.yml`, `e2e/sequencer.ts`, `scripts/e2e-durations.ts`, `e2e/durations.json` |
+| 2b. Les checks e2e sur Linux pour chaque PR, en huit shards, sous xvfb ; macOS et Windows sur main et avec la case cochée (Q753) | ⏳ premier essai | `ci.yml` |
 | 3. Les checks instables trouvés et corrigés, leurs `FLAKY_ON_*` retirés : `content` ×2, `plugin-email`, `server-modules`, `media`, `plan` | ⏳ | |
 | 4. Les checks les plus lents raccourcis, sans rien vérifier de moins : `gallery` (les palettes), `templates-again` (pocket), `agent-pi-replay`, `kindly-reply`, `template-test`, `start` | ⏳ | |
+| 4b. Les sites que plusieurs fichiers construisent préparés une fois par run, puis copiés dans l'app de chaque fichier | ⏳ | |
 | 5. Mesuré sur la CI avant et après ; `durations.json` refait depuis les rapports | ⏳ | |
 
 ## Contexte

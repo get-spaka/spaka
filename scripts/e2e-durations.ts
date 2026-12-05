@@ -6,7 +6,8 @@
 // local run writes one with
 //   pnpm exec vitest run --config e2e/vitest.config.ts --reporter=default --reporter=json --outputFile.json=report.json
 // A report's system is named by its path (e2e-macos-latest-1/report.json,
-// e2e-windows-latest-2/report.json), else it is this computer's. A file
+// e2e-windows-latest-2/report.json, e2e-linux-3/report.json), else it is this
+// computer's. A file
 // measured in several reports of a system gets their mean; a file in none
 // keeps its time; a file no longer in e2e/ is dropped.
 //   node scripts/e2e-durations.ts <report.json or a folder of them>…
@@ -35,11 +36,17 @@ function reportsIn(path: string): string[] {
     .map((p) => join(path, p));
 }
 
-const systems: System[] = ["macos", "windows"];
+const systems: System[] = ["macos", "windows", "linux"];
 const before: Partial<Record<System, Durations>> = existsSync(out) ? JSON.parse(readFileSync(out, "utf8")).seconds : {};
 const measured = new Map<System, Map<string, number[]>>(systems.map((s) => [s, new Map()]));
 for (const path of args.flatMap(reportsIn)) {
-  const system = /e2e-windows-/.test(path) ? "windows" : /e2e-macos-/.test(path) ? "macos" : systemOf();
+  const system: System = /e2e-windows-/.test(path)
+    ? "windows"
+    : /e2e-macos-/.test(path)
+      ? "macos"
+      : /e2e-linux-/.test(path)
+        ? "linux"
+        : systemOf();
   const report = JSON.parse(readFileSync(path, "utf8")) as Report;
   const times = measured.get(system)!;
   for (const file of report.testResults) {

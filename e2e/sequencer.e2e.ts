@@ -31,6 +31,9 @@ describe("the shards of the whole-app checks", () => {
     expect(timesOf(content, systemOf("win32"))).toEqual({ "a.e2e.ts": 40 });
     expect(timesOf(content, systemOf("darwin"))).toEqual({ "a.e2e.ts": 100 });
     expect(timesOf(content, systemOf("linux"))).toEqual({ "a.e2e.ts": 100 });
+    expect(timesOf({ seconds: { ...content.seconds, linux: { "a.e2e.ts": 20 } } }, systemOf("linux"))).toEqual({
+      "a.e2e.ts": 20,
+    });
     expect(timesOf({ seconds: { macos: { "a.e2e.ts": 100 } } }, "windows")).toEqual({ "a.e2e.ts": 100 });
     expect(timesOf({}, "windows")).toEqual({});
   });

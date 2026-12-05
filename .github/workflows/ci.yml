@@ -1,6 +1,6 @@
 # Every push to main, every pull request, and a run asked for (by ci-box.yml
-# or by hand in the Actions tab). On Linux, always: lint, types and the unit
-# tests, the quick answer. On macOS (Apple silicon) and Windows, the two
+# or by hand in the Actions tab). On Linux, always: lint, types, the unit
+# tests and the whole-app checks in eight shards, the quick answer (Q753). On macOS (Apple silicon) and Windows, the two
 # systems Spaka is published for, whose runners cost the most: only on main,
 # on a run asked for, or for a pull request whose description has its box
 # ticked (.github/pull_request_template.md; Q447-Q449). There, the unit tests
@@ -164,6 +164,60 @@ jobs:
         run: pnpm exec vitest run --config e2e/vitest.config.ts e2e/packaged.e2e.ts
         env:
           GH_TOKEN: ${{ github.token }}
+      - name: Stop the whole run on a failure
+        if: failure() && github.ref == 'refs/heads/main'
+        shell: bash
+        run: gh run cancel ${{ github.run_id }} --repo ${{ github.repository }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+  # The whole-app checks on Linux, for every change that calls for tests: its
+  # runners are the quickest to come, the cheapest and the most numerous (twenty
+  # at once, against five macOS for the whole organization), so a pull request
+  # learns in a few minutes, from eight shards, what its change broke. The app
+  # runs on a virtual screen (xvfb); its server modules unconfined, Linux having
+  # neither macOS's sandbox-exec nor Spaka's launcher for Windows, which the
+  # checks on macOS and Windows keep checking (Q753).
+  e2e-linux:
+    needs: changes
+    if: needs.changes.outputs.tests == 'true'
+    strategy:
+      fail-fast: ${{ github.ref == 'refs/heads/main' }}
+      matrix:
+        shard: [1/8, 2/8, 3/8, 4/8, 5/8, 6/8, 7/8, 8/8]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Ubuntu keeps unprivileged programs from the user namespaces Electron's own sandbox starts in.
+      - name: Let Electron start its sandbox, and give it a virtual screen
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          command -v xvfb-run || (sudo apt-get update && sudo apt-get install -y xvfb)
+      - name: Build the app
+        run: pnpm --filter @spaka/desktop build && pnpm background-electron
+      - name: Check the whole app, shard ${{ matrix.shard }}
+        run: xvfb-run -a pnpm exec vitest run --config e2e/vitest.config.ts --exclude "**/packaged.e2e.ts" --shard ${{ matrix.shard }} ${{ github.ref == 'refs/heads/main' && '--bail 1' || '' }} --reporter=default --reporter=github-actions --reporter=json --outputFile.json=${{ github.workspace }}/e2e/.runs/report.json
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Keep the checks' pictures and their report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-linux-${{ strategy.job-index }}
+          path: |
+            e2e/.runs/*.png
+            e2e/.runs/report.json
+          include-hidden-files: true
+          if-no-files-found: ignore
       - name: Stop the whole run on a failure
         if: failure() && github.ref == 'refs/heads/main'
         shell: bash
