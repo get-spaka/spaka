@@ -130,6 +130,9 @@ describe.each(engines)("%s", (_, git) => {
     return { s, folder: join(other, "Spaka", "Bakery"), data: join(other, "data") };
   };
 
+  // The longest of these (three clones and a push through git http-backend), and the first: on a Windows runner it
+  // also pays for git's first starts, beyond the 15 s of CI. A first attempt stopped at its time goes on in the
+  // background and pushes into its retry's repository, which then finds it no longer empty (#136).
   test("opened from its repository on another computer: the same project, its files, in step (Q730, Q731)", async () => {
     await connect(sync());
     // A developer's own file, which Spaka doesn't sync, doesn't make it look changed (Q724).
@@ -151,7 +154,7 @@ describe.each(engines)("%s", (_, git) => {
     expect(there.s.settings(project.id)).toMatchObject({ branch: "main", lastSynced: 2_000 });
     expect(there.s.settings(project.id)?.diverged).toBeUndefined();
     expect(existsSync(join(there.data, project.id, "git"))).toBe(true);
-  });
+  }, 45_000);
 
   test("a repository without a Spaka project, or empty, doesn't open; a project already here is refused, and nothing is left", async () => {
     const there = elsewhere();

@@ -23,6 +23,8 @@ export type FakeHosting = {
   }[];
   /** The next finalization fails, as when the hosting does not answer. */
   failNext(): void;
+  /** Finalizations wait until the function given back is called: a check sees the publishing under way. */
+  hold(): () => void;
   /** The DNS records under each website, relative to its name, with the package that set them. */
   records: Map<string, DnsRecord[]>;
   close(): Promise<void>;
@@ -36,6 +38,7 @@ const sha = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
 export async function fakeHosting({ slow = 0 }: { slow?: number } = {}): Promise<FakeHosting> {
   let confirmed = false;
   let fail = false;
+  let held: Promise<void> | undefined;
   const calls: string[] = [];
   const uploaded: string[][] = [];
   const finalized: FakeHosting["finalized"] = [];
@@ -146,6 +149,8 @@ export async function fakeHosting({ slow = 0 }: { slow?: number } = {}): Promise
     }
     const finalize = /^\/deployments\/(d\d+)\/finalize$/.exec(path);
     if (method === "POST" && finalize) {
+      await held;
+      if (response.destroyed) return;
       if (fail) {
         fail = false;
         return answer(503, { error: { code: "unavailable", message: "Spaka's hosting does not answer." } });
@@ -175,6 +180,16 @@ export async function fakeHosting({ slow = 0 }: { slow?: number } = {}): Promise
     finalized,
     failNext: () => {
       fail = true;
+    },
+    hold: () => {
+      let release!: () => void;
+      held = new Promise((resolve) => {
+        release = resolve;
+      });
+      return () => {
+        held = undefined;
+        release();
+      };
     },
     records,
     close: () => new Promise((resolve) => server.close(() => resolve())),
