@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { COMPONENTS } from "../apps/desktop/src/shared/open-source.ts";
 import { type LaunchedApp, launchApp, SLOW } from "./app.ts";
 
 // The settings (Q116–Q119, Q123, Q125): a panel over the window, opened and
@@ -80,7 +81,7 @@ describe("the settings panel", () => {
     await until(() => w.getByTestId("about-icon").evaluate((img: HTMLImageElement) => img.naturalWidth > 0));
     expect(await w.getByTestId("about-site").textContent()).toBe("spaka.app");
     const made = w.getByTestId("about-components").locator("li");
-    expect(await made.count()).toBe(16);
+    expect(await made.count()).toBe(COMPONENTS.length);
     expect(await made.first().textContent()).toBe("ElectronMIT");
     await launched.capture("settings-about");
   });

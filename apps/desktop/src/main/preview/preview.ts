@@ -5,7 +5,15 @@ import { createHash } from "node:crypto";
 import { type FSWatcher, readFileSync, watch } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { type DataApi, declaresSchedule, type Overlay, type Runtime, tailwindStyle, themeStyle } from "@spaka/runtime";
+import {
+  type DataApi,
+  declaresSchedule,
+  kitOf,
+  type Overlay,
+  type Runtime,
+  tailwindStyle,
+  themeStyle,
+} from "@spaka/runtime";
 import { migrationsIn, seedsIn } from "@spaka/runtime/node";
 import { type BrowserWindow, shell, WebContentsView } from "electron";
 import type {
@@ -716,7 +724,8 @@ export class Preview {
     if (!site || !pending) return;
     this.lastPush = Date.now();
     const theme = site.runtime.theme();
-    const styles = tailwindStyle(site.runtime.styles());
+    // The kit's own base comes with them, Basecoat's border colors for an app (ADR 0022).
+    const styles = tailwindStyle(site.runtime.styles(), kitOf(site.overlay));
     this.send({ type: "theme", css: themeStyle(theme), styles });
     this.grid.setTheme(themeStyle(theme), styles);
     this.agentView.setTheme(themeStyle(theme), styles);

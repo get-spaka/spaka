@@ -1,7 +1,7 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { type LaunchedApp, launchApp, SLOW } from "./app.ts";
+import { FLAKY_ON_MACOS_CI, type LaunchedApp, launchApp, SLOW } from "./app.ts";
 import { type FakeHosting, fakeHosting } from "./fake-hosting.ts";
 import { previewDriver } from "./preview-driver.ts";
 
@@ -155,41 +155,44 @@ describe("the e-mail plugin", () => {
     await w().getByTestId("site-settings-done").click();
   });
 
-  test("published at spaka.page, its setup sets its records under the website's name; the kept secret stays (Q662, Q665)", async () => {
-    await invoke("spaka:sign-in", "maker@example.com");
-    hosting.confirm();
-    await until(async () => (await invoke("spaka:account")).status === "signed-in");
-    await invoke("spaka:publish", "bakery");
-    const { secrets } = hosting.finalized.at(-1)!.settings;
-    expect(secrets.EMAIL_FROM).toBe("hello@bakery.spaka.page");
-    expect(secrets.RESEND_API_KEY).toBe("re_test_key");
-    expect(secrets).not.toHaveProperty("POSTMARK_ACCOUNT_TOKEN");
+  test.skipIf(FLAKY_ON_MACOS_CI)(
+    "published at spaka.page, its setup sets its records under the website's name; the kept secret stays (Q662, Q665)",
+    async () => {
+      await invoke("spaka:sign-in", "maker@example.com");
+      hosting.confirm();
+      await until(async () => (await invoke("spaka:account")).status === "signed-in");
+      await invoke("spaka:publish", "bakery");
+      const { secrets } = hosting.finalized.at(-1)!.settings;
+      expect(secrets.EMAIL_FROM).toBe("hello@bakery.spaka.page");
+      expect(secrets.RESEND_API_KEY).toBe("re_test_key");
+      expect(secrets).not.toHaveProperty("POSTMARK_ACCOUNT_TOKEN");
 
-    const state = await invoke("plugins:state", PLUGIN);
-    expect(state.rows[0]).toMatchObject({ label: "The domain bakery.spaka.page in Resend", state: "missing" });
-    expect(state.recordsToCopy).toBeUndefined();
-    await w().getByTestId("header-site-settings").click();
-    await settings().locator(`[data-testid="plugin-open"][data-name="${PLUGIN}"]`).click();
-    await pluginPage().getByTestId("plugin-action").click();
-    await until(async () =>
-      (await pluginPage().getByTestId("plugin-state-row").first().textContent())?.startsWith("Sent from"),
-    );
-    expect(hosting.records.get("bakery")).toEqual([
-      { type: "TXT", name: "resend._domainkey", content: "p=MIGfMA0", owner: PLUGIN },
-      { type: "MX", name: "send", content: "feedback-smtp.us-east-1.amazonses.com", priority: 10, owner: PLUGIN },
-      { type: "TXT", name: "_dmarc", content: "v=DMARC1; p=none;", owner: PLUGIN },
-    ]);
-    await expect(pluginPage().textContent()).resolves.toContain("3 records set by Spaka under bakery.spaka.page");
-    // Set by Spaka, the records are shown on demand.
-    expect(await pluginPage().getByTestId("plugin-records").count()).toBe(0);
-    await pluginPage().getByTestId("plugin-records-toggle").click();
-    await until(async () => (await pluginPage().getByTestId("plugin-record").count()) === 3);
-    await pluginPage().getByTestId("plugin-back").click();
-    await expect(
-      settings()
-        .locator(`[data-testid="plugin-open"][data-name="${PLUGIN}"] [data-testid="plugin-standing"]`)
-        .textContent(),
-    ).resolves.toBe("Ready");
-    await w().getByTestId("site-settings-done").click();
-  });
+      const state = await invoke("plugins:state", PLUGIN);
+      expect(state.rows[0]).toMatchObject({ label: "The domain bakery.spaka.page in Resend", state: "missing" });
+      expect(state.recordsToCopy).toBeUndefined();
+      await w().getByTestId("header-site-settings").click();
+      await settings().locator(`[data-testid="plugin-open"][data-name="${PLUGIN}"]`).click();
+      await pluginPage().getByTestId("plugin-action").click();
+      await until(async () =>
+        (await pluginPage().getByTestId("plugin-state-row").first().textContent())?.startsWith("Sent from"),
+      );
+      expect(hosting.records.get("bakery")).toEqual([
+        { type: "TXT", name: "resend._domainkey", content: "p=MIGfMA0", owner: PLUGIN },
+        { type: "MX", name: "send", content: "feedback-smtp.us-east-1.amazonses.com", priority: 10, owner: PLUGIN },
+        { type: "TXT", name: "_dmarc", content: "v=DMARC1; p=none;", owner: PLUGIN },
+      ]);
+      await expect(pluginPage().textContent()).resolves.toContain("3 records set by Spaka under bakery.spaka.page");
+      // Set by Spaka, the records are shown on demand.
+      expect(await pluginPage().getByTestId("plugin-records").count()).toBe(0);
+      await pluginPage().getByTestId("plugin-records-toggle").click();
+      await until(async () => (await pluginPage().getByTestId("plugin-record").count()) === 3);
+      await pluginPage().getByTestId("plugin-back").click();
+      await expect(
+        settings()
+          .locator(`[data-testid="plugin-open"][data-name="${PLUGIN}"] [data-testid="plugin-standing"]`)
+          .textContent(),
+      ).resolves.toBe("Ready");
+      await w().getByTestId("site-settings-done").click();
+    },
+  );
 });

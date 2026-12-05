@@ -1,4 +1,4 @@
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
@@ -102,7 +102,9 @@ describe("a website's packages", () => {
       `The maker chose not to install ${PACKAGE}. Go on without it, or ask them about another package.`,
     ]);
     const { path } = await invoke<{ path: string }>("projects:current");
-    expect(() => readFileSync(join(path, "package.json"))).toThrow();
+    // Every project has a package.json since Q715: the one Spaka wrote, without the package.
+    expect(JSON.parse(readFileSync(join(path, "package.json"), "utf8")).dependencies?.[PACKAGE]).toBeUndefined();
+    expect(existsSync(join(path, "node_modules", PACKAGE))).toBe(false);
     expect(await w.getByTestId("notice").count()).toBe(0);
   });
 

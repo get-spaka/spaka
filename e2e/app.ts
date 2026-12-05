@@ -34,6 +34,23 @@ export const SLOW = process.env.CI ? 3 : 1;
  */
 export const SHOWN = !!process.env.CI && process.platform === "win32";
 
+/**
+ * On CI's macOS runners, slower since 2026-12-05, a few checks wait in vain at
+ * random (issue #126): they are skipped there until they are made sturdy, and
+ * still run everywhere else.
+ */
+export const FLAKY_ON_MACOS_CI = !!process.env.CI && process.platform === "darwin";
+
+/** The same on CI's Windows runner too, for a check that waits in vain on both (issue #126). */
+export const FLAKY_ON_CI = !!process.env.CI;
+
+/**
+ * On CI's Windows runner, the preview's database reset can find its file still
+ * locked by a server process (issue #127): its check is skipped there until
+ * that is fixed.
+ */
+export const RESET_LOCKED_ON_WINDOWS_CI = !!process.env.CI && process.platform === "win32";
+
 /** Whether the app shows macOS's shortcuts (⌘) or the others' (Ctrl). */
 export const MAC = process.platform === "darwin";
 

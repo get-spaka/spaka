@@ -139,8 +139,11 @@ export async function testMain(args: string[], runner: TestRunner): Promise<numb
     preview?.server?.stop();
     preview?.http.stop();
     await control.close();
-    rmSync(copy, { recursive: true, force: true });
-    rmSync(work, { recursive: true, force: true });
+    // On Windows the preview's server process, just stopped, may still hold its database here a moment:
+    // the removal is tried again while Windows says EPERM or EBUSY.
+    const again = { recursive: true, force: true, maxRetries: 25, retryDelay: 200 };
+    rmSync(copy, again);
+    rmSync(work, again);
   }
   if (failed.length) {
     console.error(`\n✗ ${failed.join(", ")}: the tests did not all pass.`);
