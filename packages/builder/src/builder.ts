@@ -57,6 +57,13 @@ export type BuildOptions = {
    * made. Without it, an export that needs them says so.
    */
   packageModules?: (packages: PackageImport[]) => Promise<Map<string, { code: string } | { error: string }>>;
+  /**
+   * The site's scripts (its pages' entries, `scripts/<name>.js`) bundled with
+   * what they import, by the app's Rolldown (Q745): the files by path, or why
+   * not. Without it, or when it fails, the scripts are exported as they are,
+   * with the packages' modules and the import map.
+   */
+  bundleScripts?: (entries: string[]) => Promise<{ files: { path: string; code: string }[] } | { error: string }>;
   /** The website's server modules (ADR 0014): without it, an export of a site that has some says so. */
   server?: ServerOptions;
   /**

@@ -385,6 +385,54 @@ describe("a site's scripts and stylesheet (ADR 0011)", () => {
     expect(again.warnings.filter((w) => w.startsWith("The package"))).toHaveLength(2);
   });
 
+  // Bundled by the app's Rolldown (Q745): each script holds what it uses, no package whole, no import map.
+  const bundled = async (entries: string[]) => ({
+    files: [
+      ...entries.map((path) => ({
+        path,
+        code: `import "./chunks/shared-x1.js";export function start(){}/* ${path} */`,
+      })),
+      { path: "scripts/chunks/shared-x1.js", code: "/*! embla-carousel 8.6.0 */console.log(1);" },
+    ],
+  });
+
+  test("bundled, the scripts are written as made, with no package module and no import map", async () => {
+    const result = await builderById("static")!.build(withPackages(), {
+      outDir: out,
+      formServices: {},
+      packageModules: made,
+      bundleScripts: bundled,
+    });
+    expect(readFileSync(join(out, "scripts/carousel.js"), "utf8")).toContain("/* scripts/carousel.js */");
+    expect(existsSync(join(out, "scripts/chunks/shared-x1.js"))).toBe(true);
+    expect(existsSync(join(out, "assets/packages"))).toBe(false);
+    const page = readFileSync(join(out, "index.html"), "utf8");
+    expect(page).not.toContain("importmap");
+    expect(page).toContain('data-modules="/scripts/carousel.js"');
+    expect(result.warnings.filter((w) => w.startsWith("The package"))).toEqual([]);
+    await builderById("node")!.build(withPackages(), {
+      outDir: join(out, "node"),
+      serverBundle: "// server",
+      bundleScripts: bundled,
+    });
+    expect(JSON.parse(readFileSync(join(out, "node/site.json"), "utf8")).assets.packages).toEqual([]);
+    expect(existsSync(join(out, "node/public/scripts/chunks/shared-x1.js"))).toBe(true);
+  });
+
+  test("a bundle that fails leaves the scripts as they are, with their packages, and says why", async () => {
+    const result = await builderById("static")!.build(withPackages(), {
+      outDir: out,
+      formServices: {},
+      packageModules: made,
+      bundleScripts: async () => ({ error: "Could not resolve 'nowhere'" }),
+    });
+    expect(readFileSync(join(out, "scripts/carousel.js"), "utf8")).toContain('from "embla-carousel"');
+    expect(readFileSync(join(out, "index.html"), "utf8")).toContain('<script type="importmap">');
+    expect(result.warnings).toContain(
+      "The website's scripts could not be bundled (Could not resolve 'nowhere'): they are exported as they are, with their packages whole.",
+    );
+  });
+
   test("a site without them gets no start script", async () => {
     await builderById("static")!.build(contact(), { outDir: out, formServices: {} });
     expect(existsSync(join(out, "assets/spaka-start.js"))).toBe(false);

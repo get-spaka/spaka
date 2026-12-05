@@ -1777,6 +1777,7 @@ async function main() {
             "module" in made ? { code: made.module.code } : made,
           ]),
         ),
+      bundleScripts: (entries) => packageModules.scripts(exported.path, entries),
       hostsDir: app.isPackaged ? join(process.resourcesPath, "hosts") : join(here, "../hosts"),
       server: {
         ...(serverHost ? { host: serverHost } : {}),
