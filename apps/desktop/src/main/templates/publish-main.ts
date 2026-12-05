@@ -204,7 +204,7 @@ async function checkChanged(
       console.log(`✗ ${id} ${now}:`);
       for (const p of problems) console.log(`  ✗ ${p}`);
     } else if (named.has(id) && beforeVersion === now)
-      console.log(`✓ ${id} ${now}: its changeset gives it its next version in the pull request "chore: release"`);
+      console.log(`✓ ${id} ${now}: its changeset gives it its next version at the next release`);
     else console.log(`✓ ${id} ${beforeVersion ? `${beforeVersion} → ` : ""}${now}: ready to publish`);
   }
   if (!templates) console.log(`No template changes since ${since}, their CHANGELOG.md aside.`);
