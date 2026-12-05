@@ -14,7 +14,7 @@
 | 7. L'écran C : le bouton Publish qui dit l'état | ✅ (Q591, version A allégée) | #45 |
 | 8. Les autres façons de publier, lisibles par un débutant | ✅ (Q583, version A) | #43 |
 | 9. GitHub Pages par son API | conçue (Q584-Q589), étapes 0 à 5 faites (app `spaka-publish`, essai réussi, chemin de base, compte, service, écrans), étape 6 : essai réel réussi sur macOS, Windows à faire ; liste des sites dans les réglages (Q590) faite | |
-| 10. La vérification en vrai et la documentation | la skill `spaka-help` réécrite sur l'app telle qu'elle est (2026-12-03) ; reste l'essai de Swash en vrai, sur macOS et sur Windows | #70 |
+| 10. La vérification en vrai et la documentation | la skill `spaka-help` réécrite sur l'app telle qu'elle est (2026-12-03) ; essai réel de Swash réussi sur macOS (2026-12-04, `e2e/spaka-hosting-real.e2e.ts`) après les correctifs de `site.json` et des types de fichiers ; reste Windows, et le retour en arrière, pas encore construit | #70, hosting#11, hosting#12 |
 
 ## Contexte
 
@@ -440,6 +440,22 @@ Décidée le 2026-12-01 (Q584), Netlify en est sorti avec Q585. Conçue le même
 ## Tranche 10. La vérification en vrai et la documentation
 
 - Swash publié pour de vrai sur `swash-surf.spaka.page` : les réservations gardées dans D1 et lues par l'onglet Content, une mise à jour qui n'envoie que ce qui change, un retour en arrière par l'API. À faire sur macOS et sur Windows.
+**Essai réel sur macOS, 2026-12-04.** `e2e/spaka-hosting-real.e2e.ts` le refait à la main : `SPAKA_REAL_HOSTING_EMAIL=spaka-team@proton.me`, puis on confirme le lien reçu par e-mail.
+- La première publication a échoué à la dernière étape, avec « 10162 module site.json has unsupported Content-Type application/json ». L'API de Cloudflare ne prend pas de module JSON, ce que les faux des tests ne savaient pas. Depuis get-spaka/hosting#11, l'API envoie `site.json` comme un module JavaScript qui l'exporte.
+- Une fois en ligne, les scripts du site ne se chargeaient pas : tous ses fichiers étaient servis sans `Content-Type`. L'API les envoyait à Cloudflare en base64, sans type, et Cloudflare sert un fichier avec le type reçu à l'envoi. Depuis get-spaka/hosting#12 :
+  - chaque fichier part avec le type de mime-db (le paquet `mime`, celui de wrangler) ;
+  - l'extension entre dans l'empreinte du fichier, si bien que les fichiers déjà envoyés sans type repartent avec le leur (65 pour Swash).
+  
+  La console de `/lessons` est maintenant propre.
+- Après ces correctifs, l'essai passe en entier :
+  - Swash est en ligne sur `swash-surf.spaka.page`, avec le garde des cookies (Q738) en tête de ses pages ;
+  - un cours réservé sur le site en ligne est relu par l'onglet Content depuis la base D1 du site ;
+  - une page ajoutée part avec le `site.json` du Worker, sans fichier téléversé à nouveau, et elle est en ligne.
+- **Reste :**
+  - l'essai sur Windows ;
+  - le retour en arrière, que l'API n'a pas encore ;
+  - les enregistrements DNS d'un plugin e-mail, que Swash n'utilise pas. Ils sont à essayer avec un site qui envoie des e-mails, ce qui dira aussi si le jeton de l'API a le droit d'écrire dans la zone `spaka.page`.
+
 - La skill `spaka-help`, le README, `GLOSSARY.md` (Bundle, Builder, Hosting service sont déjà réécrits) et la ligne de ce plan dans `docs/plans/README.md`.
 
 ## À trancher avant l'ouverture à tous
