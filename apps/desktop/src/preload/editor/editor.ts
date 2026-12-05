@@ -450,8 +450,15 @@ export class Editor {
       if (again) void this.select(again);
       else this.select(undefined);
     }
-    // A rendering writes the image's style again: what the maker is setting stays shown.
-    if (this.framing?.changed && this.framing.el.isConnected) this.showFrame();
+    const fr = this.framing;
+    if (fr?.el.isConnected) {
+      // The image is now as the rendering has it, which Cancel puts back: the one that follows a
+      // Save can come once the panel is open again, and the classes it brings are the saved frame.
+      fr.before = templateStyle(fr.el);
+      fr.beforeClass = fr.el.getAttribute("class");
+      // A rendering writes the image's style again: what the maker is setting stays shown.
+      if (fr.changed) this.showFrame();
+    }
     this.place();
   }
 

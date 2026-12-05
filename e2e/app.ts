@@ -41,9 +41,6 @@ export const SHOWN = !!process.env.CI && process.platform === "win32";
  */
 export const FLAKY_ON_MACOS_CI = !!process.env.CI && process.platform === "darwin";
 
-/** The same on CI's Windows runner too, for a check that waits in vain on both (issue #126). */
-export const FLAKY_ON_CI = !!process.env.CI;
-
 /**
  * On CI's Windows runner, the preview's database reset can find its file still
  * locked by a server process (issue #127): its check is skipped there until
