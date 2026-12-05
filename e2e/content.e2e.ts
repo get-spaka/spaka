@@ -179,12 +179,19 @@ describe("the Content tab", () => {
   });
 
   test("a record that does not read, marked, the agent asked to fix it (Q166)", async () => {
+    // As it was on a retry too: the list of datasources.
+    if (await w().getByTestId("record-close").isVisible()) await w().getByTestId("record-close").click();
+    if (await w().getByTestId("content-back").isVisible()) await w().getByTestId("content-back").click();
     writeFileSync(join(path, "data/posts/broken.md"), "---\ntitle: [unclosed\n---\nx\n");
     writeFileSync(join(path, "data/posts/untitled.md"), "---\ndate: 2026-10-01\n---\n");
     await w().locator('[data-testid="datasource"][data-name="posts"]').click();
     await until(async () => (await records()).includes("broken"));
     await w().locator('[data-testid="record"][data-id="untitled"] button').first().click();
     await expect(w().getByTestId("record-problems").textContent()).resolves.toContain("title is required");
+    // The pointer moved off the record opened, as one's hand would: left on it, its tip (Close this
+    // record) opens over the next record of the list and takes its click (issue #126).
+    await w().mouse.move(0, 0);
+    await until(async () => (await w().locator("[data-radix-popper-content-wrapper]").count()) === 0);
     // Another record of the list opens in its place.
     await w().locator('[data-testid="record"][data-id="broken"] button').first().click();
     await w().getByTestId("record-problems").waitFor();

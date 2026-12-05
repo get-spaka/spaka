@@ -10,8 +10,13 @@ describe("comments on the page", () => {
   const { invoke, until, page, click, typeText, drawn, picture } = previewDriver(() => launched);
   const inShadow = (code: string) =>
     page(`(() => { const root = document.querySelector('spaka-editor').shadowRoot; return ${code}; })()`);
+  const inCommentMode = () => page("document.querySelector('spaka-editor')?.dataset.mode === 'comment'");
   const comment = async (selector: string, text: string) => {
+    await until(inCommentMode);
+    // Clicked again if no card came, as one would: on a busy runner the page in the background
+    // can miss a single click (issue #126).
     await click(selector);
+    await until(() => drawn('[data-testid="comment-card"]'), 5_000).catch(() => click(selector));
     await until(() => drawn('[data-testid="comment-card"]'));
     await typeText(text);
     await click('.card [data-act="save"]', true);
@@ -33,6 +38,11 @@ describe("comments on the page", () => {
   });
 
   test("comments are pinned on several elements, on several pages", async () => {
+    // As it was on a retry too: on the home page, no comment yet.
+    await invoke("comments:discard");
+    await invoke("preview:navigate", "/");
+    await until(() => page("!!document.querySelector('spaka-editor') && location.pathname === '/'"));
+    await until(async () => (await invoke("comments:list")).length === 0);
     await launched.window.getByTestId("mode-comment").click();
     await comment("h1", "Warmer, please");
     await comment("section p", "Say we open at 7");
