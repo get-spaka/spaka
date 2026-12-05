@@ -5,7 +5,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
-import { readSiteField } from "../packages/site-package";
+import { isNewManifest, readSiteField } from "../packages/site-package";
 import { replaceFile } from "../replace-file";
 
 /** "hand": an edit the maker made in the preview, written by the app (Q94). */
@@ -83,6 +83,14 @@ export class History {
     return files;
   }
 
+  /** Nothing written yet, by the maker or the agent: no file, or only a new project's package.json. */
+  private untouched(files: Record<string, string>): boolean {
+    const paths = Object.keys(files);
+    if (paths.length === 0) return true;
+    if (paths.length > 1 || paths[0] !== "package.json") return false;
+    return isNewManifest(readFileSync(join(this.projectDir, "package.json"), "utf8"));
+  }
+
   /**
    * Takes a snapshot of the files as they are, unless nothing changed since
    * the last one. Returns the new snapshot, or undefined.
@@ -91,8 +99,9 @@ export class History {
     const files = this.scan();
     const last = this.list().at(-1);
     if (last && same(last.files, files)) return undefined;
-    // An empty folder before anything was written is not worth a snapshot.
-    if (!last && Object.keys(files).length === 0 && kind !== "turn") return undefined;
+    // An empty folder before anything was written is not worth a snapshot, nor is a new
+    // project's, which holds only the package.json Spaka wrote for it (Q715).
+    if (!last && kind !== "turn" && this.untouched(files)) return undefined;
     const snapshot: Snapshot = { id: randomUUID(), at: Date.now(), kind, label, files };
     this.save([...this.list(), snapshot]);
     return snapshot;

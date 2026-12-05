@@ -77,6 +77,25 @@ export function writePluginSettings(projectDir: string, plugins: PluginSettingsB
   writeSiteField(projectDir, (field) => ({ ...field, plugins }));
 }
 
+/** The package.json Spaka writes for a project that has none (Q715). */
+const NEW_MANIFEST = { private: true, type: "module" };
+
+/** Whether a package.json's text is the one Spaka wrote for a new project, untouched since. */
+export function isNewManifest(text: string): boolean {
+  try {
+    const json = JSON.parse(text);
+    return (
+      !!json &&
+      typeof json === "object" &&
+      Object.keys(json).length === 2 &&
+      json.private === true &&
+      json.type === "module"
+    );
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Makes sure a project has its package.json (Q715): written when missing, and
  * the plugins' settings of .spaka/plugins.json moved into its field, the old
@@ -84,7 +103,7 @@ export function writePluginSettings(projectDir: string, plugins: PluginSettingsB
  */
 export function ensureSitePackage(projectDir: string) {
   const json = readManifest(projectDir);
-  if (json === undefined) writeManifest(projectDir, { private: true, type: "module" });
+  if (json === undefined) writeManifest(projectDir, { ...NEW_MANIFEST });
   const old = join(projectDir, OLD_PLUGIN_SETTINGS);
   if (json !== null && existsSync(old)) {
     let moved: PluginSettingsByPlugin = {};

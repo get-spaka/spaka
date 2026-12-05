@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
+import { ensureSitePackage } from "../packages/site-package";
 import { History, published, tracked } from "./history";
 
 let project: string;
@@ -38,6 +39,15 @@ test("a snapshot after each turn, only when something changed, each content stor
   expect(readdirSync(join(data, "history/objects"))).toHaveLength(3);
   // Kept across launches.
   expect(new History(data, project).list()).toHaveLength(2);
+});
+
+test("a new project, holding only the package.json Spaka wrote (Q715), is no version yet", () => {
+  ensureSitePackage(project);
+  const history = new History(data, project);
+  expect(history.snapshot("start", "")).toBeUndefined();
+  // Once the maker or the agent changed it, it is.
+  write("package.json", '{ "private": true, "type": "module", "dependencies": { "nanoid": "^5.0.0" } }\n');
+  expect(history.snapshot("start", "")?.files).toHaveProperty("package.json");
 });
 
 test("going back restores the files and adds a snapshot; undo goes to the one before", () => {
