@@ -256,3 +256,40 @@ real(
   },
   400_000,
 );
+
+real(
+  "connected to a git repository, a turn that changes the website is titled by the agent, in English (Q726)",
+  async () => {
+    const titles: string[] = [];
+    const tools = new Proxy(
+      {},
+      {
+        get: (_target, name) =>
+          name === "titleTurn"
+            ? (title: string) => {
+                titles.push(title);
+                return "This turn's commit will have that title.";
+              }
+            : async () => {
+                throw new Error("Not in this check.");
+              },
+      },
+    ) as AgentKit["tools"];
+    const checks = { afterTool: () => undefined, beforeStop: () => undefined } as unknown as AgentKit["checks"];
+    const r = realSession(undefined, () => claudeExtras({ tools, checks }));
+    try {
+      await r.send("Ajoute un paragraphe sous le titre : « Pain au levain, croissants et tartes. »");
+      await r.send("Mets le titre en majuscules.");
+      await r.send("Quel est le titre de la page, sans rien changer ?");
+      if (titles.length < 2) console.log(JSON.stringify(r.items(), null, 1));
+      expect(titles.length).toBeGreaterThanOrEqual(2);
+      for (const title of titles) {
+        expect(title.length).toBeLessThanOrEqual(72);
+        expect(title).not.toMatch(/[àâçéèêëîïôûùü«»]/i);
+      }
+    } finally {
+      r.close();
+    }
+  },
+  360_000,
+);

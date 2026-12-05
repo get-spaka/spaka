@@ -17,6 +17,23 @@ export type Probe = {
   head?: string;
 };
 
+/** A commit as the Git sync's popover shows it (Q736). */
+export type CommitInfo = {
+  id: string;
+  /** Its title, the first line of its message. */
+  title: string;
+  author: string;
+  /** Its `Co-authored-by`, by name. */
+  coAuthors: string[];
+  /** When it was made, in milliseconds. */
+  at: number;
+};
+
+/** A commit's co-authors, by name, from its message's trailers. */
+export function coAuthors(message: string): string[] {
+  return [...message.matchAll(/^Co-authored-by:\s*(.+?)\s*<[^>]*>\s*$/gim)].map((m) => m[1] as string);
+}
+
 export type MergeOutcome =
   | { kind: "up-to-date" }
   | { kind: "fast-forward" | "merged"; head: string }
@@ -74,8 +91,9 @@ export interface GitEngine {
   head(): Promise<string | undefined>;
   /**
    * Commits the work tree's `files` (with `/`, all those that go to the
-   * repository, and nothing else) on the local branch. Undefined when they
-   * are as the last commit has them.
+   * repository) on the local branch; what the repository has that Spaka
+   * doesn't send (`synced`) stays as it is. Undefined when they are as the
+   * last commit has them.
    */
   commit(files: string[], message: string, author: Identity, committer: Identity): Promise<string | undefined>;
   /** Fetches a branch of the repository; its commit, or undefined when the repository has no such branch. */
@@ -94,6 +112,14 @@ export interface GitEngine {
    * the next commit's.
    */
   adopt(commit: string): Promise<void>;
+  /** Puts the local repository on another branch, at a commit, as `adopt` does: the work tree is left as it is. */
+  branchTo(branch: string, commit: string): Promise<void>;
+  /** How many local commits a fetched branch doesn't have yet: all of them when it has none. */
+  ahead(branch: string): Promise<number>;
+  /** How many commits of a fetched branch the local one doesn't have yet. */
+  behind(branch: string): Promise<number>;
+  /** The last commits of the local branch, or of a fetched one, newest first. */
+  recent(max: number, branch?: string): Promise<CommitInfo[]>;
   /** Pushes the local branch to a branch of the repository (by default, the same). Never forced. */
   push(branch: string, remoteBranch?: string): Promise<PushOutcome>;
 }

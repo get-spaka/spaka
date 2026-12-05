@@ -108,7 +108,7 @@ describe.each(engines)("%s", (_, git) => {
       url: server.url(name),
       branch: "main",
       engine: git ? "system" : "isomorphic",
-      ...(git ? {} : { maker }),
+      maker,
       connectedAt: 1_000,
       lastSynced: 1_000,
     });

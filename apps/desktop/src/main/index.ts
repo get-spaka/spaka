@@ -113,6 +113,7 @@ import { blockShown } from "./gallery/shown";
 import { Thumbnails } from "./gallery/thumbnails";
 import { GitSyncError } from "./git-sync/engine";
 import { GitSync } from "./git-sync/git-sync";
+import { Syncer } from "./git-sync/syncer";
 import { History, published as isPublished } from "./history/history";
 import {
   GENERATIONS_A_TURN,
@@ -637,6 +638,13 @@ async function main() {
     ...(env.github ? { web: env.github, api: env.github } : {}),
     onChange: (state) => ipc.emit("github:account", state),
   });
+  // The open website kept in step with a git repository of the maker's (Q720-Q731): its connection, then its sync at work.
+  const gitSync = new GitSync({
+    dataFor: (id) => projects.dataFor(id),
+    vault,
+    githubToken: () => github.token(),
+  });
+  let syncer: Syncer | undefined;
   ipc.handle("github:account", () => github.state());
   ipc.handle("github:connect", () => {
     // The account's event says how it ends: connected, or why not.
@@ -808,6 +816,17 @@ async function main() {
           return text;
         },
         ...(imageModelOf(project) ? { generateImage: generateFor(project) } : {}),
+        // The title of the commit the turn becomes, when the website is connected to a git repository (Q726).
+        ...(gitSync.settings(project.id)
+          ? {
+              titleTurn: (title: string) => {
+                const line = title.trim().split("\n")[0]?.trim() ?? "";
+                if (!line) return "The title is empty: give one short line saying what changed.";
+                if (history?.projectId === project.id) history.title = line;
+                return "This turn's commit will have that title.";
+              },
+            }
+          : {}),
         look: (route, options) => preview.look(route, options),
         findBlocks: findBlocksIn(project.path),
         findImages: async (query, count) => imagesAnswer(query, await images.search(query, count)),
@@ -869,6 +888,9 @@ async function main() {
     vault,
     onChange: () => void agent.signInChanged(),
   });
+  /** Which of Spaka's tools a website's agent is given: changed, its session starts again with them. */
+  const toolsKey = (project: { id: string; model?: string }) =>
+    [imageModelOf(project) && "images", gitSync.settings(project.id) && "git"].filter(Boolean).join(",");
   agent = new Agent({
     auth,
     session: {
@@ -879,7 +901,7 @@ async function main() {
       instructions: () => instructionsFor(settings.get().replyStyle),
       extraOptions: (project) => claudeExtras(kitFor(project)),
       connectors: [SPAKA_SERVER],
-      toolsKey: (project) => (imageModelOf(project) ? "images" : ""),
+      toolsKey,
       skills,
       connectorServers: connectors,
       query: (env.agentReplay ? replayQuery(env.agentReplay, env.agentReplaySpeed) : query) as never,
@@ -890,7 +912,7 @@ async function main() {
       replay: env.piReplay ? piReplay(env.piReplay, 100 * env.agentReplaySpeed) : undefined,
       deps: {
         kit: kitFor,
-        toolsKey: (project) => (imageModelOf(project) ? "images" : ""),
+        toolsKey,
         instructions: (family, listed, search) => instructionsFor(settings.get().replyStyle, family, listed, search),
         env: agentEnv,
         readable: launcher.readable,
@@ -948,8 +970,12 @@ async function main() {
       }
       // A version of the project after each turn of the agent (decisions: history).
       if (event.type === "turn-end" && history?.projectId === projectId) {
-        history.store.snapshot("turn", history.lastMessage ?? "");
+        // Titled by the agent when the website is connected to a git repository (Q726).
+        history.store.snapshot("turn", history.lastMessage ?? "", history.title ? { title: history.title } : {});
+        history.title = undefined;
         emitHistory();
+        // What came back from the git repository during the turn comes in now (Q725).
+        syncer?.turnEnded();
       }
       if (event.type === "turn-end") notifyDone(projectId, event.status, event.error);
       if (event.type === "turn-end" && event.status === "failed")
@@ -969,7 +995,7 @@ async function main() {
     },
   });
   let tap: { projectId: string; tap: FileTap } | undefined;
-  let history: { projectId: string; store: History; lastMessage?: string } | undefined;
+  let history: { projectId: string; store: History; lastMessage?: string; title?: string } | undefined;
   // What the agent is told before the next message (a return to an earlier version, edits by hand).
   // The maker's comments on the page, sent together as one message (Q95).
   const comments = new Comments();
@@ -1182,6 +1208,33 @@ async function main() {
     const told = new Set(agent.conversation(project.id).flatMap((item) => (item.kind === "notice" ? [item.text] : [])));
     for (const { text, action } of notices) if (!told.has(text)) agent.notice(project.id, text, action);
   };
+  /** The open website's Git sync at work, when it is connected (Q725): checked now, then every 5 minutes. */
+  const startSync = (project: ProjectInfo) => {
+    if (!gitSync.settings(project.id)) {
+      ipc.emit("git-sync:status", null);
+      return;
+    }
+    syncer = new Syncer({
+      project,
+      gitSync,
+      history: {
+        snapshot: (kind, label) =>
+          history?.projectId === project.id ? history.store.snapshot(kind, label) : undefined,
+        list: () => (history?.projectId === project.id ? history.store.list() : []),
+      },
+      busy: () => agentBusy(project.id),
+      onStatus: (status) => ipc.emit("git-sync:status", status),
+      onReceived: (changed) => {
+        if (current?.id !== project.id) return;
+        emitHistory();
+        notesFor(project.id).fromRepository(changed);
+        preview.refresh(true);
+        // A package.json that came back installs what it lists (Q536).
+        if (changed.includes("package.json")) void syncPackages(current);
+      },
+    });
+    syncer.start();
+  };
   const opened = async (opening: ProjectInfo) => {
     // A record being written in the Content tab gets its version first (Q162).
     editor.leaveRecord();
@@ -1202,7 +1255,13 @@ async function main() {
     await preview.open(project);
     commentsChanged(comments.list(project.id));
     tap = tapFor(project);
-    history = { projectId: project.id, store: new History(projects.dataFor(project.id), project.path) };
+    syncer?.close();
+    syncer = undefined;
+    history = {
+      projectId: project.id,
+      store: new History(projects.dataFor(project.id), project.path, (snapshot) => syncer?.committed(snapshot)),
+    };
+    startSync(project);
     history.store.snapshot("start", "");
     emitHistory();
     ipc.emit("project:opened", project);
@@ -1294,6 +1353,8 @@ async function main() {
     if (name && now && now.name === project.name && name !== now.name) rename(project.id, name);
   };
   ipc.handle("projects:close", () => {
+    syncer?.close();
+    syncer = undefined;
     editor.leaveRecord();
     current = undefined;
     watchSkills(undefined);
@@ -1537,6 +1598,7 @@ async function main() {
     if (history?.projectId === project.id) {
       history.store.snapshot(history.store.list().length ? "outside" : "start", "");
       history.lastMessage = shown;
+      history.title = undefined;
     }
     // After a return to an earlier version, or edits by hand, the agent is told before the message.
     const note = notesFor(project.id).take();
@@ -2361,11 +2423,6 @@ async function main() {
   ipc.handle("site:has-database", () => preview.hasDatabase());
   ipc.handle("site:reset-database", async () => (await preview.resetDatabase()) ?? []);
   // The open website kept in step with a git repository of the maker's (Q720-Q731, Q736).
-  const gitSync = new GitSync({
-    dataFor: (id) => projects.dataFor(id),
-    vault,
-    githubToken: () => github.token(),
-  });
   const syncing = () => {
     if (!current) throw new Error("No project is open.");
     return current;
@@ -2419,9 +2476,30 @@ async function main() {
   ipc.handle("git-sync:connect", (request) => {
     if (request.github && !/^https:\/\/github\.com\//i.test(request.url.trim()))
       throw new Error(t.site.gitSync.errors.githubOnly);
-    return gitSyncWords(request, () => gitSync.connect(syncing(), request));
+    return gitSyncWords(request, async () => {
+      const outcome = await gitSync.connect(syncing(), request);
+      if (current) startSync(current);
+      return outcome;
+    });
+  });
+  ipc.handle("git-sync:status", () => syncer?.status() ?? null);
+  ipc.handle("git-sync:sync", async () => {
+    await syncer?.sync(true);
+    return syncer?.status() ?? null;
+  });
+  ipc.handle("git-sync:dismiss", () => syncer?.dismiss());
+  // Get mine back (Q737): the version before the repository's, restored, goes to the branch as a new commit.
+  ipc.handle("git-sync:mine-back", () => {
+    const mine = syncer?.status()?.conflict?.mine;
+    if (!mine) return historyEntries();
+    const entries = goBack(mine);
+    syncer?.dismiss();
+    return entries;
   });
   ipc.handle("git-sync:disconnect", async () => {
+    syncer?.close();
+    syncer = undefined;
+    ipc.emit("git-sync:status", null);
     await gitSync.disconnect(syncing().id);
     return gitSyncState();
   });

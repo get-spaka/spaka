@@ -309,6 +309,7 @@ export const en = {
     restored: (label: string) => `Back to: ${label}`,
     notice: (label: string) => `Went back to the version after: ${label}`,
     byHand: (n: number) => `${n} changes by you`,
+    fromRepository: (label: string) => (label ? `From the repository: ${label}` : "From the repository"),
   },
   editing: {
     busy: "The agent is working: edit the page once it is done, or stop it.",
@@ -392,6 +393,7 @@ export const en = {
     resetDatabase: "Making the preview's database again…",
     setKit: (kit?: string) => (kit === "basecoat" ? "Making this an app…" : "Making this a website…"),
     runTask: (name?: string) => (name ? `Running the scheduled task ${name}…` : "Running a scheduled task…"),
+    titleTurn: (title?: string) => (title ? `Titling the commit: ${title}` : "Titling the commit…"),
     skill: (name?: string) => (name ? `Following the skill ${name}` : "Following a skill…"),
     run: (what?: string) => (what ? `Running ${what}` : "Running a command…"),
     searchWeb: "Searching the web",
@@ -1350,6 +1352,53 @@ export const en = {
       disconnectConfirm: "Disconnect",
       disconnectConfirmTip: "Stop syncing; the repository and your website or app stay as they are",
       keepTip: "Keep syncing with this repository",
+      /** The preview bar's button and its popover (Q736). */
+      bar: {
+        tip: (branch: string) => `Git sync on ${branch}: its state, Sync, and the last commits`,
+        syncing: "Syncing…",
+        waiting: (n: number) => `${n} waiting`,
+        stopped: "Stopped",
+        stateInStep: "In step",
+        stateSyncing: "Syncing…",
+        stateWaiting: (n: number) => `${n} ${n === 1 ? "change" : "changes"} waiting to be sent`,
+        stateConflict: "Took the repository's version",
+        stateStopped: "Stopped",
+        synced: (ago: string) => `synced ${ago}`,
+        never: "not synced yet",
+        sync: "Sync",
+        syncTip: "Check the repository now and send what waits",
+        by: (author: string, coAuthors: string[]) =>
+          coAuthors.length ? `${author}, with ${coAuthors.join(", ")}` : author,
+        noCommit: "No commit yet.",
+        every: "Checks every 5 minutes",
+        settings: "Settings…",
+        settingsTip: "Open the Git sync settings of this website or app",
+      },
+      /** The notice above the preview, after a conflict or when the sync stopped (Q728, Q729, Q737). */
+      notice: {
+        conflict: (branch: string) =>
+          `Your website or app and the repository both changed the same lines. Your changes went to the branch ${branch}, and here is the repository's version.`,
+        refused: (branch: string, words: string) =>
+          `The repository refused Spaka's commits${words ? ` (${words})` : ""}. Your changes went to the branch ${branch}, and here is the repository's version.`,
+        mineBack: "Get mine back",
+        mineBackTip: "Put your version back, and send it to the repository as a new commit",
+        copyBranch: "Copy branch name",
+        copyBranchTip: "Copy the name of the branch your changes went to",
+        copied: "Copied",
+        dismiss: "Dismiss",
+        dismissTip: "Put this notice away",
+        tooLarge: (file: string) =>
+          `${file} is too large for the repository. Nothing is sent until it's smaller or gone; then click Sync.`,
+        tooLargeUnnamed:
+          "A file is too large for the repository. Nothing is sent until it's smaller or gone; then click Sync.",
+        refusedSignIn:
+          "The repository refused Spaka. Your access token may have expired, or no longer write to this repository.",
+        failed: (words: string) => `Git sync stopped: ${words}`,
+        retry: "Sync",
+        retryTip: "Try again now",
+        settings: "Settings…",
+        settingsTip: "Open the Git sync settings of this website or app",
+      },
       errors: {
         notEmpty:
           "This repository isn't empty. Give an empty repository, or one that already holds this website or app.",

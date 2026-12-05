@@ -15,6 +15,8 @@ export function entryLabel(entry: HistoryEntry): string {
   if (entry.kind === "start") return t.history.start;
   if (entry.kind === "outside") return t.history.outside;
   if (entry.kind === "restore") return t.history.restored(entry.label || t.history.start);
+  // What came back from the git repository (Q725, Q728).
+  if (entry.kind === "sync") return t.history.fromRepository(entry.label);
   return entry.label;
 }
 

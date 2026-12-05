@@ -36,6 +36,7 @@ export const SAVE_PALETTE_TOOL = spakaToolName("save_palette");
 export const RESET_DATABASE_TOOL = spakaToolName("reset_database");
 export const RUN_TASK_TOOL = spakaToolName("run_task");
 export const SET_KIT_TOOL = spakaToolName("set_kit");
+export const TITLE_TURN_TOOL = spakaToolName("title_turn");
 
 export type Look = (route?: string, options?: LookOptions) => Promise<Seen>;
 export type FindBlocks = (query: string, kind: string | undefined, limit: number) => Block[];
@@ -73,6 +74,8 @@ export type ResetDatabase = () => Promise<string>;
 export type RunTask = (name: string) => Promise<string>;
 /** The website's kit (Q715): read, and set while it has no page (ADR 0022). */
 export type KitAccess = { get: () => Kit; set: (kit: Kit) => Promise<string> };
+/** The title of the commit a turn becomes, when the website is kept in step with a git repository (Q726). */
+export type TitleTurn = (title: string) => string;
 export type SpakaTools = {
   look: Look;
   findBlocks: FindBlocks;
@@ -89,6 +92,8 @@ export type SpakaTools = {
   resetDatabase: ResetDatabase;
   runTask: RunTask;
   kit: KitAccess;
+  /** Only when the website is connected to a git repository (Q726). */
+  titleTurn?: TitleTurn;
 };
 
 /** What a tool answers: text, and images the model looks at. */
@@ -183,6 +188,7 @@ export function spakaTools({
   resetDatabase,
   runTask,
   kit,
+  titleTurn,
 }: SpakaTools): SpakaToolDef[] {
   return [
     {
@@ -401,6 +407,17 @@ export function spakaTools({
           ),
         ),
     },
+    ...(titleTurn
+      ? [
+          {
+            name: "title_turn",
+            description:
+              'This website is kept in step with a git repository: each of your turns that changes its files becomes a commit there, read by developers. Before ending such a turn, give that commit its title, as a developer would: one short line in English, in the imperative, saying what changed, e.g. "Add a pricing page with three plans" or "Make the header sticky on phones". At most 72 characters. Call it once, at the end; a turn that changes nothing needs none.',
+            shape: { title: z.string().describe("The commit's title: a short line in English, in the imperative") },
+            run: async ({ title }: { title: string }) => text(titleTurn(title)),
+          } satisfies SpakaToolDef,
+        ]
+      : []),
     {
       name: PAGES_TOOL_NAME,
       description: PAGES_DESCRIPTION,

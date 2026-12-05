@@ -18,6 +18,7 @@ import {
   RUN_TASK_TOOL,
   SAVE_PALETTE_TOOL,
   SET_KIT_TOOL,
+  TITLE_TURN_TOOL,
   USE_BLOCK_TOOL,
   USE_IMAGE_TOOL,
 } from "./spaka-tools";
@@ -149,6 +150,8 @@ export function activityLabel(name: string, input: Record<string, unknown>, proj
       return en.activity.resetDatabase;
     case SET_KIT_TOOL:
       return en.activity.setKit(typeof input.kit === "string" ? input.kit : undefined);
+    case TITLE_TURN_TOOL:
+      return en.activity.titleTurn(typeof input.title === "string" && input.title ? input.title : undefined);
     case RUN_TASK_TOOL:
       return en.activity.runTask(typeof input.name === "string" && input.name ? input.name : undefined);
     case SAVE_PALETTE_TOOL:

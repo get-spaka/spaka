@@ -36,6 +36,7 @@ import { BEZEL as BEZEL_COLORS, PAGE_WHITE } from "../lib/colors";
 import { t } from "../lib/strings";
 import { cn } from "../lib/utils";
 import { stillToAdapt, useAdaptation } from "./AdaptationBar";
+import { GitSyncButton, GitSyncNotice, useGitSync } from "./GitSyncBar";
 import { HistoryButtons, HistoryList } from "./HistoryPanel";
 import { PagesGrid, pageName } from "./PagesGrid";
 import { PublishDialog } from "./PublishDialog";
@@ -115,6 +116,7 @@ export function PreviewPane({
   onPreviewOnly,
   waiting = false,
   hidden = false,
+  onSiteSettings,
 }: {
   project: ProjectInfo | null;
   state: PreviewState;
@@ -132,6 +134,8 @@ export function PreviewPane({
   waiting?: boolean;
   /** A record is shown in its place (Q651): kept, as it was, for when it comes back. */
   hidden?: boolean;
+  /** Opens the website's settings, where its Git sync is (Q736). */
+  onSiteSettings?: () => void;
 }) {
   const area = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLDivElement>(null);
@@ -251,6 +255,7 @@ export function PreviewPane({
   // The page is a picture while the dialog or the popover is over it.
   const pageHidden = (exporting || popoverOpen) && project !== null;
   const published = usePublishState(project?.id, history, pageHidden);
+  const synced = useGitSync(project?.id);
   // The Publish button: the dialog the first time, the popover once online (Q591).
   const onPublish = () => {
     if (popoverOpen) return closePopover();
@@ -704,6 +709,9 @@ export function PreviewPane({
               {t.comments.sendShort(comments.length)}
             </Button>
           )}
+          {project && synced && (
+            <GitSyncButton status={synced} folded={fold > 0} onSettings={() => onSiteSettings?.()} />
+          )}
           {project && state.routes.length > 0 && published.status && (
             <PublishPopover
               status={published.status}
@@ -769,6 +777,7 @@ export function PreviewPane({
           )}
         </div>
       </TipOverPage.Provider>
+      <GitSyncNotice status={synced} onSettings={() => onSiteSettings?.()} />
       <div className="flex min-h-0 flex-1">
         <div
           ref={area}

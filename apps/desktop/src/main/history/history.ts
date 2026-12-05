@@ -8,8 +8,11 @@ import { dirname, join, relative } from "node:path";
 import { isNewManifest, readSiteField } from "../packages/site-package";
 import { replaceFile } from "../replace-file";
 
-/** "hand": an edit the maker made in the preview, written by the app (Q94). */
-export type SnapshotKind = "start" | "turn" | "outside" | "restore" | "hand";
+/**
+ * "hand": an edit the maker made in the preview, written by the app (Q94);
+ * "sync": what came back from the project's git repository (Q725, Q728).
+ */
+export type SnapshotKind = "start" | "turn" | "outside" | "restore" | "hand" | "sync";
 
 export type Snapshot = {
   id: string;
@@ -19,6 +22,8 @@ export type Snapshot = {
   label: string;
   /** For a restore: the snapshot gone back to. */
   from?: string;
+  /** For a turn: the short title the agent gave what it changed (Q726). */
+  title?: string;
   files: Record<string, string>;
 };
 
@@ -50,6 +55,8 @@ export class History {
   constructor(
     dataDir: string,
     private readonly projectDir: string,
+    /** Told of each new snapshot, a restore's too: the Git sync commits it (Q725). */
+    private readonly onSnapshot?: (snapshot: Snapshot) => void,
   ) {
     const dir = join(dataDir, "history");
     this.objects = join(dir, "objects");
@@ -95,15 +102,23 @@ export class History {
    * Takes a snapshot of the files as they are, unless nothing changed since
    * the last one. Returns the new snapshot, or undefined.
    */
-  snapshot(kind: SnapshotKind, label: string): Snapshot | undefined {
+  snapshot(kind: SnapshotKind, label: string, more: { title?: string } = {}): Snapshot | undefined {
     const files = this.scan();
     const last = this.list().at(-1);
     if (last && same(last.files, files)) return undefined;
     // An empty folder before anything was written is not worth a snapshot, nor is a new
     // project's, which holds only the package.json Spaka wrote for it (Q715).
     if (!last && kind !== "turn" && this.untouched(files)) return undefined;
-    const snapshot: Snapshot = { id: randomUUID(), at: Date.now(), kind, label, files };
+    const snapshot: Snapshot = {
+      id: randomUUID(),
+      at: Date.now(),
+      kind,
+      label,
+      ...(more.title ? { title: more.title } : {}),
+      files,
+    };
     this.save([...this.list(), snapshot]);
+    this.onSnapshot?.(snapshot);
     return snapshot;
   }
 
@@ -136,6 +151,7 @@ export class History {
       files: { ...target.files },
     };
     this.save([...this.list(), snapshot]);
+    this.onSnapshot?.(snapshot);
     return snapshot;
   }
 
