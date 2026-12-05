@@ -66,6 +66,12 @@ describe("an app written with Basecoat", () => {
     await until(() => page("!!document.querySelector('link[href$=\"/basecoat.css\"]')"));
     expect(await page("!!document.querySelector('link[href$=\"/daisyui.css\"]')")).toBe(false);
     await until(async () => (await style("#book", "backgroundColor")) === (await color("var(--theme-color-primary)")));
+    // A change to the page pushes the styles again, as the agent's turns and the maker's edits do: still Basecoat's.
+    writeFileSync(
+      join(path, "pages", "index.liquid"),
+      PAGE.replace("One rider at a time.", "One rider at a time, by appointment."),
+    );
+    await until(() => page("document.body.textContent.includes('by appointment')"));
     // The bridge's border, the theme's (or its fallback when the theme has none).
     expect(await style("#panel", "borderTopColor")).toBe(await color("var(--border)"));
     expect(await color("var(--border)")).not.toBe(await style("#note", "color"));
