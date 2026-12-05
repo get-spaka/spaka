@@ -1,12 +1,12 @@
 # Git sync : un projet tenu à jour avec un dépôt git, dans les deux sens
 
-## État (2026-12-04) : conçu, écrans choisis ; tranche 1 en revue
+## État (2026-12-04) : conçu, écrans choisis ; tranche 1 en revue, tranche 2 construite
 
 | Tranche | Fait | Commits |
 |---|---|---|
 | 0. Les propositions visuelles et les choix de Matt (Q736, Q737) | ✅ | [propositions](https://claude.ai/artifact/6d7PKUrEXvrDrRHViwJ6WR) |
 | 1. Les décisions (Q720-Q731, Q736-Q737), l'ADR 0023, le glossaire, ce plan | ⏳ | #104 |
-| 2. Le moteur git : le git du maker, isomorphic-git en repli, une seule interface | | |
+| 2. Le moteur git : le git du maker, isomorphic-git en repli, une seule interface | ✅ | #109 ; `engine.test.ts` (les deux moteurs contre `git http-backend`), `synced.test.ts` |
 | 3. Connecter un dépôt : l'adresse, les identifiants, le dépôt vide, le premier push ; déconnecter, reconnecter | | |
 | 4. L'envoi : un commit par snapshot, poussé aussitôt, en file hors ligne | | |
 | 5. Le titre des commits écrit par l'agent | | |
@@ -63,6 +63,34 @@ Voir `docs/v2.0-decisions.md`, section « Git sync » (Q720-Q731), et l'[ADR 002
 - **Ouvrir depuis un dépôt** (Q730, Q731) :
   - Spaka clone dans `Documents/Spaka/<nom>` et garde l'identifiant du dépôt ;
   - il refuse un dépôt sans projet Spaka, ou un projet déjà présent sur cet ordinateur.
+
+## Ce qui est construit
+
+### 2. Le moteur git
+
+Dans `apps/desktop/src/main/git-sync/` :
+
+- **`synced.ts`** : `synced(path)` et `syncedFiles(dir)`. C'est la règle de l'historique (`tracked()`), sans les enregistrements de test, avec `.spaka/project.json`, `skills/`, `connectors.json` et `plugins.json` (Q724). Le `.gitignore` du maker ne décide de rien : les deux moteurs ajoutent la liste avec `force`.
+- **`engine.ts`** : l'interface `GitEngine` (`probe`, `init`, `head`, `commit`, `fetch`, `merge`, `push`), les issues d'une fusion (`up-to-date`, `fast-forward`, `merged`, `conflict` avec ses fichiers) et d'un push (`behind`, `refused` avec les mots de l'hôte). On y trouve aussi `GitSyncError` et ses genres (`not-found`, `refused`, `unreachable`, `ssh-without-git`, `failed`).
+- **`system-git.ts`** :
+  - `findGit()` cherche le git du maker dans le PATH, puis aux endroits habituels (Homebrew, Git for Windows). Sur macOS, `/usr/bin/git` ne compte que si les outils de développement sont là.
+  - `SystemGit` lance ce git avec `--git-dir` et `--work-tree`, et des `-c` qui écartent la config du maker : fins de ligne, signature, hooks, fsmonitor.
+  - Il passe `GIT_TERMINAL_PROMPT=0` : rien n'attend une saisie.
+  - Une fusion en conflit est annulée (`merge --abort`).
+- **`iso-git.ts`** : `IsoGit`, en HTTPS seulement, avec `auth` (un jeton, ou la connexion GitHub) ; un identifiant refusé n'est jamais redemandé. Une fusion en conflit ne touche à rien (`abortOnConflict`), et une fusion réussie met le dossier à jour par un `checkout`.
+- **`open.ts`** : `openEngine()` prend le git du maker s'il est là, sinon isomorphic-git, et refuse une adresse SSH s'il n'y a pas de git.
+- **`test-git-server.ts`**, pour les tests seulement : des dépôts nus servis en HTTP par `git http-backend`, avec un jeton demandé si on le veut.
+
+Les mêmes tests passent sur les deux moteurs :
+- un dépôt vide ou absent ;
+- ce que contient le premier commit ;
+- pas de commit sans changement, et un fichier retiré qui est retiré du dépôt ;
+- le `.git` du maker laissé tel quel ;
+- l'avance rapide, la fusion, le conflit annulé et poussé sur `spaka-sync` ;
+- le push en retard, et le push refusé par un hook ;
+- pour isomorphic-git, le jeton bon, faux ou absent.
+
+L'adresse e-mail de Spaka comme auteur des commits n'est pas encore choisie : c'est la tranche 4.
 
 ## Les tranches
 
