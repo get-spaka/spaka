@@ -8,11 +8,13 @@ import {
   applyEvent,
   type ConversationEvent,
   type ConversationItem,
+  type HeldConversation,
   isQuiet,
   isWaiting,
   isWorking,
   type QuestionCard,
   waitingFor,
+  withEvent,
 } from "./conversation";
 
 const color: AgentQuestion = {
@@ -143,4 +145,28 @@ test("a turn is quiet when nothing moves at its end: no step under way, no card 
   expect(isQuiet([step("failed")])).toBe(true);
   expect(isQuiet([step("running")])).toBe(false);
   expect(isQuiet([{ kind: "question", card: { questions: [] } as unknown as QuestionCard }])).toBe(false);
+});
+
+test("an event and the answer to conversation:get, in either order: none applied twice, none lost", () => {
+  const start: ConversationEvent = { type: "turn-start", id: "t", text: "A bakery", at: 1 };
+  const plan: ConversationEvent = { type: "plan", card: { id: "p", text: "The site", state: "proposed" } };
+  const text: ConversationEvent = { type: "text", text: "Building." };
+  const message = (event: ConversationEvent, seq?: number) => ({ projectId: "a", event, ...(seq ? { seq } : {}) });
+  const plans = (held: HeldConversation | null) => agentOf(held?.items ?? []).parts.filter((p) => p.kind === "plan");
+  // The answer holds the plan already and its event comes after it, as seen on CI: it is not shown twice.
+  const answer: HeldConversation = { projectId: "a", items: play([start, plan]), seq: 2 };
+  expect(plans(withEvent(answer, message(plan, 2)))).toHaveLength(1);
+  // The events that came before the answer, kept until it came, are applied after it; those it holds are not.
+  const waited = [message(start, 1), message(plan, 2), message(text, 3)].reduce(withEvent, answer);
+  expect(plans(waited)).toHaveLength(1);
+  expect(agentOf(waited?.items ?? []).parts.at(-1)).toEqual({ kind: "text", text: "Building." });
+  expect(waited?.seq).toBe(3);
+  // Another project's, or none held yet: nothing changes.
+  expect(withEvent(answer, { ...message(text, 3), projectId: "b" })).toBe(answer);
+  expect(withEvent(null, message(text, 3))).toBeNull();
+  // An event without a number is applied as it comes.
+  expect(agentOf(withEvent(answer, message(text))?.items ?? []).parts.at(-1)).toEqual({
+    kind: "text",
+    text: "Building.",
+  });
 });

@@ -5,7 +5,7 @@
 // only these channels, and the main process accepts them only from the
 // interface's own main frame.
 
-import type { ConversationEvent, ConversationItem, QuestionAnswer } from "./conversation";
+import type { ConversationMessage, HeldConversation, QuestionAnswer } from "./conversation";
 import type { Format, Frame, Frames } from "./frame";
 import type { Command } from "./shortcuts";
 
@@ -644,8 +644,8 @@ export type SpakaNameCheck =
   | { name: string; status: "yours"; url: string }
   | { name: string; status: "taken"; suggestions: string[] };
 
-/** A project's conversation, as shown. */
-export type ConversationState = { projectId: string; items: ConversationItem[] };
+/** A project's conversation, as shown: `seq` is the number of the last of its events it holds. */
+export type ConversationState = HeldConversation;
 
 /**
  * The pages of the settings window (Q117), in the order of its sidebar: the
@@ -1332,7 +1332,7 @@ export type Events = {
   "secrets:changed": (projectId: string) => void;
   /** "Replace…" in the preview: the media picker opens, and answers with media:picked (Q159). */
   "media:pick-request": (request: { id: number }) => void;
-  "conversation:event": (message: { projectId: string; event: ConversationEvent }) => void;
+  "conversation:event": (message: ConversationMessage) => void;
   /** The open website's adaptation changed; `finished` once its last page type is done (Q307). */
   "adaptation:changed": (message: { projectId: string; state: AdaptationState | null; finished?: boolean }) => void;
   /** The websites whose agent waits for the maker's answer changed (Q292). */

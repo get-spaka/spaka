@@ -210,6 +210,28 @@ export function applyEvent(items: ConversationItem[], event: ConversationEvent):
   return [...items.slice(0, -1), { ...last, parts: settled, status: event.status, error: event.error }];
 }
 
+/**
+ * A project's conversation as the interface holds it: the main process's, with
+ * `seq` the number of the last event it holds. The main process numbers each
+ * project's events, since its events and the answer to conversation:get can
+ * reach the interface in either order.
+ */
+export type HeldConversation = { projectId: string; items: ConversationItem[]; seq: number };
+
+/** An event of a project's conversation, as the main process sends it: `seq` numbers it among the project's. */
+export type ConversationMessage = { projectId: string; event: ConversationEvent; seq?: number };
+
+/**
+ * The conversation with one more event: one the conversation already holds
+ * (a number not after its own) is not applied twice; one without a number is
+ * applied as it comes.
+ */
+export function withEvent(held: HeldConversation | null, message: ConversationMessage): HeldConversation | null {
+  if (!held || held.projectId !== message.projectId) return held;
+  if (message.seq !== undefined && message.seq <= held.seq) return held;
+  return { ...held, items: applyEvent(held.items, message.event), seq: message.seq ?? held.seq };
+}
+
 /** Whether the agent is in the middle of a turn, waiting for the maker or not. */
 export function isWorking(items: ConversationItem[]): boolean {
   const last = items.at(-1);

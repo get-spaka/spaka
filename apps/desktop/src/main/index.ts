@@ -940,8 +940,8 @@ async function main() {
     },
     modelsFile: join(userData, "claude-models.json"),
     dataFor: (id) => projects.dataFor(id),
-    emitConversation: (projectId, event) => {
-      ipc.emit("conversation:event", { projectId, event });
+    emitConversation: (projectId, event, seq) => {
+      ipc.emit("conversation:event", { projectId, event, seq });
       if (event.type === "turn-start") generatedThisTurn.delete(projectId);
       // Editing by hand waits while the agent works on the project shown (Q91), and
       // comes back while it waits for the maker's answer (Q294).
@@ -1567,9 +1567,7 @@ async function main() {
   function agentBusy(projectId: string) {
     return agent.isWorking(projectId) && !agent.waitingFor(projectId);
   }
-  ipc.handle("conversation:get", () =>
-    current ? { projectId: current.id, items: agent.conversation(current.id) } : null,
-  );
+  ipc.handle("conversation:get", () => (current ? agent.held(current.id) : null));
   ipc.handle("conversation:send", async (text, settings) => {
     const message = text.trim();
     if (!message) return;
