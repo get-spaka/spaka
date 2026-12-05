@@ -49,18 +49,31 @@ export const en = {
   "download.other": "Other systems",
 
   "home.computer.eyebrow": "Your computer",
-  "home.computer.title": "Your website or app is a folder on your disk.",
+  "home.computer.title": "It all happens on your computer, until you click Publish.",
   "home.computer.lead":
-    "Spaka is an app, not a website builder in someone else's cloud. Each website or app lives in a folder of plain files that you can open, copy and keep. The agent works on your computer, and nothing goes online until you publish.",
+    "The agent writes in a folder of yours, on your disk, and its commands run in a sandbox, on a Mac as on Windows. Your website or app stays private until you publish it, and every version is kept where the agent can't touch it.",
+  "home.computer.fence": "the agent's sandbox",
+  "home.computer.outside": "~/Documents/Taxes/",
+  "home.computer.outsideNote": "out of reach",
+  "home.computer.kept": "History, secrets",
+  "home.computer.keptNote": "kept by Spaka",
+  "home.computer.sandbox": "A sandbox, on Mac and Windows",
+  "home.computer.sandboxText":
+    "The agent's commands write only in the folder of your websites and apps and in a temporary folder. The rest of your home folder is closed to it.",
   "home.computer.files": "Plain files",
   "home.computer.filesText":
-    "Pages, content, pictures and theme in a folder you choose. Open it in any editor, put it in Git, keep it forever.",
-  "home.computer.sandbox": "Confined on a Mac",
-  "home.computer.sandboxText":
-    "On macOS, the agent's commands run in the system's sandbox: they can write only in the folder of your website or app and in temporary files.",
-  "home.computer.private": "Yours until you publish",
-  "home.computer.privateText":
-    "The preview runs on your computer. Your drafts and your pictures stay in your folder until you click Publish.",
+    "Pages, content, images and theme in a folder. Open it in any editor: what you change there comes back into Spaka as a version.",
+  "home.computer.history": "Every version kept",
+  "home.computer.historyText":
+    "Spaka keeps the history outside the folder, where the agent can neither read nor change it. Go back to any version.",
+  "home.computer.secrets": "Secrets encrypted",
+  "home.computer.secretsText":
+    "A payment or e-mail service's key goes on a card. It stays encrypted on your computer, never in the folder, and the agent only learns that it's there.",
+  "home.computer.packages": "Packages checked",
+  "home.computer.packagesText":
+    "An npm package with a known flaw is refused. A doubtful one, too new or with a misleading name, is shown to you before it's installed.",
+  "home.computer.private": "Private until you publish",
+  "home.computer.privateText": "The preview runs on your computer. Nothing is online before you click Publish.",
   "home.ai.eyebrow": "Bring your own AI",
   "home.ai.title": "Use the AI you already have.",
   "home.ai.lead":
@@ -85,12 +98,75 @@ export const en = {
   "home.hand.byHand": "Edit by hand",
   "home.hand.askVideo": "The agent turns the home page's band from teal to tomato red, in Spaka",
   "home.hand.byHandVideo": "A title rewritten by hand in the page, in Spaka",
+  "home.versions.eyebrow": "Versions and Git sync",
+  "home.versions.title": "Every change is a version. Go back to any of them.",
+  "home.versions.lead":
+    "Each message to the agent and each edit by hand adds a version to the history of your website or app. Connect a git repository, and each version becomes a commit there: a developer can then work on the same website from their editor.",
+  "home.versions.plain": "Plainly",
+  "home.versions.git": "In git",
+  "home.versions.modes": "How to read the history",
+  "home.versions.ask": "You ask: “Add a pricing page with three plans”",
+  "home.versions.askText": "The agent makes the page. The history keeps a version, with your message.",
+  "home.versions.askGit": "Add a pricing page with three plans",
+  "home.versions.askGitText":
+    "By Spaka, with you as co-author, pushed at once to main. The agent writes the title, and your message goes below it.",
+  "home.versions.hand": "You rewrite a title right in the page",
+  "home.versions.handText": "One more version. Nothing to save, nothing to name.",
+  "home.versions.handGitText": "One commit per version, no “WIP” commits to squash later.",
+  "home.versions.dev": "Your developer fixes the contact form from their own computer",
+  "home.versions.devText":
+    "Their fix arrives in Spaka between two messages, never while the agent works. It's a version like the others.",
+  "home.versions.devGit": "Fix the contact form",
+  "home.versions.devGitText":
+    "Spaka fetches when the project opens, every 5 minutes and on Sync, merges between two of the agent's turns, and tells the agent which files changed.",
+  "home.versions.back": "You go back to the version before the new menu",
+  "home.versions.backText":
+    "One click on Go back to this version. Nothing is erased: going back adds a version, so you can change your mind again.",
+  "home.versions.backGit": "Restored",
+  "home.versions.backGitText":
+    "A new commit that puts the files back. The repository's history is never rewritten, never force-pushed.",
+  "home.versions.clash": "You and your developer changed the same sentence",
+  "home.versions.clashText":
+    "Spaka doesn't make you choose line by line. It takes the repository's version and sets yours aside; Get mine back puts it back.",
+  "home.versions.clashGit": "Your changes went to the branch spaka-sync",
+  "home.versions.clashGitText":
+    "No conflict markers: a merge succeeds, or it's undone. Your version goes to spaka-sync for the developer to merge. A protected branch is handled the same way.",
+  "home.versions.explain":
+    "A version is your website as it was at one moment. Spaka keeps them all, outside the folder, where the agent can't erase them. You don't need git for that; git is for sharing them.",
+  "home.versions.explainGit":
+    "A version is a snapshot of the folder, and a commit. It works with GitHub, GitLab, Bitbucket, Gitea or your own server, over SSH with your git and keys, or over https with no git installed. Files Spaka doesn't sync, like your .github folder, stay as they are.",
   "home.templates.title": "Start from one of {count} templates, made for real businesses.",
   "home.templates.link": "Browse the templates",
-  "home.publish.eyebrow": "Publish",
-  "home.publish.title": "One click, and it's online.",
+  "home.publish.eyebrow": "Hosting",
+  "home.publish.title": "One click, and your website is online, hosted by Spaka.",
   "home.publish.lead":
-    "Publish at your own address on spaka.page, or on Cloudflare, GitHub Pages, your own server or in a folder. Then the Publish button tells you what changed since.",
+    "Pick your address on spaka.page and click Publish. Spaka makes the pages, makes the images smaller, sends it all and switches to the new version. There's no server to rent and nothing to set up.",
+  "home.publish.computer": "your computer",
+  "home.publish.host": "Spaka hosting",
+  "home.publish.address": "Your address, right away.",
+  "home.publish.addressText": "halinas.spaka.page, suggested from your website's name and checked as you type.",
+  "home.publish.forms": "Forms work.",
+  "home.publish.formsText": "What your visitors send is kept, and you read it in Spaka, with nothing to set up.",
+  "home.publish.password": "No password.",
+  "home.publish.passwordText": "Your Spaka account opens with a link sent by e-mail.",
+  "home.publish.changes": "Then, only what changed.",
+  "home.publish.changesText": "The Publish button counts your changes, page by page, and sends only those.",
+  "home.publish.elsewhere": "Or with the host of your choice",
+  "home.publish.technical": "Technical",
+  "home.publish.github": "GitHub Pages",
+  "home.publish.githubText":
+    "Spaka publishes for you: it makes a public repository on your account, sends it and waits while GitHub builds the pages.",
+  "home.publish.githubMeta": "Free · the pages, without the forms",
+  "home.publish.cloudflare": "Cloudflare",
+  "home.publish.cloudflareText":
+    "Spaka writes the folder and gives you the commands to copy, one per step, for your Cloudflare account.",
+  "home.publish.cloudflareMeta": "The pages and the forms · Node.js, a terminal",
+  "home.publish.server": "Your own server",
+  "home.publish.serverText": "A folder ready to run with Docker or Node.js, and a README that goes through each step.",
+  "home.publish.serverMeta": "The pages and the forms · a server of yours",
+  "home.publish.folder": "A folder",
+  "home.publish.folderText": "Your website's files, to send to any host with its own tool.",
+  "home.publish.folderMeta": "The files · nothing else",
   "home.open.title": "Open source, for real.",
   "home.open.lead":
     "MIT licensed. Read the code, change it, build Spaka yourself. No Spaka account is needed to make a website or app.",
