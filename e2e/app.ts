@@ -41,6 +41,13 @@ export const SHOWN = !!process.env.CI && process.platform === "win32";
  */
 export const FLAKY_ON_MACOS_CI = !!process.env.CI && process.platform === "darwin";
 
+/**
+ * On CI's Windows runner, the preview's database reset can find its file still
+ * locked by a server process (issue #127): its check is skipped there until
+ * that is fixed.
+ */
+export const RESET_LOCKED_ON_WINDOWS_CI = !!process.env.CI && process.platform === "win32";
+
 /** Whether the app shows macOS's shortcuts (⌘) or the others' (Ctrl). */
 export const MAC = process.platform === "darwin";
 

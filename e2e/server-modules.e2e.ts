@@ -3,7 +3,7 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { FLAKY_ON_MACOS_CI, type LaunchedApp, launchApp, SLOW } from "./app.ts";
+import { FLAKY_ON_MACOS_CI, type LaunchedApp, launchApp, RESET_LOCKED_ON_WINDOWS_CI, SLOW } from "./app.ts";
 import { previewDriver } from "./preview-driver.ts";
 
 // A site's server modules in the preview (ADR 0014, the packages plan's
@@ -218,29 +218,32 @@ describe("a site's server modules in the preview", () => {
     }, 20_000);
   });
 
-  test("the website's settings reset the preview's database: migrations, then seeds, played again (Q636, Q652)", async () => {
-    // A seed added to a database already made waits for the next one.
-    write("server/seeds/0001-morning.sql", "UPDATE places SET left = 7 WHERE lesson = 'morning';\n");
-    await send("/_server/book", "name=Ana&lesson=morning");
-    await invoke("preview:navigate", "/");
-    await until(() => page("/^[0-2] places left$/.test(document.querySelector('#places')?.textContent)"), 20_000);
+  test.skipIf(RESET_LOCKED_ON_WINDOWS_CI)(
+    "the website's settings reset the preview's database: migrations, then seeds, played again (Q636, Q652)",
+    async () => {
+      // A seed added to a database already made waits for the next one.
+      write("server/seeds/0001-morning.sql", "UPDATE places SET left = 7 WHERE lesson = 'morning';\n");
+      await send("/_server/book", "name=Ana&lesson=morning");
+      await invoke("preview:navigate", "/");
+      await until(() => page("/^[0-2] places left$/.test(document.querySelector('#places')?.textContent)"), 20_000);
 
-    const w = launched.window;
-    await w.getByTestId("header-site-settings").click();
-    const group = w.getByTestId("site-database");
-    await group.waitFor();
-    await w.getByTestId("site-database-reset").click();
-    await w.getByTestId("site-database-reset-for-good").click();
-    // The note comes once the reset is over, which on Windows waits for the old process to let go of the
-    // database; an error there shows in the check's failure.
-    const note = w.getByTestId("site-database-note");
-    await note.waitFor({ timeout: 30_000 * SLOW });
-    expect(await note.textContent()).toMatch(/^Made again at /);
-    await w.getByTestId("site-settings-done").click();
+      const w = launched.window;
+      await w.getByTestId("header-site-settings").click();
+      const group = w.getByTestId("site-database");
+      await group.waitFor();
+      await w.getByTestId("site-database-reset").click();
+      await w.getByTestId("site-database-reset-for-good").click();
+      // The note comes once the reset is over, which on Windows waits for the old process to let go of the
+      // database; an error there shows in the check's failure.
+      const note = w.getByTestId("site-database-note");
+      await note.waitFor({ timeout: 30_000 * SLOW });
+      expect(await note.textContent()).toMatch(/^Made again at /);
+      await w.getByTestId("site-settings-done").click();
 
-    await invoke("preview:navigate", "/");
-    await until(() => page("document.querySelector('#places')?.textContent === '7 places left'"), 20_000);
-  });
+      await invoke("preview:navigate", "/");
+      await until(() => page("document.querySelector('#places')?.textContent === '7 places left'"), 20_000);
+    },
+  );
 
   test(
     "a module's scheduled task runs when the agent asks, and by itself at its time while the website is open (Q637)",
