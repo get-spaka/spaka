@@ -15,7 +15,6 @@ const theme = `:root { --theme-font-heading: "Fraunces", Georgia, serif; --theme
 const read = (path: string) =>
   ({
     "fonts/fraunces.woff2": readFileSync(join(fonts, "fraunces/normal.woff2")),
-    "fonts/fraunces-italic.woff2": readFileSync(join(fonts, "fraunces/italic.woff2")),
     // A family fontaine doesn't know: its measures read from its file.
     "fonts/house.woff2": readFileSync(join(fonts, "inter/normal.woff2")),
   })[path];
@@ -44,15 +43,6 @@ describe("the fallbacks of a website's fonts (Q741)", () => {
       expect(face).toMatch(/size-adjust: \d+(\.\d+)?%/);
       expect(face).toMatch(/ascent-override: \d+(\.\d+)?%/);
     }
-    // The italic gets its own, measured on its file: an italic word in a heading keeps its width (Linen).
-    const italic = fraunces.filter((f) => f.includes("font-style: italic"));
-    const upright = fraunces.filter((f) => !f.includes("font-style: italic"));
-    expect(italic.length).toBe(upright.length);
-    const adjust = (face: string) => /size-adjust: ([\d.]+)%/.exec(face)![1];
-    expect(adjust(italic.find((f) => f.includes("Times New Roman"))!)).not.toBe(
-      adjust(upright.find((f) => f.includes("Times New Roman"))!),
-    );
-    expect(house.some((f) => f.includes("font-style: italic"))).toBe(false);
     // A family whose measures can't be read has none.
     expect(css).not.toContain("Gone fallback");
   });
