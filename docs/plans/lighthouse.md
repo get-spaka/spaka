@@ -1,0 +1,103 @@
+# Spaka v2 : plan de construction, de meilleurs scores Lighthouse pour tous les sites (Q740-Q747)
+
+## État (2026-12-04) : conçu, rien de construit
+
+| Tranche | Fait | Commits |
+|---|---|---|
+| 0. La mesure : Lighthouse sur chaque template, servi comme une fois publié | relevé en cours | |
+| 1. Les polices : des secours aux mêmes mesures, et le préchargement | | |
+| 2. Le cache des `load` partagé sur Cloudflare | | |
+| 3. Moins de requêtes qui bloquent l'affichage | | |
+| 4. Le poids : CSS minifiée, cache long, htmx là où il sert | | |
+| 5. Les scripts du site regroupés avec ce qu'ils importent, à l'export | | |
+| 6. L'icône par défaut | | |
+| 7. Les `sizes` des images | | |
+| 8. Les défauts propres aux templates | | |
+| 9. La vérification : avant et après, sur tous les templates et sur Swash en ligne | | |
+
+## Contexte
+
+Le 2026-12-04, Swash est le premier site publié pour de vrai sur `spaka.page`. Lighthouse lui donne :
+
+| | Performance | Accessibilité | Bonnes pratiques | SEO |
+|---|---|---|---|---|
+| Mobile | 98 | 96 | 96 | 100 |
+| Desktop | 94 | 96 | 96 | 100 |
+
+Presque tout ce qui coûte des points vient de la plateforme, et donc de tous les sites. Matt veut que chaque amélioration vaille pour tous les sites et pas seulement pour un template (Q740).
+
+Ce qui coûte des points sur Swash :
+
+- **Le décalage dû aux polices** (CLS 0,154 en desktop, le plus gros coût). Les trois polices de Sofia Sans arrivent après le texte et le décalent.
+- **La réponse lente.** L'accueil répond en 600 à 700 ms, contre 200 ms pour `/school`. Sa météo passe par un `load` avec `cache = "30m"`, mais ce cache vit dans la mémoire d'un seul isolat du Worker (`server.ts`, une `Map`) : souvent vide, il laisse la page rappeler Open-Meteo.
+- **Trois requêtes avant le premier affichage** : `theme.css` (722 octets), le garde des cookies (647 octets) et `site.css`, soit environ 100 à 150 ms sur mobile.
+- **Le poids** :
+  - `site.css` n'est pas minifié (4 Ko de trop) ;
+  - htmx (15 Ko) se charge sur chaque page, même sans `hx-` ;
+  - Motion pèse 63 Ko, dont 54 Ko ne servent pas, parce que les paquets sont servis entiers ;
+  - les fichiers versionnés (`/assets/packages/motion@14.9.0.js`) sont revalidés à chaque visite.
+- **`/favicon.ico` en 404** : une erreur dans la console de tout site sans icône.
+- **Des images trop grandes** : `sizes="100vw"` par défaut (`media.ts`), si bien que l'image du haut, affichée en demi-largeur, se télécharge en 960 px (35 à 60 Ko de trop).
+- **Un contraste insuffisant** dans le haut de l'accueil, propre au template.
+
+## Les décisions (Matt, 2026-12-04)
+
+- **Q740.** On améliore la plateforme pour tous les sites, et on mesure sur tous les templates, avant et après. Les défauts propres à un template sont corrigés dans le dépôt des templates.
+- **Q741.** Les polices d'un site ont des secours aux mêmes mesures. À l'export, chaque `@font-face` du site reçoit une police locale ajustée (`size-adjust`, `ascent-override`, `descent-override`, `line-gap-override`), placée juste après elle dans chaque `font-family`, comme le font fontaine ou next/font. Les polices du haut de page sont préchargées.
+- **Q742.** Sur Cloudflare, le résultat d'un `load` qui a un `cache` est gardé dans le Cache API, partagé par toutes les requêtes d'un même datacenter, en plus de la mémoire de l'isolat. Sur Node, la mémoire suffit, puisqu'il n'y a qu'un processus.
+- **Q743.** `theme.css` est écrit dans la page, et le garde des cookies (Q738) est injecté dans la page par le dispatch Worker au lieu d'être servi à `/_spaka/cookie-guard.js`. On revient sur le fichier séparé de Q738, qui visait une CSP `'self'` qu'aucun site Spaka n'a.
+- **Q744.** À l'export, `site.css` est minifié. Les fichiers versionnés par leur nom (`/assets/packages/<nom>@<version>…`) sont servis `immutable` pour un an, par un `_headers` de Workers assets et par l'hôte Node. htmx ne se charge que sur les pages qui s'en servent.
+- **Q745.** À l'export seulement, Rolldown regroupe chaque script du site avec ce qu'il importe vraiment. L'aperçu garde la carte d'import et les paquets entiers, qui rendent chaque modification instantanée.
+- **Q746.** Un site sans icône reçoit l'icône de Spaka. Plus tard, on proposera au maker de donner la sienne.
+- **Q747.** La skill web-design fait écrire à l'agent un vrai `sizes` pour toute image qui ne prend pas toute la largeur, et les templates sont corrigés de même. `sizes="100vw"` reste le défaut pour une image sans `sizes`.
+
+## Tranche 0. La mesure
+
+- Un script, `pnpm lighthouse:templates`, fait passer Lighthouse (une version fixe) sur la page d'accueil de chaque template, servie comme une fois publiée, en mobile et en desktop. Il écrit un tableau des scores, CLS et LCP compris, et les audits qui échouent.
+- Le premier relevé donne la ligne de départ de chaque template et la liste des défauts propres aux templates (tranche 8).
+
+## Tranche 1. Les polices
+
+- `packages/builder` : après la compilation de `site.css`, lire les `@font-face`, mesurer chaque fichier de police et écrire les `@font-face` de secours. Le paquet fontaine fait cette transformation ; reste à vérifier qu'il tient sur les polices variables et sans réseau.
+- Précharger, dans le head de l'export, le fichier latin normal de chaque famille utilisée par les variables du thème pour les titres et le texte.
+- Tests sur Swash : CLS mesuré avant et après.
+
+## Tranche 2. Le cache des `load` sur Cloudflare
+
+- `packages/runtime` : sur l'hôte Worker, `caches.default` avec une clé faite du site, du module et des arguments, et une durée tirée de `cache`. La mémoire de l'isolat reste en premier.
+- Tests : un faux Cache API, et un e2e qui vérifie qu'un deuxième isolat lit le cache.
+
+## Tranche 3. Moins de requêtes bloquantes
+
+- `exportHead` écrit le thème dans un `<style>` au lieu d'un lien vers `/theme.css`.
+- get-spaka/hosting : le dispatch Worker injecte le garde dans un `<script>` au lieu de `<script src>`. `/_spaka/cookie-guard.js` reste servi un temps pour les pages déjà en cache.
+
+## Tranche 4. Le poids
+
+- `site.css` minifié à l'export (l'option de Tailwind).
+- Un `_headers` dans `public/` pour Cloudflare et la même règle dans l'hôte Node : `/assets/packages/*` en `public, max-age=31536000, immutable`.
+- htmx seulement sur une page qui a un attribut `hx-` ou un formulaire relié à un module serveur ou à un datasource.
+
+## Tranche 5. Les scripts regroupés à l'export
+
+- `packages/builder` : Rolldown, déjà là pour les modules serveur, regroupe `scripts/*.js` avec leurs imports et les découpe en morceaux partagés. Plus de carte d'import dans l'export.
+- Les e2e vérifient que le site exporté bouge comme l'aperçu (Swash, Ember et un template qui utilise Lenis ou OGL).
+
+## Tranche 6. L'icône par défaut
+
+- À l'export, un site sans icône reçoit l'icône de Spaka (`favicon.ico` et un `<link rel="icon">`), prise dans les ressources de l'app.
+- À faire plus tard, hors de ce plan : proposer au maker de donner son icône.
+
+## Tranche 7. Les `sizes` des images
+
+- La skill web-design : une image en colonne ou dans une carte reçoit un `sizes` qui dit sa largeur réelle.
+- Les templates corrigés dans get-spaka/templates, d'après le relevé.
+
+## Tranche 8. Les défauts propres aux templates
+
+- D'après le relevé de la tranche 0 (contraste, libellés, ordre des titres…), dans get-spaka/templates, une version de correctif par template.
+
+## Tranche 9. La vérification
+
+- Le relevé refait sur tous les templates, comparé à celui de la tranche 0.
+- Swash republié, et Lighthouse sur `swash-surf.spaka.page`.
