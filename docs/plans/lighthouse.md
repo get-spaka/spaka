@@ -1,4 +1,4 @@
-# Spaka v2 : plan de construction, de meilleurs scores Lighthouse pour tous les sites (Q740-Q747)
+# Spaka v2 : plan de construction, de meilleurs scores Lighthouse pour tous les sites (Q740-Q749)
 
 ## État (2026-12-04) : en construction
 
@@ -11,7 +11,7 @@
 | 4. Le poids : CSS minifiée, cache long, htmx là où il sert | fait : htmx seulement avec `hx-`, paquets `immutable`, `site.css` minifié par lightningcss | #119, #122, hosting#13 |
 | 5. Les scripts du site regroupés avec ce qu'ils importent, à l'export | | |
 | 6. L'icône par défaut | fait : `favicon.svg` de Spaka et son lien | #119 |
-| 7. Les `sizes` des images | | |
+| 7. Les `sizes` des images, l'image du haut (Q748), WebP à 75 (Q749) | skill faite ; restent les blocs de la galerie et les templates | |
 | 8. Les défauts propres aux templates | | |
 | 9. La vérification : avant et après, sur tous les templates et sur Swash en ligne | | |
 
@@ -50,6 +50,8 @@ Ce qui coûte des points sur Swash :
 - **Q745.** À l'export seulement, Rolldown regroupe chaque script du site avec ce qu'il importe vraiment. L'aperçu garde la carte d'import et les paquets entiers, qui rendent chaque modification instantanée.
 - **Q746.** Un site sans icône reçoit l'icône de Spaka. Plus tard, on proposera au maker de donner la sienne.
 - **Q747.** La skill web-design fait écrire à l'agent un vrai `sizes` pour toute image qui ne prend pas toute la largeur, et les templates sont corrigés de même. `sizes="100vw"` reste le défaut pour une image sans `sizes`.
+- **Q748** (2026-12-05). L'image du haut, la plus grande peinture de la page, est marquée par qui écrit la page : la skill web-design fait mettre `fetchpriority="high"` et jamais `loading="lazy"`, et les templates sont corrigés de même. Pas de règle dans le builder, qui ne voit pas la page affichée.
+- **Q749** (2026-12-05). Les copies WebP du builder passent de la qualité 80 à 75.
 
 ## Tranche 0. La mesure
 
@@ -94,6 +96,9 @@ Ce qui coûte des points sur Swash :
 - Les templates corrigés dans get-spaka/templates, d'après le relevé.
 
 ## Tranche 8. Les défauts propres aux templates
+
+Le relevé du 2026-12-04 (41 templates) : l'image du haut sans `fetchpriority` sur 25, des petits textes peu contrastés sur 16, un `aria-label` qui remplace le texte visible sur 8 (surtout le lien d'accueil du header), des notes en étoiles sans `role="img"` (Earshot, Pocket), un `tablist` sans `tab` (Covered), des images sans dimensions (Folio, Heats, Plinth, Spindle), l'ordre des titres de Batten, le lien « Start » de Bolster, un champ sans libellé chez Earshot. Overhead, Reel et Shim n'ont rien en propre.
+
 
 - D'après le relevé de la tranche 0 (contraste, libellés, ordre des titres…), dans get-spaka/templates, une version de correctif par template.
 

@@ -88,6 +88,7 @@ Buttons of their own work too: `data-spaka-mode-set="light"`, `"dark"` or `"devi
 - Text sits on a strong left edge; a centered column suits the hero and the closing call. One primary action per screen.
 - On a phone the page is designed, not shrunk: headings sized for it, tap targets of 44 px, nothing wider than the screen.
 - Every `<img>` narrower than the page says its width on each screen in `sizes`, so the browser downloads the copy that fits: `sizes="(min-width: 768px) 50vw, 100vw"` in one of two columns, `sizes="(min-width: 1024px) 33vw, (min-width: 768px) 50vw, 100vw"` in a grid of three, `sizes="96px"` for an avatar. A full-width image needs none.
+- The top image of a page, the largest thing on its first screen, gets `fetchpriority="high"` so it arrives first; every other image below it may wait with `loading="lazy"`.
 
 ## 5. Movement, by character
 

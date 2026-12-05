@@ -306,7 +306,7 @@ export async function webpCopies(
   return Promise.all(
     chosen.map(async (width) => ({
       width,
-      data: await sharp(data).rotate().resize({ width }).webp({ quality: 80 }).toBuffer(),
+      data: await sharp(data).rotate().resize({ width }).webp({ quality: 75 }).toBuffer(), // Q749
     })),
   );
 }
