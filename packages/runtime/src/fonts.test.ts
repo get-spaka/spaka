@@ -1,0 +1,32 @@
+import { describe, expect, test } from "vitest";
+import { fontPreloads, withFallbackFamilies } from "./fonts.ts";
+import { exportHead } from "./head.ts";
+
+describe("a website's fonts once published (Q741)", () => {
+  test("each family's fallback named right after it, in the theme and the rules, never in @font-face", () => {
+    const css = `@font-face { font-family: "Sofia Sans"; src: url(/fonts/a.woff2); }
+:root { --theme-font-body: "Sofia Sans", "Avenir Next", sans-serif; --theme-font-heading: Fraunces, serif; }
+h1 { font-family: var(--theme-font-heading); }
+.mono { font-family: 'Sofia Sans' !important; }
+.other { font-family: "Sofia Sans Condensed", sans-serif; }`;
+    const out = withFallbackFamilies(css, ["Sofia Sans", "Fraunces"]);
+    expect(out).toContain('@font-face { font-family: "Sofia Sans"; src');
+    expect(out).toContain('--theme-font-body: "Sofia Sans", "Sofia Sans fallback", "Avenir Next", sans-serif;');
+    expect(out).toContain('--theme-font-heading: Fraunces, "Fraunces fallback", serif;');
+    expect(out).toContain(`font-family: 'Sofia Sans', "Sofia Sans fallback" !important;`);
+    // Another family whose name begins the same stays as it is.
+    expect(out).toContain('.other { font-family: "Sofia Sans Condensed", sans-serif; }');
+    expect(withFallbackFamilies(css, [])).toBe(css);
+  });
+
+  test("the first screen's fonts preloaded, before the theme", () => {
+    expect(fontPreloads({ fallbacks: [], preload: ["/fonts/a.woff2"] })).toBe(
+      '<link rel="preload" href="/fonts/a.woff2" as="font" type="font/woff2" crossorigin>',
+    );
+    const head = exportHead(':root { --theme-font-body: "Sofia Sans", sans-serif; }', undefined, undefined, {
+      fonts: { fallbacks: ["Sofia Sans"], preload: ["/fonts/a.woff2"] },
+    });
+    expect(head.indexOf('rel="preload"')).toBeLessThan(head.indexOf("<style>"));
+    expect(head).toContain('"Sofia Sans", "Sofia Sans fallback", sans-serif');
+  });
+});

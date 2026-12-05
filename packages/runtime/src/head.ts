@@ -1,6 +1,7 @@
 // What the runtime puts into the <head> of every page of the preview: the
 // libraries a project is written for (ADR 0004, ADR 0006) and its theme.
 // Projects never load them themselves.
+import { fontPreloads, type SiteFonts, withFallbackFamilies } from "./fonts.ts";
 import { linksIcon } from "./icon.ts";
 import { LAYER_ORDER } from "./layers.ts";
 import { modeScript } from "./modes.ts";
@@ -112,12 +113,14 @@ export function exportHead(
   theme: string | undefined,
   assets: SiteAssets = NO_ASSETS,
   kit: Kit = "daisyui",
-  { page, icon }: { page?: string; icon?: string } = {},
+  { page, icon, fonts }: { page?: string; icon?: string; fonts?: SiteFonts } = {},
 ): string {
   return [
     `<meta charset="utf-8">`,
     `<meta name="viewport" content="width=device-width, initial-scale=1">`,
-    theme !== undefined ? `<style>${themeStyle(theme)}</style>` : "",
+    // The first screen's fonts asked for at once, their fallbacks named in the theme (Q741).
+    fontPreloads(fonts),
+    theme !== undefined ? `<style>${withFallbackFamilies(themeStyle(theme), fonts?.fallbacks ?? [])}</style>` : "",
     hasLightAndDark(theme) ? modeScript() : "",
     `<link rel="stylesheet" href="/${ASSETS}/site.css">`,
     page === undefined || usesHtmx(page) ? `<script src="/${ASSETS}/htmx.js" defer></script>` : "",

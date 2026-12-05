@@ -5,7 +5,7 @@
 | Tranche | Fait | Commits |
 |---|---|---|
 | 0. La mesure : Lighthouse sur chaque template, servi comme une fois publié | premier relevé fait (41 templates, export Node) | |
-| 1. Les polices : des secours aux mêmes mesures, et le préchargement | | |
+| 1. Les polices : des secours aux mêmes mesures, et le préchargement | fait : fontaine 1.0.3, secours dans `site.css`, noms dans le thème et les règles, fichiers latins du titre et du texte préchargés | #124 |
 | 2. Le cache des `load` partagé sur Cloudflare | fait : Cache API, clés faites avec le jeton du site | #121 |
 | 3. Moins de requêtes qui bloquent l'affichage | fait : le thème et le garde dans la page | #119, hosting#13 |
 | 4. Le poids : CSS minifiée, cache long, htmx là où il sert | fait : htmx seulement avec `hx-`, paquets `immutable`, `site.css` minifié par lightningcss | #119, #122, hosting#13 |

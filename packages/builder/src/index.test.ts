@@ -70,6 +70,22 @@ test("a site's own @layer components rules come after daisyUI's components, the 
   expect(layersOf(css, ".rounded-none")).toEqual(["utilities"]);
 });
 
+test("a site's fonts get fallbacks of the same measures, named after them, the first screen's preloaded (Q741)", async () => {
+  const source = memorySource({
+    "styles/site.css":
+      '@font-face { font-family: "Inter"; src: url("/fonts/inter.woff2") format("woff2"); font-style: normal; }\n.lead { font-family: "Inter", sans-serif; }\n',
+    "theme.css": ':root { --theme-font-body: "Inter", system-ui, sans-serif; }',
+    "pages/index.liquid": `<!doctype html><html lang="en"><head><title>Home</title></head><body><p class="lead">Hello</p></body></html>`,
+  });
+  await buildStatic({ source, outDir: out });
+  const css = readFileSync(join(out, "assets/site.css"), "utf8");
+  expect(css).toMatch(/@font-face\{font-family:Inter fallback;src:local\(/);
+  expect(css).toMatch(/\.lead\{font-family:Inter,Inter fallback,sans-serif\}/);
+  const home = readFileSync(join(out, "index.html"), "utf8");
+  expect(home).toContain('<link rel="preload" href="/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>');
+  expect(home).toContain('--theme-font-body: "Inter", "Inter fallback", system-ui, sans-serif;');
+});
+
 test("a daisyUI class behind a breakpoint leaves that breakpoint's utilities in the utilities layer", async () => {
   const source = memorySource({
     "pages/index.liquid": `<!doctype html><html lang="en"><head><title>Home</title></head><body><div class="flex flex-col sm:flex-row"><a class="btn btn-sm sm:btn-md w-full sm:w-auto">Write</a></div></body></html>`,

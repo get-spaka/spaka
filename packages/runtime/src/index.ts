@@ -39,6 +39,7 @@ export {
   titleOf,
   withDefaults,
 } from "./data.ts";
+export { fallbackName, fontPreloads, type SiteFonts, withFallbackFamilies } from "./fonts.ts";
 export {
   ASSETS,
   BASECOAT_CSS,
