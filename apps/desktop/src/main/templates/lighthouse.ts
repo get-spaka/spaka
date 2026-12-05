@@ -4,9 +4,10 @@
 // page measured by Lighthouse, on a phone then on a desktop. A table of the
 // scores, the layout shift and the largest paint, the audits that fail and the
 // console's errors; `--json <file>` keeps the measures, `--against <file>`
-// says how far each score moved since such a file.
+// says how far each score moved since such a file, `--reports <folder>` keeps
+// Lighthouse's own reports there.
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { exportPlace, startPreview, type TestRunner, writeProject } from "./app-tests";
@@ -87,14 +88,14 @@ export function measureOf(report: Report): Measure {
 }
 
 const usage =
-  "Usage: pnpm lighthouse:templates [template folder…] [--json <file>] [--against <file>] [--out <file.md>]";
+  "Usage: pnpm lighthouse:templates [template folder…] [--json <file>] [--against <file>] [--out <file.md>] [--reports <folder>]";
 
 export async function lighthouseMain(args: string[], runner: TestRunner, allTemplates: string[]): Promise<number> {
   const option = (name: string) => {
     const at = args.indexOf(name);
     return at >= 0 ? args[at + 1] : undefined;
   };
-  const valued = new Set(["--json", "--against", "--out"].flatMap((n) => [n, option(n)]));
+  const valued = new Set(["--json", "--against", "--out", "--reports"].flatMap((n) => [n, option(n)]));
   const targets = args.filter((a) => !a.startsWith("--") && !valued.has(a));
   const folders = (targets.length ? targets : allTemplates).map((t) => resolve(t));
   const missing = folders.find((f) => !existsSync(join(f, "template.json")));
@@ -109,7 +110,7 @@ export async function lighthouseMain(args: string[], runner: TestRunner, allTemp
     const id = basename(folder);
     console.log(`\n── ${id} ──`);
     try {
-      measures[id] = await measureTemplate(folder, runner);
+      measures[id] = await measureTemplate(folder, runner, option("--reports"));
     } catch (error) {
       measures[id] = { error: error instanceof Error ? error.message : String(error) };
       console.error(`✗ ${id}: ${measures[id].error}`);
@@ -124,7 +125,7 @@ export async function lighthouseMain(args: string[], runner: TestRunner, allTemp
   return Object.values(measures).some((m) => m.error) ? 1 : 0;
 }
 
-async function measureTemplate(folder: string, runner: TestRunner) {
+async function measureTemplate(folder: string, runner: TestRunner, reports?: string) {
   const work = mkdtempSync(join(tmpdir(), "spaka-lighthouse-"));
   const project = join(work, "site");
   let preview: ReturnType<typeof startPreview> | undefined;
@@ -141,6 +142,10 @@ async function measureTemplate(folder: string, runner: TestRunner) {
       const report = join(work, `${form}.json`);
       await lighthouse(started.url, form, report);
       measured[form] = measureOf(JSON.parse(readFileSync(report, "utf8")));
+      if (reports) {
+        mkdirSync(reports, { recursive: true });
+        copyFileSync(report, join(reports, `${basename(folder)}.${form}.json`));
+      }
       const m = measured[form];
       console.log(`  ${form}: ${CATEGORIES.map((c) => m.scores[c]).join(" / ")}, CLS ${m.cls.toFixed(3)}`);
     }
