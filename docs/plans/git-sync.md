@@ -13,7 +13,7 @@
 | 5. Le titre des commits écrit par l'agent | ✅ (l'essai avec un vrai agent reste à faire, tranche 9) | ce PR ; `pi/tools.test.ts`, `syncer.test.ts`, `session.real.test.ts` |
 | 6. Le retour : vérifier, fusionner, appliquer entre deux tours ; les conflits à la Lovable ; les fichiers trop gros | ✅ | ce PR ; `syncer.test.ts`, `e2e/git-sync.e2e.ts` |
 | 7. Changer de branche | ✅ | `syncer.test.ts` (les deux moteurs), `e2e/git-sync.e2e.ts` |
-| 8. Ouvrir un projet depuis un dépôt git | | |
+| 8. Ouvrir un projet depuis un dépôt git | ✅ | `git-sync.test.ts` (les deux moteurs), `e2e/git-sync-open.e2e.ts` |
 | 9. L'aide, et un essai réel sur GitHub et GitLab, macOS et Windows | | |
 
 ## Contexte
@@ -150,6 +150,15 @@ Les mêmes tests passent sur les deux moteurs :
 - **L'écran**, comme la proposition (Q727) : dans le groupe **Git sync** des réglages, la branche devient un menu : les branches du dépôt, la courante cochée, puis **New branch from this version…**, qui ouvre un champ pour son nom, et la phrase « Switching shows the branch's version… ». Le menu est grisé pendant un tour.
 - **L'IPC** : `git-sync:branches`, `git-sync:switch`.
 - **Tests** : passer sur une branche du dépôt (ce qui attendait parti sur main), y commiter, revenir ; une branche nouvelle ; refusé pendant un tour ou pour un nom que git ne prend pas ; et le e2e, des réglages.
+
+### 8. Ouvrir depuis un dépôt
+
+- **`GitSync.clone(request, place)`** (Q730, Q731) : un dépôt local temporaire lit la branche (celle demandée, la branche par défaut du dépôt, `main`, ou la première) et son `.spaka/project.json`. Un dépôt vide ou sans projet Spaka est refusé (« This repository doesn't hold a Spaka website or app. »). `place` donne le dossier, ou refuse un projet déjà sur cet ordinateur (« This website or app is already on this computer, in Documents › Spaka › … »). Les fichiers du sommet y sont écrits, ceux du dépôt compris (un `.github`), puis le projet est connecté comme les autres et se trouve en phase. Rien ne reste après un refus ou un échec. La connexion d'un dossier qui n'est plus sur cet ordinateur est oubliée.
+- **Le dossier** : `<dossier des projets>/<nom du site>`, `<nom> 2` s'il est pris (Q730). Le projet s'ouvre par `openFolder`, qui garde l'identifiant.
+- **Corrigé en passant** : la recherche de l'état du projet parmi les commits ne compare que les fichiers que Spaka envoie. Un dépôt avec un `.github` ne paraît plus divergent à la reconnexion.
+- **L'écran**, comme la proposition : **Open from a git repository…** dans la barre latérale, sous **Open a folder…**, et son dialogue (l'adresse, « It goes in Documents › Spaka, and stays in step with the repository. », sans git la connexion GitHub ou un jeton et le nom et l'e-mail, **Cancel**, **Open**).
+- **L'IPC** : `git-sync:opening`, `git-sync:open`.
+- **Tests** : `git-sync.test.ts`, ouvert sur un « autre ordinateur » (ses propres données) avec un `.github` du développeur, en phase ; refusé vide, sans projet, ou déjà là, sans rien laisser. Le e2e `git-sync-open` : deux apps, la seconde ouvre le site de la première, les deux se synchronisent par le dépôt ; un dépôt sans projet et un projet déjà là refusés.
 
 **Ce qui reste ouvert :**
 

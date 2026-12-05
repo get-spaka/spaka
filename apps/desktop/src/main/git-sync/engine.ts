@@ -67,6 +67,10 @@ export type GitSyncErrorKind =
   | "rejected"
   /** Connecting: the project is already synced. */
   | "connected"
+  /** Opening from a repository: it holds no Spaka project (Q730). */
+  | "no-project"
+  /** Opening from a repository: its project is on this computer already, at the path given as the message (Q731). */
+  | "here"
   /** Switching branch during the agent's turn (Q727). */
   | "busy"
   /** Switching branch: what waits couldn't be sent first (Q727). */

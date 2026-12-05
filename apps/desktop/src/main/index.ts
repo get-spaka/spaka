@@ -10,7 +10,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { homedir, hostname } from "node:os";
-import { join } from "node:path";
+import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { query } from "@anthropic-ai/claude-agent-sdk";
 import { type BuildIO, normalBasePath, slug as siteSlug } from "@spaka/builder";
@@ -1365,6 +1365,42 @@ async function main() {
     commentsChanged([]);
     ipc.emit("project:opened", null);
   });
+  /** A folder as the maker reads it: Documents › Spaka, from their home. */
+  const shownFolder = (path: string) => {
+    const inHome = relative(homedir(), path);
+    return (inHome && !inHome.startsWith("..") ? inHome : path).split(sep).filter(Boolean).join(" › ");
+  };
+  // Opening from a git repository (Q730, Q731): into the projects folder, under the website's name.
+  ipc.handle("git-sync:opening", () => {
+    const git = gitSync.found();
+    const account = github.state();
+    return {
+      ...(git ? { git: git.version } : {}),
+      ...(account.status === "connected" ? { github: account.login } : {}),
+      folder: shownFolder(env.projectsDir),
+    };
+  });
+  ipc.handle("git-sync:open", (request) => {
+    if (!request.url.trim()) throw new Error(t.site.gitSync.errors.address);
+    if (request.github && !/^https:\/\/github\.com\//i.test(request.url.trim()))
+      throw new Error(t.site.gitSync.errors.githubOnly);
+    return gitSyncWords(request, async () => {
+      const { path } = await gitSync.clone(request, ({ id, name }) => {
+        const known = projects.list().find((p) => p.id === id);
+        if (known) throw new GitSyncError("here", known.path);
+        // The website's name, without what a folder's name can't hold.
+        const base =
+          [...name]
+            .filter((c) => c >= " " && !'\\/:*?"<>|'.includes(c))
+            .join("")
+            .trim() || "Website";
+        let folder = join(env.projectsDir, base);
+        for (let i = 2; existsSync(folder); i++) folder = join(env.projectsDir, `${base} ${i}`);
+        return folder;
+      });
+      return opened(projects.openFolder(path));
+    });
+  });
   ipc.handle("projects:choose-folder", async () => {
     if (env.background) return null;
     const answer = await dialog.showOpenDialog(dialogParent(), {
@@ -2462,6 +2498,8 @@ async function main() {
         identity: e.identity,
         rejected: e.rejected(error.message),
         connected: e.connected,
+        "no-project": e.noProject,
+        here: e.here(shownFolder(error.message)),
       };
       throw new Error(words[error.kind] ?? error.message);
     }

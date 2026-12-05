@@ -2,16 +2,18 @@
 // Q721, Q731). What is kept is in Spaka's data, never in the project folder
 // (Q723): `projects/<id>/git-sync.json` for the settings, `git-sync-token.bin`
 // for the access token, encrypted by the vault, and `git/` for the local
-// repository.
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+// repository. A project also opens from its repository, keeping its
+// identifier (Q730, Q731).
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import type { GitSyncCheck, GitSyncOutcome, GitSyncRequest } from "../../shared/ipc";
 import type { Vault } from "../connectors/connectors";
 import { readProjectFile } from "../projects";
 import { blobId, checkBranch, type GitEngine, GitSyncError, type Identity, type Probe } from "./engine";
 import type { HttpAuth } from "./iso-git";
 import { openEngine } from "./open";
-import { syncedFiles } from "./synced";
+import { synced, syncedFiles } from "./synced";
 import { type FoundGit, findGit } from "./system-git";
 
 /** How a project is synced, as kept in Spaka's data. */
@@ -257,7 +259,7 @@ export class GitSync {
     const current = new Map(files.map((f) => [f, blobId(readFileSync(join(project.path, f)))]));
     let base: string | undefined;
     for (const commit of await engine.log(which, LOOK_BACK))
-      if (same(await engine.files(commit), current)) {
+      if (same(syncedOnly(await engine.files(commit)), current)) {
         base = commit;
         break;
       }
@@ -277,6 +279,76 @@ export class GitSync {
   }
 
   /** Stops syncing: the repository and the project stay as they are; the local repository, the settings and the token are forgotten (Q721). */
+  /**
+   * A project opened from its repository (Q730, Q731): the Spaka project it
+   * holds, its files written into the folder `place` gives for it (which
+   * refuses a project already on this computer), then connected as any
+   * project, found in step. A repository without one is refused.
+   */
+  async clone(
+    request: ConnectRequest,
+    place: (found: { id: string; name: string }) => string,
+  ): Promise<{ id: string; name: string; path: string }> {
+    const url = request.url.trim();
+    if (!url) throw new GitSyncError("failed", "Give the repository's address.");
+    const git = this.found();
+    if (!git && request.github && !/^https:\/\/github\.com\//i.test(url))
+      throw new GitSyncError("failed", "The GitHub connection only reaches repositories on github.com.");
+    const auth = git
+      ? undefined
+      : request.github
+        ? await this.githubAuth()
+        : request.token
+          ? { username: tokenUser(url), password: request.token }
+          : undefined;
+    const temp = mkdtempSync(join(tmpdir(), "spaka-clone-"));
+    let made: string | undefined;
+    try {
+      mkdirSync(join(temp, "tree"));
+      const engine = openEngine({
+        gitDir: join(temp, "git"),
+        workTree: join(temp, "tree"),
+        url,
+        auth,
+        git: git ?? null,
+      });
+      const { branches, head } = await engine.probe(url);
+      const names = Object.keys(branches).sort();
+      const asked = request.branch?.trim();
+      const branch =
+        asked && branches[asked] ? asked : head && branches[head] ? head : branches.main ? "main" : names[0];
+      const none = () => new GitSyncError("no-project", "This repository doesn't hold a Spaka website or app.");
+      if (!branch) throw none();
+      await engine.init(branch);
+      const tip = await engine.fetch(branch);
+      const kept = tip ? await engine.read(tip, ".spaka/project.json") : undefined;
+      let found: { id?: unknown; name?: unknown } | undefined;
+      try {
+        found = kept ? JSON.parse(kept.toString("utf8")) : undefined;
+      } catch {}
+      if (!tip || typeof found?.id !== "string" || !found.id) throw none();
+      const id = found.id;
+      const name = typeof found.name === "string" && found.name.trim() ? found.name.trim() : "Untitled";
+      const path = place({ id, name });
+      // The connection of a folder no longer on this computer is forgotten.
+      if (this.settings(id)) await this.disconnect(id);
+      mkdirSync(path, { recursive: true });
+      made = path;
+      for (const file of (await engine.files(tip)).keys()) {
+        const content = await engine.read(tip, file);
+        if (!content) continue;
+        mkdirSync(dirname(join(path, file)), { recursive: true });
+        writeFileSync(join(path, file), content);
+      }
+      await this.connect({ id, path }, { ...request, url, branch });
+      made = undefined;
+      return { id, name, path };
+    } finally {
+      rmSync(temp, { recursive: true, force: true });
+      if (made) rmSync(made, { recursive: true, force: true });
+    }
+  }
+
   /** The repository's branches, by name (Q727). */
   async branches(project: { id: string; path: string }): Promise<string[]> {
     const settings = this.settings(project.id);
@@ -304,6 +376,11 @@ export class GitSync {
       });
     return next;
   }
+}
+
+/** A commit's files that Spaka syncs: the repository's own (a `.github`, say) don't tell the project's state. */
+function syncedOnly(files: Map<string, string>): Map<string, string> {
+  return new Map([...files].filter(([path]) => synced(path)));
 }
 
 function same(a: Map<string, string>, b: Map<string, string>): boolean {

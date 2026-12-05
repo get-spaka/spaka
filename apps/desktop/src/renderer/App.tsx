@@ -5,6 +5,7 @@ import { Conversation } from "./components/Conversation";
 import { FileRecordPane } from "./components/FileRecordPane";
 import { MailPane } from "./components/MailPane";
 import { MediaPicker } from "./components/MediaPicker";
+import { OpenFromGit } from "./components/OpenFromGit";
 import { PreviewPane } from "./components/PreviewPane";
 import { RecordPane } from "./components/RecordPane";
 import { ShortcutsDialog } from "./components/ShortcutsDialog";
@@ -77,6 +78,7 @@ export function App() {
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
   // The keyboard shortcuts' sheet, from the Help menu (Q335).
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [fromGitOpen, setFromGitOpen] = useState(false);
   // The tour (Q328, Q338): opened by main once the first website is built, or from the Help menu.
   const [tourStep, setTourStep] = useState<number | null>(null);
   const startTour = useCallback(() => {
@@ -161,6 +163,10 @@ export function App() {
           !fullWidth &&
           (docked ? (
             <Sidebar
+              onFromGit={() => {
+                setDrawerOpen(false);
+                setFromGitOpen(true);
+              }}
               projects={projects}
               waiting={waiting}
               current={current}
@@ -194,6 +200,10 @@ export function App() {
               />
               <div className="absolute inset-y-0 left-0 z-30 flex shadow-xl">
                 <Sidebar
+                  onFromGit={() => {
+                    setDrawerOpen(false);
+                    setFromGitOpen(true);
+                  }}
                   projects={projects}
                   waiting={waiting}
                   current={current}
@@ -242,7 +252,7 @@ export function App() {
                 project={current}
                 state={preview}
                 working={isWorking(items)}
-                covered={siteShown || settingsOpen || shortcutsOpen || !!picking}
+                covered={siteShown || settingsOpen || shortcutsOpen || fromGitOpen || !!picking}
                 layoutKey={`${sidebarDocked}:${fullWidth}`}
                 onNeed={setNeed}
                 history={history}
@@ -281,6 +291,7 @@ export function App() {
         {picking && <MediaPicker key={picking.id} request={picking} />}
         {tourStep !== null && current && <Tour step={tourStep} onStep={setTourStep} onEnd={endTour} />}
         {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
+        {fromGitOpen && <OpenFromGit onClose={() => setFromGitOpen(false)} />}
         {settingsOpen && <SettingsPanel page={settingsPage} onPage={setSettingsPage} onClose={closeSettings} />}
       </div>
     </TipProvider>
