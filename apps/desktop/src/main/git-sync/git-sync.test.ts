@@ -45,7 +45,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await server?.close();
   await guarded?.close();
-  rmSync(root, { recursive: true, force: true });
+  rmSync(root, { recursive: true, force: true, maxRetries: 25, retryDelay: 200 });
 });
 
 const sh = (cwd: string, ...args: string[]) =>
@@ -83,8 +83,8 @@ beforeEach(() => {
   write("theme.css", ":root{}\n");
 });
 afterEach(() => {
-  rmSync(project.path, { recursive: true, force: true });
-  rmSync(data, { recursive: true, force: true });
+  rmSync(project.path, { recursive: true, force: true, maxRetries: 25, retryDelay: 200 });
+  rmSync(data, { recursive: true, force: true, maxRetries: 25, retryDelay: 200 });
 });
 
 const engines: [string, FoundGit | null][] = [["isomorphic-git", null]];

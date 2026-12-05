@@ -24,7 +24,7 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   await server?.close();
-  rmSync(root, { recursive: true, force: true });
+  rmSync(root, { recursive: true, force: true, maxRetries: 25, retryDelay: 200 });
 });
 
 /** git run by the test itself, as a developer working on the repository elsewhere would. */
@@ -70,8 +70,8 @@ beforeEach(() => {
   mkdirSync(project, { recursive: true });
 });
 afterEach(() => {
-  rmSync(project, { recursive: true, force: true });
-  rmSync(join(root, `data-${n}`), { recursive: true, force: true });
+  rmSync(project, { recursive: true, force: true, maxRetries: 25, retryDelay: 200 });
+  rmSync(join(root, `data-${n}`), { recursive: true, force: true, maxRetries: 25, retryDelay: 200 });
 });
 
 const engines: [string, () => GitEngine][] = [
