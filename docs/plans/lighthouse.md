@@ -1,4 +1,4 @@
-# Spaka v2 : plan de construction, de meilleurs scores Lighthouse pour tous les sites (Q740-Q750)
+# Spaka v2 : plan de construction, de meilleurs scores Lighthouse pour tous les sites (Q740-Q754)
 
 ## État (2026-12-05) : en construction, reste Swash en ligne
 
@@ -13,7 +13,7 @@
 | 6. L'icône par défaut | fait : `favicon.svg` de Spaka et son lien | #119 |
 | 7. Les `sizes` des images, l'image du haut (Q748), WebP à 75 (Q749) | skill et 65 blocs de la galerie faits ; restent les templates (tranche 8) | #123 |
 | 8. Les défauts propres aux templates | fait : 42 templates en version de correctif (image du haut, `sizes`, contraste, libellés, décalages, blocs de Pail) ; textes estompés : Pocket, Ember et Transfer en version A, Bolster et Decal gardés | templates#22 |
-| 9. La vérification : avant et après, sur tous les templates et sur Swash en ligne | plateforme puis templates mesurés sur les 42 (tableaux ci-dessous) ; la mesure a trouvé trois défauts de plateforme, corrigés : bundle et `import.meta.resolve` (#125), minification avec daisyUI (#122), italique du titre préchargé (Q750, #124) ; reste Swash en ligne | #130 |
+| 9. La vérification : avant et après, sur tous les templates et sur Swash en ligne | plateforme puis templates mesurés sur les 42 (tableaux ci-dessous) ; la mesure a trouvé trois défauts de plateforme, corrigés : bundle et `import.meta.resolve` (#125), minification avec daisyUI (#122), italique du titre préchargé (Q754, #124) ; reste Swash en ligne | #130 |
 
 ### Ce que la plateforme a gagné (tranches 1 à 7, 2026-12-05)
 
@@ -39,7 +39,7 @@ Les 42 templates, avant (ceux de `main` sur la nouvelle plateforme) et après le
 | Desktop, avant | 97,8 | 98,6 | 0,003 | 0,9 s |
 | Desktop, après | 99,3 | 99,8 | 0,007 | 0,7 s |
 
-Mesuré avant le préchargement de l'italique (Q750), qui fait passer Linen de 0,18 à 0 de CLS sur mobile. Bonnes pratiques et SEO à 100 partout. Bolster et Decal restent à 96 en accessibilité, leurs textes estompés gardés par choix.
+Mesuré avant le préchargement de l'italique (Q754), qui fait passer Linen de 0,18 à 0 de CLS sur mobile. Bonnes pratiques et SEO à 100 partout. Bolster et Decal restent à 96 en accessibilité, leurs textes estompés gardés par choix.
 
 ## Contexte
 
@@ -78,7 +78,7 @@ Ce qui coûte des points sur Swash :
 - **Q747.** La skill web-design fait écrire à l'agent un vrai `sizes` pour toute image qui ne prend pas toute la largeur, et les templates sont corrigés de même. `sizes="100vw"` reste le défaut pour une image sans `sizes`.
 - **Q748** (2026-12-05). L'image du haut, la plus grande peinture de la page, est marquée par qui écrit la page : la skill web-design fait mettre `fetchpriority="high"` et jamais `loading="lazy"`, et les templates sont corrigés de même. Pas de règle dans le builder, qui ne voit pas la page affichée.
 - **Q749** (2026-12-05). Les copies WebP du builder passent de la qualité 80 à 75.
-- **Q750** (2026-12-05). Une page dont le premier titre (`h1`) contient un mot en italique (`<em>`, `<i>`) précharge aussi l'italique latin de la police des titres : arrivé tard, il recoupait le titre de Linen (CLS 0,18 sur téléphone). Des secours mesurés pour l'italique ont été essayés et ont empiré les choses (Codicil de 0,016 à 0,168).
+- **Q754** (2026-12-05). Une page dont le premier titre (`h1`) contient un mot en italique (`<em>`, `<i>`) précharge aussi l'italique latin de la police des titres : arrivé tard, il recoupait le titre de Linen (CLS 0,18 sur téléphone). Des secours mesurés pour l'italique ont été essayés et ont empiré les choses (Codicil de 0,016 à 0,168).
 
 ## Tranche 0. La mesure
 

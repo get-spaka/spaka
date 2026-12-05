@@ -4,7 +4,7 @@
 // so that a line takes the same room, as fontaine and next/font do. Their
 // rules go into site.css; the head names them after their family and
 // preloads the files of the heading's and the body's fonts, and the heading's
-// italic on a page whose first heading holds an italic word (Q750).
+// italic on a page whose first heading holds an italic word (Q754).
 import { fromBuffer } from "@capsizecss/unpack";
 import type { SiteFonts } from "@spaka/runtime";
 import { fallbackName } from "@spaka/runtime";
