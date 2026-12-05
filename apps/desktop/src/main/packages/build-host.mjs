@@ -18,7 +18,7 @@
 //   out: { files: [{ path, code, moduleIds }], warnings } | { error }
 import { realpathSync } from "node:fs";
 import { builtinModules, createRequire } from "node:module";
-import { join } from "node:path";
+import { join, posix } from "node:path";
 import { pathToFileURL } from "node:url";
 
 const require = createRequire(join(process.env.SPAKA_ROLLDOWN_DIR ?? process.cwd(), "package.json"));
@@ -60,6 +60,10 @@ async function bundleScripts({ entries }, cwd) {
   // An import Rolldown can't resolve stays a bare one, which no import map answers once bundled: an error.
   const unresolved = [];
   let styles = false;
+  // import.meta.resolve("<package>/<file>"), how a script hands a library its worker, asks the
+  // import map, which a bundle has none of: the file becomes a chunk, the call its address.
+  const resolved = [];
+  const placeholder = (index) => `__spaka_resolve_${index}__`;
   try {
     const bundle = await rolldown({
       cwd,
@@ -75,6 +79,35 @@ async function bundleScripts({ entries }, cwd) {
             if (!/\.css($|\?)/.test(id)) return null;
             styles = true;
             return { code: "", moduleType: "js", moduleSideEffects: false };
+          },
+        },
+        {
+          name: "spaka:import-meta-resolve",
+          async transform(code, id) {
+            if (!code.includes("import.meta.resolve(")) return null;
+            const calls = [...code.matchAll(/import\.meta\.resolve\(\s*(["'])([^"'\n]+)\1\s*\)/g)];
+            let out = code;
+            for (const call of calls.reverse()) {
+              const target = await this.resolve(call[2], id);
+              if (!target || target.external) continue;
+              const name = target.id
+                .split(/[\\/]/)
+                .pop()
+                .replace(/\.m?js$/, "");
+              resolved.push(this.emitFile({ type: "chunk", id: target.id, name }));
+              const address = `((file) => new URL(file, import.meta.url).href)("${placeholder(resolved.length - 1)}")`;
+              out = out.slice(0, call.index) + address + out.slice(call.index + call[0].length);
+            }
+            return out === code ? null : { code: out, map: null };
+          },
+          generateBundle(_, output) {
+            for (const chunk of Object.values(output)) {
+              if (chunk.type !== "chunk") continue;
+              chunk.code = chunk.code.replace(/__spaka_resolve_(\d+)__/g, (_, index) => {
+                const path = posix.relative(posix.dirname(chunk.fileName), this.getFileName(resolved[Number(index)]));
+                return path.startsWith(".") ? path : `./${path}`;
+              });
+            }
           },
         },
       ],

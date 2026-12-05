@@ -1,6 +1,7 @@
-import { mkdirSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { packageImports } from "@spaka/runtime";
 import { diskSource } from "@spaka/runtime/node";
 import { expect, test } from "vitest";
@@ -227,6 +228,29 @@ test("a website's scripts bundled for an export: each entry with what it imports
   expect(counted.start()).toBe(3);
   expect(typeof counted.stop).toBe("function");
   expect(await modules.scripts(root, ["scripts/missing.js"])).toEqual({ error: expect.stringMatching(/missing\.js/) });
+}, 60_000);
+
+test("a package's file a script asks import.meta.resolve for becomes a file of the bundle, and the call its address (Q745)", async () => {
+  // Fingerpost hands MapLibre its worker this way; with no import map, a bare name resolves to nothing.
+  const root = mkdtempSync(join(tmpdir(), "spaka-scripts-resolve-"));
+  write(root, {
+    "node_modules/mapish/package.json": JSON.stringify({ name: "mapish", version: "1.0.0", type: "module" }),
+    "node_modules/mapish/dist/worker.mjs":
+      'self.onmessage = () => self.postMessage("tiles");\nexport const kind = "worker";\n',
+    "scripts/map.js":
+      'export function start() { return import.meta.resolve("mapish/dist/worker.mjs"); }\nexport function stop() {}\n',
+  });
+  const modules = new PackageModules({ cacheDir: join(root, ".cache"), tools: async () => tools, confined: false });
+  const bundle = await modules.scripts(root, ["scripts/map.js"]);
+  if ("error" in bundle) throw new Error(bundle.error);
+  const map = bundle.files.find((f) => f.path === "scripts/map.js")!.code;
+  expect(map).not.toContain("import.meta.resolve");
+  const worker = bundle.files.find((f) => f.code.includes("tiles"));
+  expect(worker?.path).toMatch(/^scripts\/chunks\/[\w-]+\.js$/);
+  const out = join(root, "out");
+  for (const file of bundle.files) write(out, { [file.path]: file.code });
+  const started = (await import(join(out, "scripts/map.js"))) as { start: () => string };
+  expect(started.start()).toBe(pathToFileURL(realpathSync(join(out, worker!.path))).href);
 }, 60_000);
 
 test("a script whose package isn't installed is not bundled: the export keeps the import map (Q745)", async () => {
