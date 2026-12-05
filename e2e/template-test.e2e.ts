@@ -89,8 +89,8 @@ test("an action that throws", async () => {
   for (const place of ["node", "cloudflare"]) {
     const section = run.out.split(`── ${place} ──`)[1]!.split("── ")[0]!;
     expect(section, run.out).toMatch(
-      // wrangler puts its own mark before the module's error.
-      /What the server said:\n\s+(✘ \[ERROR\] )?server\/boom \(action\): Rollcall broke on purpose/,
+      // wrangler puts its own mark before the module's error: ✘ [ERROR], X [ERROR] on Windows.
+      /What the server said:\r?\n\s+((✘|X) \[ERROR\] )?server\/boom \(action\): Rollcall broke on purpose/,
     );
   }
   expect(leftCopies()).toEqual([]);

@@ -402,8 +402,11 @@ let clockCalls = 0;
 
 // biome-ignore lint/suspicious/noControlCharactersInRegex: the terminal's colors, taken out
 const ANSI = /\u001b\[[0-9;]*m/g;
-/** An export's error lines: a module's, as the runtime logs it (`server/<module> (<kind>): …`), and wrangler's. */
-const SERVER_ERROR = /server\/[^\s]+ \([^)]+\): |✘ \[ERROR\]/;
+/**
+ * An export's error lines: a module's, as the runtime logs it (`server/<module> (<kind>): …`), and wrangler's,
+ * marked ✘ [ERROR], or X [ERROR] on Windows.
+ */
+const SERVER_ERROR = /server\/[^\s]+ \([^)]+\): |^(✘|X) \[ERROR\]/;
 
 /** The environment a started export gets: none of Spaka's, nor a key of the terminal's. */
 function bareEnv(): NodeJS.ProcessEnv {
