@@ -12,9 +12,35 @@ export async function minifyCss(css: string): Promise<string> {
   if (!loaded) return css;
   try {
     return new TextDecoder().decode(
-      loaded.transform({ filename: "site.css", code: new TextEncoder().encode(css), minify: true }).code,
+      loaded.transform({ filename: "site.css", code: new TextEncoder().encode(withNestingSelector(css)), minify: true })
+        .code,
     );
   } catch {
     return css;
   }
+}
+
+/**
+ * Each selector that starts with a combinator, `> a` in a nested rule or in daisyUI's
+ * `@scope (.join) { > :where(:focus) {…} }`, written `& > a`, which says the same and which
+ * lightningcss reads. Only whole selectors of a rule's prelude: `:has(> a)` stays as it is.
+ */
+function withNestingSelector(css: string): string {
+  return css.replace(/(^|[{};])([^{};]*?)(?=\{)/g, (whole, before: string, prelude: string) => {
+    if (!/[>+~]/.test(prelude) || prelude.trimStart().startsWith("@")) return whole;
+    const parts: string[] = [];
+    let depth = 0;
+    let start = 0;
+    for (let i = 0; i < prelude.length; i++) {
+      const char = prelude[i];
+      if (char === "(" || char === "[") depth++;
+      else if (char === ")" || char === "]") depth--;
+      else if (char === "," && depth === 0) {
+        parts.push(prelude.slice(start, i));
+        start = i + 1;
+      }
+    }
+    parts.push(prelude.slice(start));
+    return before + parts.map((part) => part.replace(/^(\s*)([>+~])/, "$1& $2")).join(",");
+  });
 }

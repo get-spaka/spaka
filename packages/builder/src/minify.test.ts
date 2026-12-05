@@ -16,6 +16,21 @@ describe("an export's stylesheet (Q744)", () => {
     expect(small).toContain("--color-primary");
   });
 
+  test("is minified with daisyUI's join, collapse and toggles, whose scoped rules start with a combinator", async () => {
+    // daisyUI writes `@scope (.join) { > :where(:focus) {…} }`, which lightningcss refused:
+    // eleven templates' stylesheets were left readable.
+    const css = await siteStylesheet(["join", "join-item", "collapse", "collapse-title", "btn"], "");
+    expect(css).toMatch(/\n\s*> /);
+    const small = await minifyCss(css);
+    expect(small).not.toMatch(/\n\s+/);
+    expect(small).toMatch(/@scope\s*\(/);
+    expect(small).toMatch(/&>:where\(:focus/);
+    // A relative selector as an argument (:has(> a)) stays as it is.
+    expect(await minifyCss(".a:has(> b, + c) { color: red }\n@scope (.s) {\n  > x, + y { color: blue }\n}")).toBe(
+      ".a:has(>b,+c){color:red}@scope(.s){&>x,&+y{color:#00f}}",
+    );
+  });
+
   test("a stylesheet lightningcss can't read is kept as it is", async () => {
     expect(await minifyCss("a { color: red")).toMatch(/a\s*\{/);
     expect(await minifyCss("}}} not css {{{")).toBe("}}} not css {{{");
