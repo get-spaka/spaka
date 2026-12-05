@@ -67,6 +67,9 @@ export async function gitServer(root: string, token?: string): Promise<GitServer
         res.writeHead(status, headers);
         res.end(all.subarray(end + 4));
       });
+      // git http-backend may answer, and end, before it has read the whole
+      // request: its answer is in its output, and the refused write (EPIPE) says nothing more.
+      cgi.stdin.on("error", () => {});
       cgi.stdin.end(body);
     });
   });
