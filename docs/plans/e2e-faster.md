@@ -1,6 +1,6 @@
 # Des checks e2e beaucoup plus rapides et sûrs sur macOS et Windows (#126)
 
-## État (2026-12-05) : en cours, une seule PR
+## État (2026-12-05) : fait, une seule PR (#131)
 
 | Partie | Fait | Commits |
 |---|---|---|
@@ -10,7 +10,25 @@
 | 3. Les checks instables trouvés et corrigés, leurs `FLAKY_ON_*` retirés : `content` ×2, `server-modules`, `plugin-email`, `media`, `plan` ; et les deux checks de l'export que #122 et #125 avaient laissés en arrière (Q744, Q745) | ✅ | `6e2a546`, `75ad0f6`, `21b0513`, `dda6828`, `8a00480`, `87b4859` |
 | 4. Les checks les plus lents raccourcis, sans rien vérifier de moins : `gallery` (six fenêtres à la fois), `templates-again` (deux frames par pas), `agent-pi-replay` (réponses dix fois plus rapides), les images de la preview par `capturePage`, `kindly-reply`, `github-pages` | ✅ | `89b067c`, `ad5c6be`, `37561c4`, `73041f2`, `890373b`, `aa25229` |
 | 4b. Ce qui se répète préparé une fois par run : le pnpm de Spaka, son store et son cache partagés par les apps d'un run. La conversation de la boulangerie ne prend que 0,5 s : elle n'est pas partagée | ✅ | `ea928fc` |
-| 5. Mesuré sur la CI avant et après ; `durations.json` refait depuis les rapports | ⏳ | |
+| 5. Mesuré sur la CI avant et après ; `durations.json` refait depuis les rapports du run [47494196788](https://github.com/get-spaka/spaka/actions/runs/47494196788) | ✅ | `durations.json` |
+
+## Mesuré
+
+Le run de main [47485165408](https://github.com/get-spaka/spaka/actions/runs/47485165408) avant, celui de la PR [47494196788](https://github.com/get-spaka/spaka/actions/runs/47494196788) après, tous deux verts :
+
+| | Avant | Après |
+|---|---|---|
+| Temps de tous les checks, macOS | 924 s | 435 s |
+| Temps de tous les checks, Windows | 801 s | 464 s |
+| Temps de tous les checks, Linux | | 329 s |
+| Shard macOS le plus long (job entier) | 392 s, sur deux | 243 s, sur trois |
+| Shard Windows le plus long (job entier) | 249 s | 262 s |
+| Shard Linux le plus long (job entier) | | 93 s, sur huit |
+| `gallery` sur macOS | 112,5 s | 49,3 s |
+| `templates-again` sur Windows | 85,9 s | 30,4 s |
+| `start` sur Windows | 71,5 s | 29,1 s |
+
+Une PR attend maintenant son verdict de Linux en environ 1,5 minute de checks par shard ; macOS et Windows ne tournent que sur main et avec la case cochée.
 
 Restent lents, pour une raison qu'un check ne règle pas :
 
