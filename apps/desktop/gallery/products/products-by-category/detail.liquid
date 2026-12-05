@@ -9,7 +9,7 @@
     </div>
     <div class="mt-6 grid gap-8 rounded-box bg-base-100 p-6 md:grid-cols-2 md:p-10 lg:gap-14">
       {% if record.image %}
-        <img src="{{ record.image }}" alt="{{ record.name }}" class="aspect-square w-full rounded-field object-cover">
+        <img src="{{ record.image }}" alt="{{ record.name }}" sizes="(min-width: 1152px) 492px, (min-width: 768px) 50vw, 100vw" class="aspect-square w-full rounded-field object-cover">
       {% else %}
         <div class="flex aspect-square w-full items-center justify-center rounded-field bg-linear-to-br from-primary/25 to-secondary/20 text-base-content/50">
           <svg class="size-16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/></svg>

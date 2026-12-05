@@ -11,7 +11,7 @@
       {% for item in data.menu %}
         <li>
           {% if item.image %}
-            <img src="{{ item.image }}" alt="{{ item.name }}" class="aspect-square w-full rounded-box object-cover">
+            <img src="{{ item.image }}" alt="{{ item.name }}" sizes="(min-width: 1152px) 358px, (min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw" class="aspect-square w-full rounded-box object-cover">
           {% else %}
             <div class="flex aspect-square w-full items-center justify-center rounded-box bg-linear-to-br from-primary/20 to-accent/20 text-primary">
               <svg class="size-12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>

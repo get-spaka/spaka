@@ -4,7 +4,7 @@
     <div class="mt-6 overflow-hidden rounded-box bg-base-100 shadow-sm">
       <div class="grid sm:grid-cols-5">
         {% if record.image %}
-          <img src="{{ record.image }}" alt="{{ record.name }}" class="aspect-square h-full w-full object-cover sm:col-span-2">
+          <img src="{{ record.image }}" alt="{{ record.name }}" sizes="(min-width: 896px) 346px, (min-width: 640px) 40vw, 100vw" class="aspect-square h-full w-full object-cover sm:col-span-2">
         {% else %}
           <div class="flex aspect-square h-full w-full items-center justify-center bg-linear-to-br from-primary/25 to-secondary/20 text-base-content/50 sm:col-span-2">
             <svg class="size-14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 10a4 4 0 0 1-8 0"/><path d="M3.103 6.034h17.794"/><path d="M3.4 5.467a2 2 0 0 0-.4 1.2V20a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6.667a2 2 0 0 0-.4-1.2l-2-2.667A2 2 0 0 0 17 2H7a2 2 0 0 0-1.6.8z"/></svg>

@@ -9,7 +9,7 @@
         {% assign style = forloop.index0 | modulo: 3 %}
         {% capture mark %}
           {% if item.logo %}
-            <img src="{{ item.logo }}" alt="{{ item.name }}" class="h-10 w-auto max-w-36 object-contain">
+            <img src="{{ item.logo }}" alt="{{ item.name }}" sizes="144px" class="h-10 w-auto max-w-36 object-contain">
           {% else %}
             <span class="text-base md:text-lg {% case style %}{% when 0 %}font-bold tracking-tight{% when 1 %}font-serif font-semibold italic{% else %}font-medium tracking-widest uppercase{% endcase %}">{{ item.name }}</span>
           {% endif %}

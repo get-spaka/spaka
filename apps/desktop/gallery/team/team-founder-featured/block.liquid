@@ -4,7 +4,7 @@
       {% assign words = member.name | split: " " %}
       <article class="grid items-center gap-8 md:grid-cols-5 md:gap-12">
         {% if member.photo %}
-          <img src="{{ member.photo }}" alt="{{ member.name }}" class="aspect-3/4 w-full rounded-box object-cover md:col-span-2">
+          <img src="{{ member.photo }}" alt="{{ member.name }}" sizes="(min-width: 1152px) 420px, (min-width: 768px) 40vw, 100vw" class="aspect-3/4 w-full rounded-box object-cover md:col-span-2">
         {% else %}
           <div class="flex aspect-3/4 w-full items-center justify-center rounded-box bg-linear-to-br from-primary/20 to-secondary/20 md:col-span-2">
             <span class="text-7xl font-bold text-base-content/70">{{ words.first | slice: 0 }}{% if words.size > 1 %}{{ words.last | slice: 0 }}{% endif %}</span>
@@ -29,7 +29,7 @@
       {% for member in data.team offset: 1 %}
         <li class="flex items-center gap-4">
           {% if member.photo %}
-            <img src="{{ member.photo }}" alt="{{ member.name }}" class="size-14 shrink-0 rounded-full object-cover">
+            <img src="{{ member.photo }}" alt="{{ member.name }}" sizes="56px" class="size-14 shrink-0 rounded-full object-cover">
           {% else %}
             {% assign words = member.name | split: " " %}
             <div class="flex size-14 shrink-0 items-center justify-center rounded-full bg-secondary text-secondary-content">

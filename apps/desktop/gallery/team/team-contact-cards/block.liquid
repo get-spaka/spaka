@@ -10,7 +10,7 @@
           <div class="card-body gap-4">
             <div class="flex items-center gap-4">
               {% if member.photo %}
-                <img src="{{ member.photo }}" alt="{{ member.name }}" class="size-16 shrink-0 rounded-full object-cover">
+                <img src="{{ member.photo }}" alt="{{ member.name }}" sizes="64px" class="size-16 shrink-0 rounded-full object-cover">
               {% else %}
                 {% assign words = member.name | split: " " %}
                 <div class="flex size-16 shrink-0 items-center justify-center rounded-full bg-accent text-accent-content">

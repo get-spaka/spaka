@@ -1,7 +1,7 @@
 <article class="bg-base-100 text-base-content">
   <div class="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:px-6 md:grid-cols-2 md:py-20 lg:gap-20 lg:px-8">
     {% if record.image %}
-      <img src="{{ record.image }}" alt="{{ record.name }}" class="aspect-3/4 w-full object-cover">
+      <img src="{{ record.image }}" alt="{{ record.name }}" sizes="(min-width: 1280px) 568px, (min-width: 768px) 50vw, 100vw" class="aspect-3/4 w-full object-cover">
     {% else %}
       <div class="flex aspect-3/4 w-full items-center justify-center bg-linear-to-b from-base-200 to-primary/20 text-base-content/40">
         <svg class="size-14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
@@ -39,7 +39,7 @@
           <li>
             <a href="/products/{{ product.id }}" class="group block">
               {% if product.image %}
-                <img src="{{ product.image }}" alt="{{ product.name }}" class="aspect-3/4 w-full object-cover">
+                <img src="{{ product.image }}" alt="{{ product.name }}" sizes="(min-width: 1280px) 292px, (min-width: 1024px) 25vw, 50vw" class="aspect-3/4 w-full object-cover">
               {% else %}
                 <div class="flex aspect-3/4 w-full items-center justify-center bg-linear-to-b text-base-content/40 {% if tint == 0 %}from-base-200 to-primary/20{% elsif tint == 1 %}from-base-200 to-secondary/20{% elsif tint == 2 %}from-base-200 to-accent/20{% else %}from-base-200 to-base-300{% endif %}">
                   <svg class="size-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>

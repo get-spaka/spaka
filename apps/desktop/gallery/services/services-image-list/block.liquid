@@ -9,7 +9,7 @@
         <li class="flex flex-col gap-5 py-8 sm:flex-row sm:items-center sm:gap-8">
           <div class="w-full shrink-0 sm:w-52">
             {% if item.image %}
-              <img src="{{ item.image }}" alt="{{ item.name }}" class="aspect-4/3 w-full rounded-box object-cover">
+              <img src="{{ item.image }}" alt="{{ item.name }}" sizes="(min-width: 640px) 208px, 100vw" class="aspect-4/3 w-full rounded-box object-cover">
             {% else %}
               <div class="aspect-4/3 w-full rounded-box flex items-center justify-center bg-linear-to-br from-primary/20 to-accent/20 text-base-content/50">
                 {% case item.icon %}

@@ -21,7 +21,7 @@
                   <li>
                     <figure>
                       {% if item.image %}
-                        <img src="{{ item.image }}" alt="{{ item.title }}" class="aspect-4/3 w-full rounded-box object-cover">
+                        <img src="{{ item.image }}" alt="{{ item.title }}" sizes="(min-width: 1152px) 358px, (min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw" class="aspect-4/3 w-full rounded-box object-cover">
                       {% else %}
                         {% assign tone = forloop.index0 | modulo: 3 %}
                         <div class="flex aspect-4/3 w-full items-center justify-center rounded-box bg-linear-to-tr {% if tone == 0 %}from-primary/20 to-accent/20{% elsif tone == 1 %}from-secondary/20 to-primary/20{% else %}from-accent/20 to-secondary/20{% endif %}">
@@ -52,7 +52,7 @@
                 <li>
                   <figure>
                     {% if item.image %}
-                      <img src="{{ item.image }}" alt="{{ item.title }}" class="aspect-4/3 w-full rounded-box object-cover">
+                      <img src="{{ item.image }}" alt="{{ item.title }}" sizes="(min-width: 1152px) 358px, (min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw" class="aspect-4/3 w-full rounded-box object-cover">
                     {% else %}
                       {% assign tone = forloop.index0 | modulo: 3 %}
                       <div class="flex aspect-4/3 w-full items-center justify-center rounded-box bg-linear-to-tr {% if tone == 0 %}from-primary/20 to-accent/20{% elsif tone == 1 %}from-secondary/20 to-primary/20{% else %}from-accent/20 to-secondary/20{% endif %}">

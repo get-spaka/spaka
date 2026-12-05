@@ -10,7 +10,7 @@
       {% for member in data.team %}
         <li>
           {% if member.photo %}
-            <img src="{{ member.photo }}" alt="{{ member.name }}" class="aspect-square w-full rounded-box object-cover">
+            <img src="{{ member.photo }}" alt="{{ member.name }}" sizes="(min-width: 1152px) 262px, (min-width: 1024px) 25vw, (min-width: 768px) 33vw, 50vw" class="aspect-square w-full rounded-box object-cover">
           {% else %}
             {% assign words = member.name | split: " " %}
             <div class="flex aspect-square w-full items-center justify-center rounded-box bg-linear-to-br from-primary/20 to-secondary/20">

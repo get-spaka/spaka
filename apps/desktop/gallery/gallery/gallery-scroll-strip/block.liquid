@@ -14,7 +14,7 @@
       {% for item in data.gallery %}
         <li class="carousel-item w-4/5 flex-col sm:w-80">
           {% if item.image %}
-            <img src="{{ item.image }}" alt="{{ item.title }}" class="aspect-4/5 w-full rounded-box object-cover">
+            <img src="{{ item.image }}" alt="{{ item.title }}" sizes="(min-width: 640px) 320px, 80vw" class="aspect-4/5 w-full rounded-box object-cover">
           {% else %}
             {% assign tone = forloop.index0 | modulo: 3 %}
             <div class="flex aspect-4/5 w-full items-center justify-center rounded-box {% if tone == 0 %}bg-primary text-primary-content{% elsif tone == 1 %}bg-secondary text-secondary-content{% else %}bg-accent text-accent-content{% endif %}">

@@ -8,7 +8,7 @@
       {% for item in data.services limit: 1 %}
         <article class="flex flex-col gap-6 rounded-box bg-primary p-6 text-primary-content md:p-8 lg:col-span-3">
           {% if item.image %}
-            <img src="{{ item.image }}" alt="{{ item.name }}" class="aspect-video w-full rounded-box object-cover">
+            <img src="{{ item.image }}" alt="{{ item.name }}" sizes="(min-width: 1152px) 596px, (min-width: 1024px) 60vw, 100vw" class="aspect-video w-full rounded-box object-cover">
           {% else %}
             <div class="aspect-video w-full rounded-box flex items-center justify-center bg-linear-to-br from-primary-content/20 to-primary-content/5 text-primary-content">
               {% case item.icon %}
