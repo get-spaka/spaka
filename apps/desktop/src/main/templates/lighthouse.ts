@@ -26,6 +26,8 @@ export type Measure = {
   failing: string[];
   /** What the page's console said as errors. */
   errors: string[];
+  /** The elements an accessibility or best-practices audit fails on: where, and why. */
+  nodes?: { audit: string; selector: string; why: string }[];
 };
 export type Measures = Record<string, Partial<Record<Form, Measure>> & { error?: string }>;
 
@@ -34,7 +36,14 @@ type Audit = {
   score: number | null;
   scoreDisplayMode: string;
   numericValue?: number;
-  details?: { items?: { description?: string; source?: string; url?: string }[] };
+  details?: {
+    items?: {
+      description?: string;
+      source?: string;
+      url?: string;
+      node?: { selector?: string; snippet?: string; explanation?: string };
+    }[];
+  };
 };
 type Report = {
   categories: Record<string, { score: number | null; auditRefs: { id: string }[] }>;
@@ -58,8 +67,18 @@ export function measureOf(report: Report): Measure {
   const errors = (report.audits["errors-in-console"]?.details?.items ?? []).map((item) =>
     `${item.source ?? "console"}: ${item.description ?? item.url ?? ""}`.slice(0, 200),
   );
+  const nodes: NonNullable<Measure["nodes"]> = [];
+  for (const id of failing.filter((id) => report.audits[id]?.scoreDisplayMode !== "metricSavings"))
+    for (const item of report.audits[id]?.details?.items ?? [])
+      if (item.node?.selector)
+        nodes.push({
+          audit: id,
+          selector: item.node.selector,
+          why: (item.node.explanation ?? item.node.snippet ?? "").replace(/\s+/g, " ").slice(0, 300),
+        });
   return {
     scores,
+    nodes,
     cls: report.audits["cumulative-layout-shift"]?.numericValue ?? 0,
     lcp: report.audits["largest-contentful-paint"]?.numericValue ?? 0,
     failing,

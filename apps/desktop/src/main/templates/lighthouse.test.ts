@@ -13,7 +13,12 @@ const report = {
     "largest-contentful-paint": { id: "x", score: 0.5, scoreDisplayMode: "numeric", numericValue: 3210 },
     "cumulative-layout-shift": { id: "x", score: 1, scoreDisplayMode: "numeric", numericValue: 0.014 },
     "image-delivery-insight": { id: "x", score: 0.5, scoreDisplayMode: "metricSavings" },
-    "color-contrast": { id: "x", score: 0, scoreDisplayMode: "binary" },
+    "color-contrast": {
+      id: "x",
+      score: 0,
+      scoreDisplayMode: "binary",
+      details: { items: [{ node: { selector: "p.label", explanation: "Fix:  ratio 3.2" } }] },
+    },
     "image-alt": { id: "x", score: 1, scoreDisplayMode: "binary" },
     "errors-in-console": {
       id: "x",
@@ -25,13 +30,14 @@ const report = {
 };
 
 describe("measureOf", () => {
-  it("reads the scores, the metrics, the failing audits but not performance's metrics, and the console", () => {
+  it("reads the scores, the metrics, the failing audits and their elements, but not performance's metrics, and the console", () => {
     expect(measureOf(report)).toEqual({
       scores: { performance: 93, accessibility: 96, "best-practices": 100, seo: 100 },
       cls: 0.014,
       lcp: 3210,
       failing: ["image-delivery-insight", "color-contrast", "errors-in-console"],
       errors: ["exception: TypeError: x is undefined"],
+      nodes: [{ audit: "color-contrast", selector: "p.label", why: "Fix: ratio 3.2" }],
     });
   });
 });
