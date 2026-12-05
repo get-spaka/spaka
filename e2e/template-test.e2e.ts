@@ -66,6 +66,36 @@ test("fails in the Node export alone", () => {
   expect(leftCopies()).toEqual([]);
 }, 300_000);
 
+test("a test that fails is followed by what the export's server said: a module's error, in Node and in Cloudflare (#137)", () => {
+  const copy = mkdtempSync(join(tmpdir(), "spaka-rollcall-"));
+  made.push(copy);
+  cpSync(rollcall, copy, { recursive: true });
+  writeFileSync(
+    join(copy, "server/boom.ts"),
+    `export function action() {\n  throw new Error("Rollcall broke on purpose");\n}\n`,
+  );
+  writeFileSync(
+    join(copy, "tests/boom.test.ts"),
+    `import { site } from "@spaka/test";
+import { expect, test } from "vitest";
+
+test("an action that throws", async () => {
+  expect((await site.send("boom", {})).status).toBe(200);
+});
+`,
+  );
+  const run = templateTest(copy, "--place", "node,cloudflare", "--no-build");
+  expect(run.status, run.out).toBe(1);
+  for (const place of ["node", "cloudflare"]) {
+    const section = run.out.split(`── ${place} ──`)[1]!.split("── ")[0]!;
+    expect(section, run.out).toMatch(
+      // wrangler puts its own mark before the module's error.
+      /What the server said:\n\s+(✘ \[ERROR\] )?server\/boom \(action\): Rollcall broke on purpose/,
+    );
+  }
+  expect(leftCopies()).toEqual([]);
+}, 300_000);
+
 test("a template without tests, or a place Spaka does not know, is told so", () => {
   const atelier = join(import.meta.dirname, "fixtures/templates/atelier");
   const none = templateTest(atelier, "--no-build");
