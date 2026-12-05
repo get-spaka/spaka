@@ -9,6 +9,8 @@
 # on each runner, in shards split by the files' measured times: two on macOS,
 # whose runners GitHub's free plan gives five at once to the whole
 # organization, four on Windows (Q704).
+# A change of documents alone (the job "What changed" below) runs lint, and no
+# tests on any system (Q750).
 name: CI
 on:
   push:
@@ -26,7 +28,60 @@ concurrency:
 permissions:
   contents: read
   actions: write
+  pull-requests: read
 jobs:
+  # Whether the change calls for tests: not when it touches documents alone, which
+  # no test and no lint reads: docs/, the Markdown at the repository's root, the
+  # site's content (built and its links checked by site.yml) and the agent's
+  # skills (whose names alone the tests check). The change is the pull request's
+  # files; for a push to main, what it brings; for a run asked for, the files of
+  # the branch's open pull request (the box ticked, ci-box.yml), everything
+  # otherwise. A list it cannot read runs the tests (Q750).
+  changes:
+    name: What changed
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      tests: ${{ steps.files.outputs.tests }}
+    steps:
+      - id: files
+        shell: bash
+        run: |
+          prFiles() { gh api --paginate "repos/$REPO/pulls/$1/files" --jq '.[].filename'; }
+          files=""
+          case "$EVENT" in
+            pull_request) files=$(prFiles "$PR") || files="" ;;
+            push)
+              # The comparison names 300 files at most: more, and the tests run.
+              if [[ ! $BEFORE =~ ^0+$ ]]; then
+                files=$(gh api "repos/$REPO/compare/$BEFORE...$AFTER" --jq 'if (.files | length) < 300 then .files[].filename else empty end') || files=""
+              fi ;;
+            workflow_dispatch)
+              pr=$(gh pr list --repo "$REPO" --head "$BRANCH" --state open --json number --jq '.[0].number // empty') || pr=""
+              if [ -n "$pr" ]; then files=$(prFiles "$pr") || files=""; fi ;;
+          esac
+          tests=false
+          [ -n "$files" ] || tests=true
+          while IFS= read -r f; do
+            case "$f" in
+              "" | docs/* | apps/site/src/content/* | apps/desktop/skills/*.md) ;;
+              */*) tests=true ;;
+              *.md) ;;
+              *) tests=true ;;
+            esac
+          done <<<"$files"
+          echo "tests=$tests" >>"$GITHUB_OUTPUT"
+          if [ "$tests" = false ]; then
+            echo "Documents alone changed: lint runs, no tests (Q750)." >>"$GITHUB_STEP_SUMMARY"
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          PR: ${{ github.event.pull_request.number }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+          BRANCH: ${{ github.ref_name }}
   lint:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -51,6 +106,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
   test:
+    needs: changes
+    if: needs.changes.outputs.tests == 'true'
     strategy:
       fail-fast: true
       matrix:
@@ -114,7 +171,8 @@ jobs:
   e2e:
     # On macOS and Windows alone: on main, on a run asked for, or with the box ticked. Named by GitHub, as
     # "e2e (macos-latest, 1/2)", since a name of its own would show unexpanded when the job is skipped.
-    if: github.event_name != 'pull_request' || contains(github.event.pull_request.body, '[x] Run the checks on macOS and Windows')
+    needs: changes
+    if: needs.changes.outputs.tests == 'true' && (github.event_name != 'pull_request' || contains(github.event.pull_request.body, '[x] Run the checks on macOS and Windows'))
     strategy:
       fail-fast: true
       matrix:
