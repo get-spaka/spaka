@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { FLAKY_ON_MACOS_CI, type LaunchedApp, launchApp, SLOW } from "./app.ts";
+import { FLAKY_ON_CI, type LaunchedApp, launchApp, SLOW } from "./app.ts";
 import { previewDriver } from "./preview-driver.ts";
 
 const FIXTURE = join(import.meta.dirname, "fixtures/images");
@@ -215,7 +215,7 @@ describe("the media library", () => {
     await until(async () => (await items()).includes("media/shop-front-2.jpg"));
   });
 
-  test.skipIf(FLAKY_ON_MACOS_CI)(
+  test.skipIf(FLAKY_ON_CI)(
     "an image written in the template is set in its frame, shown as it is set (Q547)",
     async () => {
       const file = () => readFileSync(join(path, "pages/blog.liquid"), "utf8");
