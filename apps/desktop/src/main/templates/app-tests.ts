@@ -9,6 +9,8 @@
 // service's key is given (Q667). A test can set the site's clock (Q690): the
 // preview's server process is told, the Node export imports a clock before its
 // server, and the Cloudflare export runs inside an entry that holds one.
+// When a place's tests fail, the error lines its export's server said follow
+// them: a module's, as the runtime logs it, and wrangler's (#137).
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -58,6 +60,8 @@ type Started = {
   /** Sets the clock its modules, pages and tasks see (Q690): an instant in ms, null for the real time. */
   clock: (at: number | null) => Promise<void>;
   mails?: () => (OutboxMail & { at: string })[];
+  /** The errors its server said, printed when a test fails (#137): a module's, and wrangler's. */
+  errors?: () => string[];
   stop: () => Promise<void>;
 };
 
@@ -109,7 +113,11 @@ export async function testMain(args: string[], runner: TestRunner): Promise<numb
             : await exportPlace(place, project, work, runner, preview.server);
         control.serve(started);
         const code = await vitest(copy, runner, { place, url: started.url, control: control.url, key: control.key });
-        if (code !== 0) failed.push(place);
+        if (code !== 0) {
+          failed.push(place);
+          const errors = started.errors?.() ?? [];
+          if (errors.length) console.log(`\nWhat the server said:\n${errors.map((line) => `  ${line}`).join("\n")}`);
+        }
       } catch (error) {
         console.error(`✗ ${place}: ${error instanceof Error ? error.message : error}`);
         failed.push(place);
@@ -329,9 +337,16 @@ export default {
     });
   }
   const said: string[] = [];
+  const errors: string[] = [];
   const hear = (chunk: Buffer) => {
-    for (const line of String(chunk).split("\n")) if (line.trim()) said.push(line);
+    for (const line of String(chunk).split("\n")) {
+      if (!line.trim()) continue;
+      said.push(line);
+      const plain = line.replace(ANSI, "").trim();
+      if (SERVER_ERROR.test(plain)) errors.push(plain);
+    }
     if (said.length > 200) said.splice(0, said.length - 200);
+    if (errors.length > 50) errors.splice(0, errors.length - 50);
   };
   child.stdout?.on("data", hear);
   child.stderr?.on("data", hear);
@@ -345,6 +360,7 @@ export default {
   const key = readVar(join(out, place === "node" ? ".env" : ".dev.vars"), "SPAKA_TOKEN") ?? token;
   return {
     url,
+    errors: () => [...errors],
     task: async (name) => {
       const response = await fetch(`${url}/_spaka/tasks`, {
         method: "POST",
@@ -383,6 +399,14 @@ export default {
 }
 
 let clockCalls = 0;
+
+// biome-ignore lint/suspicious/noControlCharactersInRegex: the terminal's colors, taken out
+const ANSI = /\u001b\[[0-9;]*m/g;
+/**
+ * An export's error lines: a module's, as the runtime logs it (`server/<module> (<kind>): …`), and wrangler's,
+ * marked ✘ [ERROR], or X [ERROR] on Windows.
+ */
+const SERVER_ERROR = /server\/[^\s]+ \([^)]+\): |^(✘|X) \[ERROR\]/;
 
 /** The environment a started export gets: none of Spaka's, nor a key of the terminal's. */
 function bareEnv(): NodeJS.ProcessEnv {
