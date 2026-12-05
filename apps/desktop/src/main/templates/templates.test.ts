@@ -207,6 +207,23 @@ describe("a good template", () => {
     ])
       expect(copied).not.toContain(left);
   });
+
+  test("its package.json loses the name and version get-spaka/templates gives it (Q758)", () => {
+    const named = packageJson({ motion: "14.9.0" }, { name: "@spaka-templates/atelier", version: "1.0.0" });
+    const copied = JSON.parse(
+      projectFiles(files({ "package.json": named }))
+        .get("package.json")!
+        .toString("utf8"),
+    );
+    expect(copied).toEqual({ private: true, type: "module", dependencies: { motion: "14.9.0" } });
+    // A template made elsewhere keeps its package.json as it is.
+    const own = packageJson({ motion: "14.9.0" }, { name: "my-site", version: "2.0.0" });
+    expect(
+      projectFiles(files({ "package.json": own }))
+        .get("package.json")!
+        .toString("utf8"),
+    ).toBe(own);
+  });
 });
 
 describe("read from a .zip or a folder alike", () => {
@@ -448,6 +465,20 @@ describe("its checks", () => {
       /"devDependencies"/,
     );
     expect(await errorsOf({ "package.json": "{" })).toMatch(/package\.json is not JSON/);
+    // In get-spaka/templates, its name and version for Changesets, the version template.json's (Q758).
+    expect(
+      await errorsOf({
+        "package.json": packageJson(undefined, { name: "@spaka-templates/atelier", version: "1.0.0" }),
+      }),
+    ).toBe("");
+    expect(
+      await errorsOf({
+        "package.json": packageJson(undefined, { name: "@spaka-templates/atelier", version: "1.0.1" }),
+      }),
+    ).toMatch(/package\.json: version "1\.0\.1", template\.json 1\.0\.0/);
+    expect(
+      await errorsOf({ "package.json": packageJson(undefined, { name: "@spaka-templates/reel", version: "1.0.0" }) }),
+    ).toMatch(/its name is @spaka-templates\/atelier/);
     expect(await errorsOf({ "pnpm-lock.yaml": null })).toMatch(
       /pnpm-lock\.yaml is missing: install the packages with pnpm template:install/,
     );

@@ -11,6 +11,7 @@ import {
   type Bucket,
   CATALOGUE_CACHE,
   CHANGELOG,
+  changesetTemplates,
   IMMUTABLE,
   PUBLISHED_FORMAT,
   type PublishedCatalogue,
@@ -386,6 +387,15 @@ describe("a template's CHANGELOG.md (Q560, Q561)", () => {
     ]);
   });
 
+  test("as Changesets writes it: the package's name, then each entry's lines under its kind of change (Q758)", () => {
+    const written =
+      "# @spaka-templates/reel\n\n## 1.2.0\n\n### Minor Changes\n\n- feat: a gallery\n\n### Patch Changes\n\n- fix(menu): x\n  on phones\n\n## 1.1.0\n\n- fix: y\n";
+    expect(changelogProblems(written, "1.2.0")).toEqual([]);
+    expect(changelogProblems("## 1.2.0\n\n### Patch Changes\n", "1.2.0")).toEqual([
+      expect.stringMatching(/the entry for 1\.2\.0 says nothing/),
+    ]);
+  });
+
   test("required of a finished template, and never a warning of what it holds", async () => {
     const root = checkout();
     const files = readTemplateFolder(join(root, "reel"));
@@ -441,6 +451,20 @@ describe("a pull request's check (Q560)", () => {
       expect.stringMatching(/files changed but its version did not/),
     ]);
     expect(versionProblems("aspect", "0.9.0", "1.0.0", published)).toEqual([expect.stringMatching(/goes back/)]);
+  });
+
+  test("a changeset that names the template stands for its next version, which the release gives it (Q758)", () => {
+    expect(versionProblems("reel", "1.1.0", "1.1.0", published, true)).toEqual([]);
+    expect(versionProblems("aspect", "1.0.0", "1.0.0", published, true)).toEqual([]);
+    // A version changed by hand is still held to the rules.
+    expect(versionProblems("aspect", "0.9.0", "1.0.0", published, true)).toEqual([expect.stringMatching(/goes back/)]);
+    expect(
+      changesetTemplates([
+        "---\n\"@spaka-templates/reel\": patch\n'@spaka-templates/aspect': minor\n---\n\nfix: the prices line up\n",
+        "---\n---\n",
+        '---\n"@spaka/desktop": patch\n---\n\n"@spaka-templates/beacon": no\n',
+      ]),
+    ).toEqual(new Set(["reel", "aspect"]));
   });
 });
 

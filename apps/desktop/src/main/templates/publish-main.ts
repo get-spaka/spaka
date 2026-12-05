@@ -24,6 +24,7 @@ import { MANIFEST } from "./manifest";
 import {
   type Bucket,
   buildVersion,
+  changesetTemplates,
   folderBucket,
   PUBLISHED_FORMAT,
   type PublishedCatalogue,
@@ -139,8 +140,9 @@ function report(plan: PublishPlan) {
 
 /**
  * A pull request's check (Q560): the templates whose files change since
- * `since`, each with a new version that is not published yet, checked as a
- * finished template, its packages online.
+ * `since`, each with a new version that is not published yet, or a changeset
+ * the pull request adds that names it (Q758), checked as a finished template,
+ * its packages online.
  */
 async function checkChanged(
   root: string,
@@ -154,6 +156,14 @@ async function checkChanged(
   };
   const diff = git("diff", "--name-only", `${since}...HEAD`);
   if (!diff.ok) throw new Error(`git could not compare with ${since}: ${diff.err}`);
+  // The changesets the pull request adds, and the templates they name (Q758).
+  const added = git("diff", "--name-only", "--diff-filter=A", `${since}...HEAD`, "--", ".changeset/");
+  const named = changesetTemplates(
+    added.out
+      .split("\n")
+      .filter((path) => /^\.changeset\/[^/]+\.md$/.test(path) && existsSync(join(root, path)))
+      .map((path) => readFileSync(join(root, path), "utf8")),
+  );
   let failed = false;
   let templates = 0;
   for (const id of touchedTemplates(diff.out.split("\n").filter(Boolean))) {
@@ -172,14 +182,16 @@ async function checkChanged(
     const built = await buildVersion(readTemplateFolder(dir), options);
     const now = "entry" in built ? built.entry.version : JSON.parse(readFileSync(join(dir, MANIFEST), "utf8")).version;
     const problems = [
-      ...versionProblems(id, now, beforeVersion, online),
+      ...versionProblems(id, now, beforeVersion, online, named.has(id)),
       ...("problems" in built ? built.problems : []),
     ];
     if (problems.length) {
       failed = true;
       console.log(`✗ ${id} ${now}:`);
       for (const p of problems) console.log(`  ✗ ${p}`);
-    } else console.log(`✓ ${id} ${beforeVersion ? `${beforeVersion} → ` : ""}${now}: ready to publish`);
+    } else if (named.has(id) && beforeVersion === now)
+      console.log(`✓ ${id} ${now}: its changeset gives it its next version in the pull request "chore: release"`);
+    else console.log(`✓ ${id} ${beforeVersion ? `${beforeVersion} → ` : ""}${now}: ready to publish`);
   }
   if (!templates) console.log(`No template changes since ${since}, their CHANGELOG.md aside.`);
   return failed ? 1 : 0;
