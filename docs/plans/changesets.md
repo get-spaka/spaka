@@ -1,16 +1,16 @@
 # Changesets et Conventional Commits dans get-spaka/spaka et get-spaka/templates
 
-## État (2026-12-05) : tranches 1 à 4 faites (#146, templates#25), la 5 après leur fusion
+## État (2026-12-05) : fait (#146, templates#25, puis le submodule)
 
 | Tranche | Fait | Commits |
 |---|---|---|
-| 1. Conventional Commits dans spaka : `commitlint.config.mjs`, le hook commit-msg de Lefthook (installé aussi dans les clones existants par `scripts/hooks.mjs`), le check du titre de PR (`pr-title.yml`), le modèle de PR et AGENTS.md (Q756) | ✅ #146 | `eda14b3` |
+| 1. Conventional Commits dans spaka : `commitlint.config.mjs`, le hook commit-msg de Lefthook (installé aussi dans les clones existants par `scripts/hooks.mjs`), le check du titre de PR (`pr-title.yml`), le modèle de PR et AGENTS.md (Q756) | ✅ #146 (`17a296d`) | `eda14b3` |
 | 2. Changesets pour l'app : `.changeset/` (config, générateur du CHANGELOG avec le numéro de PR, README), `pnpm changeset`, les notes de version assemblées depuis les paragraphes « Notes: » (`scripts/release-notes.ts`), le check « Changeset » de la CI (`scripts/changeset-check.ts`), la PR « chore: release » (`version.yml`) (Q757) | ✅ #146 | `b0aae6e`, `c1ca434` |
 | 3. Les checks des templates de Spaka acceptent Changesets : un changeset à la place d'une nouvelle version dans la PR, les titres `### … Changes` dans un CHANGELOG.md, `name` et `version` dans le package.json (la version égale à celle de template.json), retirés du package.json copié dans un site ; le skill making-templates (Q758) | ✅ #146 | `51268f9`, `d98e490`, `52127bc`, `4acf8f5` |
-| 4. get-spaka/templates : `package.json` racine et workspace pnpm (`sharedWorkspaceLockfile: false`), un `package.json` `@spaka-templates/<id>` par template avec sa version, `.changeset/`, la synchro des versions vers template.json, la PR « chore: release templates », commitlint et le check du titre, `scripts/publish.mjs` refait, FORMAT.md et README.md | ✅ templates#25 | `d541a88`, `6c81b61`, `87c3786`, `d697ebf` |
-| 5. Le submodule de spaka sur cette version de get-spaka/templates | | |
+| 4. get-spaka/templates : `package.json` racine et workspace pnpm (`sharedWorkspaceLockfile: false`), un `package.json` `@spaka-templates/<id>` par template avec sa version, `.changeset/`, la synchro des versions vers template.json, la PR « chore: release templates », commitlint et le check du titre, `scripts/publish.mjs` refait, FORMAT.md et README.md | ✅ templates#25 (`3b87bb3`) | `d541a88`, `6c81b61`, `87c3786`, `d697ebf` |
+| 5. Le submodule de spaka sur cette version de get-spaka/templates | ✅ ce commit | |
 
-Reste à faire par Matt, dans les réglages des deux dépôts (Settings, Actions, General) : cocher « Allow GitHub Actions to create and approve pull requests », sans quoi changesets/action ne peut pas ouvrir la PR « chore: release ». Et, pour que le titre de la PR soit toujours le commit de main, régler le titre des squash merges sur « Pull request title » (aujourd'hui « Default message », qui prend le commit d'une PR à un seul commit).
+Reste à faire par Matt, administrateur de l'organisation : autoriser GitHub Actions à créer des pull requests dans les réglages de get-spaka (Settings, Actions, General, « Allow GitHub Actions to create and approve pull requests »), puis dans ceux des deux dépôts ; l'organisation le refuse aujourd'hui, et changesets/action ne peut pas ouvrir la PR « chore: release » sans. Le titre des squash merges est réglé sur « Pull request title » dans les deux dépôts (2026-12-05).
 
 ## Contexte
 
