@@ -115,6 +115,8 @@ export class ServerProcess implements ServerHost {
   private clockAt: number | null = null;
   /** The errors said while the database is reset, for the one who reset it. */
   private listening: string[] | undefined;
+  /** The database being removed (resetDatabase): a process starts once it is gone, never with it (#127). */
+  private removing: Promise<void> | undefined;
   /** The server's files as they were when the process was started (serverFiles). */
   private startedWith: string | undefined;
 
@@ -235,7 +237,7 @@ export class ServerProcess implements ServerHost {
     // The next process is this one, which starts once the database is gone: a
     // page of the preview asking meanwhile waits for it, rather than starting
     // a process that would open the old database again.
-    const made = (async () => {
+    const removed = (async () => {
       // Windows does not remove a file a process still holds open.
       if (child && child.exitCode === null && child.signalCode === null)
         await new Promise<void>((resolve) => {
@@ -251,8 +253,24 @@ export class ServerProcess implements ServerHost {
       // EBUSY, without holding the app's main process up meanwhile.
       for (const end of ["", "-wal", "-shm", "-journal"])
         await rm(`${this.o.dbFile}${end}`, { force: true, maxRetries: 25, retryDelay: 200 });
-      if (this.stopped || this.restarts !== restarts)
-        throw new Error("the server process was stopped before it started");
+    })();
+    // A file of server/ changed meanwhile starts the process again, and a page
+    // then starts another: it waits for the removal too (#127).
+    const removing = removed.then(
+      () => {},
+      () => {},
+    );
+    this.removing = removing;
+    const made = (async () => {
+      try {
+        await removed;
+      } finally {
+        if (this.removing === removing) this.removing = undefined;
+      }
+      if (this.stopped) throw new Error("the server process was stopped before it started");
+      // Started again meanwhile: the database is gone all the same, and the
+      // process started since, or the next one, makes it again.
+      if (this.restarts !== restarts) return this.start();
       return this.spawn();
     })();
     this.started = made;
@@ -328,6 +346,9 @@ export class ServerProcess implements ServerHost {
   }
 
   private async spawn(): Promise<ChildProcess> {
+    const restarts = this.restarts;
+    await this.removing;
+    if (this.stopped || this.restarts !== restarts) throw new Error("the server process was stopped before it started");
     // Before the process reads them: a file written meanwhile differs, and starts it again.
     this.startedWith = serverFiles(this.o.root);
     const platform = this.o.platform ?? process.platform;

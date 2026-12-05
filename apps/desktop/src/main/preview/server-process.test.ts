@@ -439,6 +439,31 @@ describe("the preview's server process (ADR 0014)", () => {
     expect(code).toBe(0);
   }, 30_000);
 
+  test("a module changed while the database is reset: the process it starts waits for the removal, and the reset is whole (#127)", async () => {
+    const { server, root } = site({
+      "server/migrations/0001-places.sql": "CREATE TABLE places (lesson TEXT PRIMARY KEY, left INTEGER NOT NULL);",
+      "server/seeds/0001-lessons.sql": "INSERT INTO places VALUES ('surf', 3);",
+      "server/places.js": `
+        export async function load(args, { sql }) {
+          return (await sql.all("SELECT lesson, left FROM places")).map((r) => r.lesson + ":" + r.left);
+        }
+        export async function action(fields, { sql }) {
+          await sql.run("UPDATE places SET left = left - 1");
+          return "ok";
+        }`,
+    });
+    await server.action("places", {}, form("a=1"));
+    expect(await server.load("places", {})).toEqual(["surf:2"]);
+    const reset = server.resetDatabase();
+    // The agent writes a module meanwhile, and a page asks for its load at once: a process started then
+    // would open the old database while it is removed, which Windows refuses (EBUSY).
+    writeFileSync(join(root, "server/places.js"), readFileSync(join(root, "server/places.js"), "utf8").concat("\n"));
+    expect(server.filesChanged()).toBe(true);
+    const loaded = server.load("places", {});
+    expect(await reset).toEqual([]);
+    expect(await loaded).toEqual(["surf:3"]);
+  }, 30_000);
+
   test("a load that a restart cuts short is answered by the new process; an action is never made twice", async () => {
     const { root, server } = site({
       "server/slow.js": "export async function load() { await new Promise((r) => setTimeout(r, 400)); return 'old'; }",
