@@ -32,9 +32,14 @@ describe("publishing on GitHub Pages", () => {
   };
 
   beforeAll(async () => {
-    gh = fakeGitHub({ buildReads: 2 });
+    // The fake answers at once: a second of GitHub's waits lasts 50 ms (its polls of 5 s and 3 s, its writes'
+    // pace). Its build runs until the check has seen it running.
+    gh = fakeGitHub({ buildHeld: true });
     await gh.serve();
-    launched = await launchApp({ env: { SPAKA_GITHUB: gh.url }, followAppearance: true });
+    launched = await launchApp({
+      env: { SPAKA_GITHUB: gh.url, SPAKA_GITHUB_SECOND_MS: "50" },
+      followAppearance: true,
+    });
     w = launched.window;
     await w.getByTestId("message-input").waitFor();
     await invoke("conversation:send", "A bakery in Lyon. Warm colours please.");
@@ -108,6 +113,7 @@ describe("publishing on GitHub Pages", () => {
     await capture("steps");
     await w.keyboard.press("Escape");
     expect(await w.getByTestId("export-dialog").count()).toBe(1);
+    gh.finishBuild();
     await w.getByTestId("github-success").waitFor({ timeout: 30_000 * SLOW });
     const host = new URL(gh.url).host;
     expect(await w.getByTestId("github-url").textContent()).toBe(`${host}/a-bakery-in-lyon`);

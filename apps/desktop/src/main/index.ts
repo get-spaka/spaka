@@ -634,11 +634,26 @@ async function main() {
       return null;
     }
   });
+  // In a check whose fake GitHub answers at once, GitHub's waits are shortened (SPAKA_GITHUB_SECOND_MS).
+  const githubSecondMs = env.githubSecondMs;
+  const githubWait = githubSecondMs
+    ? {
+        wait: (ms: number, signal?: AbortSignal) =>
+          new Promise<void>((resolve) => {
+            const timer = setTimeout(resolve, (ms * githubSecondMs) / 1000);
+            signal?.addEventListener("abort", () => {
+              clearTimeout(timer);
+              resolve();
+            });
+          }),
+      }
+    : {};
   // The maker's GitHub account, for GitHub Pages (Q587, Q589).
   const github = new GitHubAccount({
     userData,
     vault,
     ...(env.github ? { web: env.github, api: env.github } : {}),
+    ...githubWait,
     onChange: (state) => ipc.emit("github:account", state),
   });
   // The open website kept in step with a git repository of the maker's (Q720-Q731): its connection, then its sync at work.
@@ -1890,7 +1905,7 @@ async function main() {
     };
   });
   // GitHub Pages, published by Spaka through the Spaka Publish app (Q584, Q587).
-  const githubPages = githubService({ account: github });
+  const githubPages = githubService({ account: github, ...githubWait });
   ipc.handle("github:check-name", (name) => {
     if (typeof name !== "string") throw new Error("No name.");
     return githubPages.checkName(name);
