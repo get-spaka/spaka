@@ -228,9 +228,11 @@ describe("a site's server modules in the preview", () => {
     await group.waitFor();
     await w.getByTestId("site-database-reset").click();
     await w.getByTestId("site-database-reset-for-good").click();
-    await expect
-      .poll(() => w.getByTestId("site-database-note").textContent(), { timeout: 20_000 })
-      .toMatch(/^Made again at /);
+    // The note comes once the reset is over, which on Windows waits for the old process to let go of the
+    // database; an error there shows in the check's failure.
+    const note = w.getByTestId("site-database-note");
+    await note.waitFor({ timeout: 30_000 * SLOW });
+    expect(await note.textContent()).toMatch(/^Made again at /);
     await w.getByTestId("site-settings-done").click();
 
     await invoke("preview:navigate", "/");
