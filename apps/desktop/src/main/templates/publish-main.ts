@@ -33,6 +33,7 @@ import {
   planFromRelease,
   planPublish,
   publish,
+  releaseFieldsAlone,
   TEMPLATES_URL,
   touchedTemplates,
   versionProblems,
@@ -166,7 +167,20 @@ async function checkChanged(
   );
   let failed = false;
   let templates = 0;
-  for (const id of touchedTemplates(diff.out.split("\n").filter(Boolean))) {
+  // A package.json that gains its name and version for Changesets alone is no change of the template's (Q758).
+  const paths = diff.out
+    .split("\n")
+    .filter(Boolean)
+    .filter((path) => {
+      if (!/^[^/]+\/package\.json$/.test(path)) return true;
+      const before = git("show", `${since}:${path}`);
+      const now = join(root, path);
+      return !releaseFieldsAlone(
+        before.ok ? before.out : undefined,
+        existsSync(now) ? readFileSync(now, "utf8") : undefined,
+      );
+    });
+  for (const id of touchedTemplates(paths)) {
     const dir = join(root, id);
     const before = git("show", `${since}:${id}/${MANIFEST}`);
     const beforeVersion = before.ok ? (JSON.parse(before.out) as { version?: string }).version : undefined;

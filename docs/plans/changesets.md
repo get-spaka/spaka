@@ -37,4 +37,5 @@ Les raisons et les options écartées sont dans l'[ADR 0024](../adr/0024-version
 
 - La racine du dépôt devient un workspace pnpm dont chaque dossier est un paquet ; `pnpm install --filter spaka-templates` n'installe que Changesets, sans les dépendances des templates, et `sharedWorkspaceLockfile: false` garde un `pnpm-lock.yaml` par template. Le pnpm de Spaka installe un template avec `--ignore-workspace` : rien ne change pour `pnpm template:install`.
 - Après `changeset version`, `scripts/sync-versions.mjs` recopie la version de chaque `package.json` dans son `template.json`.
-- Le générateur du CHANGELOG écrit les lignes de Q561 ; Changesets ajoute le nom du paquet en titre et `### Patch Changes` (ou Minor, Major) au-dessus des lignes, ce que `changelogProblems` accepte désormais.
+- Le générateur du CHANGELOG écrit les lignes de Q561 ; Changesets ajoute `### Patch Changes` (ou Minor, Major) au-dessus des lignes, ce que `changelogProblems` accepte désormais. Un CHANGELOG.md existant garde son titre et son introduction : Changesets insère au-dessus du premier `## `.
+- Ajouter `name` et `version` aux 44 `package.json` ne change aucun template : le check de PR laisse de côté un `package.json` qui ne change que par `name`, `version` et `private` (`releaseFieldsAlone`), sinon la PR des templates aurait demandé une nouvelle version de chacun.

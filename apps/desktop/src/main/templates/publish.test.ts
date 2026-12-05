@@ -19,6 +19,7 @@ import {
   planFromRelease,
   planPublish,
   publish,
+  releaseFieldsAlone,
   touchedTemplates,
   versionProblems,
 } from "./publish";
@@ -451,6 +452,28 @@ describe("a pull request's check (Q560)", () => {
       expect.stringMatching(/files changed but its version did not/),
     ]);
     expect(versionProblems("aspect", "0.9.0", "1.0.0", published)).toEqual([expect.stringMatching(/goes back/)]);
+  });
+
+  test("a package.json that gains its name, version and private alone changes nothing of the template (Q758)", () => {
+    const deps = { type: "module", dependencies: { motion: "14.9.0" } };
+    const before = JSON.stringify({ private: true, ...deps });
+    expect(
+      releaseFieldsAlone(
+        before,
+        JSON.stringify({ name: "@spaka-templates/reel", version: "1.1.0", private: true, ...deps }),
+      ),
+    ).toBe(true);
+    expect(
+      releaseFieldsAlone(
+        undefined,
+        JSON.stringify({ name: "@spaka-templates/ruled", version: "1.0.0", private: true }),
+      ),
+    ).toBe(true);
+    expect(
+      releaseFieldsAlone(before, JSON.stringify({ private: true, ...deps, dependencies: { motion: "14.9.1" } })),
+    ).toBe(false);
+    expect(releaseFieldsAlone(undefined, before)).toBe(false);
+    expect(releaseFieldsAlone(before, "{")).toBe(false);
   });
 
   test("a changeset that names the template stands for its next version, which the release gives it (Q758)", () => {

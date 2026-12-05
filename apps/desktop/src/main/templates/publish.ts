@@ -226,6 +226,26 @@ export function changesetTemplates(texts: string[]): Set<string> {
   return ids;
 }
 
+/**
+ * Whether a template's package.json changed in nothing but the fields
+ * get-spaka/templates gives it for Changesets: its name, version and
+ * `private` (Q758). Such a change is not one of the template's files: a
+ * website made from it copies neither name nor version. `before` is
+ * undefined when it had no package.json.
+ */
+export function releaseFieldsAlone(before: string | undefined, now: string | undefined): boolean {
+  const rest = (text: string | undefined) => {
+    if (text === undefined) return {};
+    const { name: _name, version: _version, private: _private, ...others } = JSON.parse(text);
+    return others;
+  };
+  try {
+    return JSON.stringify(rest(before)) === JSON.stringify(rest(now));
+  } catch {
+    return false;
+  }
+}
+
 /** A template's id and version, from its manifest alone; undefined when it cannot be read. */
 function idOf(dir: string): { id: string; version: string } | undefined {
   try {
