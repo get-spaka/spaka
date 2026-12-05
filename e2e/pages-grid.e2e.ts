@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { type LaunchedApp, launchApp, SHOWN, SLOW } from "./app.ts";
+import { type LaunchedApp, launchApp, SHOWN_ON_WINDOWS, SLOW } from "./app.ts";
 import { writePagesRecording } from "./fixtures/pages-recording.ts";
 
 // The preview's "All pages" view (Q128–Q141), with a recording that writes
@@ -210,40 +210,43 @@ describe("all pages as thumbnails", () => {
   });
 
   // The zoom's timing is a screen's: on Windows' CI runners, whose window is shown only so that it draws, it is not.
-  test.skipIf(SHOWN)("thumbnails are pictured at the preview's size; the zoom lands under the page view", async () => {
-    const w = launched.window;
-    // The cells have the preview's shape, and the pictures are taken at its size (Q142).
-    const area = await w.getByTestId("pages-grid").evaluate((el) => {
-      const r = (el.parentElement as HTMLElement).getBoundingClientRect();
-      return r.width / r.height;
-    });
-    const cellShape = async () =>
-      w.locator('[data-testid="page-thumb"][data-route="/about"] button').evaluate((el) => {
-        const r = el.getBoundingClientRect();
+  test.skipIf(SHOWN_ON_WINDOWS)(
+    "thumbnails are pictured at the preview's size; the zoom lands under the page view",
+    async () => {
+      const w = launched.window;
+      // The cells have the preview's shape, and the pictures are taken at its size (Q142).
+      const area = await w.getByTestId("pages-grid").evaluate((el) => {
+        const r = (el.parentElement as HTMLElement).getBoundingClientRect();
         return r.width / r.height;
       });
-    await until(async () => Math.abs((await cellShape()) - area) < 0.03);
-    const pictureShape = () =>
-      w
-        .locator('[data-testid="page-thumb"][data-route="/about"] img')
-        .evaluate((img: HTMLImageElement) => img.naturalWidth / img.naturalHeight);
-    await until(async () => Math.abs((await pictureShape()) - area) < 0.03);
-    await w.locator('[data-testid="page-thumb"][data-route="/about"] button').click();
-    const zoom = w.getByTestId("preview-zoom");
-    await zoom.waitFor({ timeout: 2000 });
-    // The picture goes only once the page view is in its place over it: nothing shows between them.
-    for (const started = Date.now(); ; ) {
-      const [shown, x] = await Promise.all([zoom.count(), main((u) => u.preview.view.getBounds().x)]);
-      if (!shown) {
-        expect(x).toBeGreaterThanOrEqual(0);
-        break;
+      const cellShape = async () =>
+        w.locator('[data-testid="page-thumb"][data-route="/about"] button').evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          return r.width / r.height;
+        });
+      await until(async () => Math.abs((await cellShape()) - area) < 0.03);
+      const pictureShape = () =>
+        w
+          .locator('[data-testid="page-thumb"][data-route="/about"] img')
+          .evaluate((img: HTMLImageElement) => img.naturalWidth / img.naturalHeight);
+      await until(async () => Math.abs((await pictureShape()) - area) < 0.03);
+      await w.locator('[data-testid="page-thumb"][data-route="/about"] button').click();
+      const zoom = w.getByTestId("preview-zoom");
+      await zoom.waitFor({ timeout: 2000 });
+      // The picture goes only once the page view is in its place over it: nothing shows between them.
+      for (const started = Date.now(); ; ) {
+        const [shown, x] = await Promise.all([zoom.count(), main((u) => u.preview.view.getBounds().x)]);
+        if (!shown) {
+          expect(x).toBeGreaterThanOrEqual(0);
+          break;
+        }
+        if (Date.now() - started > 2000) throw new Error("The zoom did not land.");
       }
-      if (Date.now() - started > 2000) throw new Error("The zoom did not land.");
-    }
-    expect(await main((u) => u.preview.landings.at(-1))).toMatchObject({ route: "/about", drawn: true });
-    await invoke("preview:set-view", "pages");
-    await until(async () => (await thumbs().count()) === 4);
-  });
+      expect(await main((u) => u.preview.landings.at(-1))).toMatchObject({ route: "/about", drawn: true });
+      await invoke("preview:set-view", "pages");
+      await until(async () => (await thumbs().count()) === 4);
+    },
+  );
 
   test("asking the agent about a page starts the message with its address", async () => {
     await click("/menu", "Ask the agent about it");

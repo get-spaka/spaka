@@ -29,10 +29,15 @@ export const SLOW = process.env.CI ? 3 : 1;
 
 /**
  * Whether the checks' window is shown, without the focus: on Windows a window
- * never shown draws nothing, so on CI's runners there, where nobody works, it
- * is. Everywhere else a background run stays unseen.
+ * never shown draws nothing, and on Linux it gives no picture (a screenshot,
+ * the preview's capture for the agent, waits for ever), so on CI's runners
+ * there, where nobody works (Linux's screen is xvfb's), it is. Everywhere else
+ * a background run stays unseen.
  */
-export const SHOWN = !!process.env.CI && process.platform === "win32";
+export const SHOWN = !!process.env.CI && (process.platform === "win32" || process.platform === "linux");
+
+/** The same on Windows alone, for what goes wrong only with the window shown there. */
+export const SHOWN_ON_WINDOWS = SHOWN && process.platform === "win32";
 
 /**
  * On CI's macOS runners, slower since 2026-12-05, a few checks wait in vain at
