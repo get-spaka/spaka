@@ -62,7 +62,7 @@ describe.skipIf(!hasGit)("a website connected to a git repository", () => {
   }, 120_000 * SLOW);
   afterAll(async () => {
     await launched?.close();
-    rmSync(scratch, { recursive: true, force: true });
+    rmSync(scratch, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 
   test("checked, then sent as the repository's first commit, by Spaka with the maker", async () => {

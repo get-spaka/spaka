@@ -90,14 +90,16 @@ describe.skipIf(!hasGit)("a website opened from its git repository", () => {
   afterAll(async () => {
     await first?.close();
     await second?.close();
-    rmSync(scratch, { recursive: true, force: true });
+    rmSync(scratch, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 
   test("a repository without a Spaka website or app is refused", async () => {
-    const other = join(scratch, "notes.git");
-    sh(scratch, "init", "-q", "--bare", other);
-    const clone = join(scratch, "notes");
-    sh(scratch, "clone", "-q", other, clone);
+    // A folder of its own each time, the test tried again included.
+    const place = mkdtempSync(join(scratch, "notes-"));
+    const other = join(place, "notes.git");
+    sh(place, "init", "-q", "--bare", other);
+    const clone = join(place, "notes");
+    sh(place, "clone", "-q", other, clone);
     writeFileSync(join(clone, "README.md"), "# Notes\n");
     sh(clone, "add", "-A");
     sh(clone, "commit", "-qm", "Start");

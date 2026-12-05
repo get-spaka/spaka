@@ -95,7 +95,7 @@ describe.skipIf(!hasGit)("a website kept in step with its git repository", () =>
   }, 120_000 * SLOW);
   afterAll(async () => {
     await launched?.close();
-    rmSync(scratch, { recursive: true, force: true });
+    rmSync(scratch, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 
   test("the button in the preview bar, with the branch; its popover, with the last commits", async () => {

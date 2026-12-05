@@ -5,6 +5,7 @@
 // repository. A project also opens from its repository, keeping its
 // identifier (Q730, Q731).
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { GitSyncCheck, GitSyncOutcome, GitSyncRequest } from "../../shared/ipc";
@@ -15,6 +16,17 @@ import type { HttpAuth } from "./iso-git";
 import { openEngine } from "./open";
 import { synced, syncedFiles } from "./synced";
 import { type FoundGit, findGit } from "./system-git";
+
+// On Windows, a file git has just written stays held a moment (by the system's
+// antivirus, among others), and a folder's removal is refused: it is tried
+// again, without blocking the app, for a second and a half at most (each wait
+// 100 ms longer than the last).
+const AGAIN = { recursive: true, force: true, maxRetries: 5, retryDelay: 100 };
+
+/** Removes a folder left after the work, without ever putting its failure in place of the work's answer. */
+async function leave(folder: string): Promise<void> {
+  await rm(folder, AGAIN).catch(() => {});
+}
 
 /** How a project is synced, as kept in Spaka's data. */
 export type GitSyncSettings = {
@@ -181,7 +193,7 @@ export class GitSync {
           ? { username: tokenUser(url), password: request.token as string }
           : undefined;
     const gitDir = this.gitDir(project.id);
-    rmSync(gitDir, { recursive: true, force: true });
+    await rm(gitDir, AGAIN);
     let kept = false;
     try {
       const engine = openEngine({ gitDir, workTree: project.path, url, auth, git: git ?? null });
@@ -209,7 +221,7 @@ export class GitSync {
       kept = true;
       return found;
     } finally {
-      if (!kept) rmSync(gitDir, { recursive: true, force: true });
+      if (!kept) await leave(gitDir);
     }
   }
 
@@ -344,8 +356,8 @@ export class GitSync {
       made = undefined;
       return { id, name, path };
     } finally {
-      rmSync(temp, { recursive: true, force: true });
-      if (made) rmSync(made, { recursive: true, force: true });
+      await leave(temp);
+      if (made) await leave(made);
     }
   }
 
@@ -359,7 +371,8 @@ export class GitSync {
 
   disconnect(id: string): Promise<void> {
     return this.one(id, async () => {
-      rmSync(this.gitDir(id), { recursive: true, force: true });
+      // A local repository left behind is removed by the next connection.
+      await leave(this.gitDir(id));
       rmSync(this.tokenFile(id), { force: true });
       rmSync(this.file(id), { force: true });
     });

@@ -4,12 +4,28 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import type { Vault } from "../connectors/connectors";
 import type { Identity } from "./engine";
 import { type ConnectRequest, FIRST_COMMIT, GitSync, SPAKA, SPAKA_ON_GITHUB, spakaFor, tokenUser } from "./git-sync";
 import { type FoundGit, findGit, withoutRepositoryEnv } from "./system-git";
 import { type GitServer, gitServer } from "./test-git-server";
+
+// A folder Windows holds a moment after git wrote in it (its antivirus, among
+// others): its removal refused, as on a Windows runner.
+const held = vi.hoisted(() => ({ on: false }));
+vi.mock("node:fs/promises", async (original) => {
+  const fsp = await original<typeof import("node:fs/promises")>();
+  const { existsSync, statSync } = await import("node:fs");
+  return {
+    ...fsp,
+    rm: async (path: import("node:fs").PathLike, options?: import("node:fs").RmOptions) => {
+      if (held.on && existsSync(path) && statSync(path).isDirectory())
+        throw Object.assign(new Error(`EPERM, Permission denied: '${path}'`), { code: "EPERM" });
+      return fsp.rm(path, options);
+    },
+  };
+});
 
 const system = findGit();
 const spaka: Identity = { name: "Spaka", email: "spaka@example.com" };
@@ -30,7 +46,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await server?.close();
   await guarded?.close();
-  rmSync(root, { recursive: true, force: true });
+  rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
 const sh = (cwd: string, ...args: string[]) =>
@@ -68,8 +84,8 @@ beforeEach(() => {
   write("theme.css", ":root{}\n");
 });
 afterEach(() => {
-  rmSync(project.path, { recursive: true, force: true });
-  rmSync(data, { recursive: true, force: true });
+  rmSync(project.path, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  rmSync(data, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
 const engines: [string, FoundGit | null][] = [["isomorphic-git", null]];
@@ -159,6 +175,34 @@ describe.each(engines)("%s", (_, git) => {
     ).rejects.toMatchObject({ kind: "here" });
     expect(existsSync(there.folder)).toBe(false);
     expect(existsSync(join(there.data, project.id, "git"))).toBe(false);
+  });
+
+  test("a folder Windows still holds doesn't take the answer's place: the refusal, the check's outcome, a disconnection", async () => {
+    const dev = developer();
+    write("README.md", "# Mine\n", dev);
+    sh(dev, "add", "-A");
+    sh(dev, "commit", "-qm", "Start");
+    sh(dev, "push", "-q", "origin", "main");
+    const there = elsewhere();
+    server.create(`${name}-empty`);
+    held.on = true;
+    try {
+      await expect(there.s.clone({ url: server.url(name), maker }, () => there.folder)).rejects.toMatchObject({
+        kind: "no-project",
+      });
+      expect((await sync().check(project, { url: server.url(`${name}-empty`), maker })).outcome).toBe("started");
+      held.on = false;
+      const s = sync();
+      await connect(s, { url: server.url(`${name}-empty`) });
+      held.on = true;
+      await s.disconnect(project.id);
+      expect(s.settings(project.id)).toBeUndefined();
+      held.on = false;
+      await connect(s, { url: server.url(`${name}-empty`) });
+      expect(s.settings(project.id)).toMatchObject({ branch: "main" });
+    } finally {
+      held.on = false;
+    }
   });
 
   test("an empty repository: the project is its first commit, by Spaka with the maker, pushed on main", async () => {
