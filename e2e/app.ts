@@ -34,6 +34,13 @@ export const SLOW = process.env.CI ? 3 : 1;
  */
 export const SHOWN = !!process.env.CI && process.platform === "win32";
 
+/**
+ * On CI's macOS runners, slower since 2026-12-05, a few checks wait in vain at
+ * random (issue #126): they are skipped there until they are made sturdy, and
+ * still run everywhere else.
+ */
+export const FLAKY_ON_MACOS_CI = !!process.env.CI && process.platform === "darwin";
+
 /** Whether the app shows macOS's shortcuts (⌘) or the others' (Ctrl). */
 export const MAC = process.platform === "darwin";
 

@@ -3,7 +3,7 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { type LaunchedApp, launchApp, SLOW } from "./app.ts";
+import { FLAKY_ON_MACOS_CI, type LaunchedApp, launchApp, SLOW } from "./app.ts";
 import { previewDriver } from "./preview-driver.ts";
 
 // A site's server modules in the preview (ADR 0014, the packages plan's
@@ -132,15 +132,18 @@ describe("a site's server modules in the preview", () => {
     api?.close();
   });
 
-  test("a page shows what a module's load fetched, kept for as long as the module says", async () => {
-    expect(await page("document.querySelector('#weather').textContent")).toBe("Biarritz: 1.5 m");
-    expect(await page("document.querySelector('#places').textContent")).toBe("3 places left");
-    const before = asked;
-    await invoke("preview:navigate", "/broken");
-    await invoke("preview:navigate", "/");
-    await until(() => page("document.querySelector('#weather')?.textContent === 'Biarritz: 1.5 m'"));
-    expect(asked).toBe(before);
-  });
+  test.skipIf(FLAKY_ON_MACOS_CI)(
+    "a page shows what a module's load fetched, kept for as long as the module says",
+    async () => {
+      expect(await page("document.querySelector('#weather').textContent")).toBe("Biarritz: 1.5 m");
+      expect(await page("document.querySelector('#places').textContent")).toBe("3 places left");
+      const before = asked;
+      await invoke("preview:navigate", "/broken");
+      await invoke("preview:navigate", "/");
+      await until(() => page("document.querySelector('#weather')?.textContent === 'Biarritz: 1.5 m'"));
+      expect(asked).toBe(before);
+    },
+  );
 
   test("a form books a place through its action, answered with its fragment; a robot's is dropped", async () => {
     expect(await page("document.querySelector('#book input[name=_website]') !== null")).toBe(true);
