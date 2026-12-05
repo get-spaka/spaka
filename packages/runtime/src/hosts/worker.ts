@@ -7,7 +7,15 @@
 // has no trigger of its own, the dispatch Worker calls POST /_spaka/tasks
 // with the site's tasks key instead (Q655).
 import { answerTasks, dueTasks, TASKS_PATH } from "../schedule.ts";
-import { moduleHost, type ServerHost, type ServerModule, type SqlApi, secretsEnv } from "../server.ts";
+import {
+  type KeptLoad,
+  moduleHost,
+  type ServerHost,
+  type ServerModule,
+  type SharedCache,
+  type SqlApi,
+  secretsEnv,
+} from "../server.ts";
 import { SqlStore } from "../sql.ts";
 import { type BundledModules, type PublishedSite, siteRuntime } from "./site.ts";
 
@@ -27,6 +35,45 @@ export type WorkerEnv = { DB: D1; SPAKA_TOKEN?: string; SPAKA_TASKS_KEY?: string
 /** What a cron trigger gives the Worker: the minute it was due, and a way to keep working after. */
 export type ScheduledEvent = { scheduledTime: number; cron?: string };
 export type WorkerContext = { waitUntil(work: Promise<unknown>): void };
+
+/** The part of the Cache API the loads' cache uses: caches.default, the data center's. */
+type CacheApi = {
+  match(key: string): Promise<Response | undefined>;
+  put(key: string, response: Response): Promise<void>;
+};
+
+/**
+ * A load's results kept in the data center's Cache API (Q742), shared by
+ * every isolate of the website there, where the memory of one isolate is
+ * often empty. Each key is a hash made with the website's own management
+ * token, under its own address: another website of the same zone can
+ * neither read nor replace it.
+ */
+export function cacheApiShared(cache: CacheApi, origin: () => string, secret: string): SharedCache {
+  const address = async (key: string) => {
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${secret}\u0000${key}`));
+    const hex = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+    return `${origin()}/_spaka/loads/${hex}`;
+  };
+  return {
+    async get(key) {
+      const found = await cache.match(await address(key));
+      return found ? ((await found.json()) as KeptLoad) : undefined;
+    },
+    async put(key, kept) {
+      const seconds = Math.max(1, Math.ceil((kept.until - kept.from) / 1000));
+      await cache.put(
+        await address(key),
+        new Response(JSON.stringify(kept), {
+          headers: { "content-type": "application/json", "cache-control": `max-age=${seconds}` },
+        }),
+      );
+    },
+  };
+}
+
+/** caches.default where the Worker runs on Cloudflare; none elsewhere. */
+const defaultCache = (): CacheApi | undefined => (globalThis as { caches?: { default?: CacheApi } }).caches?.default;
 
 /** A value as D1 takes it: true as 1, a date as its ISO text, undefined as null. */
 const input = (value: unknown) =>
@@ -75,10 +122,13 @@ function workerModules(
   bundled: BundledModules,
   env: WorkerEnv,
   runtime: () => ReturnType<typeof siteRuntime>,
+  origin: () => string,
 ): ServerHost | undefined {
   const published = site.server;
   if (!published) return undefined;
+  const cache = defaultCache();
   return moduleHost({
+    ...(cache && env.SPAKA_TOKEN ? { shared: cacheApiShared(cache, origin, env.SPAKA_TOKEN) } : {}),
     modules: Object.fromEntries(
       published.modules.map((name) => [
         name,
@@ -104,9 +154,17 @@ function workerModules(
 export function siteWorker(site: PublishedSite, bundled: BundledModules = { modules: {} }) {
   let runtime: ReturnType<typeof siteRuntime> | undefined;
   let modules: ServerHost | undefined;
+  /** The website's address, from the request being answered: the loads' cache keys live under it. */
+  let origin = "https://site.invalid";
   const ready = (env: WorkerEnv) => {
     if (runtime) return runtime;
-    modules = workerModules(site, bundled, env, () => runtime!);
+    modules = workerModules(
+      site,
+      bundled,
+      env,
+      () => runtime!,
+      () => origin,
+    );
     runtime = siteRuntime(
       site,
       new SqlStore({
@@ -136,7 +194,9 @@ export function siteWorker(site: PublishedSite, bundled: BundledModules = { modu
   return {
     async fetch(request: Request, env: WorkerEnv): Promise<Response> {
       const runtime = ready(env);
-      if (new URL(request.url).pathname === TASKS_PATH)
+      const url = new URL(request.url);
+      origin = url.origin;
+      if (url.pathname === TASKS_PATH)
         return answerTasks(request, { tasks, run: task, keys: [env.SPAKA_TASKS_KEY, env.SPAKA_TOKEN] });
       const visitor = request.headers.get("cf-connecting-ip") ?? undefined;
       return runtime.fetch(request, visitor ? { visitor } : {});
