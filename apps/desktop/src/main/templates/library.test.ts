@@ -188,8 +188,13 @@ describe("the templates of a packaged app, from templates.spaka.app (Q560)", { t
     const first = await published(["beacon"]);
     const snapshot = snapshotOf(first.out, first.catalogue);
     // A new version of Beacon published since.
-    const file = join(first.root, "beacon/template.json");
-    writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, "utf8")), version: "9.0.0" }));
+    // In template.json and in package.json, as the release pull request writes it (Q758).
+    for (const name of ["template.json", "package.json"]) {
+      const file = join(first.root, "beacon", name);
+      const json = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : undefined;
+      if (json && (name === "template.json" || "version" in json))
+        writeFileSync(file, JSON.stringify({ ...json, version: "9.0.0" }));
+    }
     const changelog = join(first.root, "beacon", CHANGELOG);
     // Its entry above the newest one, under the title.
     writeFileSync(

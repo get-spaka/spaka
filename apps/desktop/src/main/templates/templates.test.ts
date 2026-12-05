@@ -479,6 +479,9 @@ describe("its checks", () => {
     expect(
       await errorsOf({ "package.json": packageJson(undefined, { name: "@spaka-templates/reel", version: "1.0.0" }) }),
     ).toMatch(/its name is @spaka-templates\/atelier/);
+    // An imported template, made from a published one under another id, is not held to it.
+    const imported = { "package.json": packageJson(undefined, { name: "@spaka-templates/reel", version: "2.0.0" }) };
+    expect((await check(imported, false)).errors.join("\n")).not.toMatch(/@spaka-templates|version "2\.0\.0"/);
     expect(await errorsOf({ "pnpm-lock.yaml": null })).toMatch(
       /pnpm-lock\.yaml is missing: install the packages with pnpm template:install/,
     );

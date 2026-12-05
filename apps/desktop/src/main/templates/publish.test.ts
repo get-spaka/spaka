@@ -2,7 +2,7 @@
 // 0016): what a publish sends from the templates' main branch and the
 // published catalogue, in what order, and what it refuses.
 import { createHash } from "node:crypto";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
@@ -49,8 +49,11 @@ function bump(root: string, id: string, change: (manifest: Record<string, unknow
   const before = manifest.version;
   change(manifest);
   writeFileSync(file, JSON.stringify(manifest, null, 2));
-  // A new version has its entry in CHANGELOG.md, as the checks ask (Q560).
+  // A new version has its entry in CHANGELOG.md, as the checks ask (Q560), and is in package.json too (Q758).
   if (manifest.version !== before) {
+    const packageFile = join(root, id, "package.json");
+    const json = existsSync(packageFile) ? JSON.parse(readFileSync(packageFile, "utf8")) : undefined;
+    if (json && "version" in json) writeFileSync(packageFile, JSON.stringify({ ...json, version: manifest.version }));
     const changelog = join(root, id, CHANGELOG);
     // Its entry above the newest one, under the title.
     writeFileSync(

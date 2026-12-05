@@ -147,7 +147,9 @@ export async function checkTemplate(files: TemplateFiles, { finished = false } =
 
   // ---- its packages (ADR 0013, Q542, Q546) -----------------------------------
   const declared = packagesProblems(files, errors);
-  errors.push(...packageVersionProblems(files.get("package.json")?.toString("utf8"), manifest.id, manifest.version));
+  // A template published from get-spaka/templates: its package's name and version (Q758); an imported one may differ.
+  if (finished)
+    errors.push(...packageVersionProblems(files.get("package.json")?.toString("utf8"), manifest.id, manifest.version));
   if (declared.size && olderVersion(manifest.app ?? "0.0.0", PACKAGES_APP))
     errors.push(
       `package.json: packages need Spaka ${PACKAGES_APP} or later: add "app": "${PACKAGES_APP}" to template.json.`,
