@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { BrowserWindow } from "electron";
+import { paintedFrame } from "../offscreen";
 
 const WIDTH = 1024;
 const SHOWN_WIDTH = 480;
@@ -88,23 +89,17 @@ export class Thumbnails {
 
   /** A frame of the hidden window `h` high, once painted at its size. */
   private painted(win: BrowserWindow, h: number): Promise<Electron.NativeImage> {
-    // An offscreen window gives its frames as they are painted (capturePage does not work on it).
-    return new Promise<Electron.NativeImage>((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error("The block was not drawn in time.")), 5000);
-      let frames = 0;
-      const paint = (_event: unknown, _dirty: Electron.Rectangle, frame: Electron.NativeImage) => {
+    let frames = 0;
+    return paintedFrame(
+      win.webContents,
+      (frame) => {
         const size = frame.getSize();
         // The first frames may still be at the old size.
         // An empty frame (none painted yet) is not a picture of the block either.
-        if (++frames < 2 || frame.isEmpty() || !size.width || size.height < (h * size.width) / WIDTH - 2)
-          return win.webContents.invalidate();
-        clearTimeout(timer);
-        win.webContents.off("paint", paint);
-        resolve(frame);
-      };
-      win.webContents.on("paint", paint);
-      win.webContents.invalidate();
-    });
+        return ++frames >= 2 && !frame.isEmpty() && !!size.width && size.height >= (h * size.width) / WIDTH - 2;
+      },
+      "The block was not drawn in time.",
+    );
   }
 
   private window(): BrowserWindow {

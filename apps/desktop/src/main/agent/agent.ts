@@ -12,6 +12,7 @@ import {
   applyEvent,
   type ConversationEvent,
   type ConversationItem,
+  type HeldConversation,
   type NoticeAction,
   type PageChoice,
   type QuestionAnswer,
@@ -56,7 +57,8 @@ export type AgentOptions = {
   /** Where the models Claude offers are kept between launches. */
   modelsFile?: string;
   dataFor: (projectId: string) => string;
-  emitConversation: (projectId: string, event: ConversationEvent) => void;
+  /** `seq` numbers the event among the project's, from 1 at each launch. */
+  emitConversation: (projectId: string, event: ConversationEvent, seq: number) => void;
   emitStatus: (status: AgentStatus) => void;
   onAgentEvent?: (projectId: string, event: AgentEvent) => void;
   /**
@@ -74,6 +76,8 @@ export class Agent {
   /** What a new agent is told at its first message, after a switch between Claude and the harness (Q274). */
   private readonly handovers = new Map<string, string>();
   private readonly logs = new Map<string, ConversationItem[]>();
+  /** The number of each project's last event (HeldConversation). */
+  private readonly seqs = new Map<string, number>();
   private current: ProjectInfo | undefined;
   private authState: AuthState | undefined;
   /** The models Claude offers, as the binary last listed them. */
@@ -119,6 +123,11 @@ export class Agent {
       this.logs.set(projectId, items);
     }
     return items;
+  }
+
+  /** The conversation with the number of the last event it holds, which the events after it go on from. */
+  held(projectId: string): HeldConversation {
+    return { projectId, items: this.conversation(projectId), seq: this.seqs.get(projectId) ?? 0 };
   }
 
   send(project: ProjectInfo, text: string, forAgent = text) {
@@ -482,10 +491,12 @@ export class Agent {
     if (event.type === "turn-end") this.endCards(projectId);
     const items = applyEvent(this.conversation(projectId), event);
     this.logs.set(projectId, items);
+    const seq = (this.seqs.get(projectId) ?? 0) + 1;
+    this.seqs.set(projectId, seq);
     // Kept at the start and the end of each turn, not on every word.
     if (event.type !== "text" && event.type !== "thinking" && event.type !== "activity")
       writeLog(this.logFile(projectId), items);
-    this.o.emitConversation(projectId, event);
+    this.o.emitConversation(projectId, event, seq);
   }
 
   private modelsLoaded = false;

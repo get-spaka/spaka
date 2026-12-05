@@ -454,4 +454,26 @@ describe("the preview's server process (ADR 0014)", () => {
     expect(await loading).toBe("new");
     expect(String(await acting)).toMatch(/started again/);
   }, 30_000);
+
+  test("files told late, as the process already runs them, keep it and its kept loads; a file changed since stops it", async () => {
+    const { root, server } = site({
+      "server/weather.js": "export const cache = '10m'; let n = 0; export function load() { return ++n; }",
+      "server/migrations/0001-places.sql": "CREATE TABLE places (lesson TEXT PRIMARY KEY);\n",
+      "package.json": "{}",
+    });
+    expect(await server.load("weather", {})).toBe(1);
+    // The watcher tells of the files the process was started with: it keeps running, its load kept.
+    expect(server.filesChanged()).toBe(false);
+    expect(await server.load("weather", {})).toBe(1);
+    writeFileSync(join(root, "server/weather.js"), "export function load() { return 'changed'; }");
+    expect(server.filesChanged()).toBe(true);
+    expect(await server.load("weather", {})).toBe("changed");
+    // A file added, or package.json written again, is a change too.
+    writeFileSync(join(root, "server/migrations/0002-morning.sql"), "INSERT INTO places VALUES ('morning');\n");
+    expect(server.filesChanged()).toBe(true);
+    expect(await server.load("weather", {})).toBe("changed");
+    expect(server.filesChanged()).toBe(false);
+    rmSync(join(root, "package.json"));
+    expect(server.filesChanged()).toBe(true);
+  }, 30_000);
 });

@@ -79,12 +79,20 @@ const SETTLED = `async (most) => {
 
 /**
  * The page scrolled through, so that what rises into view has risen, then back
- * at its top and at rest: what is left hidden there.
+ * at its top and at rest: what is left hidden there. At each step, two frames
+ * drawn and the tasks they queued run, which is when the page's observers of
+ * what comes into view have answered and its reveals have started (they run on
+ * while the page scrolls on, and the wait at the top lets them end); 180 ms in
+ * a view that draws no frame, the fixed time this check used to wait there.
  */
 const HIDDEN = `(async () => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const drawn = () => new Promise((r) => {
+    requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 0)));
+    setTimeout(r, 180);
+  });
   const tall = document.documentElement.scrollHeight;
-  for (let y = 0; y < tall; y += innerHeight * 0.7) { scrollTo({ top: y, behavior: "instant" }); await wait(180); }
+  for (let y = 0; y < tall; y += innerHeight * 0.7) { scrollTo({ top: y, behavior: "instant" }); await drawn(); }
   scrollTo({ top: tall, behavior: "instant" }); await wait(400);
   scrollTo({ top: 0, behavior: "instant" });
   await (${SETTLED})(1400);

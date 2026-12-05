@@ -45,6 +45,7 @@ pnpm --filter @spaka/desktop dev
 | `pnpm format` | Biome's fixes, here and in the templates |
 | `pnpm typecheck` | TypeScript, every package |
 | `pnpm e2e` | Builds the app and checks it whole, launched in the background (no window, never takes the focus), with a recorded agent |
+| `scripts/linux-e2e.sh [files]` | The same checks on Linux, as CI runs them on each pull request: in a Docker container (Ubuntu 24.04, xvfb), with its own `node_modules` |
 | `pnpm --filter @spaka/desktop package` | The packaged app in `apps/desktop/dist` |
 
 `pnpm install` also installs the Git hooks (Lefthook, `lefthook.yml`), here and in the templates' submodule, which gets them after the next checkout or pull if it is checked out later: before each commit, Biome's fixes on the staged files, staged again, and what it cannot fix stops the commit; a commit that moves the submodule also checks the templates it points to. `git commit --no-verify` skips them once.

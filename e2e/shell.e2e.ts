@@ -137,7 +137,7 @@ describe("the app's shell, launched in the background", () => {
     expect(hasNode).toBe("undefined");
   });
 
-  test("the window is never shown (but on Windows' CI runners) and never focused", async () => {
+  test("the window is never shown (but on Windows' and Linux's CI runners) and never focused", async () => {
     const state = await launched.app.evaluate(({ BrowserWindow }) => {
       const win = BrowserWindow.getAllWindows()[0]!;
       return { visible: win.isVisible(), focused: win.isFocused() };

@@ -5,7 +5,8 @@
 export const IS_MAC =
   typeof process !== "undefined" && typeof process.platform === "string"
     ? process.platform === "darwin"
-    : !/Windows/.test(globalThis.navigator?.userAgent ?? "");
+    : // Named by its own name, so that Linux, where Electron's shortcuts take Ctrl, isn't taken for macOS.
+      /Macintosh|Mac OS X/.test(globalThis.navigator?.userAgent ?? "");
 
 /** The system's own name. */
 export const SYSTEM_NAME = IS_MAC ? "macOS" : "Windows";

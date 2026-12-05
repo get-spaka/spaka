@@ -751,8 +751,8 @@ export class Preview {
       this.layout();
     }
     const routes = site.runtime.routes();
-    let result =
-      this.route !== null && site.runtime.resolve(this.route) ? await site.runtime.renderRoute(this.route) : undefined;
+    const route = this.route;
+    let result = route !== null && site.runtime.resolve(route) ? await site.runtime.renderRoute(route) : undefined;
     if (!result && routes.length === 0) {
       // No page yet: show the first shared part on its own.
       const part = site.runtime.source.list("parts")[0];
@@ -760,6 +760,12 @@ export class Preview {
     }
     // The site was closed while it rendered.
     if (this.site !== site) return;
+    // Another page was opened while it rendered, its server modules' loads taking their time: this one is not
+    // pushed into it, which would show the page left in its place. The page now shown is rendered instead.
+    if (this.route !== route) {
+      this.refresh(pending.final);
+      return this.emit();
+    }
     if (!result && routes[0] && this.route !== routes[0].route) {
       void this.navigate(routes[0].route);
       return;
@@ -814,9 +820,8 @@ export class Preview {
         if (!isTestRecord(path) && path.split("/").some((part) => part.startsWith(".") || part === "node_modules"))
           return;
         this.options.onFileChanged?.(path);
-        if (SERVER_FILES.test(path) && site.server) {
+        if (SERVER_FILES.test(path) && site.server?.filesChanged()) {
           site.said.length = 0;
-          site.server.restart();
           // Once the agent is done writing them: not one process per file written.
           clearTimeout(this.tasksTimer);
           this.tasksTimer = setTimeout(() => this.site === site && this.keepTasks(site), 1000);

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { applyEvent } from "../../shared/conversation";
+import { type ConversationMessage, withEvent } from "../../shared/conversation";
 import {
   type AgentStatus,
   type AppInfo,
@@ -46,11 +46,20 @@ export function useConversation(projectId: string | undefined) {
   useEffect(() => {
     let live = true;
     setState(null);
-    // Events and answers come in order: what the answer holds is not applied twice.
-    const off = spaka.on("conversation:event", ({ projectId: id, event }) =>
-      setState((s) => (s && s.projectId === id ? { ...s, items: applyEvent(s.items, event) } : s)),
-    );
-    if (projectId) void spaka.invoke("conversation:get").then((s) => live && setState(s));
+    // An event and the answer to conversation:get can come in either order: the events
+    // that come first wait for the answer, and those it already holds are not applied twice.
+    let early: ConversationMessage[] | undefined = projectId ? [] : undefined;
+    const off = spaka.on("conversation:event", (message) => {
+      if (early) early.push(message);
+      else setState((s) => withEvent(s, message));
+    });
+    if (projectId)
+      void spaka.invoke("conversation:get").then((held) => {
+        if (!live) return;
+        const waited = early ?? [];
+        early = undefined;
+        setState(waited.reduce(withEvent, held));
+      });
     return () => {
       live = false;
       off();

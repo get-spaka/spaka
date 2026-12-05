@@ -39,6 +39,11 @@ export type Environment = {
   hostingApi: string | undefined;
   /** github.com and its API, when a check's fake stands for them (SPAKA_GITHUB, both at one address). */
   github: string | undefined;
+  /**
+   * How long a second of GitHub's waits lasts (the device flow's polls, the install's, the build's, the pause
+   * between writes), in a check whose fake GitHub answers at once (SPAKA_GITHUB_SECOND_MS).
+   */
+  githubSecondMs: number | undefined;
   /** Where to record the agent's stream, to play it back in later checks. */
   agentRecord: string | undefined;
   /** Recorded replies of a model of Spaka's own harness, played back instead of asking it (pi/replay.ts). */
@@ -87,6 +92,7 @@ export function readEnvironment(
     packagesFixture: env.SPAKA_PACKAGES_FIXTURE || undefined,
     hostingApi: env.SPAKA_HOSTING_API || undefined,
     github: env.SPAKA_GITHUB || undefined,
+    githubSecondMs: Number(env.SPAKA_GITHUB_SECOND_MS) || undefined,
     statsLog: env.SPAKA_STATS_LOG || undefined,
     agentRecord: env.SPAKA_AGENT_RECORD || undefined,
     piReplay: env.SPAKA_PI_REPLAY || undefined,

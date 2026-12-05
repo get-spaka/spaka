@@ -28,6 +28,8 @@ export type FakeGitHubOptions = {
   installed?: "all" | "selected";
   /** How many reads of the latest build answer "building" before "built". */
   buildReads?: number;
+  /** Every build answers "building" until `finishBuild` is called. */
+  buildHeld?: boolean;
 };
 
 export type FakeGitHub = {
@@ -38,6 +40,8 @@ export type FakeGitHub = {
   serve(): Promise<string>;
   close(): Promise<void>;
   enterCode(): void;
+  /** The builds held by `buildHeld` end: the next read of each says "built". */
+  finishBuild(): void;
   install(selection?: "all" | "selected"): void;
   uninstall(): void;
   /** A repository of the maker's that Spaka did not make. */
@@ -56,6 +60,7 @@ const shaOf = (text: string) => createHash("sha1").update(text).digest("hex");
 export function fakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
   const login = options.login ?? "camille-roux";
   let entered = options.entered ?? false;
+  let held = options.buildHeld ?? false;
   let installed: "all" | "selected" | undefined = options.installed;
   let tokens = 0;
   const blobs = new Map<string, Buffer>();
@@ -249,7 +254,8 @@ export function fakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
     }
     if (method === "GET" && rest === "/pages/builds/latest") {
       if (!repo.pages) return json(404, { message: "Not Found" });
-      if (repo.pages.builds++ < (options.buildReads ?? 1)) return json(200, { status: "building", commit: repo.head });
+      if (held || repo.pages.builds++ < (options.buildReads ?? 1))
+        return json(200, { status: "building", commit: repo.head });
       repo.pages.built = repo.head;
       return json(200, { status: "built", commit: repo.head });
     }
@@ -310,6 +316,9 @@ export function fakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
     },
     async close() {
       await new Promise<void>((r) => (server ? server.close(() => r()) : r()));
+    },
+    finishBuild() {
+      held = false;
     },
     enterCode() {
       entered = true;

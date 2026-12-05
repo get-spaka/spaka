@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { packageImports } from "@spaka/runtime";
 import { diskSource } from "@spaka/runtime/node";
 import { expect, test } from "vitest";
@@ -250,7 +250,9 @@ test("a package's file a script asks import.meta.resolve for becomes a file of t
   const out = join(root, "out");
   for (const file of bundle.files) write(out, { [file.path]: file.code });
   const started = (await import(join(out, "scripts/map.js"))) as { start: () => string };
-  expect(started.start()).toBe(pathToFileURL(realpathSync(join(out, worker!.path))).href);
+  // Compared as paths: Windows' temporary folder has a short name (RUNNER~1), whose "~" an
+  // address can write as it is or as %7E.
+  expect(fileURLToPath(started.start())).toBe(realpathSync(join(out, worker!.path)));
 }, 60_000);
 
 test("a script whose package isn't installed is not bundled: the export keeps the import map (Q745)", async () => {

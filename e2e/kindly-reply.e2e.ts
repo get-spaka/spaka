@@ -41,6 +41,14 @@ describe("Kindly's reply card", () => {
     const sealed = document.querySelector("[data-seal]");
     return sealed ? { text: sealed.textContent.replace(/\\s+/g, " ").trim(), form: !!document.querySelector('form[hx-post="/_data/rsvps"]') } : null;
   })()`;
+  /**
+   * Whether the sealing has come to rest: the card's copy that slid into the
+   * envelope removed, and no animation with an end still running (those the
+   * page's scroll drives, the header's, are left out).
+   */
+  const AT_REST = `!!document.querySelector("[data-seal]") && !document.querySelector("[data-seal] .sealed-card") &&
+    !document.getAnimations().some((a) => a.playState === "running" && a.timeline instanceof DocumentTimeline &&
+      a.effect?.getComputedTiming().endTime !== Infinity)`;
 
   beforeAll(async () => {
     launched = await launchApp();
@@ -73,7 +81,7 @@ describe("Kindly's reply card", () => {
     // The envelope's animation, then its resting state.
     await new Promise((r) => setTimeout(r, 400));
     await picture("kindly-reply-sealing");
-    await new Promise((r) => setTimeout(r, 3500));
+    await until(() => page(AT_REST));
     await picture("kindly-reply-sealed");
     const dir = join(path, ".spaka/test-records/rsvps");
     await until(async () => existsSync(dir) && readdirSync(dir).some((f) => f.endsWith(".md")));
@@ -112,7 +120,7 @@ describe("Kindly's reply card", () => {
     await until(async () => (await fetch(`${base}/rsvp`)).ok, 15_000);
     // The published page in a hidden window of its own, sent as a guest would.
     const result = await launched.app.evaluate(
-      async ({ BrowserWindow }, { url, fill, sealedCode }) => {
+      async ({ BrowserWindow }, { url, fill, sealedCode, atRest }) => {
         const win = new BrowserWindow({
           show: false,
           width: 1280,
@@ -129,7 +137,8 @@ describe("Kindly's reply card", () => {
           await new Promise((r) => setTimeout(r, 50));
           sealed = await run(sealedCode);
         }
-        await new Promise((r) => setTimeout(r, 4000));
+        // Once the sealing has come to rest (about 3 s), for its picture; 4 s at most, as this check used to wait.
+        for (let i = 0; i < 80 && !(await run(atRest)); i++) await new Promise((r) => setTimeout(r, 50));
         const shot = (await win.webContents.capturePage()).toPNG().toString("base64");
         // The sealed envelope on a phone.
         win.setSize(390, 844);
@@ -147,7 +156,12 @@ describe("Kindly's reply card", () => {
         return { filled, sealed, shot, phone, gap, errors };
       },
       // The longest reply: a long name, a party, Friday and Sunday.
-      { url: `${base}/rsvp`, fill: FILL("Maximilian Featherstonehaugh-Whitley", "yes"), sealedCode: SEALED },
+      {
+        url: `${base}/rsvp`,
+        fill: FILL("Maximilian Featherstonehaugh-Whitley", "yes"),
+        sealedCode: SEALED,
+        atRest: AT_REST,
+      },
     );
     writeFileSync(join(runsDir, "kindly-reply-published.png"), Buffer.from(result.shot, "base64"));
     writeFileSync(join(runsDir, "kindly-reply-published-phone.png"), Buffer.from(result.phone, "base64"));

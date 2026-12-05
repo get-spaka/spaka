@@ -203,6 +203,9 @@ if (env.background) {
   // On Windows a machine without a graphics card (a CI runner) stalls the GPU process at times, and the window stops
   // drawing: a background run draws in software there.
   if (process.platform === "win32") app.disableHardwareAcceleration();
+  // On Linux without a graphics card (a CI runner, a container) Chromium gives a page no WebGL unless it may draw it in
+  // software, with SwiftShader: a template's WebGL (ogl) would fail to start there.
+  if (process.platform === "linux") app.commandLine.appendSwitch("enable-unsafe-swiftshader");
 }
 
 // An exception at start-up would otherwise open a modal dialog that waits for
@@ -631,11 +634,26 @@ async function main() {
       return null;
     }
   });
+  // In a check whose fake GitHub answers at once, GitHub's waits are shortened (SPAKA_GITHUB_SECOND_MS).
+  const githubSecondMs = env.githubSecondMs;
+  const githubWait = githubSecondMs
+    ? {
+        wait: (ms: number, signal?: AbortSignal) =>
+          new Promise<void>((resolve) => {
+            const timer = setTimeout(resolve, (ms * githubSecondMs) / 1000);
+            signal?.addEventListener("abort", () => {
+              clearTimeout(timer);
+              resolve();
+            });
+          }),
+      }
+    : {};
   // The maker's GitHub account, for GitHub Pages (Q587, Q589).
   const github = new GitHubAccount({
     userData,
     vault,
     ...(env.github ? { web: env.github, api: env.github } : {}),
+    ...githubWait,
     onChange: (state) => ipc.emit("github:account", state),
   });
   // The open website kept in step with a git repository of the maker's (Q720-Q731): its connection, then its sync at work.
@@ -937,8 +955,8 @@ async function main() {
     },
     modelsFile: join(userData, "claude-models.json"),
     dataFor: (id) => projects.dataFor(id),
-    emitConversation: (projectId, event) => {
-      ipc.emit("conversation:event", { projectId, event });
+    emitConversation: (projectId, event, seq) => {
+      ipc.emit("conversation:event", { projectId, event, seq });
       if (event.type === "turn-start") generatedThisTurn.delete(projectId);
       // Editing by hand waits while the agent works on the project shown (Q91), and
       // comes back while it waits for the maker's answer (Q294).
@@ -1564,9 +1582,7 @@ async function main() {
   function agentBusy(projectId: string) {
     return agent.isWorking(projectId) && !agent.waitingFor(projectId);
   }
-  ipc.handle("conversation:get", () =>
-    current ? { projectId: current.id, items: agent.conversation(current.id) } : null,
-  );
+  ipc.handle("conversation:get", () => (current ? agent.held(current.id) : null));
   ipc.handle("conversation:send", async (text, settings) => {
     const message = text.trim();
     if (!message) return;
@@ -1889,7 +1905,7 @@ async function main() {
     };
   });
   // GitHub Pages, published by Spaka through the Spaka Publish app (Q584, Q587).
-  const githubPages = githubService({ account: github });
+  const githubPages = githubService({ account: github, ...githubWait });
   ipc.handle("github:check-name", (name) => {
     if (typeof name !== "string") throw new Error("No name.");
     return githubPages.checkName(name);

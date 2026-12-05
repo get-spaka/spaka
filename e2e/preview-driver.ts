@@ -79,13 +79,16 @@ export function previewDriver(app: () => LaunchedApp) {
   /** A picture of the preview with the editor's drawings (the capture for the agent leaves them out). */
   const picture = async (name: string) => {
     // A picture is for people to look at: one that does not come in 10 seconds is not taken.
+    // capturePage draws a frame for it: the debugger's capture waits for the next frame, which a
+    // page at rest in the hidden window may not draw before those 10 seconds are out.
     const png = await app().app.evaluate(async () => {
       // biome-ignore lint/suspicious/noExplicitAny: the main process's globals, set for checks
       const contents = (globalThis as any).spaka.preview.view.webContents as Electron.WebContents;
-      if (!contents.debugger.isAttached()) contents.debugger.attach("1.3");
-      const shot = contents.debugger.sendCommand("Page.captureScreenshot", { format: "png" });
+      const shot = contents.capturePage(undefined, { stayHidden: true }).then((image) => {
+        return image.isEmpty() ? undefined : image.toPNG().toString("base64");
+      });
       const late = new Promise<undefined>((r) => setTimeout(() => r(undefined), 10_000));
-      return ((await Promise.race([shot, late])) as { data: string } | undefined)?.data;
+      return Promise.race([shot, late]);
     });
     // The folder made here too, as the window's pictures make it: a shard may begin with this check.
     mkdirSync(runsDir, { recursive: true });

@@ -143,7 +143,7 @@ describe.skipIf(!online)("the packages a site's scripts import", () => {
     rmSync(join(path, "scripts/more.js"));
   });
 
-  test("the static export carries the modules: served offline, every package does its work", async () => {
+  test("the static export bundles the packages into its scripts: served offline, every package does its work (Q745)", async () => {
     rmSync(out, { recursive: true, force: true });
     const result = (await invoke("export:run", out, "static")) as { folder: string; warnings: string[] };
     expect(result.warnings.filter((w) => w.includes("package"))).toEqual([]);
@@ -188,7 +188,8 @@ describe.skipIf(!online)("the packages a site's scripts import", () => {
     expect(seen).toEqual({
       effects: { lenis: true, embla: 2, gl: true },
       chars: "Fresh bread".replace(/ /g, "").length,
-      modules: listed.length,
+      // Each script carries what it imports (Q745): no package is loaded on its own.
+      modules: 0,
       refused: [],
     });
   });
