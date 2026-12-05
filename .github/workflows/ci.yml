@@ -205,7 +205,8 @@ jobs:
       - name: Build the app
         run: pnpm --filter @spaka/desktop build && pnpm background-electron
       - name: Check the whole app, shard ${{ matrix.shard }}
-        run: xvfb-run -a pnpm exec vitest run --config e2e/vitest.config.ts --exclude "**/packaged.e2e.ts" --shard ${{ matrix.shard }} ${{ github.ref == 'refs/heads/main' && '--bail 1' || '' }} --reporter=default --reporter=github-actions --reporter=json --outputFile.json=${{ github.workspace }}/e2e/.runs/report.json
+        # A computer's screen: xvfb's own, 640×480, is smaller than the app's window.
+        run: xvfb-run -a --server-args="-screen 0 1920x1080x24" pnpm exec vitest run --config e2e/vitest.config.ts --exclude "**/packaged.e2e.ts" --shard ${{ matrix.shard }} ${{ github.ref == 'refs/heads/main' && '--bail 1' || '' }} --reporter=default --reporter=github-actions --reporter=json --outputFile.json=${{ github.workspace }}/e2e/.runs/report.json
         env:
           GH_TOKEN: ${{ github.token }}
       - name: Keep the checks' pictures and their report
