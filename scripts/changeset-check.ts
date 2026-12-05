@@ -7,8 +7,11 @@
 // as Git's letter (A, M, D…) or GitHub's word (added, modified…), and the
 // changesets it adds from the checkout. The pull request "chore: release"
 // (changeset-release/main), which takes the changesets away, needs none.
+// Each changeset it adds starts with a Conventional Commits line whose subject
+// starts with a verb in the imperative (Q759): that line goes into CHANGELOG.md.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { header } from "./imperative.mjs";
 
 const APP = [
   /^apps\/desktop\/(src|scripts|skills|build|native|fonts|gallery)\//,
@@ -28,19 +31,31 @@ export function coversApp(text: string): boolean {
   return front.trim() === "" || /^\s*["']?@spaka\/desktop["']?\s*:/m.test(front);
 }
 
+/** What is wrong with a changeset's first line, or nothing; an empty changeset has none. */
+export function firstLine(text: string): string | undefined {
+  const summary = text.replace(/^---\r?\n[\s\S]*?^---\r?\n?/m, "").trim();
+  const line = summary.split(/\r?\n/)[0]?.trim();
+  return line ? header(line) : undefined;
+}
+
 /** What is wrong with the change, or nothing. */
 export function problem(lines: string[], read: (path: string) => string | undefined): string | undefined {
   const files = lines.map((line) => line.split("\t")).filter((parts) => parts.length >= 2);
-  const changed = appFiles(files.map((parts) => parts.at(-1)!));
-  if (changed.length === 0) return undefined;
   const added = files
     .filter(([status]) => status!.toUpperCase().startsWith("A"))
     .map((parts) => parts.at(-1)!)
     .filter((path) => /^\.changeset\/[^/]+\.md$/.test(path) && path !== ".changeset/README.md");
+  const wrong = added.flatMap((path) => {
+    const found = firstLine(read(path) ?? "");
+    return found ? [`${path}: ${found}`] : [];
+  });
+  if (wrong.length > 0) return wrong.join("\n");
+  const changed = appFiles(files.map((parts) => parts.at(-1)!));
+  if (changed.length === 0) return undefined;
   if (added.some((path) => coversApp(read(path) ?? ""))) return undefined;
   return [
     `This change to the app has no changeset (Q757): ${changed.slice(0, 5).join(", ")}${changed.length > 5 ? ", …" : ""}.`,
-    'Run `pnpm changeset`, choose @spaka/desktop and the bump, then write the change as a Conventional Commits line ("fix(preview): what changes"),',
+    'Run `pnpm changeset`, choose @spaka/desktop and the bump, then write the change as a Conventional Commits line whose subject starts with a verb in the imperative ("fix(preview): wait for the server process"),',
     'followed, when a maker sees it, by a paragraph "Notes: …" in Spaka\'s voice (VOICE.md) for the release notes.',
     "A change no release brings takes an empty one: `pnpm changeset --empty`.",
   ].join("\n");

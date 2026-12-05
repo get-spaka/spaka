@@ -1,6 +1,6 @@
 <!--
 What this changes, and how it was checked. The title follows Conventional
-Commits, as main's commit will: `fix(preview): what changes` (Q756).
+Commits, as main's commit will: `fix(preview): wait for the server process`, a verb in the imperative first (Q756, Q759).
 -->
 
 - [ ] Run the checks on macOS and Windows

@@ -18,7 +18,7 @@ pre-commit:
       glob: "apps/desktop/templates"
       root: "apps/desktop/templates/"
       run: ../../../node_modules/.bin/biome check --diagnostic-level=error .
-# The message, as Conventional Commits have it: `fix(preview): what changes` (Q756).
+# The message, as Conventional Commits have it: `fix(preview): wait for the server process`, a verb in the imperative first (Q756, Q759).
 commit-msg:
   commands:
     commitlint:
