@@ -63,8 +63,19 @@ describe("Kindly's reply card", () => {
     expect(existsSync(join(path, "pages/rsvp.liquid"))).toBe(true);
     await invoke("preview:set-view", "page");
   }, 120_000 * SLOW);
+  /** Stops the exported website's server and waits for it to end: 5 s to close, then killed. */
+  const stopServer = async () => {
+    const running = server;
+    server = undefined;
+    if (!running || running.exitCode !== null || running.signalCode !== null) return;
+    const ended = new Promise((resolve) => running.once("exit", resolve));
+    running.kill();
+    const late = setTimeout(() => running.kill("SIGKILL"), 5_000);
+    await ended;
+    clearTimeout(late);
+  };
   afterAll(async () => {
-    server?.kill();
+    await stopServer();
     await launched?.close();
   });
 
@@ -101,7 +112,9 @@ describe("Kindly's reply card", () => {
 
   test("on the website exported with its server: sent from its page, sealed, and read in the Content tab", async () => {
     const out = join(runsDir, "kindly-node");
-    rmSync(out, { recursive: true, force: true });
+    // A first attempt's server still runs in that folder, which Windows then refuses to remove.
+    await stopServer();
+    rmSync(out, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     const token = (await invoke("site:token")) as string;
     await invoke("export:run", out, "node");
     const port = await new Promise<number>((resolve) => {
@@ -137,8 +150,13 @@ describe("Kindly's reply card", () => {
           await new Promise((r) => setTimeout(r, 50));
           sealed = await run(sealedCode);
         }
-        // Once the sealing has come to rest (about 3 s), for its picture; 4 s at most, as this check used to wait.
-        for (let i = 0; i < 80 && !(await run(atRest)); i++) await new Promise((r) => setTimeout(r, 50));
+        // Once the sealing has come to rest (about 3 s; longer on a busy runner), for its picture and the seal's
+        // place: the seal falls from one and a half times its size, over the lines until it lands.
+        let rested = await run(atRest);
+        for (let i = 0; i < 300 && !rested; i++) {
+          await new Promise((r) => setTimeout(r, 50));
+          rested = await run(atRest);
+        }
         const shot = (await win.webContents.capturePage()).toPNG().toString("base64");
         // The sealed envelope on a phone.
         win.setSize(390, 844);
@@ -153,7 +171,7 @@ describe("Kindly's reply card", () => {
         })()`);
         const errors = await run("window.__errors || []");
         win.destroy();
-        return { filled, sealed, shot, phone, gap, errors };
+        return { filled, sealed, rested, shot, phone, gap, errors };
       },
       // The longest reply: a long name, a party, Friday and Sunday.
       {
@@ -165,7 +183,8 @@ describe("Kindly's reply card", () => {
     );
     writeFileSync(join(runsDir, "kindly-reply-published.png"), Buffer.from(result.shot, "base64"));
     writeFileSync(join(runsDir, "kindly-reply-published-phone.png"), Buffer.from(result.phone, "base64"));
-    // The seal sits above the lines, not over them.
+    // The seal sits above the lines, not over them, once landed.
+    expect(result.rested).toBe(true);
     expect(result.gap).toBeGreaterThanOrEqual(0);
     expect(result.filled).toBe(true);
     expect(result.sealed).toMatchObject({ form: false });
