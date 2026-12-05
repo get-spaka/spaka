@@ -48,7 +48,8 @@ async function cli() {
     input: join(desktop, "src/main/templates/cli.ts"),
     platform: "node",
     logLevel: "warn",
-    external: ["electron", "sharp", "@google/genai"],
+    // Native modules, from node_modules: lightningcss minifies an export's stylesheet (Q744).
+    external: ["electron", "sharp", "@google/genai", "lightningcss"],
     plugins: [raw],
     output: { file: out, format: "esm", codeSplitting: false },
   });
@@ -62,6 +63,8 @@ async function repositoryScript(entry, command, out) {
     input: join(desktop, `src/main/templates/${entry}`),
     platform: "node",
     logLevel: "warn",
+    // Native: the script runs without it, its exports' stylesheet left unminified (Q744).
+    external: ["lightningcss"],
     output: {
       file: out,
       format: "esm",

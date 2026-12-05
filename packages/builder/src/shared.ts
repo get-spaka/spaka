@@ -48,6 +48,7 @@ import type {
   ServerTarget,
   SiteNeeds,
 } from "./builder.ts";
+import { minifyCss } from "./minify.ts";
 
 const resolveFrom = createRequire(import.meta.url);
 
@@ -335,7 +336,7 @@ export async function writeAssets(
   }
   const styles = assets.styles.map((p) => project.source.read(p) ?? "").join("\n");
   const kit = kitOf(project.source);
-  out.write(`${ASSETS}/site.css`, await siteStylesheet(candidates(texts.join("\n")), styles, kit));
+  out.write(`${ASSETS}/site.css`, await minifyCss(await siteStylesheet(candidates(texts.join("\n")), styles, kit)));
   out.write(`${ASSETS}/htmx.js`, readFileSync(resolveFrom.resolve("htmx.org/dist/htmx.min.js")));
   // A website without an icon of its own gets Spaka's (Q746).
   if (siteIcon(project).spaka) out.write("favicon.svg", SPAKA_ICON);
