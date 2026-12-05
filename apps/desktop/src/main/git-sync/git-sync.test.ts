@@ -19,7 +19,7 @@ vi.mock("node:fs", async (original) => {
   return {
     ...fs,
     rmSync: (path: import("node:fs").PathLike, options?: import("node:fs").RmOptions) => {
-      if (held.on && fs.existsSync(path))
+      if (held.on && fs.existsSync(path) && fs.statSync(path).isDirectory())
         throw Object.assign(new Error(`EPERM, Permission denied: '${path}'`), { code: "EPERM" });
       return fs.rmSync(path, options);
     },
@@ -176,7 +176,7 @@ describe.each(engines)("%s", (_, git) => {
     expect(existsSync(join(there.data, project.id, "git"))).toBe(false);
   });
 
-  test("a folder Windows still holds doesn't take the answer's place: the refusal, the check's outcome", async () => {
+  test("a folder Windows still holds doesn't take the answer's place: the refusal, the check's outcome, a disconnection", async () => {
     const dev = developer();
     write("README.md", "# Mine\n", dev);
     sh(dev, "add", "-A");
@@ -190,6 +190,15 @@ describe.each(engines)("%s", (_, git) => {
         kind: "no-project",
       });
       expect((await sync().check(project, { url: server.url(`${name}-empty`), maker })).outcome).toBe("started");
+      held.on = false;
+      const s = sync();
+      await connect(s, { url: server.url(`${name}-empty`) });
+      held.on = true;
+      await s.disconnect(project.id);
+      expect(s.settings(project.id)).toBeUndefined();
+      held.on = false;
+      await connect(s, { url: server.url(`${name}-empty`) });
+      expect(s.settings(project.id)).toMatchObject({ branch: "main" });
     } finally {
       held.on = false;
     }

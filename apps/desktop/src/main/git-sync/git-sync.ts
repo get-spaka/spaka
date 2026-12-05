@@ -370,7 +370,8 @@ export class GitSync {
 
   disconnect(id: string): Promise<void> {
     return this.one(id, async () => {
-      rmSync(this.gitDir(id), { recursive: true, force: true });
+      // A local repository left behind is removed by the next connection.
+      leave(this.gitDir(id));
       rmSync(this.tokenFile(id), { force: true });
       rmSync(this.file(id), { force: true });
     });
