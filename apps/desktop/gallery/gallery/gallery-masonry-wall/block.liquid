@@ -9,7 +9,7 @@
         {% assign shape = forloop.index0 | modulo: 3 %}
         <figure class="mb-6 break-inside-avoid">
           {% if item.image %}
-            <img src="{{ item.image }}" alt="{{ item.title }}" class="w-full rounded-box object-cover {% if shape == 0 %}aspect-3/4{% elsif shape == 1 %}aspect-square{% else %}aspect-4/3{% endif %}">
+            <img src="{{ item.image }}" alt="{{ item.title }}" sizes="(min-width: 1152px) 358px, (min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw" class="w-full rounded-box object-cover {% if shape == 0 %}aspect-3/4{% elsif shape == 1 %}aspect-square{% else %}aspect-4/3{% endif %}">
           {% else %}
             {% assign tone = forloop.index0 | modulo: 5 %}
             <div class="flex w-full items-center justify-center rounded-box bg-linear-to-b {% if shape == 0 %}aspect-3/4{% elsif shape == 1 %}aspect-square{% else %}aspect-4/3{% endif %} {% if tone == 0 %}from-primary/25 to-secondary/15{% elsif tone == 1 %}from-accent/25 to-primary/10{% elsif tone == 2 %}from-secondary/25 to-accent/15{% elsif tone == 3 %}from-base-300 to-accent/20{% else %}from-primary/15 to-base-300{% endif %}">

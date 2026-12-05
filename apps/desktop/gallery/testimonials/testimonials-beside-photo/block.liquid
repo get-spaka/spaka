@@ -3,7 +3,7 @@
     <figure class="mx-auto grid max-w-6xl items-center gap-10 px-4 py-16 md:grid-cols-5 md:gap-16 md:py-24">
       <div class="md:col-span-2">
         {% if item.photo != blank %}
-          <img src="{{ item.photo }}" alt="{{ item.name }}" class="aspect-4/5 w-full rounded-box object-cover">
+          <img src="{{ item.photo }}" alt="{{ item.name }}" sizes="(min-width: 1152px) 410px, (min-width: 768px) 40vw, 100vw" class="aspect-4/5 w-full rounded-box object-cover">
         {% else %}
           <div class="flex aspect-4/5 w-full items-center justify-center rounded-box bg-linear-to-br from-primary/20 to-accent/20 text-primary">
             <svg class="size-16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg>

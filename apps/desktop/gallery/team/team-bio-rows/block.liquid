@@ -7,7 +7,7 @@
         {% assign words = member.name | split: " " %}
         <li class="flex flex-col gap-6 py-8 sm:flex-row sm:gap-8">
           {% if member.photo %}
-            <img src="{{ member.photo }}" alt="{{ member.name }}" class="aspect-square w-32 shrink-0 rounded-box object-cover sm:w-40">
+            <img src="{{ member.photo }}" alt="{{ member.name }}" sizes="(min-width: 640px) 160px, 128px" class="aspect-square w-32 shrink-0 rounded-box object-cover sm:w-40">
           {% else %}
             <div class="flex aspect-square w-32 shrink-0 items-center justify-center rounded-box bg-linear-to-br from-accent/20 to-secondary/20 sm:w-40">
               <span class="text-4xl font-semibold text-base-content/70">{{ words.first | slice: 0 }}{% if words.size > 1 %}{{ words.last | slice: 0 }}{% endif %}</span>

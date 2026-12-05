@@ -10,7 +10,7 @@
           {% assign style = forloop.index0 | modulo: 3 %}
           {% capture mark %}
             {% if item.logo %}
-              <span class="inline-flex rounded-box bg-base-100 px-4 py-2"><img src="{{ item.logo }}" alt="{{ item.name }}" class="h-7 w-auto max-w-32 object-contain"></span>
+              <span class="inline-flex rounded-box bg-base-100 px-4 py-2"><img src="{{ item.logo }}" alt="{{ item.name }}" sizes="128px" class="h-7 w-auto max-w-32 object-contain"></span>
             {% else %}
               <span class="text-xl md:text-2xl {% case style %}{% when 0 %}font-black tracking-tighter uppercase{% when 1 %}font-serif font-semibold italic{% else %}font-light tracking-widest uppercase{% endcase %}">{{ item.name }}</span>
             {% endif %}

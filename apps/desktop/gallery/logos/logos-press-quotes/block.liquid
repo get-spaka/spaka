@@ -9,7 +9,7 @@
         {% assign style = forloop.index0 | modulo: 2 %}
         <li class="flex flex-col border-t-2 border-base-content pt-6">
           {% if item.logo %}
-            <img src="{{ item.logo }}" alt="{{ item.name }}" class="h-8 w-auto max-w-40 self-start object-contain grayscale">
+            <img src="{{ item.logo }}" alt="{{ item.name }}" sizes="160px" class="h-8 w-auto max-w-40 self-start object-contain grayscale">
           {% else %}
             <p class="text-xl {% case style %}{% when 0 %}font-serif font-black{% else %}font-semibold tracking-widest uppercase{% endcase %}">{{ item.name }}</p>
           {% endif %}

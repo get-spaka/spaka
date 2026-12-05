@@ -11,7 +11,7 @@
       {% for item in data.gallery %}
         <li class="{% if forloop.first %}col-span-2 row-span-2{% endif %}">
           {% if item.image %}
-            <img src="{{ item.image }}" alt="{{ item.title }}" class="aspect-square size-full rounded-box object-cover">
+            <img src="{{ item.image }}" alt="{{ item.title }}" sizes="{% if forloop.first %}(min-width: 1152px) 552px, (min-width: 768px) 50vw, 100vw{% else %}(min-width: 1152px) 268px, (min-width: 768px) 25vw, 50vw{% endif %}" class="aspect-square size-full rounded-box object-cover">
           {% else %}
             {% assign tone = forloop.index0 | modulo: 3 %}
             <div class="flex aspect-square size-full items-center justify-center rounded-box bg-linear-to-br {% if forloop.first %}from-primary/30 to-secondary/20{% elsif tone == 0 %}from-accent/25 to-primary/15{% elsif tone == 1 %}from-secondary/25 to-accent/15{% else %}from-base-300 to-primary/20{% endif %}">

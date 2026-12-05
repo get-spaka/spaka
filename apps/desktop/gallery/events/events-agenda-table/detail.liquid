@@ -12,7 +12,7 @@
       </tbody>
     </table>
     {% if record.booking %}<a href="{{ record.booking }}" class="btn btn-primary mt-8">Book a place</a>{% endif %}
-    {% if record.cover %}<img src="{{ record.cover }}" alt="{{ record.title }}" class="mt-10 aspect-video w-full rounded-box object-cover">{% endif %}
+    {% if record.cover %}<img src="{{ record.cover }}" alt="{{ record.title }}" sizes="(min-width: 768px) 736px, 100vw" class="mt-10 aspect-video w-full rounded-box object-cover">{% endif %}
     <div class="mt-10 space-y-4 text-lg text-pretty [&_h2]:pt-4 [&_h2]:text-2xl [&_h2]:font-bold [&_h3]:pt-2 [&_h3]:text-xl [&_h3]:font-semibold [&_a]:link [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6">{{ record.body }}</div>
   </div>
 </article>

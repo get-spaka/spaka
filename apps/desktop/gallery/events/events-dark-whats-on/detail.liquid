@@ -14,7 +14,7 @@
       {% if record.price %}<div><dt class="text-sm font-semibold tracking-widest uppercase">Price</dt><dd class="mt-1 text-lg">{{ record.price }}</dd></div>{% endif %}
     </dl>
     {% if record.booking %}<a href="{{ record.booking }}" class="btn btn-primary btn-lg mt-10">Get your tickets</a>{% endif %}
-    {% if record.cover %}<img src="{{ record.cover }}" alt="{{ record.title }}" class="mt-12 aspect-video w-full rounded-box object-cover">{% endif %}
+    {% if record.cover %}<img src="{{ record.cover }}" alt="{{ record.title }}" sizes="(min-width: 896px) 864px, 100vw" class="mt-12 aspect-video w-full rounded-box object-cover">{% endif %}
     <div class="mt-12 max-w-2xl space-y-4 text-lg text-pretty [&_h2]:pt-4 [&_h2]:text-2xl [&_h2]:font-bold [&_h3]:pt-2 [&_h3]:text-xl [&_h3]:font-semibold [&_a]:link [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6">{{ record.body }}</div>
   </div>
 </article>

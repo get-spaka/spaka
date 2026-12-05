@@ -11,7 +11,7 @@
 | 4. Le poids : CSS minifiée, cache long, htmx là où il sert | fait : htmx seulement avec `hx-`, paquets `immutable`, `site.css` minifié par lightningcss | #119, #122, hosting#13 |
 | 5. Les scripts du site regroupés avec ce qu'ils importent, à l'export | | |
 | 6. L'icône par défaut | fait : `favicon.svg` de Spaka et son lien | #119 |
-| 7. Les `sizes` des images, l'image du haut (Q748), WebP à 75 (Q749) | skill faite ; restent les blocs de la galerie et les templates | |
+| 7. Les `sizes` des images, l'image du haut (Q748), WebP à 75 (Q749) | skill et 65 blocs de la galerie faits ; restent les templates (tranche 8) | #123 |
 | 8. Les défauts propres aux templates | | |
 | 9. La vérification : avant et après, sur tous les templates et sur Swash en ligne | | |
 
