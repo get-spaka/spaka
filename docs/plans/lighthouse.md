@@ -1,16 +1,16 @@
 # Spaka v2 : plan de construction, de meilleurs scores Lighthouse pour tous les sites (Q740-Q747)
 
-## État (2026-12-04) : conçu, rien de construit
+## État (2026-12-04) : en construction
 
 | Tranche | Fait | Commits |
 |---|---|---|
 | 0. La mesure : Lighthouse sur chaque template, servi comme une fois publié | relevé en cours | |
 | 1. Les polices : des secours aux mêmes mesures, et le préchargement | | |
 | 2. Le cache des `load` partagé sur Cloudflare | | |
-| 3. Moins de requêtes qui bloquent l'affichage | | |
-| 4. Le poids : CSS minifiée, cache long, htmx là où il sert | | |
+| 3. Moins de requêtes qui bloquent l'affichage | fait : le thème et le garde dans la page | 775c923, hosting#13 |
+| 4. Le poids : CSS minifiée, cache long, htmx là où il sert | htmx seulement avec `hx-`, paquets `immutable` ; reste la minification | 775c923, cette PR, hosting#13 |
 | 5. Les scripts du site regroupés avec ce qu'ils importent, à l'export | | |
-| 6. L'icône par défaut | | |
+| 6. L'icône par défaut | fait : `favicon.svg` de Spaka et son lien | 775c923 |
 | 7. Les `sizes` des images | | |
 | 8. Les défauts propres aux templates | | |
 | 9. La vérification : avant et après, sur tous les templates et sur Swash en ligne | | |

@@ -10,6 +10,7 @@ import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
 import type { Runtime } from "../runtime.ts";
 import { answerTasks, dueTasks, everyMinute, TASKS_PATH } from "../schedule.ts";
+import { PACKAGES_BASE, PACKAGES_CACHE } from "../scripts.ts";
 import { moduleHost, type PublishedServer, type ServerHost, type ServerModule, secretsEnv } from "../server.ts";
 import { RECORDS_SCHEMA, SqlStore } from "../sql.ts";
 import { applyMigrations, sqlApi } from "./modules.ts";
@@ -180,7 +181,11 @@ export function siteServer({ dir, dataDir, managementToken, proxied = false, env
       if (path) {
         res.writeHead(200, {
           "content-type": TYPES[extname(path).toLowerCase()] ?? "application/octet-stream",
-          "cache-control": url.pathname.startsWith("/media/") ? "public, max-age=86400" : "public, max-age=300",
+          "cache-control": url.pathname.startsWith(`${PACKAGES_BASE}/`)
+            ? PACKAGES_CACHE
+            : url.pathname.startsWith("/media/")
+              ? "public, max-age=86400"
+              : "public, max-age=300",
         });
         res.end(req.method === "HEAD" ? undefined : readFileSync(path));
         return;

@@ -27,6 +27,15 @@ export const NO_ASSETS: SiteAssets = { modules: [], styles: [], packages: [] };
 export const PACKAGES_BASE = "/assets/packages";
 
 /**
+ * How long a browser keeps a package's file: a year, without asking again,
+ * since its name changes with its version (Q744).
+ */
+export const PACKAGES_CACHE = "public, max-age=31536000, immutable";
+
+/** The same rule in Cloudflare's `_headers` format, for a Workers export (Q744). */
+export const PACKAGES_HEADERS = `${PACKAGES_BASE}/*\n  Cache-Control: ${PACKAGES_CACHE}\n`;
+
+/**
  * A package a site's scripts import by its name (ADR 0013), as the page's
  * import map points to it: one ES module for each name or path inside a
  * package that the scripts import, made by Spaka's Rolldown from the installed

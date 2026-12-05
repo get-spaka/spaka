@@ -119,9 +119,11 @@ describe("the static site", () => {
       formServices: { contact: "https://example.com/f" },
     });
     const home = readFileSync(join(out, "index.html"), "utf8");
-    expect(home).toContain('<link rel="stylesheet" href="/terra-lenta/theme.css">');
     expect(home).toContain('<link rel="stylesheet" href="/terra-lenta/assets/site.css">');
-    expect(home).toContain('<script src="/terra-lenta/assets/htmx.js" defer>');
+    expect(home).toContain('<link rel="icon" href="/terra-lenta/favicon.svg">');
+    expect(readFileSync(join(out, "favicon.svg"), "utf8")).toContain("<title>Spaka</title>");
+    // A page with no hx- attribute loads no htmx (Q744).
+    expect(home).not.toContain("htmx.js");
     expect(home).toContain('<a href="/terra-lenta/about">');
     expect(home).toContain('<img src="/terra-lenta/media/logo.svg">');
     expect(home).toContain('<form action="https://example.com/f" method="post"');
@@ -246,6 +248,8 @@ describe("the Cloudflare export", () => {
     });
     expect(config.compatibility_flags).toBeUndefined();
     expect(read("worker.mjs")).toBe("// the worker");
+    // The packages' files kept a year by the browser, by Cloudflare's _headers (Q744).
+    expect(read("public/_headers")).toBe("/assets/packages/*\n  Cache-Control: public, max-age=31536000, immutable\n");
     const pkg = JSON.parse(read("package.json"));
     expect(pkg.devDependencies.wrangler).toMatch(/^\d+\.\d+\.\d+$/);
     // The deploy sends the token in .env as the Worker's secret (Q191).

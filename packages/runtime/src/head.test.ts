@@ -30,3 +30,28 @@ describe("the head of an app's pages", () => {
     expect(exportHead(undefined)).not.toContain("basecoat");
   });
 });
+
+// Q743, Q744, Q746: a published page's head, chosen on the page.
+describe("the head of a published page", () => {
+  const theme = ":root{--theme-color-primary:#b45309}";
+  it("writes the theme in the page: no request for /theme.css", () => {
+    const head = exportHead(theme, undefined, "daisyui", { page: "<p>Hi</p>" });
+    expect(head).toContain("<style>:root{--theme-color-primary:#b45309}");
+    expect(head).not.toContain("theme.css");
+  });
+  it("loads htmx only on a page with an hx- attribute; without the page, always", () => {
+    expect(exportHead(theme, undefined, "daisyui", { page: "<p>Hi</p>" })).not.toContain("htmx.js");
+    expect(exportHead(theme, undefined, "daisyui", { page: '<form hx-post="/_data/rsvp">' })).toContain("htmx.js");
+    expect(exportHead(theme, undefined, "daisyui", { page: '<div data-hx-get="/fragments/hours">' })).toContain(
+      "htmx.js",
+    );
+    expect(exportHead(theme)).toContain("htmx.js");
+  });
+  it("links the website's icon unless the page links its own", () => {
+    expect(exportHead(theme, undefined, "daisyui", { page: "<p>Hi</p>", icon: "/favicon.svg" })).toContain(
+      '<link rel="icon" href="/favicon.svg">',
+    );
+    const own = '<link rel="shortcut icon" href="/media/logo.png"><p>Hi</p>';
+    expect(exportHead(theme, undefined, "daisyui", { page: own, icon: "/favicon.svg" })).not.toContain('rel="icon"');
+  });
+});

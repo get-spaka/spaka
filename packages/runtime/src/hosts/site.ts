@@ -22,6 +22,8 @@ export type PublishedSite = {
   kit?: Kit;
   /** Its server modules (ADR 0014), bundled beside the server into modules.mjs. */
   server?: PublishedServer;
+  /** Its icon's address (Q746): its own, or Spaka's that the export wrote. */
+  icon?: string;
 };
 
 /** What modules.mjs exports: each module, imported when first asked for. */
@@ -37,7 +39,7 @@ export function siteRuntime(
   return new Runtime(memorySource(site.files), {
     repair: false,
     trace: false,
-    head: () => exportHead(theme, site.assets, site.kit),
+    head: (page) => exportHead(theme, site.assets, site.kit, { page, ...(site.icon ? { icon: site.icon } : {}) }),
     images: site.images,
     collected,
     ...(managementToken ? { managementToken } : {}),

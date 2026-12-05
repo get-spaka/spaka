@@ -1,6 +1,7 @@
 // What the runtime puts into the <head> of every page of the preview: the
 // libraries a project is written for (ADR 0004, ADR 0006) and its theme.
 // Projects never load them themselves.
+import { linksIcon } from "./icon.ts";
 import { LAYER_ORDER } from "./layers.ts";
 import { modeScript } from "./modes.ts";
 import { NO_ASSETS, type SiteAssets, STILL_CSS, scriptTags } from "./scripts.ts";
@@ -97,20 +98,31 @@ export const ASSETS = "assets";
 /** Basecoat's script, among an app's assets once exported (ADR 0022). */
 export const BASECOAT_JS = "basecoat.js";
 
+/** Whether a page uses htmx: an hx- attribute anywhere in it (Q744). */
+export const usesHtmx = (html: string) => /\s(?:data-)?hx-[\w:-]+\s*=/i.test(html);
+
 /**
- * The head of every page of an exported or published site: its compiled
- * stylesheet, its theme, htmx, its scripts. A site with Light & dark gets the
- * mode script after its theme, which it reads (ADR 0017).
+ * The head of every page of an exported or published site: its theme, written
+ * in the page (Q743), its compiled stylesheet, htmx when the page uses it
+ * (Q744), its icon when the page links none (Q746), its scripts. A site with
+ * Light & dark gets the mode script after its theme, which it reads (ADR 0017).
+ * Without the page, htmx is always there.
  */
-export function exportHead(theme: string | undefined, assets: SiteAssets = NO_ASSETS, kit: Kit = "daisyui"): string {
+export function exportHead(
+  theme: string | undefined,
+  assets: SiteAssets = NO_ASSETS,
+  kit: Kit = "daisyui",
+  { page, icon }: { page?: string; icon?: string } = {},
+): string {
   return [
     `<meta charset="utf-8">`,
     `<meta name="viewport" content="width=device-width, initial-scale=1">`,
-    theme !== undefined ? `<link rel="stylesheet" href="/theme.css">` : "",
+    theme !== undefined ? `<style>${themeStyle(theme)}</style>` : "",
     hasLightAndDark(theme) ? modeScript() : "",
     `<link rel="stylesheet" href="/${ASSETS}/site.css">`,
-    `<script src="/${ASSETS}/htmx.js" defer></script>`,
+    page === undefined || usesHtmx(page) ? `<script src="/${ASSETS}/htmx.js" defer></script>` : "",
     kit === "basecoat" ? `<script src="/${ASSETS}/${BASECOAT_JS}" defer></script>` : "",
+    icon && !(page && linksIcon(page)) ? `<link rel="icon" href="${icon}">` : "",
     ...scriptTags(assets, `/${ASSETS}/${START_SCRIPT}`, { wait: false }),
   ].join("");
 }
