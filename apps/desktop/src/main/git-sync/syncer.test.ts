@@ -330,7 +330,8 @@ describe.each(engines)("%s", (_, git) => {
     write("theme.css", ":root{--accent:blue}\n");
     history.snapshot("turn", "Blue");
     await syncer.idle();
-    expect(status()).toMatchObject({ state: "waiting", waiting: 1 });
+    // Once seen "stopped" under a loaded pre-push, not since: what stopped it, should it come back.
+    expect(status(), JSON.stringify(status().stopped)).toMatchObject({ state: "waiting", waiting: 1 });
     syncer.close();
   });
 
