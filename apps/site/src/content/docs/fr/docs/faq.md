@@ -2,7 +2,7 @@
 title: Questions fréquentes
 description: Des réponses courtes aux questions fréquentes sur le coût de Spaka, les comptes d'IA, les fichiers et les limites.
 sidebar:
-  order: 10
+  order: 11
 ---
 
 ## Spaka est-il gratuit ?
@@ -16,6 +16,10 @@ Claude, avec un abonnement Claude, un compte Claude Console ou une clé d'API ; 
 ## Où sont conservés mes sites et mes apps ?
 
 Sur votre ordinateur, dans **Documents › Spaka** : chaque site ou app est un dossier de fichiers ordinaires. **Open a folder…**, en haut de la barre latérale, ouvre un dossier conservé n'importe où ailleurs. Rien n'est en ligne tant que vous ne [publiez](/fr/docs/publish/) pas.
+
+## Un développeur peut-il travailler aussi sur mon site ou mon app ?
+
+Oui, par un dépôt git. Connectez-en un dans le groupe **Git sync** des réglages de votre site : chaque changement que vous faites devient un commit, et ce qu'un développeur pousse revient dans Spaka. Voir [Garder votre site ou votre app dans un dépôt git](/fr/docs/git-sync/).
 
 ## Spaka fonctionne-t-il sur Linux, ou sur un Mac Intel ?
 

@@ -14,7 +14,7 @@
 | 6. Le retour : vérifier, fusionner, appliquer entre deux tours ; les conflits à la Lovable ; les fichiers trop gros | ✅ | ce PR ; `syncer.test.ts`, `e2e/git-sync.e2e.ts` |
 | 7. Changer de branche | ✅ | `syncer.test.ts` (les deux moteurs), `e2e/git-sync.e2e.ts` |
 | 8. Ouvrir un projet depuis un dépôt git | ✅ | `git-sync.test.ts` (les deux moteurs), `e2e/git-sync-open.e2e.ts` |
-| 9. L'aide, et un essai réel sur GitHub et GitLab, macOS et Windows | | |
+| 9. L'aide, et un essai réel sur GitHub et GitLab, macOS et Windows | ⏳ l'aide ✅ ; l'essai réel reste à faire, avec Matt | `apps/site/src/content/docs/{,fr/}docs/git-sync.md` |
 
 ## Contexte
 
@@ -159,6 +159,12 @@ Les mêmes tests passent sur les deux moteurs :
 - **L'écran**, comme la proposition : **Open from a git repository…** dans la barre latérale, sous **Open a folder…**, et son dialogue (l'adresse, « It goes in Documents › Spaka, and stays in step with the repository. », sans git la connexion GitHub ou un jeton et le nom et l'e-mail, **Cancel**, **Open**).
 - **L'IPC** : `git-sync:opening`, `git-sync:open`.
 - **Tests** : `git-sync.test.ts`, ouvert sur un « autre ordinateur » (ses propres données) avec un `.github` du développeur, en phase ; refusé vide, sans projet, ou déjà là, sans rien laisser. Le e2e `git-sync-open` : deux apps, la seconde ouvre le site de la première, les deux se synchronisent par le dépôt ; un dépôt sans projet et un projet déjà là refusés.
+
+### 9. L'aide
+
+- **Le guide** « Keep your website or app in a git repository » (`git-sync.md`), en anglais et en français, écrit avec la compétence `writing-help` : connecter (avec ou sans git), suivre la synchro, ce qui devient un commit, le retour et les conflits, changer de branche, ouvrir depuis un dépôt, déconnecter, et les limites. Il prend la place 9 ; Windows et sécurité et les questions passent à 10 et 11.
+- **La carte** du guide dans l'index, **une question** dans la FAQ (« Can a developer work on my website or app too? »), et une section **Git sync** dans l'aide de l'agent dans l'app (`spaka-help`).
+- **Pas encore** : aucune image du guide, faute de vues Git sync dans `site-captures` ; l'essai réel (un vrai dépôt GitHub et GitLab, macOS et Windows, l'agent qui titre ses commits avec Claude puis Gemini) se fait avec Matt.
 
 **Ce qui reste ouvert :**
 
