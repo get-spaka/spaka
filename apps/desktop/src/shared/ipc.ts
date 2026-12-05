@@ -1246,6 +1246,10 @@ export type Invokes = {
   "git-sync:sync": () => GitSyncStatus | null;
   /** Puts the conflict's notice away. */
   "git-sync:dismiss": () => void;
+  /** The repository's branches, by name (Q727). */
+  "git-sync:branches": () => string[];
+  /** Switches to a branch of the repository, or a new one from the project as it is (Q727); never during a turn. */
+  "git-sync:switch": (branch: string) => GitSyncState;
   /** Get mine back (Q737): the project's version before the repository's, restored and sent. */
   "git-sync:mine-back": () => HistoryEntry[];
   /** The media library (Q158, Q168). */
@@ -1515,6 +1519,8 @@ export const channels = {
     "git-sync:status",
     "git-sync:sync",
     "git-sync:dismiss",
+    "git-sync:branches",
+    "git-sync:switch",
     "git-sync:mine-back",
     "media:list",
     "media:thumbnail",

@@ -33,12 +33,15 @@ export function SiteSettings({
   status,
   skills,
   connectors,
+  working = false,
   onClose,
 }: {
   project: ProjectInfo;
   status: AgentStatus;
   skills: SkillInfo[];
   connectors: ConnectorInfo[];
+  /** The agent is in a turn: the branch isn't switched meanwhile (Q727). */
+  working?: boolean;
   onClose: () => void;
 }) {
   // The plugin whose page is open (Q661): Escape goes back from it.
@@ -175,7 +178,7 @@ export function SiteSettings({
 
             <PublishedSite project={project} />
 
-            <GitSyncSettings key={project.id} />
+            <GitSyncSettings key={project.id} working={working} />
 
             <Advanced project={project} />
           </>

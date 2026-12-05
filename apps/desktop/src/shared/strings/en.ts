@@ -1352,6 +1352,19 @@ export const en = {
       disconnectConfirm: "Disconnect",
       disconnectConfirmTip: "Stop syncing; the repository and your website or app stay as they are",
       keepTip: "Keep syncing with this repository",
+      /** Switching branch (Q727). */
+      branchTip: "Switch to another branch of the repository",
+      branchBusyTip: "Not while the agent is working",
+      branchesLoading: "Looking for the branches…",
+      newBranch: "New branch from this version…",
+      newBranchName: "Name of the new branch",
+      newBranchPlaceholder: "redesign",
+      createBranch: "Create",
+      createBranchTip: "Start this branch from your website or app as it is, and send it",
+      keepBranchTip: "Stay on this branch",
+      switching: "Switching…",
+      switchCaption:
+        "Switching shows the branch's version of your website or app. What's waiting is sent first, and the version you leave stays in the history.",
       /** The preview bar's button and its popover (Q736). */
       bar: {
         tip: (branch: string) => `Git sync on ${branch}: its state, Sync, and the last commits`,
@@ -1415,6 +1428,10 @@ export const en = {
         identity: "Give your name and e-mail, as co-author of the commits.",
         rejected: (words: string) => `The repository refused the first commit. It said: ${words}`,
         connected: "This website or app is already synced with a repository.",
+        busy: "The agent is working. Switch branch once its turn is over.",
+        unsent:
+          "What's waiting couldn't be sent to the repository, so the branch wasn't switched. Sync, then try again.",
+        rejectedBranch: (words: string) => `The repository refused the new branch. It said: ${words}`,
         address: "Give the repository's address.",
       },
     },

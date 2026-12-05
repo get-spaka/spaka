@@ -198,6 +198,58 @@ describe.each(engines)("%s", (_, git) => {
     expect(read("pages/about.liquid")).toBe("<h1>About</h1>");
   });
 
+  test("switching to a branch the repository has: what waits is sent first, the folder takes the branch's version, and back (Q727)", async () => {
+    const { gitSync, history, syncer, status, received } = await open();
+    const dev = developer();
+    sh(dev.dir, "checkout", "-q", "-b", "redesign");
+    dev.push("pages/index.liquid", "<h1>Redesign</h1>\n", "Start the redesign");
+    write("theme.css", ":root{--accent:blue}\n");
+    await expect(syncer.switchTo("redesign")).resolves.toBe("switched");
+    expect(repo("show", "main:theme.css")).toBe(":root{--accent:blue}");
+    expect(read("pages/index.liquid")).toBe("<h1>Redesign</h1>\n");
+    expect(read("theme.css")).toBe(":root{}\n");
+    expect(gitSync.settings(project.id)?.branch).toBe("redesign");
+    expect(history.list().at(-1)).toMatchObject({ kind: "sync", label: COMMIT_WORDS.branch("redesign") });
+    expect(received.at(-1)).toEqual(expect.arrayContaining(["pages/index.liquid", "theme.css"]));
+    await syncer.idle();
+    expect(status()).toMatchObject({ branch: "redesign", state: "in-step" });
+
+    write("pages/new.liquid", "<h1>New</h1>");
+    history.snapshot("turn", "Add a page");
+    await syncer.idle();
+    expect(repo("show", "redesign:pages/new.liquid")).toBe("<h1>New</h1>");
+    expect(() => repo("show", "main:pages/new.liquid")).toThrow();
+
+    await expect(syncer.switchTo("main")).resolves.toBe("switched");
+    expect(read("theme.css")).toBe(":root{--accent:blue}\n");
+    expect(existsSync(join(project.path, "pages/new.liquid"))).toBe(false);
+    expect(gitSync.settings(project.id)?.branch).toBe("main");
+  });
+
+  test("a new branch starts from the project as it is, and the next commits go to it (Q727)", async () => {
+    const { gitSync, history, syncer } = await open();
+    const main = repo("rev-parse", "main");
+    await expect(syncer.switchTo("try-out")).resolves.toBe("created");
+    expect(repo("rev-parse", "try-out")).toBe(main);
+    expect(gitSync.settings(project.id)?.branch).toBe("try-out");
+    write("theme.css", ":root{--accent:green}\n");
+    history.snapshot("hand", "");
+    await syncer.idle();
+    expect(repo("show", "try-out:theme.css")).toBe(":root{--accent:green}");
+    expect(repo("rev-parse", "main")).toBe(main);
+    await expect(syncer.switchTo("try-out")).resolves.toBe("same");
+  });
+
+  test("no switching during a turn, nor to a name git doesn't take", async () => {
+    const { gitSync, syncer, busy } = await open();
+    busy.now = true;
+    await expect(syncer.switchTo("redesign")).rejects.toMatchObject({ kind: "busy" });
+    busy.now = false;
+    await expect(syncer.switchTo("two words")).rejects.toThrow(/isn't a branch name/);
+    expect(gitSync.settings(project.id)?.branch).toBe("main");
+    await expect(gitSync.branches(project)).resolves.toEqual(["main"]);
+  });
+
   test("a conflict: the project's version goes to spaka-sync, the folder takes the repository's; restoring mine sends it back (Q737)", async () => {
     const { history, syncer, status, received } = await open();
     developer().push(

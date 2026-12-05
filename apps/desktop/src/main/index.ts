@@ -2488,6 +2488,27 @@ async function main() {
     return syncer?.status() ?? null;
   });
   ipc.handle("git-sync:dismiss", () => syncer?.dismiss());
+  ipc.handle("git-sync:branches", () => {
+    const settings = gitSync.settings(syncing().id);
+    return gitSyncWords({ url: settings?.url ?? "" }, () => gitSync.branches(syncing()));
+  });
+  // Another branch (Q727): what waits is sent, then the website takes the branch's version, or starts it.
+  ipc.handle("git-sync:switch", async (branch) => {
+    const settings = gitSync.settings(syncing().id);
+    if (!syncer || !settings) throw new Error(t.site.gitSync.errors.unreachable);
+    const e = t.site.gitSync.errors;
+    try {
+      await syncer.switchTo(branch);
+    } catch (error) {
+      if (error instanceof GitSyncError && error.kind === "busy") throw new Error(e.busy);
+      if (error instanceof GitSyncError && error.kind === "unsent") throw new Error(e.unsent);
+      if (error instanceof GitSyncError && error.kind === "rejected") throw new Error(e.rejectedBranch(error.message));
+      await gitSyncWords({ url: settings.url }, () => Promise.reject(error));
+    }
+    await syncer.idle();
+    emitHistory();
+    return gitSyncState();
+  });
   // Get mine back (Q737): the version before the repository's, restored, goes to the branch as a new commit.
   ipc.handle("git-sync:mine-back", () => {
     const mine = syncer?.status()?.conflict?.mine;

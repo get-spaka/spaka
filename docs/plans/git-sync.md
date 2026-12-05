@@ -12,7 +12,7 @@
 | 4. L'envoi : un commit par snapshot, poussé aussitôt, en file hors ligne | ✅ | ce PR ; `syncer.test.ts` (les deux moteurs), `e2e/git-sync.e2e.ts` |
 | 5. Le titre des commits écrit par l'agent | ✅ (l'essai avec un vrai agent reste à faire, tranche 9) | ce PR ; `pi/tools.test.ts`, `syncer.test.ts`, `session.real.test.ts` |
 | 6. Le retour : vérifier, fusionner, appliquer entre deux tours ; les conflits à la Lovable ; les fichiers trop gros | ✅ | ce PR ; `syncer.test.ts`, `e2e/git-sync.e2e.ts` |
-| 7. Changer de branche | | |
+| 7. Changer de branche | ✅ | `syncer.test.ts` (les deux moteurs), `e2e/git-sync.e2e.ts` |
 | 8. Ouvrir un projet depuis un dépôt git | | |
 | 9. L'aide, et un essai réel sur GitHub et GitLab, macOS et Windows | | |
 
@@ -139,6 +139,17 @@ Les mêmes tests passent sur les deux moteurs :
 ### 4 et 6, la suite
 
 - **Pas encore** : les limites de GitLab et Bitbucket vérifiées avant le commit, plutôt que lues dans l'erreur.
+
+### 7. Changer de branche
+
+- **`Syncer.switchTo(branch)`**, jamais pendant un tour (`busy`) : une synchro d'abord (le dossier commité, ce qui attend poussé, ce qui est revenu fusionné). Si quelque chose attend encore, rien ne change (`unsent`). Puis :
+  - **une branche du dépôt** : le dossier prend sa version, en snapshot `sync` (« The branch … »), et l'aperçu se recharge ;
+  - **une branche nouvelle** part du projet tel qu'il est et est poussée aussitôt.
+  Les réglages retiennent la branche ; un conflit en cours est oublié.
+- **`GitSync.branches`** lit les branches du dépôt (`probe`).
+- **L'écran**, comme la proposition (Q727) : dans le groupe **Git sync** des réglages, la branche devient un menu : les branches du dépôt, la courante cochée, puis **New branch from this version…**, qui ouvre un champ pour son nom, et la phrase « Switching shows the branch's version… ». Le menu est grisé pendant un tour.
+- **L'IPC** : `git-sync:branches`, `git-sync:switch`.
+- **Tests** : passer sur une branche du dépôt (ce qui attendait parti sur main), y commiter, revenir ; une branche nouvelle ; refusé pendant un tour ou pour un nom que git ne prend pas ; et le e2e, des réglages.
 
 **Ce qui reste ouvert :**
 

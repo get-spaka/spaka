@@ -9,7 +9,7 @@ import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:f
 import { dirname, join } from "node:path";
 import type { GitSyncStatus } from "../../shared/ipc";
 import type { Snapshot } from "../history/history";
-import { blobId, type GitEngine, GitSyncError, type Identity } from "./engine";
+import { blobId, checkBranch, type GitEngine, GitSyncError, type Identity } from "./engine";
 import { type GitSync, type GitSyncSettings, spakaFor } from "./git-sync";
 import { syncedFiles } from "./synced";
 
@@ -41,6 +41,7 @@ export const COMMIT_WORDS = {
   restoredStart: "Restored the first version",
   merge: "Merge the repository's changes",
   conflict: "The repository's version",
+  branch: (name: string) => `The branch ${name}`,
 };
 
 /** GitHub refuses a file over 100 MB (Q729); other hosts say theirs when they refuse a push. */
@@ -157,6 +158,50 @@ export class Syncer {
   /** The agent's turn ended: what came back meanwhile comes in now. */
   turnEnded(): void {
     if (this.pending) void this.sync();
+  }
+
+  /**
+   * Another branch of the repository (Q727), never during the agent's turn:
+   * what waits is sent first; then the folder takes the branch's version, as a
+   * snapshot of its own, or a branch the repository doesn't have starts from
+   * the project as it is. The version left stays in the history.
+   */
+  switchTo(name: string): Promise<"switched" | "created" | "same"> {
+    const work = this.chain.then(async () => {
+      const branch = checkBranch(name.trim());
+      const settings = this.settings();
+      if (branch === settings.branch) return "same" as const;
+      if (this.deps.busy())
+        throw new GitSyncError("busy", "The agent is at work: switch branch once its turn is over.");
+      const engine = await this.open();
+      // What waits goes first, and what came back comes in.
+      await this.receive(true);
+      if (this.state === "stopped" || ((await engine.head()) && (await engine.ahead(settings.branch)) > 0))
+        throw new GitSyncError("unsent", this.stopped?.message ?? "");
+      const tip = await engine.fetch(branch);
+      let outcome: "switched" | "created";
+      if (tip) {
+        const changed = await this.write(tip);
+        await engine.branchTo(branch, tip);
+        this.deps.history.snapshot("sync", COMMIT_WORDS.branch(branch));
+        this.deps.onReceived(changed);
+        outcome = "switched";
+      } else {
+        const head = await engine.head();
+        if (!head) throw new GitSyncError("failed", "Nothing to start the branch from.");
+        await engine.branchTo(branch, head);
+        const pushed = await engine.push(branch);
+        if (!pushed.ok) throw new GitSyncError("rejected", "message" in pushed ? pushed.message : "");
+        outcome = "created";
+      }
+      this.deps.gitSync.update(this.deps.project.id, { branch, diverged: undefined, lastSynced: this.now() });
+      this.conflict = undefined;
+      this.pending = false;
+      this.state = "in-step";
+      return outcome;
+    });
+    this.chain = work.catch(() => undefined).then(() => this.tell().catch(() => undefined));
+    return work;
   }
 
   /** The conflict's notice put away (Q737). */

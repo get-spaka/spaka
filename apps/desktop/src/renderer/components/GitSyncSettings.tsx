@@ -2,8 +2,9 @@
 // website and its advanced settings: a repository's address, checked, then
 // connected with the project sent to it (Q721); with the maker's own git, or
 // else Spaka's, over HTTPS with an access token or the GitHub connection
-// (Q722). Once connected: the address, the branch, the state, and Disconnect.
-import { Check, Ellipsis, GitBranch, Loader2 } from "lucide-react";
+// (Q722). Once connected: the address, the branch and its menu to switch to
+// another (Q727), the state, and Disconnect.
+import { Check, ChevronDown, Ellipsis, GitBranch, Loader2, Plus } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import type { GitSyncCheck, GitSyncOutcome, GitSyncRequest, GitSyncState } from "../../shared/ipc";
 import { spaka } from "../lib/bridge";
@@ -13,7 +14,15 @@ import { cn } from "../lib/utils";
 import { Group, Push } from "../settings/ui";
 import { ago } from "./PublishParts";
 import { Button } from "./ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./ui/dropdown-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "./ui/dropdown-menu";
 import { Tip } from "./ui/tip";
 
 const g = t.site.gitSync;
@@ -21,7 +30,7 @@ const field =
   "min-w-0 flex-1 rounded-md border border-input bg-card px-2 py-1 text-[13px] outline-none focus:border-ring disabled:opacity-60";
 
 /** Made again for each website: the settings dialog gives it the website's id as its key. */
-export function GitSyncSettings() {
+export function GitSyncSettings({ working = false }: { working?: boolean }) {
   const [state, setState] = useState<GitSyncState>();
   const [outcome, setOutcome] = useState<GitSyncOutcome>();
   useEffect(() => {
@@ -32,6 +41,11 @@ export function GitSyncSettings() {
     <Connected
       state={state}
       outcome={outcome}
+      working={working}
+      onSwitched={(next) => {
+        setOutcome(undefined);
+        setState(next);
+      }}
       onDisconnected={(next) => {
         setOutcome(undefined);
         setState(next);
@@ -260,13 +274,38 @@ function Connect({
 function Connected({
   state,
   outcome,
+  working,
+  onSwitched,
   onDisconnected,
 }: {
   state: Extract<GitSyncState, { connected: true }>;
   outcome?: GitSyncOutcome;
+  working: boolean;
+  onSwitched: (state: GitSyncState) => void;
   onDisconnected: (state: GitSyncState) => void;
 }) {
   const [confirming, setConfirming] = useState(false);
+  const [branches, setBranches] = useState<string[]>();
+  const [naming, setNaming] = useState(false);
+  const [name, setName] = useState("");
+  const [switching, setSwitching] = useState<string>();
+  const [error, setError] = useState<string>();
+  // Another branch (Q727): what waits is sent first, then the website takes the branch's version, or starts it.
+  const switchTo = (branch: string) => {
+    setSwitching(branch);
+    setError(undefined);
+    spaka
+      .invoke("git-sync:switch", branch)
+      .then(
+        (next) => {
+          setNaming(false);
+          setName("");
+          onSwitched(next);
+        },
+        (e) => setError(messageOf(e)),
+      )
+      .finally(() => setSwitching(undefined));
+  };
   const inStep = !!state.lastSynced;
   const note = outcome === "behind" ? g.behind : outcome === "diverged" ? g.diverged : undefined;
   return (
@@ -292,10 +331,57 @@ function Connected({
         </DropdownMenu>
       </div>
       <div className="flex items-center gap-3 px-3 py-2">
-        <span className="flex items-center gap-1.5 font-mono text-[12px]" data-testid="git-sync-branch-name">
-          <GitBranch className="size-3.5" aria-hidden />
-          {state.branch}
-        </span>
+        <DropdownMenu
+          onOpenChange={(open) => {
+            if (!open) return;
+            setBranches(undefined);
+            spaka.invoke("git-sync:branches").then(setBranches, (e) => {
+              setError(messageOf(e));
+              setBranches([]);
+            });
+          }}
+        >
+          <DropdownMenuTrigger asChild disabled={working || !!switching}>
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-7 gap-1.5 px-2 font-mono text-[12px]"
+              tip={working ? g.branchBusyTip : g.branchTip}
+              data-testid="git-sync-branch-menu"
+            >
+              {switching ? <Loader2 className="size-3.5 animate-spin" /> : <GitBranch className="size-3.5" />}
+              <span data-testid="git-sync-branch-name">{switching ? g.switching : state.branch}</span>
+              <ChevronDown className="size-3.5 text-muted-foreground" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-72" data-testid="git-sync-branches">
+            {branches ? (
+              <DropdownMenuRadioGroup value={state.branch} onValueChange={(b) => b !== state.branch && switchTo(b)}>
+                {branches.map((b) => (
+                  <DropdownMenuRadioItem
+                    key={b}
+                    value={b}
+                    className="font-mono text-[12px]"
+                    data-testid="git-sync-branch"
+                  >
+                    {b}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            ) : (
+              <DropdownMenuItem disabled className="text-[12px]">
+                <Loader2 className="size-3.5 animate-spin" />
+                {g.branchesLoading}
+              </DropdownMenuItem>
+            )}
+            <DropdownMenuSeparator />
+            <DropdownMenuItem className="text-[12px]" data-testid="git-sync-new-branch" onClick={() => setNaming(true)}>
+              <Plus className="size-3.5" />
+              {g.newBranch}
+            </DropdownMenuItem>
+            <p className="px-2 pt-1 pb-1.5 text-[11px] leading-snug text-muted-foreground">{g.switchCaption}</p>
+          </DropdownMenuContent>
+        </DropdownMenu>
         <span
           className="flex items-center gap-1.5 text-[12px]"
           data-testid="git-sync-state"
@@ -306,6 +392,45 @@ function Connected({
           {state.lastSynced && <span className="text-muted-foreground">· {g.synced(ago(state.lastSynced))}</span>}
         </span>
       </div>
+      {naming && (
+        <form
+          className="flex items-center gap-2 px-3 py-2"
+          data-testid="git-sync-new-branch-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (name.trim()) switchTo(name.trim());
+          }}
+        >
+          <input
+            // biome-ignore lint/a11y/noAutofocus: the maker just asked for this field
+            autoFocus
+            className={cn(field, "font-mono text-[12px]")}
+            aria-label={g.newBranchName}
+            placeholder={g.newBranchPlaceholder}
+            value={name}
+            disabled={!!switching}
+            data-testid="git-sync-new-branch-name"
+            onChange={(e) => setName(e.target.value)}
+          />
+          <Push testid="git-sync-keep-branch" tip={g.keepBranchTip} onClick={() => setNaming(false)}>
+            {g.cancel}
+          </Push>
+          <Push
+            primary
+            testid="git-sync-create-branch"
+            tip={g.createBranchTip}
+            disabled={!name.trim() || !!switching}
+            type="submit"
+          >
+            {g.createBranch}
+          </Push>
+        </form>
+      )}
+      {error && (
+        <p data-testid="git-sync-branch-error" className="px-3 py-2 text-[12px] text-destructive">
+          {error}
+        </p>
+      )}
       {note && (
         <p
           data-testid="git-sync-outcome"
