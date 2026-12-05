@@ -1,6 +1,6 @@
 # Spaka v2 : plan de construction, de meilleurs scores Lighthouse pour tous les sites (Q740-Q750)
 
-## État (2026-12-04) : en construction
+## État (2026-12-05) : en construction, reste Swash en ligne
 
 | Tranche | Fait | Commits |
 |---|---|---|
@@ -12,8 +12,8 @@
 | 5. Les scripts du site regroupés avec ce qu'ils importent, à l'export | fait : mode `scripts` de l'hôte de build ; Swash passe de 59 Ko compressés (Motion entier) à 26 Ko ; un import non résolu garde l'ancien export | #125 |
 | 6. L'icône par défaut | fait : `favicon.svg` de Spaka et son lien | #119 |
 | 7. Les `sizes` des images, l'image du haut (Q748), WebP à 75 (Q749) | skill et 65 blocs de la galerie faits ; restent les templates (tranche 8) | #123 |
-| 8. Les défauts propres aux templates | | |
-| 9. La vérification : avant et après, sur tous les templates et sur Swash en ligne | plateforme mesurée sur les 41 templates du premier relevé (tableau ci-dessous) ; restent les templates corrigés et Swash en ligne | |
+| 8. Les défauts propres aux templates | fait : 42 templates en version de correctif (image du haut, `sizes`, contraste, libellés, décalages, blocs de Pail) ; textes estompés : Pocket, Ember et Transfer en version A, Bolster et Decal gardés | templates#22 |
+| 9. La vérification : avant et après, sur tous les templates et sur Swash en ligne | plateforme puis templates mesurés sur les 42 (tableaux ci-dessous) ; la mesure a trouvé trois défauts de plateforme, corrigés : bundle et `import.meta.resolve` (#125), minification avec daisyUI (#122), italique du titre préchargé (Q750, #124) ; reste Swash en ligne | #130 |
 
 ### Ce que la plateforme a gagné (tranches 1 à 7, 2026-12-05)
 
@@ -27,6 +27,19 @@ Les 41 templates du premier relevé, mêmes versions, export Node, `pnpm lightho
 | Desktop, après | 97,8 | 98,1 | 100 | 99,8 | 0,003 | 0,9 s |
 
 Templates au-dessus de 0,1 de CLS : 9 → 2 sur mobile (Linen, Pocket), 6 → 0 sur desktop. Aucune erreur de console, scripts regroupés compris. L'export Node local ne compresse pas : le LCP mobile y reste plus long qu'en ligne.
+
+### Ce que les templates ont gagné (tranche 8, 2026-12-05)
+
+Les 42 templates, avant (ceux de `main` sur la nouvelle plateforme) et après leurs corrections ; moyennes :
+
+| | Performance | Accessibilité | CLS | LCP |
+|---|---|---|---|---|
+| Mobile, avant | 88,8 | 98,8 | 0,012 | 3,9 s |
+| Mobile, après | 89,7 | 99,8 | 0,011 | 3,6 s |
+| Desktop, avant | 97,8 | 98,6 | 0,003 | 0,9 s |
+| Desktop, après | 99,3 | 99,8 | 0,007 | 0,7 s |
+
+Mesuré avant le préchargement de l'italique (Q750), qui fait passer Linen de 0,18 à 0 de CLS sur mobile. Bonnes pratiques et SEO à 100 partout. Bolster et Decal restent à 96 en accessibilité, leurs textes estompés gardés par choix.
 
 ## Contexte
 
