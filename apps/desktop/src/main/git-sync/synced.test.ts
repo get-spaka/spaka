@@ -8,7 +8,7 @@ let project: string;
 beforeEach(() => {
   project = mkdtempSync(join(tmpdir(), "spaka-synced-"));
 });
-afterEach(() => rmSync(project, { recursive: true, force: true, maxRetries: 25, retryDelay: 200 }));
+afterEach(() => rmSync(project, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 test("what goes to the repository: the history's files, with the parts of .spaka that make the project (Q724)", () => {
   for (const path of [

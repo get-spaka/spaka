@@ -90,7 +90,7 @@ describe.skipIf(!hasGit)("a website opened from its git repository", () => {
   afterAll(async () => {
     await first?.close();
     await second?.close();
-    rmSync(scratch, { recursive: true, force: true, maxRetries: 25, retryDelay: 200 });
+    rmSync(scratch, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 
   test("a repository without a Spaka website or app is refused", async () => {

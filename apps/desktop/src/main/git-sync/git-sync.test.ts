@@ -14,14 +14,15 @@ import { type GitServer, gitServer } from "./test-git-server";
 // A folder Windows holds a moment after git wrote in it (its antivirus, among
 // others): its removal refused, as on a Windows runner.
 const held = vi.hoisted(() => ({ on: false }));
-vi.mock("node:fs", async (original) => {
-  const fs = await original<typeof import("node:fs")>();
+vi.mock("node:fs/promises", async (original) => {
+  const fsp = await original<typeof import("node:fs/promises")>();
+  const { existsSync, statSync } = await import("node:fs");
   return {
-    ...fs,
-    rmSync: (path: import("node:fs").PathLike, options?: import("node:fs").RmOptions) => {
-      if (held.on && fs.existsSync(path) && fs.statSync(path).isDirectory())
+    ...fsp,
+    rm: async (path: import("node:fs").PathLike, options?: import("node:fs").RmOptions) => {
+      if (held.on && existsSync(path) && statSync(path).isDirectory())
         throw Object.assign(new Error(`EPERM, Permission denied: '${path}'`), { code: "EPERM" });
-      return fs.rmSync(path, options);
+      return fsp.rm(path, options);
     },
   };
 });
@@ -45,7 +46,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await server?.close();
   await guarded?.close();
-  rmSync(root, { recursive: true, force: true, maxRetries: 25, retryDelay: 200 });
+  rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
 const sh = (cwd: string, ...args: string[]) =>
@@ -83,8 +84,8 @@ beforeEach(() => {
   write("theme.css", ":root{}\n");
 });
 afterEach(() => {
-  rmSync(project.path, { recursive: true, force: true, maxRetries: 25, retryDelay: 200 });
-  rmSync(data, { recursive: true, force: true, maxRetries: 25, retryDelay: 200 });
+  rmSync(project.path, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  rmSync(data, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
 const engines: [string, FoundGit | null][] = [["isomorphic-git", null]];
