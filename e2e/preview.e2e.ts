@@ -130,8 +130,9 @@ describe("a project folder in the preview", () => {
       join(folder, "theme.css"),
       ":root { --theme-color-primary: #b45309; --theme-color-surface: #fffbeb; }\n",
     );
-    mkdirSync(join(folder, "parts"));
-    mkdirSync(join(folder, "pages"));
+    // A retry finds them made by the first attempt.
+    mkdirSync(join(folder, "parts"), { recursive: true });
+    mkdirSync(join(folder, "pages"), { recursive: true });
     writeFileSync(
       join(folder, "parts/header.liquid"),
       `<header class="navbar bg-base-200"><a href="/menu" class="btn btn-ghost">Menu</a></header>\n`,
