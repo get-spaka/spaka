@@ -280,26 +280,33 @@ describe("the gallery of blocks", () => {
         await until(async () =>
           (await (await fetch(`${origin}/theme.css`)).text()).includes(colors["--theme-color-primary"]),
         );
+        // The blocks' pages are read a few at once, each window taking the next block left: one after
+        // the other, the three palettes' some 600 pages took a minute and a half on CI's macOS runners.
         const found = (await launched.app.evaluate(
-          async ({ BrowserWindow }, { ids, origin, check }) => {
-            const win = new BrowserWindow({
-              show: false,
-              width: 1280,
-              height: 900,
-              webPreferences: { offscreen: true },
-            });
-            const out: string[] = [];
-            try {
-              for (const id of ids) {
-                await win.loadURL(`${origin}/__spaka/block/${id}`);
-                out.push(...((await win.webContents.executeJavaScript(check)) as string[]).map((f) => `${id}: ${f}`));
+          async ({ BrowserWindow }, { ids, origin, check, windows }) => {
+            const left = [...ids];
+            const out = new Map<string, string[]>();
+            const read = async () => {
+              const win = new BrowserWindow({
+                show: false,
+                width: 1280,
+                height: 900,
+                webPreferences: { offscreen: true },
+              });
+              try {
+                for (let id = left.shift(); id !== undefined; id = left.shift()) {
+                  await win.loadURL(`${origin}/__spaka/block/${id}`);
+                  out.set(id, await win.webContents.executeJavaScript(check));
+                }
+              } finally {
+                win.destroy();
               }
-            } finally {
-              win.destroy();
-            }
-            return out;
+            };
+            await Promise.all(Array.from({ length: windows }, read));
+            // In the blocks' order, whichever window read them.
+            return ids.flatMap((id) => out.get(id)!.map((f) => `${id}: ${f}`));
           },
-          { ids: blocks.map((b) => b.id), origin, check: CONTRAST_CHECK },
+          { ids: blocks.map((b) => b.id), origin, check: CONTRAST_CHECK, windows: 6 },
         )) as string[];
         failures.push(...found.map((f) => `[${id}] ${f}`));
       }
