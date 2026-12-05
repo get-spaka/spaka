@@ -4,13 +4,19 @@
 
 | Partie | Fait | Commits |
 |---|---|---|
-| 1. Un échec ne cache plus les autres : sur une PR, ni `--bail`, ni annulation, ni matrice arrêtée ; main garde l'arrêt rapide (Q751) | ✅ | `ci.yml` |
-| 2. Les temps de chaque système (`durations.json` par macOS et Windows), trois shards sur macOS, les rapports de Vitest gardés à nouveau (Q752) | ✅ | `ci.yml`, `e2e/sequencer.ts`, `scripts/e2e-durations.ts`, `e2e/durations.json` |
-| 2b. Les checks e2e sur Linux pour chaque PR, en huit shards, sous xvfb ; macOS et Windows sur main et avec la case cochée (Q753) | ⏳ premier essai | `ci.yml` |
-| 3. Les checks instables trouvés et corrigés, leurs `FLAKY_ON_*` retirés : `content` ×2, `plugin-email`, `server-modules`, `media`, `plan` | ⏳ | |
-| 4. Les checks les plus lents raccourcis, sans rien vérifier de moins : `gallery` (les palettes), `templates-again` (pocket), `agent-pi-replay`, `kindly-reply`, `template-test`, `start` | ⏳ | |
-| 4b. Les sites que plusieurs fichiers construisent préparés une fois par run, puis copiés dans l'app de chaque fichier | ⏳ | |
+| 1. Un échec ne cache plus les autres : sur une PR, ni `--bail`, ni annulation, ni matrice arrêtée ; main garde l'arrêt rapide (Q751) | ✅ | `96575a2` |
+| 2. Les temps de chaque système (`durations.json` par macOS, Windows et Linux), trois shards sur macOS, les rapports de Vitest gardés à nouveau (Q752) | ✅ | `96575a2` |
+| 2b. Les checks e2e sur Linux pour chaque PR, en huit shards, sous xvfb ; macOS et Windows sur main et avec la case cochée (Q753). Sur Linux : WebGL en logiciel en mode arrière-plan, la fenêtre des checks montrée (sa capture par CDP attend sinon pour rien), `agent-pi-replay` sauté (pas de shell pour l'agent), et `scripts/linux-e2e.sh` pour les lancer dans un conteneur | ✅ tous verts (run 47493175939) | `a76bcff`, `9e8aa42`, `0e73f5e`, `60d907d`, `138b49b`, `6d0c08e`, `e09277d`, `f310c9e` |
+| 3. Les checks instables trouvés et corrigés, leurs `FLAKY_ON_*` retirés : `content` ×2, `server-modules`, `plugin-email`, `media`, `plan` ; et les deux checks de l'export que #122 et #125 avaient laissés en arrière (Q744, Q745) | ✅ | `6e2a546`, `75ad0f6`, `21b0513`, `dda6828`, `8a00480`, `87b4859` |
+| 4. Les checks les plus lents raccourcis, sans rien vérifier de moins : `gallery` (six fenêtres à la fois), `templates-again` (deux frames par pas), `agent-pi-replay` (réponses dix fois plus rapides), les images de la preview par `capturePage`, `kindly-reply`, `github-pages` | ✅ | `89b067c`, `ad5c6be`, `37561c4`, `73041f2`, `890373b`, `aa25229` |
+| 4b. Ce qui se répète préparé une fois par run : le pnpm de Spaka, son store et son cache partagés par les apps d'un run. La conversation de la boulangerie ne prend que 0,5 s : elle n'est pas partagée | ✅ | `ea928fc` |
 | 5. Mesuré sur la CI avant et après ; `durations.json` refait depuis les rapports | ⏳ | |
+
+Restent lents, pour une raison qu'un check ne règle pas :
+
+- `templates-download` : zipper les 534 Mo des modèles au niveau 9 prend 13 des 17 s, presque tout sur des médias déjà compressés. Les ranger sans compression changerait ce qui est publié : c'est une décision de produit.
+- `template-test` (Rollcall) : 7 de ses 12 s sont le démarrage de `wrangler dev`, que le check teste.
+- `kindly-reply` sur le site exporté : 7 à 12 s pour l'export vers Node, que le check teste.
 
 ## Contexte
 
@@ -39,7 +45,7 @@ Matt trouve les checks e2e de la CI trop longs ([#126](https://github.com/get-sp
    - Sur main, le premier échec arrête toujours le run.
    - Partout ailleurs, chaque job et chaque check va jusqu'au bout : `fail-fast` dépend de main, `--bail 1` n'est passé que sur main, et l'étape « Stop the whole run on a failure » ne tourne que sur main.
 2. **Q752 : les temps de chaque système.**
-   - `durations.json` devient `{ seconds: { macos, windows } }`. Un Linux prend les temps de macOS.
+   - `durations.json` devient `{ seconds: { macos, windows, linux } }`. Un système sans ses temps prend ceux de macOS.
    - Le sequencer lit ceux de son système, et `scripts/e2e-durations.ts` lit un dossier de rapports téléchargés avec `gh run download` : il range chaque rapport sous son système, d'après le nom de l'artefact.
    - macOS passe à trois shards. Avec le job des tests unitaires, cela fait quatre des cinq runners macOS de l'organisation.
    - Simulé sur les temps de main : le shard macOS le plus long passe de 551 à 309 s de travail, soit environ 155 s à deux fichiers à la fois au lieu de 297.
