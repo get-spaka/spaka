@@ -26,6 +26,7 @@
     "template:publish": "node apps/desktop/scripts/template.mjs publish",
     "template:publish-script": "node apps/desktop/scripts/template.mjs publish-script",
     "template:changed": "node apps/desktop/scripts/template.mjs changed",
+    "lighthouse:templates": "node apps/desktop/scripts/template.mjs lighthouse",
     "start": "pnpm --filter @spaka/desktop start",
     "prepare": "node scripts/hooks.mjs"
   },

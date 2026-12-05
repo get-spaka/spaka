@@ -92,22 +92,10 @@ export async function testMain(args: string[], runner: TestRunner): Promise<numb
   let preview: ReturnType<typeof startPreview> | undefined;
   const failed: string[] = [];
   try {
-    for (const [path, content] of projectFiles(files)) {
-      mkdirSync(dirname(join(project, path)), { recursive: true });
-      writeFileSync(join(project, path), content);
-    }
+    await writeProject(files, project, runner);
     for (const path of [...files.keys()].filter((p) => p.startsWith(`${TESTS}/`))) {
       mkdirSync(dirname(join(copy, path)), { recursive: true });
       writeFileSync(join(copy, path), files.get(path)!);
-    }
-    if (existsSync(join(project, "package.json"))) {
-      console.log("Installing its packages with Spaka's pnpm…");
-      const run = await pnpmInProject("install", [], {
-        projectDir: project,
-        folders: pnpmFolders(runner.dataDir),
-        nodeBinDir: dirname(process.execPath),
-      });
-      if (!run.ok) throw new Error(run.report.errors.map((e) => e.message).join("; ") || `pnpm stopped (${run.code})`);
     }
     // Spaka's preview engine, without its window: the exports read its server modules' loads and tasks through it.
     preview = startPreview(project, work, runner);
@@ -155,8 +143,24 @@ export async function testMain(args: string[], runner: TestRunner): Promise<numb
 
 const isPlace = (value: string): value is Place => (PLACES as readonly string[]).includes(value);
 
+/** A template's files written as a website's folder, its packages installed with Spaka's pnpm. */
+export async function writeProject(files: TemplateFiles, project: string, runner: TestRunner) {
+  for (const [path, content] of projectFiles(files)) {
+    mkdirSync(dirname(join(project, path)), { recursive: true });
+    writeFileSync(join(project, path), content);
+  }
+  if (!existsSync(join(project, "package.json"))) return;
+  console.log("Installing its packages with Spaka's pnpm…");
+  const run = await pnpmInProject("install", [], {
+    projectDir: project,
+    folders: pnpmFolders(runner.dataDir),
+    nodeBinDir: dirname(process.execPath),
+  });
+  if (!run.ok) throw new Error(run.report.errors.map((e) => e.message).join("; ") || `pnpm stopped (${run.code})`);
+}
+
 /** The preview's runtime and its server modules' process, a database of their own made with the migrations and seeds. */
-function startPreview(project: string, work: string, runner: TestRunner) {
+export function startPreview(project: string, work: string, runner: TestRunner) {
   const kept: (OutboxMail & { at: string })[] = [];
   let runtime!: Runtime;
   const server = existsSync(join(project, "server"))
@@ -201,13 +205,18 @@ async function previewPlace(preview: ReturnType<typeof startPreview>): Promise<S
   };
 }
 
-/** The Node or Cloudflare export, in a folder of its own, started on a free port with a new database and its seeds. */
-async function exportPlace(
+/**
+ * The Node or Cloudflare export, in a folder of its own, started on a free port
+ * with a new database and its seeds; without them for a measure, as a real
+ * publish has none.
+ */
+export async function exportPlace(
   place: "node" | "cloudflare",
   project: string,
   work: string,
   runner: TestRunner,
   host: ServerProcess | undefined,
+  { withSeeds = true }: { withSeeds?: boolean } = {},
 ): Promise<Started> {
   const out = join(work, place);
   const modules = new PackageModules({
@@ -238,7 +247,7 @@ async function exportPlace(
       secrets: settingValues(project),
     },
   });
-  const seeds = seedsIn(join(project, "server", "seeds"));
+  const seeds = withSeeds ? seedsIn(join(project, "server", "seeds")) : [];
   const port = await freePort();
   const url = `http://127.0.0.1:${port}`;
   let child: ChildProcess;

@@ -312,3 +312,4 @@ export async function compareMain(before: string, after: string, diffs: string, 
 }
 
 export { testMain } from "./app-tests";
+export { lighthouseMain } from "./lighthouse";
