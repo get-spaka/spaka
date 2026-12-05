@@ -216,6 +216,36 @@ describe("read from a .zip or a folder alike", () => {
     expect(writeZip(files()).equals(zip)).toBe(true);
   });
 
+  test("files already compressed (pictures, videos, fonts) are stored as they are, the others deflated (Q755)", async () => {
+    const noise = Buffer.from(Array.from({ length: 4096 }, (_, i) => (i * 7919) % 251));
+    const written = new Map([
+      ["media/hero.webp", noise],
+      ["media/Team.JPG", noise],
+      ["media/reel.mp4", noise],
+      ["fonts/display.woff2", noise],
+      ["pages/index.liquid", Buffer.from("<h1>Hello</h1>\n".repeat(200))],
+      ["media/logo.svg", Buffer.from("<svg></svg>\n".repeat(200))],
+    ]);
+    const zip = writeZip(written);
+    // Each entry's method, from the central directory: 0 stored, 8 deflated.
+    const methods = new Map<string, number>();
+    for (let at = zip.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02])); at >= 0; ) {
+      const name = zip.toString("utf8", at + 46, at + 46 + zip.readUInt16LE(at + 28));
+      methods.set(name, zip.readUInt16LE(at + 10));
+      at = zip.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02]), at + 46);
+    }
+    expect(Object.fromEntries(methods)).toEqual({
+      "fonts/display.woff2": 0,
+      "media/Team.JPG": 0,
+      "media/hero.webp": 0,
+      "media/logo.svg": 8,
+      "media/reel.mp4": 0,
+      "pages/index.liquid": 8,
+    });
+    expect(readZip(zip)).toEqual(written);
+    expect(writeZip(written).equals(zip)).toBe(true);
+  });
+
   test("a .zip of the template's folder, as the Finder makes it, is read at that folder", async () => {
     const wrapped = new Map([...files()].map(([p, b]) => [`atelier/${p}`, b]));
     wrapped.set("__MACOSX/atelier/._template.json", Buffer.from("x"));

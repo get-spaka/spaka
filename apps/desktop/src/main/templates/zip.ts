@@ -1,7 +1,8 @@
 // A template as a .zip (Q236): read without a library, stored or deflated
 // entries only, never a path outside the template, never more than it may
 // hold; written the same way, byte for byte the same for the same files, so
-// that a release's checksum names its contents.
+// that a release's checksum names its contents. Its pictures, videos and fonts,
+// compressed already, are stored as they are, the rest deflated (Q755).
 import { crc32, deflateRawSync, inflateRawSync } from "node:zlib";
 
 export type ZipLimits = { files: number; bytes: number };
@@ -13,6 +14,9 @@ const EOCD = 0x06054b50;
 const CENTRAL = 0x02014b50;
 const LOCAL = 0x04034b50;
 const UTF8 = 0x0800;
+
+/** Files whose own format is compressed already: deflating them again takes long and saves next to nothing (Q755). */
+const COMPRESSED = /\.(jpe?g|png|webp|avif|gif|mp4|m4v|mov|webm|mp3|m4a|ogg|opus|woff2?|zip|gz|br)$/i;
 
 /** A path a template may hold: relative, forward slashes, nothing that climbs out. */
 export function safePath(path: string): boolean {
@@ -75,7 +79,10 @@ export function readZip(zip: Buffer, limits: ZipLimits = ZIP_LIMITS): Map<string
   return files;
 }
 
-/** A .zip of these files, in path order, deflated, dated 1980-01-01 so that the same files make the same bytes. */
+/**
+ * A .zip of these files, in path order, deflated but for those compressed already (Q755), dated 1980-01-01 so that
+ * the same files make the same bytes.
+ */
 export function writeZip(files: Map<string, Buffer>): Buffer {
   const locals: Buffer[] = [];
   const centrals: Buffer[] = [];
@@ -84,13 +91,14 @@ export function writeZip(files: Map<string, Buffer>): Buffer {
     if (!safePath(path)) throw new Error(`Not a path a template may hold: ${path}`);
     const bytes = files.get(path)!;
     const name = Buffer.from(path, "utf8");
-    const packed = deflateRawSync(bytes, { level: 9 });
+    const method = COMPRESSED.test(path) ? 0 : 8;
+    const packed = method === 0 ? bytes : deflateRawSync(bytes, { level: 9 });
     const crc = crc32(bytes) >>> 0;
     const head = Buffer.alloc(30);
     head.writeUInt32LE(LOCAL, 0);
     head.writeUInt16LE(20, 4);
     head.writeUInt16LE(UTF8, 6);
-    head.writeUInt16LE(8, 8);
+    head.writeUInt16LE(method, 8);
     head.writeUInt16LE(0, 10); // 00:00
     head.writeUInt16LE(0x21, 12); // 1980-01-01
     head.writeUInt32LE(crc, 14);
@@ -105,7 +113,7 @@ export function writeZip(files: Map<string, Buffer>): Buffer {
     entry.writeUInt16LE(20, 4);
     entry.writeUInt16LE(20, 6);
     entry.writeUInt16LE(UTF8, 8);
-    entry.writeUInt16LE(8, 10);
+    entry.writeUInt16LE(method, 10);
     entry.writeUInt16LE(0, 12);
     entry.writeUInt16LE(0x21, 14);
     entry.writeUInt32LE(crc, 16);
