@@ -8,7 +8,7 @@
 // lockfile change. A site whose modules have scheduled tasks keeps it
 // running while the site is open: the tasks run there at their time (Q637).
 import { type ChildProcess, spawn } from "node:child_process";
-import { mkdirSync, realpathSync } from "node:fs";
+import { mkdirSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { ActionAnswer, ActionLimit, DataApi, ModuleKind, ServerHost, TaskSchedule } from "@spaka/runtime";
@@ -71,6 +71,31 @@ const real = (path: string) => {
 };
 
 /**
+ * The files a server process runs, as they are on the disk: those of server/,
+ * package.json and the lockfile, each by its size and the time it was written.
+ */
+export function serverFiles(root: string): string {
+  let inServer: string[] = [];
+  try {
+    inServer = readdirSync(join(root, "server"), { recursive: true }).map(
+      (path) => `server/${String(path).split("\\").join("/")}`,
+    );
+  } catch {
+    // No server/ folder.
+  }
+  return [...inServer.sort(), "package.json", "pnpm-lock.yaml"]
+    .flatMap((path) => {
+      try {
+        const stat = statSync(join(root, path), { bigint: true });
+        return stat.isFile() ? [`${path} ${stat.size} ${stat.mtimeNs}`] : [];
+      } catch {
+        return [];
+      }
+    })
+    .join("\n");
+}
+
+/**
  * The few variables Windows needs for a program's network and files, besides the secrets.
  * Node's libuv adds a few more there, from Spaka's own (PATH, USERPROFILE and the like):
  * Node cannot start a program without them on Windows.
@@ -90,6 +115,8 @@ export class ServerProcess implements ServerHost {
   private clockAt: number | null = null;
   /** The errors said while the database is reset, for the one who reset it. */
   private listening: string[] | undefined;
+  /** The server's files as they were when the process was started (serverFiles). */
+  private startedWith: string | undefined;
 
   constructor(private readonly o: ServerProcessOptions) {}
 
@@ -164,6 +191,19 @@ export class ServerProcess implements ServerHost {
     this.start().catch((error) => {
       if (!this.stopped) this.say("error", "server", error instanceof Error ? error.message : String(error));
     });
+  }
+
+  /**
+   * server/, package.json or the lockfile changed on the disk: the process is
+   * stopped, to start again with them, unless it was started with the files
+   * as they are now. The file watcher can tell of a file late, after a page
+   * already started the process with it: stopping it then would only drop
+   * the loads it kept and cut its calls short. Answers whether it stopped.
+   */
+  filesChanged(): boolean {
+    if (this.started && this.startedWith === serverFiles(this.o.root)) return false;
+    this.restart();
+    return true;
   }
 
   /** Stops the process: the next call starts it again, with the modules as they are then. */
@@ -288,6 +328,8 @@ export class ServerProcess implements ServerHost {
   }
 
   private async spawn(): Promise<ChildProcess> {
+    // Before the process reads them: a file written meanwhile differs, and starts it again.
+    this.startedWith = serverFiles(this.o.root);
     const platform = this.o.platform ?? process.platform;
     const executable = real(this.o.executable ?? process.execPath);
     mkdirSync(this.o.filesDir, { recursive: true });
