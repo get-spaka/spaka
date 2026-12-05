@@ -7,7 +7,7 @@
 // template:image` finds images and adds them with their credits, or generates
 // them with a key set in the terminal; `pnpm template:test <folder>` runs an app
 // template's tests in Spaka's preview engine and its Node and Cloudflare
-// exports (Q666). The checks are
+// exports (Q666); `pnpm lighthouse:templates` measures their home pages. The checks are
 // the app's own code, bundled here on the fly so that Node runs them as they are.
 // Spaka's own templates live in the public repository
 // get-spaka/templates, a submodule at apps/desktop/templates (Q250,
@@ -18,7 +18,7 @@
 // that CI runs, and `pnpm template:snapshot` takes the published catalogue
 // and pictures to ship with the app (Q247).
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -93,6 +93,23 @@ if (command === "check") {
     await testMain(
       args.filter((a) => a !== "--no-build"),
       { root, hostsDir: join(desktop, "out/hosts"), dataDir: join(root, "e2e/.runs/template-test-tools") },
+    ),
+  );
+} else if (command === "lighthouse") {
+  // Each template's home page measured by Lighthouse, as a Node export (lighthouse plan, slice 9).
+  if (!args.includes("--no-build")) {
+    const built = spawnSync(process.execPath, [join(desktop, "scripts/bundle-hosts.mjs")], { stdio: "inherit" });
+    if (built.status !== 0) process.exit(built.status ?? 1);
+  }
+  const { lighthouseMain } = await cli();
+  const all = readdirSync(templates)
+    .filter((id) => existsSync(join(templates, id, "template.json")))
+    .map((id) => join(templates, id));
+  process.exit(
+    await lighthouseMain(
+      args.filter((a) => a !== "--no-build"),
+      { root, hostsDir: join(desktop, "out/hosts"), dataDir: join(root, "e2e/.runs/template-test-tools") },
+      all,
     ),
   );
 } else if (command === "image") {
