@@ -132,7 +132,17 @@ describe("an app written with Basecoat", () => {
     rmSync(out, { recursive: true, force: true });
     await invoke("export:run", out, "static");
     const css = readFileSync(join(out, "assets", "site.css"), "utf8");
-    expect(css).toContain("@layer theme, base, daisyui, kit, components, utilities;");
+    // Minified by lightningcss (Q744), which drops the statement of the layers' order when
+    // they first appear in that order: the order is the one of their first appearance.
+    const layers = [...css.matchAll(/@layer ([\w-]+)/g)].map((m) => m[1]);
+    expect([...new Set(layers)].filter((l) => l !== "properties")).toEqual([
+      "theme",
+      "base",
+      "daisyui",
+      "kit",
+      "components",
+      "utilities",
+    ]);
     expect(css).toMatch(/@layer kit\s*\{[\s\S]*\.btn/);
     expect(css).not.toContain("--color-base-100");
     expect(existsSync(join(out, "assets", "basecoat.js"))).toBe(true);
