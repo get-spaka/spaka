@@ -208,10 +208,9 @@ export class ServerProcess implements ServerHost {
       // Under Spaka's sandbox on Windows, the process that ends is the launcher:
       // the node it started, which holds the database, is ended by its job a
       // moment later, so the removal is tried again while Windows says EPERM or
-      // EBUSY, without holding the app's main process up meanwhile. Windows can
-      // hold the file several seconds more (seen past 5 s on CI's runners): up to 15 s.
+      // EBUSY, without holding the app's main process up meanwhile.
       for (const end of ["", "-wal", "-shm", "-journal"])
-        await rm(`${this.o.dbFile}${end}`, { force: true, maxRetries: 75, retryDelay: 200 });
+        await rm(`${this.o.dbFile}${end}`, { force: true, maxRetries: 25, retryDelay: 200 });
       if (this.stopped || this.restarts !== restarts)
         throw new Error("the server process was stopped before it started");
       return this.spawn();
