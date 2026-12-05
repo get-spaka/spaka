@@ -3,7 +3,18 @@
 // is never shown), and a throwaway data folder and projects folder, so that a
 // check never touches the maker's own.
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { _electron, type ElectronApplication, type Page } from "playwright";
@@ -105,6 +116,7 @@ export async function launchApp({
     mkdirSync(dataDir, { recursive: true });
     writeFileSync(join(dataDir, "settings.json"), JSON.stringify({ tourSeen: true }));
   }
+  sharePnpm(dataDir);
   const app = await _electron.launch({
     executablePath: packaged ? backgroundPackagedApp() : backgroundElectron(),
     args: packaged ? [] : [appDir],
@@ -149,10 +161,54 @@ export async function launchApp({
     },
     async close() {
       await app.close();
+      keepPnpm(dataDir);
       // What the app started (a template's packages installing) may still write there a moment: tried again.
       rmSync(scratch, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     },
   };
+}
+
+/**
+ * Spaka's pnpm (ADR 0013) for the whole run, in the run's folder (Q563): each
+ * app would otherwise download the program and every package again, into a
+ * data folder of its own. The program a first app downloaded is copied into
+ * the next apps' data folders (a copy: some checks put a fake pnpm there), and
+ * pnpm's store and cache are the run's, which pnpm lets several installs use
+ * at once. Outside a run's folder, each app keeps its own.
+ */
+const sharedPnpm = process.env.SPAKA_TESTS_TMP ? join(process.env.SPAKA_TESTS_TMP, "spaka-pnpm") : undefined;
+/** A program smaller than this is a check's fake pnpm, a script, and not kept for the others. */
+const REAL_PNPM = 1024 * 1024;
+
+function sharePnpm(dataDir: string) {
+  if (!sharedPnpm) return;
+  const tools = join(sharedPnpm, "tools");
+  if (existsSync(tools)) cpSync(tools, join(dataDir, "tools"), { recursive: true });
+  mkdirSync(join(dataDir, "pnpm"), { recursive: true });
+  for (const name of ["store", "cache"]) {
+    mkdirSync(join(sharedPnpm, name), { recursive: true });
+    // A junction on Windows, which needs no rights a symbolic link would.
+    symlinkSync(join(sharedPnpm, name), join(dataDir, "pnpm", name), "junction");
+  }
+}
+
+/** The program this app downloaded, kept for the run's next apps, moved into place whole. */
+function keepPnpm(dataDir: string) {
+  const tools = join(dataDir, "tools");
+  if (!sharedPnpm || !existsSync(tools)) return;
+  for (const name of readdirSync(tools)) {
+    const kept = join(sharedPnpm, "tools", name);
+    const program = readdirSync(join(tools, name)).find((file) => /^pnpm(\.exe)?$/.test(file));
+    if (!name.startsWith("pnpm-") || existsSync(kept) || !program) continue;
+    if (statSync(join(tools, name, program)).size < REAL_PNPM) continue;
+    const partial = `${kept}.partial-${process.pid}`;
+    cpSync(join(tools, name), partial, { recursive: true });
+    try {
+      renameSync(partial, kept);
+    } catch {
+      rmSync(partial, { recursive: true, force: true });
+    }
+  }
 }
 
 /** The interface's page: Playwright also lists the preview's view as a window. */
