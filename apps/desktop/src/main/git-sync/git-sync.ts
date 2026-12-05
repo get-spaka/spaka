@@ -16,6 +16,17 @@ import { openEngine } from "./open";
 import { synced, syncedFiles } from "./synced";
 import { type FoundGit, findGit } from "./system-git";
 
+// On Windows, a file git has just written stays held a moment (by the system's
+// antivirus, among others), and a folder's removal is refused: it is tried again.
+const AGAIN = { recursive: true, force: true, maxRetries: 25, retryDelay: 200 };
+
+/** Removes a folder left after the work, without ever putting its failure in place of the work's answer. */
+function leave(folder: string): void {
+  try {
+    rmSync(folder, AGAIN);
+  } catch {}
+}
+
 /** How a project is synced, as kept in Spaka's data. */
 export type GitSyncSettings = {
   /** The repository's address, as the maker gave it. */
@@ -181,7 +192,7 @@ export class GitSync {
           ? { username: tokenUser(url), password: request.token as string }
           : undefined;
     const gitDir = this.gitDir(project.id);
-    rmSync(gitDir, { recursive: true, force: true });
+    rmSync(gitDir, AGAIN);
     let kept = false;
     try {
       const engine = openEngine({ gitDir, workTree: project.path, url, auth, git: git ?? null });
@@ -209,7 +220,7 @@ export class GitSync {
       kept = true;
       return found;
     } finally {
-      if (!kept) rmSync(gitDir, { recursive: true, force: true });
+      if (!kept) leave(gitDir);
     }
   }
 
@@ -344,8 +355,8 @@ export class GitSync {
       made = undefined;
       return { id, name, path };
     } finally {
-      rmSync(temp, { recursive: true, force: true });
-      if (made) rmSync(made, { recursive: true, force: true });
+      leave(temp);
+      if (made) leave(made);
     }
   }
 

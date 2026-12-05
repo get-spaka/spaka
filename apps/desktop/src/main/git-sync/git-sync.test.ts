@@ -4,12 +4,27 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import type { Vault } from "../connectors/connectors";
 import type { Identity } from "./engine";
 import { type ConnectRequest, FIRST_COMMIT, GitSync, SPAKA, SPAKA_ON_GITHUB, spakaFor, tokenUser } from "./git-sync";
 import { type FoundGit, findGit, withoutRepositoryEnv } from "./system-git";
 import { type GitServer, gitServer } from "./test-git-server";
+
+// A folder Windows holds a moment after git wrote in it (its antivirus, among
+// others): its removal refused, as on a Windows runner.
+const held = vi.hoisted(() => ({ on: false }));
+vi.mock("node:fs", async (original) => {
+  const fs = await original<typeof import("node:fs")>();
+  return {
+    ...fs,
+    rmSync: (path: import("node:fs").PathLike, options?: import("node:fs").RmOptions) => {
+      if (held.on && fs.existsSync(path))
+        throw Object.assign(new Error(`EPERM, Permission denied: '${path}'`), { code: "EPERM" });
+      return fs.rmSync(path, options);
+    },
+  };
+});
 
 const system = findGit();
 const spaka: Identity = { name: "Spaka", email: "spaka@example.com" };
@@ -159,6 +174,25 @@ describe.each(engines)("%s", (_, git) => {
     ).rejects.toMatchObject({ kind: "here" });
     expect(existsSync(there.folder)).toBe(false);
     expect(existsSync(join(there.data, project.id, "git"))).toBe(false);
+  });
+
+  test("a folder Windows still holds doesn't take the answer's place: the refusal, the check's outcome", async () => {
+    const dev = developer();
+    write("README.md", "# Mine\n", dev);
+    sh(dev, "add", "-A");
+    sh(dev, "commit", "-qm", "Start");
+    sh(dev, "push", "-q", "origin", "main");
+    const there = elsewhere();
+    server.create(`${name}-empty`);
+    held.on = true;
+    try {
+      await expect(there.s.clone({ url: server.url(name), maker }, () => there.folder)).rejects.toMatchObject({
+        kind: "no-project",
+      });
+      expect((await sync().check(project, { url: server.url(`${name}-empty`), maker })).outcome).toBe("started");
+    } finally {
+      held.on = false;
+    }
   });
 
   test("an empty repository: the project is its first commit, by Spaka with the maker, pushed on main", async () => {
