@@ -49,6 +49,7 @@ import {
   pageName,
   readTemplate,
   TEMPLATE_ENTRIES,
+  TEMPLATE_PACKAGE_SCOPE,
   TESTS,
   TEXT,
   type Template,
@@ -61,8 +62,8 @@ export type TemplateCheck = { template?: Template; errors: string[]; warnings: s
 /** The app version that knows a site's packages (ADR 0013, Q543). */
 export const PACKAGES_APP = "0.2.0";
 
-/** What a template's package.json holds: its dependencies, and maybe these. */
-const PACKAGE_FIELDS = new Set(["name", "private", "type", "dependencies", "spaka"]);
+/** What a template's package.json holds: its dependencies, and maybe these; in get-spaka/templates, its name and version for Changesets (Q758). */
+const PACKAGE_FIELDS = new Set(["name", "version", "private", "type", "dependencies", "spaka"]);
 
 /** The app version that serves a website written with Basecoat (ADR 0022, Q710). */
 export const BASECOAT_APP = "0.2.0";
@@ -146,6 +147,9 @@ export async function checkTemplate(files: TemplateFiles, { finished = false } =
 
   // ---- its packages (ADR 0013, Q542, Q546) -----------------------------------
   const declared = packagesProblems(files, errors);
+  // A template published from get-spaka/templates: its package's name and version (Q758); an imported one may differ.
+  if (finished)
+    errors.push(...packageVersionProblems(files.get("package.json")?.toString("utf8"), manifest.id, manifest.version));
   if (declared.size && olderVersion(manifest.app ?? "0.0.0", PACKAGES_APP))
     errors.push(
       `package.json: packages need Spaka ${PACKAGES_APP} or later: add "app": "${PACKAGES_APP}" to template.json.`,
@@ -396,6 +400,9 @@ export const CHANGE_TYPES = ["feat", "fix", "style", "refactor", "perf", "docs",
 /** `- fix: …`, `- feat(menu): …`, `- refactor!: …`; a line indented under it continues it. */
 const CHANGE_LINE = new RegExp(`^- (${CHANGE_TYPES.join("|")})(\\([a-z0-9-]+\\))?!?: \\S`);
 
+/** The heading Changesets puts over an entry's lines (Q758). */
+const CHANGES_HEADING = /^### (Major|Minor|Patch) Changes$/;
+
 /**
  * A template's CHANGELOG.md (Q560, Q561): "## <version>" per version, the
  * newest first, the one template.json says among them; each entry lines of
@@ -420,8 +427,11 @@ export function changelogProblems(text: string | undefined, version: string): st
     if (seen.has(entry.version)) problems.push(`${CHANGELOG}: ${entry.version} has two entries.`);
     else if (!entry.lines.length) problems.push(`${CHANGELOG}: the entry for ${entry.version} says nothing.`);
     seen.add(entry.version);
-    // Each line a change; a line indented under one continues it.
-    for (const [i, line] of entry.lines.entries())
+    // Each line a change; a line indented under one continues it; Changesets' headings between them (Q758).
+    const lines = entry.lines.filter((line) => !CHANGES_HEADING.test(line.trim()));
+    if (!lines.length && entry.lines.length)
+      problems.push(`${CHANGELOG}: the entry for ${entry.version} says nothing.`);
+    for (const [i, line] of lines.entries())
       if (!CHANGE_LINE.test(line) && !(i > 0 && /^\s{2,}\S/.test(line)))
         problems.push(
           `${CHANGELOG}, ${entry.version}: "${line.trim().slice(0, 60)}" is not a line "- <type>: what changes", the type one of ${CHANGE_TYPES.join(", ")} (Q561).`,
@@ -605,6 +615,36 @@ export function kitProblems(text: string | undefined, category: string, app: str
   return problems;
 }
 
+/**
+ * In get-spaka/templates, a template's package.json names it
+ * `@spaka-templates/<id>` and holds its version, which Changesets makes and
+ * template.json repeats (Q758). Both are optional: a template made elsewhere
+ * has neither.
+ */
+export function packageVersionProblems(text: string | undefined, id: string, version: string): string[] {
+  let json: { name?: unknown; version?: unknown };
+  try {
+    json = text === undefined ? {} : JSON.parse(text);
+  } catch {
+    return [];
+  }
+  if (!json || typeof json !== "object") return [];
+  const problems: string[] = [];
+  if (
+    typeof json.name === "string" &&
+    json.name.startsWith(TEMPLATE_PACKAGE_SCOPE) &&
+    json.name !== `${TEMPLATE_PACKAGE_SCOPE}${id}`
+  )
+    problems.push(
+      `package.json: its name is ${TEMPLATE_PACKAGE_SCOPE}${id}, after template.json's id, not ${json.name}.`,
+    );
+  if (json.version !== undefined && json.version !== version)
+    problems.push(
+      `package.json: version ${JSON.stringify(json.version)}, template.json ${version}: the two are the same, as the pull request "chore: release" makes them (Q758).`,
+    );
+  return problems;
+}
+
 function packagesProblems(files: TemplateFiles, errors: string[]): Map<string, string> {
   const declared = new Map<string, string>();
   const manifest = files.get("package.json")?.toString("utf8");
@@ -627,7 +667,7 @@ function packagesProblems(files: TemplateFiles, errors: string[]): Map<string, s
   for (const key of Object.keys(json))
     if (!PACKAGE_FIELDS.has(key))
       errors.push(
-        `package.json: "${key}": a template's package.json holds its dependencies only, with name, private, type and its kit.`,
+        `package.json: "${key}": a template's package.json holds its dependencies only, with name, version, private, type and its kit.`,
       );
   const dependencies = (json as { dependencies?: unknown }).dependencies ?? {};
   if (typeof dependencies !== "object" || Array.isArray(dependencies) || dependencies === null) {

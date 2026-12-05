@@ -40,6 +40,9 @@ export const GUIDE = "TEMPLATE.md";
 /** Its history, one entry per version (Q560): read by the checks, never in its .zip nor in a website. */
 export const CHANGELOG = "CHANGELOG.md";
 
+/** The name of a template's package in get-spaka/templates, where Changesets makes its versions (Q758). */
+export const TEMPLATE_PACKAGE_SCOPE = "@spaka-templates/";
+
 /** An app template's tests (Q666): run by `pnpm template:test`, never in its .zip nor in a website. */
 export const TESTS = "tests";
 
@@ -223,20 +226,39 @@ function picturesOf(files: TemplateFiles): TemplatePictures {
   };
 }
 
-/** What a new project copies of a template: its site's files, not its manifest, guide, pictures, readme or licence (Q240, Q299). */
+/**
+ * What a new project copies of a template: its site's files, not its manifest,
+ * guide, pictures, readme or licence (Q240, Q299); its package.json without
+ * the name and version get-spaka/templates gives it (Q758), which are the
+ * template's, not the website's.
+ */
 export function projectFiles(files: TemplateFiles): TemplateFiles {
   return new Map(
-    [...files].filter(([path]) => {
-      const top = path.split("/")[0]!;
-      return (
-        TEMPLATE_ENTRIES.has(top) &&
-        path !== MANIFEST &&
-        path !== GUIDE &&
-        top !== PICTURES &&
-        !/^(?:README|LICEN[CS]E)/.test(top)
-      );
-    }),
+    [...files]
+      .filter(([path]) => {
+        const top = path.split("/")[0]!;
+        return (
+          TEMPLATE_ENTRIES.has(top) &&
+          path !== MANIFEST &&
+          path !== GUIDE &&
+          top !== PICTURES &&
+          !/^(?:README|LICEN[CS]E)/.test(top)
+        );
+      })
+      .map(([path, bytes]) => [path, path === "package.json" ? withoutTemplateRelease(bytes) : bytes]),
   );
+}
+
+/** A template's package.json without its name and version in get-spaka/templates (Q758); another as it is. */
+function withoutTemplateRelease(bytes: Buffer): Buffer {
+  try {
+    const json = JSON.parse(bytes.toString("utf8"));
+    if (typeof json?.name !== "string" || !json.name.startsWith(TEMPLATE_PACKAGE_SCOPE)) return bytes;
+    const { name: _name, version: _version, ...rest } = json;
+    return Buffer.from(`${JSON.stringify(rest, null, 2)}\n`);
+  } catch {
+    return bytes;
+  }
 }
 
 /** A page's name in pictures/pages/: "home" for /, "menu" for /menu, "blog-first-post" for /blog/first-post. */

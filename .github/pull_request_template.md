@@ -1,4 +1,7 @@
-<!-- What this changes, and how it was checked. -->
+<!--
+What this changes, and how it was checked. The title follows Conventional
+Commits, as main's commit will: `fix(preview): what changes` (Q756).
+-->
 
 - [ ] Run the checks on macOS and Windows
 

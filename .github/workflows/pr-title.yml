@@ -1,0 +1,38 @@
+# A pull request's title follows Conventional Commits (Q756): a squash merge
+# makes it main's commit, and Lefthook's commit-msg hook does not see it.
+# Checked again when the title is edited. commitlint runs from a folder of its
+# own, beside a copy of commitlint.config.mjs, without installing Spaka.
+name: Pull request title
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+permissions:
+  contents: read
+jobs:
+  title:
+    name: Conventional title
+    if: github.event.action != 'edited' || github.event.changes.title
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            commitlint.config.mjs
+            package.json
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: commitlint, at the version of Spaka's package.json
+        shell: bash
+        run: |
+          at() { node -p "require('./package.json').devDependencies['$1']"; }
+          packages="@commitlint/cli@$(at @commitlint/cli) @commitlint/config-conventional@$(at @commitlint/config-conventional)"
+          dir="$RUNNER_TEMP/commitlint"
+          mkdir -p "$dir" && cp commitlint.config.mjs "$dir/"
+          cd "$dir" && echo '{"private":true}' > package.json
+          npm install --silent --no-audit --no-fund $packages
+          printf '%s\n' "$TITLE" | npx --no-install commitlint --verbose
+        env:
+          TITLE: ${{ github.event.pull_request.title }}

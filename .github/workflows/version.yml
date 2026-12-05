@@ -1,0 +1,50 @@
+# The next version of the app (Q757): each push to main brings the pull request
+# "chore: release" (branch changeset-release/main) up to date with the
+# changesets main holds. Its version step (`pnpm release:version`) assembles the
+# release notes from the changesets' "Notes:" (docs/releases/X.Y.Z.md), then
+# Changesets bumps @spaka/desktop's version and writes apps/desktop/CHANGELOG.md.
+# Merging it chooses the release; Matt then reads the notes over and pushes the
+# tag vX.Y.Z, which release.yml builds. A pull request made by GitHub's token
+# starts no workflow, so its checks are asked for here, as ci-box.yml does.
+# GitHub's token may open it once the repository's Settings, Actions, General,
+# allow GitHub Actions to create pull requests.
+name: Version
+on:
+  push:
+    branches: [main]
+concurrency:
+  group: version
+  cancel-in-progress: false
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+jobs:
+  version:
+    name: 'The pull request "chore: release"'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # The whole history: each changelog line names the pull request of its changeset's commit.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      # Changesets reads the packages' manifests, not their dependencies: the root's alone.
+      - run: pnpm install --frozen-lockfile --filter spaka
+      - id: changesets
+        uses: changesets/action@v2
+        with:
+          version-script: pnpm release:version
+          pr-title: "chore: release"
+          commit-message: "chore: release"
+      - name: The checks of the pull request
+        if: steps.changesets.outputs.pr-number
+        run: gh workflow run ci.yml --repo "$REPOSITORY" --ref changeset-release/main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}

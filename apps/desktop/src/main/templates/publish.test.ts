@@ -2,7 +2,7 @@
 // 0016): what a publish sends from the templates' main branch and the
 // published catalogue, in what order, and what it refuses.
 import { createHash } from "node:crypto";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
@@ -11,6 +11,7 @@ import {
   type Bucket,
   CATALOGUE_CACHE,
   CHANGELOG,
+  changesetTemplates,
   IMMUTABLE,
   PUBLISHED_FORMAT,
   type PublishedCatalogue,
@@ -18,6 +19,7 @@ import {
   planFromRelease,
   planPublish,
   publish,
+  releaseFieldsAlone,
   touchedTemplates,
   versionProblems,
 } from "./publish";
@@ -47,8 +49,11 @@ function bump(root: string, id: string, change: (manifest: Record<string, unknow
   const before = manifest.version;
   change(manifest);
   writeFileSync(file, JSON.stringify(manifest, null, 2));
-  // A new version has its entry in CHANGELOG.md, as the checks ask (Q560).
+  // A new version has its entry in CHANGELOG.md, as the checks ask (Q560), and is in package.json too (Q758).
   if (manifest.version !== before) {
+    const packageFile = join(root, id, "package.json");
+    const json = existsSync(packageFile) ? JSON.parse(readFileSync(packageFile, "utf8")) : undefined;
+    if (json && "version" in json) writeFileSync(packageFile, JSON.stringify({ ...json, version: manifest.version }));
     const changelog = join(root, id, CHANGELOG);
     // Its entry above the newest one, under the title.
     writeFileSync(
@@ -386,6 +391,15 @@ describe("a template's CHANGELOG.md (Q560, Q561)", () => {
     ]);
   });
 
+  test("as Changesets writes it: the package's name, then each entry's lines under its kind of change (Q758)", () => {
+    const written =
+      "# @spaka-templates/reel\n\n## 1.2.0\n\n### Minor Changes\n\n- feat: a gallery\n\n### Patch Changes\n\n- fix(menu): x\n  on phones\n\n## 1.1.0\n\n- fix: y\n";
+    expect(changelogProblems(written, "1.2.0")).toEqual([]);
+    expect(changelogProblems("## 1.2.0\n\n### Patch Changes\n", "1.2.0")).toEqual([
+      expect.stringMatching(/the entry for 1\.2\.0 says nothing/),
+    ]);
+  });
+
   test("required of a finished template, and never a warning of what it holds", async () => {
     const root = checkout();
     const files = readTemplateFolder(join(root, "reel"));
@@ -441,6 +455,42 @@ describe("a pull request's check (Q560)", () => {
       expect.stringMatching(/files changed but its version did not/),
     ]);
     expect(versionProblems("aspect", "0.9.0", "1.0.0", published)).toEqual([expect.stringMatching(/goes back/)]);
+  });
+
+  test("a package.json that gains its name, version and private alone changes nothing of the template (Q758)", () => {
+    const deps = { type: "module", dependencies: { motion: "14.9.0" } };
+    const before = JSON.stringify({ private: true, ...deps });
+    expect(
+      releaseFieldsAlone(
+        before,
+        JSON.stringify({ name: "@spaka-templates/reel", version: "1.1.0", private: true, ...deps }),
+      ),
+    ).toBe(true);
+    expect(
+      releaseFieldsAlone(
+        undefined,
+        JSON.stringify({ name: "@spaka-templates/ruled", version: "1.0.0", private: true }),
+      ),
+    ).toBe(true);
+    expect(
+      releaseFieldsAlone(before, JSON.stringify({ private: true, ...deps, dependencies: { motion: "14.9.1" } })),
+    ).toBe(false);
+    expect(releaseFieldsAlone(undefined, before)).toBe(false);
+    expect(releaseFieldsAlone(before, "{")).toBe(false);
+  });
+
+  test("a changeset that names the template stands for its next version, which the release gives it (Q758)", () => {
+    expect(versionProblems("reel", "1.1.0", "1.1.0", published, true)).toEqual([]);
+    expect(versionProblems("aspect", "1.0.0", "1.0.0", published, true)).toEqual([]);
+    // A version changed by hand is still held to the rules.
+    expect(versionProblems("aspect", "0.9.0", "1.0.0", published, true)).toEqual([expect.stringMatching(/goes back/)]);
+    expect(
+      changesetTemplates([
+        "---\n\"@spaka-templates/reel\": patch\n'@spaka-templates/aspect': minor\n---\n\nfix: the prices line up\n",
+        "---\n---\n",
+        '---\n"@spaka/desktop": patch\n---\n\n"@spaka-templates/beacon": no\n',
+      ]),
+    ).toEqual(new Set(["reel", "aspect"]));
   });
 });
 

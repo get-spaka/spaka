@@ -19,8 +19,11 @@ for (const dir of [root, join(root, "apps/desktop/templates")]) {
       const hook = resolve(dir, hooksDir, name);
       return existsSync(hook) && readFileSync(hook, "utf8").includes("lefthook");
     };
-    // The templates' lefthook.yml has no pre-push.
-    if (installed("pre-commit") && (dir !== root || installed("pre-push"))) continue;
+    // Each hook its lefthook.yml names (the templates' has no pre-push), installed once.
+    const hooks = ["pre-commit", "commit-msg", "pre-push"].filter((name) =>
+      new RegExp(`^${name}:`, "m").test(readFileSync(join(dir, "lefthook.yml"), "utf8")),
+    );
+    if (hooks.every(installed)) continue;
     execFileSync(lefthook, ["install"], { cwd: dir, stdio: "ignore", shell: process.platform === "win32" });
     console.log(`Git hooks installed in ${dir === root ? "the repository" : "apps/desktop/templates"} (lefthook.yml)`);
   } catch {

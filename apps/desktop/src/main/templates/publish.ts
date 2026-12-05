@@ -12,7 +12,7 @@ import { basename, dirname, join } from "node:path";
 import { checkTemplate } from "./check";
 import { checkPackagesOnline } from "./check-packages";
 import { MANIFEST, Manifest, olderVersion } from "./manifest";
-import { CHANGELOG, readTemplateFolder, TESTS, type TemplateFiles } from "./reader";
+import { CHANGELOG, readTemplateFolder, TEMPLATE_PACKAGE_SCOPE, TESTS, type TemplateFiles } from "./reader";
 import { CATALOGUE_FILE, type Catalogue, type EarlierEntry, templateFolders } from "./release";
 import { writeZip } from "./zip";
 
@@ -187,25 +187,63 @@ export function touchedTemplates(paths: string[]): string[] {
  * Why a template a pull request changes cannot be published as it is (Q560):
  * its files changed but not its version, its version went back, or that
  * version is already published. `before` is its version on the base branch,
- * undefined for a new template.
+ * undefined for a new template. `changeset`: the pull request adds a changeset
+ * naming it, and the pull request "chore: release" gives it its next version
+ * (Q758), so its version stays as it is.
  */
 export function versionProblems(
   id: string,
   now: string,
   before: string | undefined,
   published: PublishedCatalogue,
+  changeset = false,
 ): string[] {
+  if (changeset && before === now) return [];
   if (published.templates.some((t) => t.id === id && t.version === now))
     return [
-      `${id} ${now} is already published: a published version is never replaced, give it a new version in template.json and an entry in its ${CHANGELOG}.`,
+      `${id} ${now} is already published: a published version is never replaced. Add a changeset that names it: pnpm changeset (Q758).`,
     ];
   if (before === undefined) return [];
   if (before === now)
     return [
-      `${id}'s files changed but its version did not (${now}): give it a new version in template.json and an entry in its ${CHANGELOG}.`,
+      `${id}'s files changed but its version did not (${now}): add a changeset that names it, pnpm changeset (Q758).`,
     ];
   if (olderVersion(now, before)) return [`${id}'s version goes back, from ${before} to ${now}.`];
   return [];
+}
+
+/**
+ * The templates the changesets name (Q758), by their id: a changeset's front
+ * matter lists `"@spaka-templates/<id>": patch`, one a line.
+ */
+export function changesetTemplates(texts: string[]): Set<string> {
+  const ids = new Set<string>();
+  for (const text of texts) {
+    const front = text.match(/^---\r?\n([\s\S]*?)^---/m)?.[1] ?? "";
+    for (const match of front.matchAll(new RegExp(`^\\s*["']?${TEMPLATE_PACKAGE_SCOPE}([a-z0-9-]+)["']?\\s*:`, "gm")))
+      ids.add(match[1]!);
+  }
+  return ids;
+}
+
+/**
+ * Whether a template's package.json changed in nothing but the fields
+ * get-spaka/templates gives it for Changesets: its name, version and
+ * `private` (Q758). Such a change is not one of the template's files: a
+ * website made from it copies neither name nor version. `before` is
+ * undefined when it had no package.json.
+ */
+export function releaseFieldsAlone(before: string | undefined, now: string | undefined): boolean {
+  const rest = (text: string | undefined) => {
+    if (text === undefined) return {};
+    const { name: _name, version: _version, private: _private, ...others } = JSON.parse(text);
+    return others;
+  };
+  try {
+    return JSON.stringify(rest(before)) === JSON.stringify(rest(now));
+  } catch {
+    return false;
+  }
 }
 
 /** A template's id and version, from its manifest alone; undefined when it cannot be read. */

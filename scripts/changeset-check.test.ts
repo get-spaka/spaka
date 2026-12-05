@@ -1,0 +1,36 @@
+import { expect, test } from "vitest";
+import { appFiles, coversApp, problem } from "./changeset-check.ts";
+
+test("the app's files are its code, scripts, dependencies and packages, not its tests (Q757)", () => {
+  expect(
+    appFiles([
+      "apps/desktop/src/main/preview/server-process.ts",
+      "apps/desktop/src/main/preview/server-process.test.ts",
+      "apps/desktop/package.json",
+      "packages/runtime/src/index.ts",
+      "apps/desktop/templates",
+      "e2e/app.ts",
+      "docs/plans/changesets.md",
+      "apps/site/src/pages/index.astro",
+    ]),
+  ).toEqual([
+    "apps/desktop/src/main/preview/server-process.ts",
+    "apps/desktop/package.json",
+    "packages/runtime/src/index.ts",
+  ]);
+});
+
+test("a changeset covers the app when it names it, or nothing at all", () => {
+  expect(coversApp('---\n"@spaka/desktop": patch\n---\n\nfix: x\n')).toBe(true);
+  expect(coversApp("---\n---\n")).toBe(true);
+  expect(coversApp('---\n"@spaka/site": patch\n---\n\nfix: x\n')).toBe(false);
+});
+
+test("a change to the app without a changeset is told what to do; with one, or without app files, it passes", () => {
+  const read = (path: string) =>
+    path === ".changeset/kind-owls.md" ? '---\n"@spaka/desktop": minor\n---\n\nfeat: x\n' : undefined;
+  expect(problem(["M\tapps/desktop/src/main/index.ts"], read)).toMatch(/has no changeset[\s\S]*pnpm changeset --empty/);
+  expect(problem(["modified\tapps/desktop/src/main/index.ts", "added\t.changeset/kind-owls.md"], read)).toBeUndefined();
+  expect(problem(["M\tapps/desktop/src/main/index.ts", "M\t.changeset/kind-owls.md"], read)).toMatch(/no changeset/);
+  expect(problem(["M\tdocs/plans/changesets.md"], read)).toBeUndefined();
+});
