@@ -11,6 +11,8 @@ export type SiteFonts = {
   fallbacks: string[];
   /** The font files the first screen needs, by address. */
   preload: string[];
+  /** The heading font's Latin italic file, preloaded by a page whose first heading holds an italic word (Q750). */
+  italic?: string;
 };
 
 /** The fallback's name for a family, as fontaine names it. */
@@ -41,9 +43,17 @@ export function withFallbackFamilies(css: string, families: string[]): string {
     .join("");
 }
 
-/** The preload tags of the font files a page's first screen needs. */
-export function fontPreloads(fonts: SiteFonts | undefined): string {
-  return (fonts?.preload ?? [])
+/** Whether a page's first heading holds an italic word: <h1>Five rooms around a <em>courtyard</em></h1>. */
+const italicHeading = (page: string) => /<(?:em|i)\b/i.test(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i.exec(page)?.[1] ?? "");
+
+/**
+ * The preload tags of the font files a page's first screen needs: the heading's and the body's,
+ * and the heading's italic when the page's first heading holds an italic word, which would
+ * otherwise arrive late and break the heading on other lines (Q750).
+ */
+export function fontPreloads(fonts: SiteFonts | undefined, page?: string): string {
+  const italic = fonts?.italic && page !== undefined && italicHeading(page) ? [fonts.italic] : [];
+  return [...(fonts?.preload ?? []), ...italic]
     .map(
       (href) =>
         `<link rel="preload" href="${href}" as="font"${/\.woff2$/i.test(href) ? ' type="font/woff2"' : ""} crossorigin>`,

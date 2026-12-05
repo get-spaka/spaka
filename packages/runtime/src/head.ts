@@ -119,7 +119,7 @@ export function exportHead(
     `<meta charset="utf-8">`,
     `<meta name="viewport" content="width=device-width, initial-scale=1">`,
     // The first screen's fonts asked for at once, their fallbacks named in the theme (Q741).
-    fontPreloads(fonts),
+    fontPreloads(fonts, page),
     theme !== undefined ? `<style>${withFallbackFamilies(themeStyle(theme), fonts?.fallbacks ?? [])}</style>` : "",
     hasLightAndDark(theme) ? modeScript() : "",
     `<link rel="stylesheet" href="/${ASSETS}/site.css">`,

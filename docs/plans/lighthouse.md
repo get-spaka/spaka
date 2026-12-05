@@ -1,4 +1,4 @@
-# Spaka v2 : plan de construction, de meilleurs scores Lighthouse pour tous les sites (Q740-Q749)
+# Spaka v2 : plan de construction, de meilleurs scores Lighthouse pour tous les sites (Q740-Q750)
 
 ## État (2026-12-04) : en construction
 
@@ -52,6 +52,7 @@ Ce qui coûte des points sur Swash :
 - **Q747.** La skill web-design fait écrire à l'agent un vrai `sizes` pour toute image qui ne prend pas toute la largeur, et les templates sont corrigés de même. `sizes="100vw"` reste le défaut pour une image sans `sizes`.
 - **Q748** (2026-12-05). L'image du haut, la plus grande peinture de la page, est marquée par qui écrit la page : la skill web-design fait mettre `fetchpriority="high"` et jamais `loading="lazy"`, et les templates sont corrigés de même. Pas de règle dans le builder, qui ne voit pas la page affichée.
 - **Q749** (2026-12-05). Les copies WebP du builder passent de la qualité 80 à 75.
+- **Q750** (2026-12-05). Une page dont le premier titre (`h1`) contient un mot en italique (`<em>`, `<i>`) précharge aussi l'italique latin de la police des titres : arrivé tard, il recoupait le titre de Linen (CLS 0,18 sur téléphone). Des secours mesurés pour l'italique ont été essayés et ont empiré les choses (Codicil de 0,016 à 0,168).
 
 ## Tranche 0. La mesure
 

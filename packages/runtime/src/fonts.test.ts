@@ -29,4 +29,15 @@ h1 { font-family: var(--theme-font-heading); }
     expect(head.indexOf('rel="preload"')).toBeLessThan(head.indexOf("<style>"));
     expect(head).toContain('"Sofia Sans", "Sofia Sans fallback", sans-serif');
   });
+
+  test("the heading's italic preloaded by a page whose first heading holds an italic word (Q750)", () => {
+    const fonts = { fallbacks: [], preload: ["/fonts/fraunces.woff2"], italic: "/fonts/fraunces-italic.woff2" };
+    const italic = '<link rel="preload" href="/fonts/fraunces-italic.woff2"';
+    const head = (page: string) => exportHead(undefined, undefined, undefined, { page, fonts });
+    expect(head('<h1 class="t">Five rooms around a <em>courtyard</em></h1>')).toContain(italic);
+    expect(head("<h1>A <i>quiet</i> house</h1>")).toContain(italic);
+    expect(head("<h1>Five rooms</h1><h2>An <em>old</em> town</h2>")).not.toContain(italic);
+    expect(head("<header><h1><img src=a.png alt=Logo></h1></header>")).not.toContain(italic);
+    expect(head("<h1>Five rooms</h1>")).toContain("/fonts/fraunces.woff2");
+  });
 });

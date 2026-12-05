@@ -3,7 +3,8 @@
 // local fonts of its kind (Arial, Helvetica Neue… for a sans-serif) resized
 // so that a line takes the same room, as fontaine and next/font do. Their
 // rules go into site.css; the head names them after their family and
-// preloads the files of the heading's and the body's fonts.
+// preloads the files of the heading's and the body's fonts, and the heading's
+// italic on a page whose first heading holds an italic word (Q750).
 import { fromBuffer } from "@capsizecss/unpack";
 import type { SiteFonts } from "@spaka/runtime";
 import { fallbackName } from "@spaka/runtime";
@@ -31,10 +32,11 @@ export function fontFaces(css: string): FontFace[] {
   return faces;
 }
 
-/** The face a page's Latin text uses first: its normal style, the range that holds the basic Latin letters. */
-const latinNormal = (faces: FontFace[]) =>
-  faces.find((f) => f.style === "normal" && (!f.range || /U\+0{1,4}-0*FF\b/i.test(f.range))) ??
-  faces.find((f) => f.style === "normal");
+/** The face a page's Latin text uses first in a style: the range that holds the basic Latin letters. */
+const latin = (faces: FontFace[], style: string) =>
+  faces.find((f) => f.style === style && (!f.range || /U\+0{1,4}-0*FF\b/i.test(f.range))) ??
+  faces.find((f) => f.style === style);
+const latinNormal = (faces: FontFace[]) => latin(faces, "normal");
 
 /** The first family a theme variable names, as written in theme.css. */
 const themeFamily = (theme: string | undefined, name: string) => {
@@ -81,5 +83,10 @@ export async function fontFallbacks(
   const preload = [themeFamily(theme, "heading"), themeFamily(theme, "body")]
     .map((family) => family && byFamily.get(family) && latinNormal(byFamily.get(family)!)?.src)
     .filter((src): src is string => !!src && src.startsWith("/"));
-  return { css, fonts: { fallbacks, preload: [...new Set(preload)] } };
+  const headingFaces = byFamily.get(themeFamily(theme, "heading") ?? "");
+  const italic = headingFaces && latin(headingFaces, "italic")?.src;
+  return {
+    css,
+    fonts: { fallbacks, preload: [...new Set(preload)], ...(italic?.startsWith("/") ? { italic } : {}) },
+  };
 }

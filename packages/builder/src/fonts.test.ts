@@ -34,6 +34,8 @@ describe("the fallbacks of a website's fonts (Q741)", () => {
     const { css, fonts } = await fontFallbacks(styles, theme, read);
     expect(fonts.fallbacks).toEqual(["Fraunces", "House Sans"]);
     expect(fonts.preload).toEqual(["/fonts/fraunces.woff2", "/fonts/house.woff2"]);
+    // The heading's italic, for the pages whose first heading holds an italic word (Q750).
+    expect(fonts.italic).toBe("/fonts/fraunces-italic.woff2");
     // Fraunces is a serif: Times New Roman's kind; House Sans, read from its file, a sans-serif.
     const fraunces = css.split("@font-face").filter((f) => f.includes('"Fraunces fallback"'));
     expect(fraunces.some((f) => f.includes("Times New Roman"))).toBe(true);
