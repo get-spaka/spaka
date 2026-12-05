@@ -36,6 +36,8 @@ export type PublishOptions = {
   managementToken: () => string;
   /** The modules of the packages the site's scripts import, made by Spaka's Rolldown (ADR 0013). */
   packageModules?: BuildOptions["packageModules"];
+  /** The site's scripts bundled with what they import, by Spaka's Rolldown (Q745). */
+  bundleScripts?: BuildOptions["bundleScripts"];
   /** The website's server modules: their loads, bundling and secrets (ADR 0014). */
   server?: BuildOptions["server"];
   /** How the build is followed and stopped. */
@@ -93,6 +95,7 @@ export async function publishProject(
         ...(builder.needs.managementToken ? { managementToken: options.managementToken() } : {}),
         ...(earlier ? { earlier } : {}),
         ...(options.packageModules ? { packageModules: options.packageModules } : {}),
+        ...(options.bundleScripts ? { bundleScripts: options.bundleScripts } : {}),
         ...(options.server ? { server: options.server } : {}),
       },
       options.io,

@@ -31,6 +31,9 @@ export type ServerTarget = "node" | "worker";
 /** The server modules bundled: modules.mjs and its chunks, by path in the export; or why not. */
 export type ServerBundle = { files: { path: string; code: string }[]; warnings: string[] } | { error: string };
 
+/** A website's scripts bundled for an export (Q745), by path in it; or why not. */
+export type ScriptsBundle = { files: { path: string; code: string }[]; warnings: string[] } | { error: string };
+
 /** A build host's answer for one specifier. */
 type HostResult =
   | { specifier: string; code: string; moduleIds: string[]; exports: string[]; warnings: string[] }
@@ -165,6 +168,31 @@ export class PackageModules {
     }
   }
 
+  /**
+   * A website's scripts (`scripts/<name>.js`, the pages' entries) bundled for
+   * an export with what they import (Q745), each file headed by the notices of
+   * the packages whose code it holds. Made at each export: never kept.
+   */
+  async scripts(projectDir: string, entries: string[]): Promise<ScriptsBundle> {
+    try {
+      const tools = await this.o.tools();
+      const made = await runHost<
+        { files: { path: string; code: string; moduleIds: string[] }[]; warnings: string[] } | { error: string }
+      >(tools, { root: projectDir, scripts: { entries } }, this.o.confined ?? true, this.o.timeoutMs ?? 120_000);
+      if ("error" in made) return made;
+      return {
+        files: made.files.map(({ path, code, moduleIds }) => ({
+          path,
+          // Only the packages' notices: the site's own files are its own.
+          code: `${notices(bundledBy(projectDir, moduleIds).filter((p) => p.dir.split(/[\\/]/).includes("node_modules")))}${code}`,
+        })),
+        warnings: made.warnings,
+      };
+    } catch (error) {
+      return { error: error instanceof Error ? error.message : String(error) };
+    }
+  }
+
   /** What visitors download of each package, compressed, for the modules already made (Q520). */
   weights(projectDir: string, all: PackageImport[]): Map<string, number> {
     const weights = new Map<string, number>();
@@ -228,7 +256,8 @@ function runHost<T = HostResult[]>(
   tools: RolldownTools,
   request:
     | { root: string; modules: { specifier: string; external: string[] }[] }
-    | { root: string; server: { target: ServerTarget; modules: Record<string, string> } },
+    | { root: string; server: { target: ServerTarget; modules: Record<string, string> } }
+    | { root: string; scripts: { entries: string[] } },
   confined: boolean,
   timeoutMs: number,
 ): Promise<T> {

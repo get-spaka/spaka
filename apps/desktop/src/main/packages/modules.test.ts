@@ -179,3 +179,61 @@ test("a website's server modules bundled for an export: modules.mjs importing ea
     error: expect.stringMatching(/missing\.ts/),
   });
 }, 60_000);
+
+test("a website's scripts bundled for an export: each entry with what it imports, the shared code in a chunk (Q745)", async () => {
+  const root = mkdtempSync(join(tmpdir(), "spaka-scripts-bundle-"));
+  write(root, {
+    "node_modules/motionish/package.json": JSON.stringify({
+      name: "motionish",
+      version: "2.0.0",
+      license: "MIT",
+      type: "module",
+      exports: { ".": "./index.js" },
+      sideEffects: false,
+    }),
+    "node_modules/motionish/LICENSE": "MIT License\n\nCopyright (c) Motionish",
+    "node_modules/motionish/index.js":
+      'export const fade = (el) => { el.dataset.faded = "yes"; };\nexport const spinTheWholeWorldAroundUnused = () => "never shipped";\n',
+    "scripts/lib/split.js": "export const words = (text) => text.split(' ');\n",
+    "scripts/reveal.js":
+      'import { fade } from "motionish";\nimport { words } from "./lib/split.js";\nexport function start(root) { fade(root); return words("a b").length; }\n',
+    "scripts/count.js":
+      'import { words } from "./lib/split.js";\nexport function start() { return words("a b c").length; }\nexport function stop() {}\n',
+  });
+  const modules = new PackageModules({ cacheDir: join(root, ".cache"), tools: async () => tools, confined: false });
+  const bundle = await modules.scripts(root, ["scripts/count.js", "scripts/reveal.js"]);
+  if ("error" in bundle) throw new Error(bundle.error);
+  const paths = bundle.files.map((f) => f.path).sort();
+  expect(paths.filter((p) => !p.startsWith("scripts/chunks/"))).toEqual(["scripts/count.js", "scripts/reveal.js"]);
+  expect(
+    paths.filter((p) => p.startsWith("scripts/chunks/")).every((p) => /^scripts\/chunks\/[\w-]+\.js$/.test(p)),
+  ).toBe(true);
+  const all = bundle.files.map((f) => f.code).join("\n");
+  // The package's code that is used, and only it, its notice above it; nothing left to an import map.
+  expect(all).toContain("faded");
+  expect(all).not.toContain("never shipped");
+  expect(all).not.toMatch(/from ["']motionish["']/);
+  const reveal = bundle.files.find((f) => f.path === "scripts/reveal.js")!.code;
+  expect(reveal).toMatch(/^\/\*!\n \* motionish 2\.0\.0 · MIT/);
+  expect(bundle.files.find((f) => f.path === "scripts/count.js")!.code).not.toContain("motionish");
+  // Each entry keeps its exports, and runs.
+  const out = join(root, "out");
+  for (const file of bundle.files) write(out, { [file.path]: file.code });
+  const revealed = (await import(join(out, "scripts/reveal.js"))) as { start: (root: { dataset: object }) => number };
+  const node = { dataset: {} as Record<string, string> };
+  expect(revealed.start(node)).toBe(2);
+  expect(node.dataset.faded).toBe("yes");
+  const counted = (await import(join(out, "scripts/count.js"))) as { start: () => number; stop: () => void };
+  expect(counted.start()).toBe(3);
+  expect(typeof counted.stop).toBe("function");
+  expect(await modules.scripts(root, ["scripts/missing.js"])).toEqual({ error: expect.stringMatching(/missing\.js/) });
+}, 60_000);
+
+test("a script whose package isn't installed is not bundled: the export keeps the import map (Q745)", async () => {
+  const root = mkdtempSync(join(tmpdir(), "spaka-scripts-unresolved-"));
+  write(root, { "scripts/reveal.js": 'import { animate } from "motion";\nexport function start() { animate(); }\n' });
+  const modules = new PackageModules({ cacheDir: join(root, ".cache"), tools: async () => tools, confined: false });
+  expect(await modules.scripts(root, ["scripts/reveal.js"])).toEqual({
+    error: "Could not resolve 'motion' in scripts/reveal.js",
+  });
+}, 60_000);

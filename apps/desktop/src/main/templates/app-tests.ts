@@ -230,6 +230,7 @@ async function exportPlace(
           (made) =>
             new Map([...made].map(([specifier, m]) => [specifier, "module" in m ? { code: m.module.code } : m])),
         ),
+    bundleScripts: (entries) => modules.scripts(project, entries),
     server: {
       ...(host ? { host } : {}),
       bundle: (files, target) => modules.server(project, files, target),

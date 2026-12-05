@@ -12,6 +12,10 @@
 // called, and their chunks, the packages they import included.
 //   in:  { root, server: { target: "node" | "worker", modules: { name: "server/name.ts" } } }
 //   out: { files: [{ path, code }], warnings } | { error }
+// And a website's own scripts for an export (Q745): each entry with what it
+// imports, the packages' code it uses and no more, their shared code in chunks.
+//   in:  { root, scripts: { entries: ["scripts/name.js"] } }
+//   out: { files: [{ path, code, moduleIds }], warnings } | { error }
 import { realpathSync } from "node:fs";
 import { builtinModules, createRequire } from "node:module";
 import { join } from "node:path";
@@ -37,8 +41,69 @@ const toHost = (path) =>
 
 let input = "";
 for await (const chunk of process.stdin) input += chunk;
-const { root, modules = [], server } = JSON.parse(input);
+const { root, modules = [], server, scripts } = JSON.parse(input);
 const cwd = toGuest(root);
+
+/** As Vite resolves for a browser in production. */
+const BROWSER_RESOLVE = {
+  conditionNames: ["module", "browser", "production"],
+  mainFields: ["browser", "module", "jsnext:main", "jsnext", "main"],
+};
+
+/**
+ * A website's scripts bundled for its visitors (Q745): each entry keeps its
+ * path and its exports (start, stop), and holds what it imports; the code
+ * two entries share goes into a chunk. A package's stylesheet is left out.
+ */
+async function bundleScripts({ entries }, cwd) {
+  const warnings = [];
+  // An import Rolldown can't resolve stays a bare one, which no import map answers once bundled: an error.
+  const unresolved = [];
+  let styles = false;
+  try {
+    const bundle = await rolldown({
+      cwd,
+      input: Object.fromEntries(entries.map((path) => [path.replace(/\.m?js$/, ""), `${cwd}/${path}`])),
+      platform: "browser",
+      preserveEntrySignatures: "strict",
+      resolve: BROWSER_RESOLVE,
+      transform: { target: "es2022", define: { "process.env.NODE_ENV": '"production"' } },
+      plugins: [
+        {
+          name: "spaka:stylesheets",
+          load(id) {
+            if (!/\.css($|\?)/.test(id)) return null;
+            styles = true;
+            return { code: "", moduleType: "js", moduleSideEffects: false };
+          },
+        },
+      ],
+      onwarn: (warning) =>
+        (warning.code === "UNRESOLVED_IMPORT" || /UNRESOLVED_IMPORT/.test(warning.message)
+          ? unresolved
+          : warnings
+        ).push(plainText(warning.message, cwd)),
+    });
+    const { output } = await bundle.generate({
+      format: "es",
+      entryFileNames: "[name].js",
+      chunkFileNames: "scripts/chunks/[name]-[hash].js",
+      minify: true,
+      comments: { legal: true },
+    });
+    await bundle.close();
+    // Said while the bundle is made or written.
+    if (unresolved.length) return { error: unresolved[0].split(" ╭─")[0] };
+    return {
+      files: output
+        .filter((o) => o.type === "chunk")
+        .map((chunk) => ({ path: chunk.fileName, code: chunk.code, moduleIds: chunk.moduleIds.map(toHost) })),
+      warnings: styles ? [...warnings, "a script imports a stylesheet, which the bundle leaves out"] : warnings,
+    };
+  } catch (error) {
+    return { error: reason(error, cwd) };
+  }
+}
 
 /** The entry of the server's bundle: each module imported when first called. */
 const ENTRY = "\0spaka:server-modules";
@@ -95,12 +160,12 @@ async function bundleServer({ target, modules: files }, cwd) {
   }
 }
 
-if (server) {
+if (server || scripts) {
   // From the project's folder, by its real path (macOS's /var is /private/var, Windows' short
   // names are long ones): the bundle names each file by its path there, server/book.ts, and no other.
   const real = realpathSync.native(root);
   process.chdir(real);
-  const answer = await bundleServer(server, toGuest(real));
+  const answer = server ? await bundleServer(server, toGuest(real)) : await bundleScripts(scripts, toGuest(real));
   process.stdout.write(JSON.stringify(answer), () => process.exit(0));
   await new Promise(() => {});
 }
@@ -119,11 +184,7 @@ for (const { specifier, external } of modules) {
       preserveEntrySignatures: "strict",
       // What the import map holds besides: shared, never bundled twice.
       external,
-      // As Vite resolves for a browser in production.
-      resolve: {
-        conditionNames: ["module", "browser", "production"],
-        mainFields: ["browser", "module", "jsnext:main", "jsnext", "main"],
-      },
+      resolve: BROWSER_RESOLVE,
       transform: { target: "es2022", define: { "process.env.NODE_ENV": '"production"' } },
       plugins: [
         {
@@ -161,6 +222,16 @@ for (const { specifier, external } of modules) {
   } catch (error) {
     results.push({ specifier, error: reason(error, cwd) });
   }
+}
+
+/** A message of Rolldown's in one line: without the terminal's colours, its code, or the project's folder. */
+function plainText(message, root) {
+  return String(message)
+    .replace(new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g"), "")
+    .replaceAll(`${root}/`, "")
+    .replace(/^\s*\[[A-Z_]+\]\s*/, "")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 /** Rolldown's first error, in one line: its cause when it has one, the project's folder left out. */

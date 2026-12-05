@@ -16,6 +16,7 @@ import type {
 import {
   analyse,
   Output,
+  publishedAssets,
   reasonLine,
   renderSite,
   siteFonts,
@@ -77,6 +78,7 @@ export async function buildStatic(options: {
   images?: ImageCopies;
   formServices?: Record<string, string>;
   packageModules?: BuildOptions["packageModules"];
+  bundleScripts?: BuildOptions["bundleScripts"];
   server?: BuildOptions["server"];
   needs?: SiteNeeds;
   io?: BuildIO;
@@ -99,7 +101,7 @@ export async function buildStatic(options: {
   const html = all.map((p) => p.html).join("\n");
   const copies = await writeImageCopies(html, project, options.readFile && options.images, out, warnings, io);
   const theme = project.source.read("theme.css");
-  const { assets } = siteAssets(project.source);
+  const assets = await publishedAssets(project, options, warnings);
   const kit = kitOf(project.source);
   const icon = siteIcon(project).href;
   const { fonts } = await siteFonts(project);

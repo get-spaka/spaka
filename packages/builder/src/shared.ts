@@ -286,6 +286,53 @@ export function siteIcon(project: BuildProject) {
   return iconAddress((path) => project.source.read(path) !== undefined);
 }
 
+type BundledScripts = { files: { path: string; code: string }[] };
+const scriptsMade = new WeakMap<BuildProject, Promise<BundledScripts | undefined>>();
+/**
+ * The site's scripts bundled with what they import (Q745), made once per
+ * export; undefined when the app gives no bundler, the site has no scripts,
+ * or the bundle failed (said in the warnings, the scripts then exported as
+ * they are).
+ */
+export function siteScripts(
+  project: BuildProject,
+  options: Pick<BuildOptions, "bundleScripts">,
+  warnings: string[],
+): Promise<BundledScripts | undefined> {
+  let made = scriptsMade.get(project);
+  if (!made) {
+    const { assets } = siteAssets(project.source);
+    made =
+      options.bundleScripts && assets.modules.length
+        ? options.bundleScripts(assets.modules).then(
+            (bundle) => {
+              if ("files" in bundle) return bundle;
+              warnings.push(
+                `The website's scripts could not be bundled (${bundle.error}): they are exported as they are, with their packages whole.`,
+              );
+              return undefined;
+            },
+            (error) => {
+              warnings.push(`The website's scripts could not be bundled (${error}): they are exported as they are.`);
+              return undefined;
+            },
+          )
+        : Promise.resolve(undefined);
+    scriptsMade.set(project, made);
+  }
+  return made;
+}
+
+/** The site's assets as its pages load them: with its scripts bundled, no packages and no import map (Q745). */
+export async function publishedAssets(
+  project: BuildProject,
+  options: Pick<BuildOptions, "bundleScripts">,
+  warnings: string[],
+) {
+  const { assets } = siteAssets(project.source);
+  return (await siteScripts(project, options, warnings)) ? { ...assets, packages: [] } : assets;
+}
+
 const fontsMade = new WeakMap<BuildProject, ReturnType<typeof fontFallbacks>>();
 /** Its fonts' fallbacks (Q741): their rules for site.css, and what the head needs. Made once per export. */
 export function siteFonts(project: BuildProject) {
@@ -336,12 +383,14 @@ export async function writeAssets(
   project: BuildProject,
   out: Output,
   texts: string[],
-  options: Pick<BuildOptions, "packageModules">,
+  options: Pick<BuildOptions, "packageModules" | "bundleScripts">,
   warnings: string[],
   io?: BuildIO,
 ) {
   const { assets } = siteAssets(project.source);
-  const packages = assets.packages ?? [];
+  const bundled = await siteScripts(project, options, warnings);
+  // Bundled, the scripts hold what they use of their packages: no package's module is served whole.
+  const packages = bundled ? [] : (assets.packages ?? []);
   if (packages.length) {
     io?.onProgress?.("modules", 0, 1);
     const made = options.packageModules ? await options.packageModules(packages) : new Map();
@@ -372,7 +421,11 @@ export async function writeAssets(
   const theme = project.source.read("theme.css");
   if (theme !== undefined) out.write("theme.css", themeStyle(theme));
   const files = new Set(project.files);
-  const copied = project.files.filter((path) => isStatic(path, files));
+  for (const file of bundled?.files ?? []) out.write(file.path, file.code);
+  // Bundled, the scripts' own files are in the bundle: not copied besides.
+  const copied = project.files.filter(
+    (path) => isStatic(path, files) && !(bundled && /^scripts\/.+\.m?js$/i.test(path)),
+  );
   io?.onProgress?.("files", 0, copied.length);
   for (const [i, path] of copied.entries()) {
     io?.signal?.throwIfAborted();
@@ -637,7 +690,7 @@ export async function writePublishedSite(
     JSON.stringify({
       files: siteFiles(project),
       images: Object.fromEntries(copies),
-      assets: siteAssets(project.source).assets,
+      assets: await publishedAssets(project, options, warnings),
       ...(kitOf(project.source) === "basecoat" ? { kit: "basecoat" } : {}),
       ...(modules ? { server: modules } : {}),
       icon: siteIcon(project).href,

@@ -9,7 +9,7 @@
 | 2. Le cache des `load` partagé sur Cloudflare | fait : Cache API, clés faites avec le jeton du site | #121 |
 | 3. Moins de requêtes qui bloquent l'affichage | fait : le thème et le garde dans la page | #119, hosting#13 |
 | 4. Le poids : CSS minifiée, cache long, htmx là où il sert | fait : htmx seulement avec `hx-`, paquets `immutable`, `site.css` minifié par lightningcss | #119, #122, hosting#13 |
-| 5. Les scripts du site regroupés avec ce qu'ils importent, à l'export | | |
+| 5. Les scripts du site regroupés avec ce qu'ils importent, à l'export | fait : mode `scripts` de l'hôte de build ; Swash passe de 59 Ko compressés (Motion entier) à 26 Ko ; un import non résolu garde l'ancien export | #125 |
 | 6. L'icône par défaut | fait : `favicon.svg` de Spaka et son lien | #119 |
 | 7. Les `sizes` des images, l'image du haut (Q748), WebP à 75 (Q749) | skill et 65 blocs de la galerie faits ; restent les templates (tranche 8) | #123 |
 | 8. Les défauts propres aux templates | | |
