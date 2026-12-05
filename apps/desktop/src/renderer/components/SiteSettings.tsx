@@ -22,6 +22,7 @@ import { t } from "../lib/strings";
 import { ConnectorList, SkillList } from "../settings/lists";
 import { ModelRows } from "../settings/model";
 import { Group, ListBar, Push, Row } from "../settings/ui";
+import { GitSyncSettings } from "./GitSyncSettings";
 import { PluginPage, PluginsGroup } from "./PluginPage";
 import { RenameField } from "./RenameField";
 import { SecretValue } from "./SecretValue";
@@ -173,6 +174,8 @@ export function SiteSettings({
             <PreviewDatabase projectId={project.id} />
 
             <PublishedSite project={project} />
+
+            <GitSyncSettings key={project.id} />
 
             <Advanced project={project} />
           </>

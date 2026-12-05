@@ -67,7 +67,7 @@ function developerTools(): boolean {
   }
 }
 
-type Run = { stdout: string; stderr: string; code: number };
+type Run = { stdout: string; stderr: string; code: number /** stdout as it came, when asked for. */; data?: Buffer };
 
 /**
  * What git reads to find a repository other than the one it is told
@@ -126,13 +126,25 @@ export class SystemGit implements GitEngine {
     return head && branches[head] ? { branches, head } : { branches };
   }
 
-  async init(): Promise<void> {
+  async init(branch = "main"): Promise<void> {
+    checkBranch(branch);
     mkdirSync(this.gitDir, { recursive: true });
     await this.ok(["init", "-q"]);
+    // Not init's --initial-branch, which a git older than 2.28 doesn't know.
+    if (!(await this.head())) await this.ok(["symbolic-ref", "HEAD", `refs/heads/${branch}`]);
     const remote = await this.run(["remote", "get-url", "origin"]);
     await this.ok(
       remote.code === 0 ? ["remote", "set-url", "origin", this.url] : ["remote", "add", "origin", this.url],
     );
+  }
+
+  async identity(): Promise<Identity | undefined> {
+    const get = async (key: string) => {
+      const out = await this.run(["config", "--get", key]);
+      return out.code === 0 ? out.stdout.trim() : "";
+    };
+    const [name, email] = [await get("user.name"), await get("user.email")];
+    return name && email ? { name, email } : undefined;
   }
 
   async head(): Promise<string | undefined> {
@@ -205,6 +217,33 @@ export class SystemGit implements GitEngine {
     return { kind: after === theirs.stdout.trim() ? "fast-forward" : "merged", head: after };
   }
 
+  async log(branch: string, max: number): Promise<string[]> {
+    checkBranch(branch);
+    const out = await this.run(["rev-list", `--max-count=${max}`, `refs/remotes/origin/${branch}`, "--"]);
+    return out.code === 0 ? out.stdout.split("\n").filter(Boolean) : [];
+  }
+
+  async files(commit: string): Promise<Map<string, string>> {
+    const out = await this.ok(["ls-tree", "-r", "-z", "--full-tree", commit]);
+    const files = new Map<string, string>();
+    for (const entry of out.stdout.split("\0")) {
+      const line = /^\d+ blob ([0-9a-f]+)\t(.+)$/s.exec(entry);
+      if (line) files.set(line[2]!, line[1]!);
+    }
+    return files;
+  }
+
+  async read(commit: string, path: string): Promise<Buffer | undefined> {
+    const out = await this.run(["cat-file", "blob", `${commit}:${path}`], { buffer: true });
+    return out.code === 0 ? out.data : undefined;
+  }
+
+  async adopt(commit: string): Promise<void> {
+    await this.ok(["update-ref", "HEAD", commit]);
+    // The index only: the work tree stays as it is.
+    await this.ok(["read-tree", commit]);
+  }
+
   async push(branch: string, remoteBranch = branch): Promise<PushOutcome> {
     checkBranch(branch);
     checkBranch(remoteBranch);
@@ -236,7 +275,7 @@ export class SystemGit implements GitEngine {
 
   private run(
     args: string[],
-    options: { input?: string; env?: NodeJS.ProcessEnv; local?: boolean } = {},
+    options: { input?: string; env?: NodeJS.ProcessEnv; local?: boolean; buffer?: boolean } = {},
   ): Promise<Run> {
     const local = options.local ?? true;
     const hooks = join(this.gitDir, "spaka-no-hooks");
@@ -271,7 +310,7 @@ export class SystemGit implements GitEngine {
         [...where, ...settings, ...args],
         {
           cwd: local && existsSync(this.workTree) ? this.workTree : undefined,
-          encoding: "utf8",
+          encoding: "buffer",
           maxBuffer: 64 * 1024 * 1024,
           timeout: 5 * 60_000,
           env: {
@@ -286,7 +325,12 @@ export class SystemGit implements GitEngine {
         },
         (error, stdout, stderr) => {
           const code = error ? (typeof error.code === "number" ? error.code : 1) : 0;
-          resolve({ stdout, stderr, code });
+          resolve({
+            stdout: stdout.toString("utf8"),
+            stderr: stderr.toString("utf8"),
+            code,
+            ...(options.buffer ? { data: stdout } : {}),
+          });
         },
       );
       // git may end before it reads what it is given (a refusal, a failure): its answer says so, not a broken pipe.
