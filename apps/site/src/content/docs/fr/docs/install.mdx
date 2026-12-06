@@ -7,23 +7,23 @@ sidebar:
 
 import AppPicture from "../../../../components/AppPicture.astro";
 
-Spaka est une app de bureau : vos sites et vos apps sont créés sur votre propre ordinateur, par un agent d'IA qui fonctionne avec votre propre compte d'IA. Spaka est gratuit et open source, sous licence MIT, et vous n'avez besoin d'aucun compte Spaka pour créer un site ou une app.
+Spaka est une app de bureau: vos sites et vos apps sont créés sur votre propre ordinateur, par un agent d'IA qui fonctionne avec votre propre compte d'IA. Spaka est gratuit et open source, sous licence MIT, et vous n'avez besoin d'aucun compte Spaka pour créer un site ou une app.
 
 ## Ce qu'il vous faut
 
 - **Un Mac avec Apple silicon**, sous macOS 13 ou plus récent.
 - Ou **un PC Windows** (x64). Spaka pour Windows est une bêta.
-- **Un compte d'IA** : un abonnement Claude ou ChatGPT, ou une clé d'API d'Anthropic, d'OpenAI ou de Google. Voir [Connecter votre IA](/fr/docs/connect-your-ai/).
+- **Un compte d'IA**: un abonnement Claude ou ChatGPT, ou une clé d'API d'Anthropic, d'OpenAI ou de Google. Voir [Connecter votre IA](/fr/docs/connect-your-ai/).
 - **Une connexion à internet**, puisque l'agent passe par votre compte d'IA.
 
 Il n'existe pas encore de version pour Linux, ni pour les Mac à processeur Intel.
 
 ## Télécharger
 
-Les fichiers de Spaka sont publiés sur [GitHub Releases](https://github.com/get-spaka/spaka/releases/latest). Prenez celui de votre ordinateur :
+Les fichiers de Spaka sont publiés sur [GitHub Releases](https://github.com/get-spaka/spaka/releases/latest). Prenez celui de votre ordinateur:
 
-- Sur Mac : le fichier `.dmg`, par exemple `Spaka-0.2.0-arm64.dmg`.
-- Sur Windows : l'installeur, par exemple `Spaka-Setup-0.2.0-x64.exe`.
+- Sur Mac: le fichier `.dmg`, par exemple `Spaka-0.2.0-arm64.dmg`.
+- Sur Windows: l'installeur, par exemple `Spaka-Setup-0.2.0-x64.exe`.
 
 ## Installer sur Mac
 
@@ -33,18 +33,18 @@ Les fichiers de Spaka sont publiés sur [GitHub Releases](https://github.com/get
 
 ## Installer sur Windows
 
-1. Lancez l'installeur. Il n'est pas encore signé : Windows SmartScreen avertit donc d'un éditeur inconnu. Choisissez **Informations complémentaires**, puis **Exécuter quand même**.
+1. Lancez l'installeur. Il n'est pas encore signé: Windows SmartScreen avertit donc d'un éditeur inconnu. Choisissez **Informations complémentaires**, puis **Exécuter quand même**.
 2. L'installeur place Spaka dans votre seul compte Windows, sans demander de droits d'administrateur.
-3. Ouvrez Spaka. Il n'y a rien d'autre à installer : le shell de l'agent est Windows PowerShell, présent sur tous les Windows.
+3. Ouvrez Spaka. Il n'y a rien d'autre à installer: le shell de l'agent est Windows PowerShell, présent sur tous les Windows.
 
 Sur Windows, les commandes de l'agent tournent dans un bac à sable propre à Spaka, qui laisse l'agent d'un site ou d'une app atteindre tous les autres, là où un Mac le limite au sien. [Windows et sécurité](/fr/docs/windows-and-security/) dit ce qu'il peut atteindre et ce qu'il ne peut pas.
 
 ## Le premier lancement
 
-Spaka s'ouvre sur l'écran de démarrage, **Start a new website or app**, qui propose deux façons de commencer :
+Spaka s'ouvre sur l'écran de démarrage, **Start a new website or app**, qui propose deux façons de commencer:
 
-- **Start from scratch** : vous décrivez le site ou l'app, et l'agent s'occupe du design.
-- **Start from a template** : vous choisissez un design, et l'agent réécrit ses textes et ses images pour vous.
+- **Start from scratch**: vous décrivez le site ou l'app, et l'agent s'occupe du design.
+- **Start from a template**: vous choisissez un design, et l'agent réécrit ses textes et ses images pour vous.
 
 Tant qu'aucun compte d'IA n'est connecté, un panneau **Connect an account** se trouve au-dessus de la zone de message. Connectez-en un à cet endroit (voir [Connecter votre IA](/fr/docs/connect-your-ai/)), et vous pouvez écrire votre premier message.
 
@@ -54,7 +54,7 @@ Chaque site ou app est un dossier de fichiers ordinaires sur votre ordinateur. L
 
 ## Mises à jour
 
-Spaka se met à jour tout seul :
+Spaka se met à jour tout seul:
 
 1. Au démarrage, puis à intervalles de quelques heures, Spaka cherche une nouvelle version et la télécharge sans vous interrompre.
 2. Quand la mise à jour est prête, **Update ready** s'affiche au pied de la barre latérale, avec un bouton **Restart**.
