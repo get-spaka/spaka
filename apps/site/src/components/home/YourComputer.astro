@@ -1,7 +1,9 @@
 ---
-// Your computer (Q605's first section): the website is a folder of plain
-// files on the maker's disk, the agent is confined on macOS, nothing is online
-// before Publish.
+// Your computer (Q605's first section, redone by Q760): everything happens on
+// the maker's computer until Publish. The folder of plain files inside the
+// agent's sandbox, on macOS and Windows (ADR 0019), what stays out of its
+// reach, and six cards: the sandbox, plain files, the history, the secrets,
+// the packages checked, nothing online before Publish.
 import { type Lang, words } from "../../i18n";
 
 interface Props {
@@ -14,29 +16,44 @@ const tree: { name: string; depth: number; folder?: boolean; lit?: boolean; note
   { name: "pages", depth: 1, folder: true },
   { name: "index.liquid", depth: 2, lit: true, note: "writing…" },
   { name: "menu.liquid", depth: 2 },
-  { name: "visit.liquid", depth: 2 },
   { name: "data", depth: 1, folder: true },
-  { name: "specials", depth: 2, folder: true },
-  { name: "chicken-paprikash.md", depth: 3 },
   { name: "media", depth: 1, folder: true },
-  { name: "parts", depth: 1, folder: true },
   { name: "theme.css", depth: 1 },
 ];
+const outside = [
+  { name: w["home.computer.outside"], note: w["home.computer.outsideNote"] },
+  { name: w["home.computer.kept"], note: w["home.computer.keptNote"] },
+];
 const cards = [
-  {
-    title: w["home.computer.files"],
-    text: w["home.computer.filesText"],
-    icon: "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z",
-  },
   {
     title: w["home.computer.sandbox"],
     text: w["home.computer.sandboxText"],
     icon: "M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z",
   },
   {
+    title: w["home.computer.files"],
+    text: w["home.computer.filesText"],
+    icon: "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z",
+  },
+  {
+    title: w["home.computer.history"],
+    text: w["home.computer.historyText"],
+    icon: "M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2",
+  },
+  {
+    title: w["home.computer.secrets"],
+    text: w["home.computer.secretsText"],
+    icon: "M6 11V8a6 6 0 0 1 12 0v3M5 11h14v10H5z",
+  },
+  {
+    title: w["home.computer.packages"],
+    text: w["home.computer.packagesText"],
+    icon: "M21 8 12 3 3 8v8l9 5 9-5zM3 8l9 5 9-5M12 13v8",
+  },
+  {
     title: w["home.computer.private"],
     text: w["home.computer.privateText"],
-    icon: "M6 11V8a6 6 0 0 1 12 0v3M5 11h14v10H5z",
+    icon: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
   },
 ];
 ---
@@ -50,22 +67,37 @@ const cards = [
   <div class="relative">
     <div class="pointer-events-none absolute inset-[8%] bg-[radial-gradient(ellipse,rgb(124_121_232/0.3),transparent_70%)] blur-[40px]" aria-hidden="true"></div>
     <div class="relative rounded-2xl border border-[#26242e] bg-[#0c0b10] p-6 font-mono text-[13px] leading-[2] text-mist shadow-[inset_0_1px_0_rgb(255_255_255/0.05)]" aria-hidden="true">
-      {
-        tree.map((f) => (
-          <div
-            class:list={["flex items-center gap-2 rounded-md", f.lit && "bg-violet/15 text-snow shadow-[0_0_0_1px_rgb(124_121_232/0.5),0_0_24px_rgb(124_121_232/0.35)]"]}
-            style={`padding-left:${f.depth * 20 + 8}px`}
-          >
-            <span class={f.folder ? "text-glow" : "text-dusk"}>{f.folder ? "▸" : "·"}</span>
-            {f.name}
-            {f.folder ? "/" : ""}
-            {f.note && <span class="sw-pulse ml-auto pr-3 text-xs text-glow">{f.note}</span>}
-          </div>
-        ))
-      }
+      <div class="flex items-center gap-2 pl-2"><span class="text-glow">▸</span>Documents/Spaka/</div>
+      <div class="relative mt-2 rounded-[14px] border-[1.5px] border-dashed border-glow/55 px-2.5 pt-3.5 pb-2.5">
+        <span class="absolute -top-[11px] left-3.5 bg-[#0c0b10] px-2 text-[11.5px] text-glow">{w["home.computer.fence"]}</span>
+        {
+          tree.map((f) => (
+            <div
+              class:list={["flex items-center gap-2 rounded-md", f.lit && "bg-violet/15 text-snow shadow-[0_0_0_1px_rgb(124_121_232/0.5),0_0_24px_rgb(124_121_232/0.35)]"]}
+              style={`padding-left:${f.depth * 20 + 8}px`}
+            >
+              <span class={f.folder ? "text-glow" : "text-dusk"}>{f.folder ? "▸" : "·"}</span>
+              {f.name}
+              {f.folder ? "/" : ""}
+              {f.note && <span class="sw-pulse ml-auto pr-3 text-xs text-glow">{f.note}</span>}
+            </div>
+          ))
+        }
+      </div>
+      <div class="mt-2">
+        {
+          outside.map((o) => (
+            <div class="flex items-center gap-2 pl-2 opacity-50">
+              <span class="text-glow">▸</span>
+              {o.name}
+              <span class="ml-auto pr-3 text-xs text-[#f87171]">✕ {o.note}</span>
+            </div>
+          ))
+        }
+      </div>
     </div>
   </div>
-  <div class="grid gap-4 sm:grid-cols-3 lg:col-span-2">
+  <div class="grid gap-4 sm:grid-cols-2 lg:col-span-2 lg:grid-cols-3">
     {
       cards.map((c) => (
         <div class="rounded-2xl border border-[#1f1e26] bg-[#0b0a0f] p-6">

@@ -1,0 +1,106 @@
+---
+// Versions and Git sync (Q760): one history told two ways, plainly for a
+// maker and in git's words for a developer, switched by two buttons. The
+// history exists without git (each turn and each edit by hand is a
+// version); the Git sync makes each version a commit (Q720-Q739).
+import { type Lang, words } from "../../i18n";
+
+interface Props {
+  lang: Lang;
+}
+
+const w = words(Astro.props.lang);
+const rows = [
+  {
+    kind: "you",
+    plain: [w["home.versions.ask"], w["home.versions.askText"]],
+    git: ["a41f9c2", w["home.versions.askGit"], w["home.versions.askGitText"]],
+  },
+  {
+    kind: "you",
+    plain: [w["home.versions.hand"], w["home.versions.handText"]],
+    git: ["19c3e8a", "Edited by hand in Spaka", w["home.versions.handGitText"]],
+  },
+  {
+    kind: "dev",
+    plain: [w["home.versions.dev"], w["home.versions.devText"]],
+    git: ["7be0d13", w["home.versions.devGit"], w["home.versions.devGitText"]],
+  },
+  {
+    kind: "back",
+    plain: [w["home.versions.back"], w["home.versions.backText"]],
+    git: ["e02d5b7", w["home.versions.backGit"], w["home.versions.backGitText"]],
+  },
+  {
+    kind: "clash",
+    plain: [w["home.versions.clash"], w["home.versions.clashText"]],
+    git: ["spaka-sync", w["home.versions.clashGit"], w["home.versions.clashGitText"]],
+  },
+];
+const dot = {
+  you: "border-violet-bright bg-[#0b0a0f]",
+  dev: "border-online bg-[#0b0a0f]",
+  back: "border-glow bg-glow",
+  clash: "border-[#fbbf24] bg-[#0b0a0f]",
+};
+---
+
+<section class="sp-in mx-auto max-w-[1200px] px-4 py-28 sm:px-8" data-versions>
+  <p class="mb-3.5 font-mono text-[13px] tracking-wide text-glow uppercase">{w["home.versions.eyebrow"]}</p>
+  <h2 class="max-w-[22ch] text-[clamp(34px,4vw,46px)] leading-[1.05] font-semibold tracking-[-0.03em] text-balance">{w["home.versions.title"]}</h2>
+  <p class="mt-5 max-w-[70ch] text-[17px] leading-relaxed text-mist">{w["home.versions.lead"]}</p>
+
+  <div class="mt-8 inline-flex gap-1 rounded-xl border border-[#2c2a35] bg-[#0b0a0f] p-1" role="group" aria-label={w["home.versions.modes"]}>
+    {
+      (["plain", "git"] as const).map((m) => (
+        <button
+          type="button"
+          aria-pressed={m === "plain" ? "true" : "false"}
+          data-mode={m}
+          class="min-h-11 rounded-[9px] px-[18px] text-[15px] text-mist hover:text-snow aria-pressed:bg-linear-to-b aria-pressed:from-violet-bright aria-pressed:to-violet aria-pressed:text-white"
+        >
+          {w[`home.versions.${m}`]}
+        </button>
+      ))
+    }
+  </div>
+
+  <ol class="relative mt-7 max-w-[860px] pl-[34px] before:absolute before:top-2.5 before:bottom-2.5 before:left-[11px] before:w-0.5 before:bg-linear-to-b before:from-violet before:to-edge">
+    {
+      rows.map((r) => (
+        <li class="relative border-t border-[#15141a] py-3.5 first:border-t-0">
+          <span class:list={["absolute top-5 -left-[29px] size-3 rounded-full border-2", dot[r.kind as keyof typeof dot]]} aria-hidden="true" />
+          <div data-show="plain">
+            <p class="text-base text-snow">{r.plain[0]}</p>
+            <p class="mt-1 text-sm text-mist">{r.plain[1]}</p>
+          </div>
+          <div data-show="git" hidden>
+            <p class="font-mono text-[14.5px] text-snow">
+              <span class="mr-2.5 text-dusk">{r.git[0]}</span>
+              {r.git[1]}
+            </p>
+            <p class="mt-1 text-sm text-mist">{r.git[2]}</p>
+          </div>
+        </li>
+      ))
+    }
+  </ol>
+
+  <div class="mt-6 max-w-[70ch] rounded-[14px] border border-[#1f1e26] bg-[#0b0a0f] px-[18px] py-4 text-[15.5px] leading-relaxed text-mist">
+    <p data-show="plain">{w["home.versions.explain"]}</p>
+    <p data-show="git" hidden>{w["home.versions.explainGit"]}</p>
+  </div>
+</section>
+
+<script>
+  // The two readings of the history: plainly, or in git's words.
+  for (const section of document.querySelectorAll<HTMLElement>("[data-versions]")) {
+    const buttons = [...section.querySelectorAll<HTMLButtonElement>("[data-mode]")];
+    for (const button of buttons) {
+      button.addEventListener("click", () => {
+        for (const b of buttons) b.setAttribute("aria-pressed", String(b === button));
+        for (const el of section.querySelectorAll<HTMLElement>("[data-show]")) el.hidden = el.dataset.show !== button.dataset.mode;
+      });
+    }
+  }
+</script>

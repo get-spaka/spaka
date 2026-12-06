@@ -439,6 +439,51 @@
   background: radial-gradient(380px circle at var(--x, 30%) var(--y, 40%), rgb(124 121 232 / 0.35), transparent 60%);
 }
 
+/* Hosting's scene (Q760): what is sent runs along the wires, the steps of
+   the Publish dialog light up in turn, and the website shows Online. */
+.sp-flow {
+  stroke-dasharray: 4 8;
+  animation: sp-flow 1.2s linear infinite;
+}
+@keyframes sp-flow {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+.sp-hstep {
+  animation: sp-hstep 8s infinite both;
+  animation-delay: calc(var(--i, 0) * 0.9s);
+}
+@keyframes sp-hstep {
+  0%,
+  8% {
+    color: var(--color-dusk);
+  }
+  12%,
+  88% {
+    color: var(--color-snow);
+  }
+  100% {
+    color: var(--color-dusk);
+  }
+}
+.sp-live {
+  animation: sp-live 8s infinite;
+}
+@keyframes sp-live {
+  0%,
+  50% {
+    opacity: 0;
+  }
+  56%,
+  92% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .sw-reveal,
   .sw-scan,
@@ -457,8 +502,17 @@
   .sp-in,
   .sp-glowsel,
   .sp-marquee,
-  .sp-caret {
+  .sp-caret,
+  .sp-flow,
+  .sp-hstep,
+  .sp-live {
     animation: none;
+  }
+  .sp-hstep {
+    color: var(--color-snow);
+  }
+  .sp-packets {
+    display: none;
   }
   .sw-step,
   .sw-s-online {
