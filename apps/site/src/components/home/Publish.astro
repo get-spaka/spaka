@@ -1,49 +1,190 @@
 ---
-// Publishing (Q605, Q599): the address at spaka.page and the other hosts,
-// shown as what the app does, without a price.
+// Hosting (Q605, Q599, redone by Q760): Spaka's hosting first, as a scene
+// that plays the publishing (your computer, Spaka's hosting at spaka.page,
+// the website open in a browser and on a phone) over the Publish dialog's
+// real steps, then four points of spaka.page and the other hosts with their
+// marks, as the app's Publish dialog offers them (Q571, Q583). No price.
 import { type Lang, words } from "../../i18n";
+import GitHub from "../icons/GitHub.astro";
+import HostLogo from "../icons/HostLogo.astro";
 
 interface Props {
   lang: Lang;
 }
 
 const w = words(Astro.props.lang);
-// As the app's Publish dialog offers them (Q571, Q583).
-const elsewhere = ["Cloudflare", "GitHub Pages", "A server", "A folder"];
+// The Publish dialog's steps, as the app writes them.
+const steps = [
+  "Pages made · 12 of 12",
+  "Images made smaller",
+  "Sending what changed",
+  "Switching to the new version",
+  "Your website or app is online",
+];
+const points = [
+  [w["home.publish.address"], w["home.publish.addressText"]],
+  [w["home.publish.forms"], w["home.publish.formsText"]],
+  [w["home.publish.password"], w["home.publish.passwordText"]],
+  [w["home.publish.changes"], w["home.publish.changesText"]],
+];
+const hosts = [
+  {
+    id: "github",
+    name: w["home.publish.github"],
+    text: w["home.publish.githubText"],
+    meta: w["home.publish.githubMeta"],
+    logos: [] as ("cloudflare" | "docker" | "node")[],
+  },
+  {
+    id: "cloudflare",
+    name: w["home.publish.cloudflare"],
+    text: w["home.publish.cloudflareText"],
+    meta: w["home.publish.cloudflareMeta"],
+    logos: ["cloudflare"],
+    technical: true,
+  },
+  {
+    id: "server",
+    name: w["home.publish.server"],
+    text: w["home.publish.serverText"],
+    meta: w["home.publish.serverMeta"],
+    logos: ["docker", "node"],
+    technical: true,
+  },
+  {
+    id: "folder",
+    name: w["home.publish.folder"],
+    text: w["home.publish.folderText"],
+    meta: w["home.publish.folderMeta"],
+    logos: [],
+  },
+] as {
+  id: string;
+  name: string;
+  text: string;
+  meta: string;
+  logos: ("cloudflare" | "docker" | "node")[];
+  technical?: boolean;
+}[];
 ---
 
-<section class="sp-in mx-auto grid max-w-[1200px] items-center gap-14 px-4 py-28 sm:px-8 lg:grid-cols-2">
-  <div>
-    <p class="mb-3.5 font-mono text-[13px] tracking-wide text-glow uppercase">{w["home.publish.eyebrow"]}</p>
-    <h2 class="text-[clamp(34px,4vw,46px)] leading-[1.05] font-semibold tracking-[-0.03em] text-balance">{w["home.publish.title"]}</h2>
-    <p class="mt-5 text-[17px] leading-relaxed text-mist">{w["home.publish.lead"]}</p>
-  </div>
-  <div class="relative">
-    <div class="pointer-events-none absolute inset-[15%] bg-[radial-gradient(circle,rgb(74_222_128/0.22),transparent_70%)] blur-[40px]" aria-hidden="true"></div>
-    <div class="relative flex flex-col gap-3.5 rounded-[18px] border border-[#2a2833] bg-[#111015] p-6 text-[#ecebf1] shadow-[inset_0_1px_0_rgb(255_255_255/0.06)]" aria-hidden="true">
-      <div class="flex items-start justify-between">
-        <div>
-          <strong class="text-[17px]">Publish your website or app</strong>
-          <p class="mt-1 text-[13px] text-[#8e8b9c]">Halina's goes online in a moment.</p>
-        </div>
-        <span class="text-[#8e8b9c]">✕</span>
-      </div>
-      <div class="flex flex-col gap-3 rounded-xl border border-violet/60 bg-violet/8 p-4 shadow-[0_0_40px_-12px_rgb(124_121_232/0.6)]">
-        <div class="flex items-center gap-2 text-sm">
-          <img src="/favicon.svg" alt="" width="16" height="16" class="rounded" />On Spaka<span
-            class="ml-auto rounded-full bg-violet/25 px-2 py-0.5 text-[11px] text-glow-soft">Recommended</span
-          >
-        </div>
-        <div class="flex items-center rounded-[10px] border border-[#34323f] bg-[#0a090d] px-3.5 py-2.5 font-mono text-sm">
-          halinas<span class="ml-auto text-[#8e8b9c]">.spaka.page</span>
-        </div>
-        <span class="text-xs text-online">✓ This address is free</span>
-        <span class="rounded-[10px] bg-linear-to-b from-violet-bright to-violet p-[11px] text-center text-sm font-semibold text-white shadow-[0_10px_30px_-10px_rgb(124_121_232/0.8)]">Publish to halinas.spaka.page</span>
-      </div>
-      <p class="text-center text-xs text-[#8e8b9c]">or put it online elsewhere</p>
-      <div class="flex flex-wrap justify-center gap-2 text-xs text-[#b9b7c6]">
-        {elsewhere.map((host) => <span class="rounded-full border border-[#2a2833] px-2.5 py-[5px]">{host}</span>)}
-      </div>
+<section class="sp-in mx-auto max-w-[1200px] px-4 py-28 sm:px-8">
+  <p class="mb-3.5 font-mono text-[13px] tracking-wide text-glow uppercase">{w["home.publish.eyebrow"]}</p>
+  <h2 class="max-w-[22ch] text-[clamp(34px,4vw,46px)] leading-[1.05] font-semibold tracking-[-0.03em] text-balance">{w["home.publish.title"]}</h2>
+  <p class="mt-5 max-w-[70ch] text-[17px] leading-relaxed text-mist">{w["home.publish.lead"]}</p>
+
+  <div class="relative mt-10 overflow-hidden rounded-[20px] border border-[#1d1c24] bg-[radial-gradient(60%_70%_at_50%_50%,rgb(124_121_232/0.14),transparent_70%),#09080c]" aria-hidden="true">
+    <svg viewBox="0 0 960 380" class="block h-auto w-full">
+      <defs>
+        <linearGradient id="hp-btn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a87f0"></stop><stop offset="1" stop-color="#6e6cc0"></stop></linearGradient>
+        <radialGradient id="hp-halo"><stop offset="0" stop-color="#a9a6ff" stop-opacity=".45"></stop><stop offset="1" stop-color="#a9a6ff" stop-opacity="0"></stop></radialGradient>
+        <path id="hp-p1" d="M292 214 C 360 214, 380 190, 436 190"></path>
+        <path id="hp-p2" d="M524 182 C 580 160, 600 120, 654 120"></path>
+        <path id="hp-p3" d="M524 200 C 600 230, 680 270, 776 276"></path>
+      </defs>
+      <rect x="34" y="70" width="258" height="196" rx="14" fill="#141318" stroke="#2a2833"></rect>
+      <circle cx="54" cy="88" r="4" fill="#3a3848"></circle><circle cx="68" cy="88" r="4" fill="#3a3848"></circle><circle cx="82" cy="88" r="4" fill="#3a3848"></circle>
+      <text x="54" y="124" fill="#ecebf1" font-size="15" font-weight="600">Halina's</text>
+      <rect x="54" y="138" width="150" height="8" rx="4" fill="#26242e"></rect><rect x="54" y="154" width="210" height="8" rx="4" fill="#1f1e26"></rect><rect x="54" y="170" width="180" height="8" rx="4" fill="#1f1e26"></rect>
+      <rect x="54" y="196" width="218" height="38" rx="10" fill="url(#hp-btn)"></rect>
+      <text x="163" y="220" text-anchor="middle" fill="#fff" font-size="13.5" font-weight="600">Publish</text>
+      <text x="163" y="292" text-anchor="middle" fill="#807e8f" font-size="12.5" class="font-mono">{w["home.publish.computer"]}</text>
+      {
+        ["hp-p1", "hp-p2", "hp-p3"].map((p) => (
+          <>
+            <use href={`#${p}`} fill="none" stroke="#3a3848" stroke-width="1.5" />
+            <use href={`#${p}`} class="sp-flow" fill="none" stroke="#a9a6ff" stroke-width="1.5" />
+          </>
+        ))
+      }
+      <g class="sp-packets" fill="#c7c5ff">
+        {
+          [0, 0.8, 1.6].map((begin, i) => (
+            <rect width="16" height="11" rx="3" x="-8" y="-5.5" opacity={1 - i * 0.25}>
+              <animateMotion dur="2.4s" begin={`${begin}s`} repeatCount="indefinite" rotate="auto">
+                <mpath href="#hp-p1" />
+              </animateMotion>
+            </rect>
+          ))
+        }
+        <circle r="4"><animateMotion dur="2s" begin="1s" repeatCount="indefinite"><mpath href="#hp-p2"></mpath></animateMotion></circle>
+        <circle r="4"><animateMotion dur="2.4s" begin="1.4s" repeatCount="indefinite"><mpath href="#hp-p3"></mpath></animateMotion></circle>
+      </g>
+      <circle cx="480" cy="192" r="92" fill="url(#hp-halo)"></circle>
+      <rect x="436" y="148" width="88" height="88" rx="20" fill="#111015" stroke="#6e6cc0" stroke-width="1.5"></rect>
+      <image href="/favicon.svg" x="456" y="168" width="48" height="48"></image>
+      <text x="480" y="266" text-anchor="middle" fill="#ecebf1" font-size="14" font-weight="600">{w["home.publish.host"]}</text>
+      <text x="480" y="286" text-anchor="middle" fill="#a9a6ff" font-size="12.5" class="font-mono">spaka.page</text>
+      <rect x="654" y="40" width="272" height="180" rx="12" fill="#f4f3f8"></rect>
+      <rect x="654" y="40" width="272" height="34" rx="12" fill="#e4e2ec"></rect><rect x="654" y="62" width="272" height="12" fill="#e4e2ec"></rect>
+      <rect x="672" y="49" width="236" height="17" rx="8.5" fill="#fff"></rect>
+      <text x="684" y="61.5" fill="#4f4d5c" font-size="10.5" class="font-mono">halinas.spaka.page</text>
+      <rect x="672" y="88" width="120" height="14" rx="3" fill="#c2410c"></rect>
+      <rect x="672" y="110" width="200" height="7" rx="3.5" fill="#c9c7d4"></rect><rect x="672" y="124" width="170" height="7" rx="3.5" fill="#c9c7d4"></rect>
+      <rect x="672" y="144" width="74" height="58" rx="6" fill="#fde68a"></rect><rect x="754" y="144" width="74" height="58" rx="6" fill="#fdba74"></rect><rect x="836" y="144" width="74" height="58" rx="6" fill="#fca5a5"></rect>
+      <rect x="776" y="226" width="86" height="142" rx="14" fill="#141318" stroke="#2a2833"></rect>
+      <rect x="784" y="240" width="70" height="104" rx="6" fill="#f4f3f8"></rect>
+      <rect x="790" y="250" width="44" height="8" rx="2" fill="#c2410c"></rect><rect x="790" y="264" width="58" height="5" rx="2.5" fill="#c9c7d4"></rect><rect x="790" y="274" width="50" height="5" rx="2.5" fill="#c9c7d4"></rect>
+      <rect x="790" y="288" width="58" height="46" rx="4" fill="#fdba74"></rect>
+      <g class="sp-live">
+        <rect x="836" y="18" width="98" height="26" rx="13" fill="#0c1a12" stroke="#4ade80" stroke-opacity=".5"></rect>
+        <circle cx="852" cy="31" r="4.5" fill="#4ade80"></circle>
+        <text x="864" y="35.5" fill="#bbf7d0" font-size="12" font-weight="600">Online</text>
+      </g>
+      <g transform="translate(880 286)">
+        <rect width="54" height="54" rx="6" fill="#f4f3f8"></rect>
+        <g fill="#121117"><rect x="6" y="6" width="14" height="14"></rect><rect x="34" y="6" width="14" height="14"></rect><rect x="6" y="34" width="14" height="14"></rect><rect x="26" y="26" width="6" height="6"></rect><rect x="36" y="36" width="6" height="6"></rect><rect x="26" y="40" width="6" height="8"></rect><rect x="40" y="26" width="8" height="5"></rect></g>
+      </g>
+    </svg>
+    <div class="grid grid-cols-2 gap-2.5 px-5 pb-5 lg:grid-cols-5">
+      {
+        steps.map((s, i) => (
+          <div class="sp-hstep flex gap-2 border-t border-[#1d1c24] pt-2.5 text-[12.5px] text-dusk" style={`--i:${i}`}>
+            <span class="text-online">✓</span>
+            {s}
+          </div>
+        ))
+      }
     </div>
+  </div>
+
+  <ul class="mt-8 grid gap-3 md:grid-cols-2">
+    {
+      points.map(([title, text]) => (
+        <li class="flex gap-3 text-[15.5px] leading-relaxed text-mist">
+          <span class="text-online">✓</span>
+          <span>
+            <strong class="font-semibold text-snow">{title}</strong> {text}
+          </span>
+        </li>
+      ))
+    }
+  </ul>
+
+  <h3 class="mt-12 text-xl font-semibold tracking-[-0.01em]">{w["home.publish.elsewhere"]}</h3>
+  <div class="mt-5 grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+    {
+      hosts.map((h) => (
+        <div class="flex flex-col gap-2.5 rounded-2xl border border-[#1f1e26] bg-[#0b0a0f] p-5">
+          <div class="flex h-[30px] items-center gap-2.5" aria-hidden="true">
+            {h.id === "github" && <span class="text-snow"><GitHub size={26} /></span>}
+            {h.id === "folder" && (
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" class="text-glow">
+                <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+              </svg>
+            )}
+            {h.logos.map((l) => (
+              <HostLogo name={l} />
+            ))}
+          </div>
+          <h4 class="flex flex-wrap items-center gap-2 text-base font-semibold">
+            {h.name}
+            {h.technical && <span class="rounded-full bg-[#1c1b22] px-2.5 py-0.5 text-[11.5px] font-normal text-mist">{w["home.publish.technical"]}</span>}
+          </h4>
+          <p class="text-sm leading-relaxed text-mist">{h.text}</p>
+          <p class="mt-auto border-t border-[#17161d] pt-2.5 text-[12.5px] text-dusk">{h.meta}</p>
+        </div>
+      ))
+    }
   </div>
 </section>
