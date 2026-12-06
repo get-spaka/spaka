@@ -64,7 +64,7 @@ export const fr: Words = {
     "Les commandes de l'agent n'écrivent que dans le dossier de vos sites et de vos apps et dans un dossier temporaire. Le reste de votre dossier personnel lui est fermé.",
   "home.computer.files": "Des fichiers ordinaires",
   "home.computer.filesText":
-    "Pages, contenus, images et thème dans un dossier. Ouvrez-le dans n'importe quel éditeur : ce que vous y changez revient dans Spaka comme une version.",
+    "Pages, contenus, images et thème dans un dossier. Ouvrez-le dans n'importe quel éditeur: ce que vous y changez revient dans Spaka comme une version.",
   "home.computer.history": "Chaque version gardée",
   "home.computer.historyText":
     "Spaka garde l'historique hors du dossier, là où l'agent ne peut ni le lire ni le modifier. Revenez à n'importe quelle version.",
@@ -95,7 +95,7 @@ export const fr: Words = {
     "Cliquez sur un texte pour le réécrire, remplacez une image, ajoutez l'une de presque deux cents sections, ou épinglez des commentaires pour l'agent et envoyez-les ensemble.",
   "home.hand.edit": "Textes, liens et images modifiés sur place",
   "home.hand.comments": "Des commentaires sur la page, envoyés en un seul message",
-  "home.hand.theme": "Le thème : couleurs, polices, clair et sombre",
+  "home.hand.theme": "Le thème: couleurs, polices, clair et sombre",
   "home.hand.undo": "Chaque changement annulable depuis l'historique",
   "home.hand.ask": "Demander à l'agent",
   "home.hand.byHand": "Modifier à la main",
@@ -104,11 +104,11 @@ export const fr: Words = {
   "home.versions.eyebrow": "Versions et Git sync",
   "home.versions.title": "Chaque changement est une version. Revenez à n'importe laquelle.",
   "home.versions.lead":
-    "Chaque message à l'agent et chaque retouche à la main ajoutent une version à l'historique de votre site ou de votre app. Connectez un dépôt git, et chaque version y devient un commit : un développeur peut alors travailler sur le même site depuis son éditeur.",
+    "Chaque message à l'agent et chaque retouche à la main ajoutent une version à l'historique de votre site ou de votre app. Connectez un dépôt git, et chaque version y devient un commit: un développeur peut alors travailler sur le même site depuis son éditeur.",
   "home.versions.plain": "En clair",
   "home.versions.git": "Côté git",
   "home.versions.modes": "Lire l'historique",
-  "home.versions.ask": "Vous demandez : « Ajoute une page tarifs avec trois formules »",
+  "home.versions.ask": "Vous demandez: « Ajoute une page tarifs avec trois formules »",
   "home.versions.askText": "L'agent crée la page. L'historique garde une version, avec votre message.",
   "home.versions.askGit": "Add a pricing page with three plans",
   "home.versions.askGitText":
@@ -124,18 +124,18 @@ export const fr: Words = {
     "Spaka fait un fetch à l'ouverture, toutes les 5 minutes et sur Sync, fusionne entre deux tours de l'agent, et lui dit quels fichiers ont changé.",
   "home.versions.back": "Vous revenez à la version d'avant le nouveau menu",
   "home.versions.backText":
-    "Un clic sur Go back to this version. Rien n'est effacé : revenir en arrière ajoute une version, et vous pouvez changer d'avis.",
+    "Un clic sur Go back to this version. Rien n'est effacé: revenir en arrière ajoute une version, et vous pouvez changer d'avis.",
   "home.versions.backGit": "Restored",
   "home.versions.backGitText":
     "Un nouveau commit qui remet les fichiers. L'historique du dépôt n'est jamais réécrit, jamais de force-push.",
   "home.versions.clash": "Vous et votre développeur avez changé la même phrase",
   "home.versions.clashText":
-    "Spaka ne vous demande pas de choisir ligne par ligne. Il prend la version du dépôt et met la vôtre de côté ; Get mine back la remet.",
+    "Spaka ne vous demande pas de choisir ligne par ligne. Il prend la version du dépôt et met la vôtre de côté; Get mine back la remet.",
   "home.versions.clashGit": "Your changes went to the branch spaka-sync",
   "home.versions.clashGitText":
-    "Pas de marqueurs de conflit : la fusion réussit ou elle est annulée. Votre version part sur spaka-sync, à fusionner par le développeur. Même chose pour une branche protégée.",
+    "Pas de marqueurs de conflit: la fusion réussit ou elle est annulée. Votre version part sur spaka-sync, à fusionner par le développeur. Même chose pour une branche protégée.",
   "home.versions.explain":
-    "Une version, c'est votre site tel qu'il était à un moment. Spaka les garde toutes, hors du dossier, là où l'agent ne peut pas les effacer. Git n'est pas nécessaire pour ça ; il sert à les partager.",
+    "Une version, c'est votre site tel qu'il était à un moment. Spaka les garde toutes, hors du dossier, là où l'agent ne peut pas les effacer. Git n'est pas nécessaire pour ça; il sert à les partager.",
   "home.versions.explainGit":
     "Une version est un instantané du dossier, et un commit. Ça marche avec GitHub, GitLab, Bitbucket, Gitea ou votre serveur, en SSH avec votre git et vos clés, ou en https sans git installé. Les fichiers que Spaka ne synchronise pas, comme votre dossier .github, restent tels quels.",
   "home.templates.title": "Partez de l'un des {count} templates, faits pour de vraies entreprises.",
@@ -160,7 +160,7 @@ export const fr: Words = {
   "home.publish.technical": "Technical",
   "home.publish.github": "GitHub Pages",
   "home.publish.githubText":
-    "Spaka publie pour vous : il crée un dépôt public sur votre compte, l'envoie et attend que GitHub construise les pages.",
+    "Spaka publie pour vous: il crée un dépôt public sur votre compte, l'envoie et attend que GitHub construise les pages.",
   "home.publish.githubMeta": "Gratuit · les pages, sans les formulaires",
   "home.publish.cloudflare": "Cloudflare",
   "home.publish.cloudflareText":
@@ -202,14 +202,14 @@ export const fr: Words = {
   "downloadPage.linuxText": "Pas encore.",
   "downloadPage.windowsTitle": "Sur Windows",
   "downloadPage.smartscreen":
-    "Spaka pour Windows n'est pas encore signé : au premier lancement, SmartScreen avertit d'un éditeur inconnu. Choisissez « Informations complémentaires », puis « Exécuter quand même ».",
+    "Spaka pour Windows n'est pas encore signé: au premier lancement, SmartScreen avertit d'un éditeur inconnu. Choisissez « Informations complémentaires », puis « Exécuter quand même ».",
   "downloadPage.shell":
-    "Rien d'autre à installer : le shell de l'agent est Windows PowerShell, présent sur tous les Windows.",
+    "Rien d'autre à installer: le shell de l'agent est Windows PowerShell, présent sur tous les Windows.",
   "downloadPage.sandbox":
-    "Les commandes de l'agent tournent dans le bac à sable de Spaka : elles n'écrivent que dans le dossier de vos sites et de vos apps et dans un dossier temporaire, et ne lisent rien d'autre de votre dossier personnel. Contrairement au Mac, l'agent d'un site ou d'une app peut atteindre tous les autres.",
+    "Les commandes de l'agent tournent dans le bac à sable de Spaka: elles n'écrivent que dans le dossier de vos sites et de vos apps et dans un dossier temporaire, et ne lisent rien d'autre de votre dossier personnel. Contrairement au Mac, l'agent d'un site ou d'une app peut atteindre tous les autres.",
   "downloadPage.needTitle": "Ce qu'il vous faut",
   "downloadPage.need":
-    "Une IA : un abonnement Claude ou une clé d'API, un abonnement ChatGPT, ou une clé OpenAI, Gemini ou Vertex AI.",
+    "Une IA: un abonnement Claude ou une clé d'API, un abonnement ChatGPT, ou une clé OpenAI, Gemini ou Vertex AI.",
   "downloadPage.stepsTitle": "Trois étapes",
   "downloadPage.step1": "Télécharger",
   "downloadPage.step1Text": "Le .dmg pour macOS, l'installeur pour Windows.",
@@ -224,7 +224,7 @@ export const fr: Words = {
 
   "templates.meta": "Templates · Spaka",
   "templates.description":
-    "Des sites complets, faits pour de vrais métiers, gratuits avec Spaka : son agent garde leur allure et réécrit leurs textes et leurs images pour vous.",
+    "Des sites complets, faits pour de vrais métiers, gratuits avec Spaka: son agent garde leur allure et réécrit leurs textes et leurs images pour vous.",
   "templates.title": "{count} templates, faits pour de vraies entreprises",
   "templates.lead":
     "Chacun est un site complet, écrit pour un vrai métier. L'agent de Spaka garde son allure et réécrit ses textes et ses images pour le vôtre.",
@@ -258,7 +258,7 @@ export const fr: Words = {
   "templates.license": "Gratuit, licence MIT",
   "templates.use": "Téléchargez Spaka pour l'utiliser",
   "templates.useText":
-    "Ouvrez Spaka, choisissez {name} sur l'écran de démarrage et décrivez votre activité : l'agent l'adapte pour vous.",
+    "Ouvrez Spaka, choisissez {name} sur l'écran de démarrage et décrivez votre activité: l'agent l'adapte pour vous.",
   "templates.page": "Page {page}",
 
   "blog.meta": "Blog · Spaka",

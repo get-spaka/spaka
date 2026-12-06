@@ -55,5 +55,5 @@ The French text says the same things in the same order, written as a French writ
 
 - The reader is « vous »; « we » is « nous ». The words are those of `GLOSSARY.md`, "In French": « template », « créateur, créatrice », « IA ».
 - The app's labels stay in English and in bold, as the app shows them (**New website or app**), and its messages in English between « », until the app is translated. A part the maker wrote stays in their words (**Continue: Carte**).
-- « … » for quotes, with a space inside, and a space before « : ; ? ! », as the site's pages already write them.
+- « … » for quotes, with a space inside, and a space before « ? ! ». No space before « : » and « ; », as in English (Matt, 2026-12-06).
 - The revision pass holds in French too, with its own tells: « En effet », « Il est important de noter que », « N'hésitez pas à », « Que vous soyez… ou… », « véritable », « incontournable », « révolutionnaire », « Plongeons dans… », « Et ce n'est pas tout ».
