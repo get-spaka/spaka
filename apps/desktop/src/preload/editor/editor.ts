@@ -292,6 +292,8 @@ type Framing = {
   changed: boolean;
   /** Back to what the template's classes give: the frame is taken out. */
   reset: boolean;
+  /** The image's own corners, read without what the panel shows: a zoom shows them squared, and cut round. */
+  radius?: string;
 };
 
 type Selected = { el: HTMLElement; origin: Origin; section?: Origin; info?: EditInfo; sectionInfo?: EditInfo };
@@ -1081,7 +1083,7 @@ export class Editor {
 
   /** The frame as it will be written: with the image's own corners, which a zoom would otherwise cut square. */
   private frameToWrite(fr: Framing): Frame {
-    const radius = getComputedStyle(fr.el).borderRadius;
+    const radius = fr.radius ?? getComputedStyle(fr.el).borderRadius;
     // How the image fills its frame is the template's to say, unless a frame said it (below).
     const { fit, ...frame } = fr.frame;
     return { ...frame, ...(fr.ownFit ? { fit } : {}), ...(/[1-9]/.test(radius) ? { radius } : {}) };
@@ -1098,6 +1100,7 @@ export class Editor {
     // zoom or proportions the panel no longer has would otherwise still show (a zoom of 100%
     // or Auto set nothing over them). The other screens' do not apply at this width.
     fr.el.className = readFrameClasses(fr.beforeClass ?? "").rest.join(" ");
+    fr.radius = getComputedStyle(fr.el).borderRadius;
     // What contains it cuts what a zoom makes go past (the runtime's rule), while it is being set too.
     fr.el.toggleAttribute("data-spaka-zoomed", !fr.reset && fr.frame.zoom > 1);
     if (fr.reset) {

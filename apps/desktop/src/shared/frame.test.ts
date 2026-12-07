@@ -30,8 +30,14 @@ test("a zoomed image is scaled from where it is held and cut to its frame, its c
     ["transform-origin", "0% 100%"],
     // Half of the image shows: all of the cut is on the sides away from the point held.
     ["clip-path", "inset(50% 50% 0% 0% round 4px 50%)"],
+    // Its own corners would be scaled with it: the cut alone rounds it.
+    ["border-radius", "0"],
   ]);
   expect(frameDeclarations({ x: 50, y: 50, zoom: 1.25 }).at(-1)).toEqual(["clip-path", "inset(10% 10% 10% 10%)"]);
+  // An arch's rounded-full top (Corner's): any length longer than the image does.
+  expect(
+    frameDeclarations({ x: 50, y: 0, zoom: 1.35, radius: "1.67772e+07px 1.67772e+07px 16px 16px" }),
+  ).toContainEqual(["clip-path", "inset(0% 12.96% 25.93% 12.96% round 9999px 9999px 11.85px 11.85px)"]);
 });
 
 test("where nothing was set, an image's frame is the fit and the position the page gives it", () => {
@@ -62,9 +68,14 @@ test("a frame is written as important utilities, and read back from them", () =>
     "[transform:scale(1.4)]",
     "[transform-origin:25%_50%]",
     "[clip-path:inset(14.29%_21.43%_14.29%_7.14%_round_5.71px_2.86px)]",
+    "rounded-none",
   ]);
   const { radius: _, ...shown } = frame;
   expect(frameOf(utilities)).toEqual(shown);
+  // Written important, they are told apart from the template's own classes.
+  expect(readFrameClasses(`rounded-box ${frameClasses({ desktop: utilities }).join(" ")}`).rest).toEqual([
+    "rounded-box",
+  ]);
 });
 
 test("neighbouring screens set alike share a variant; all three need none", () => {
