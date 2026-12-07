@@ -124,6 +124,11 @@ export type RuntimeOptions = {
   server?: ServerHost;
   /** What a server module's error or a page's {% load %} failing is told to, beside the page's notes (the preview). */
   onServerError?: (error: { module: string; kind: ModuleKind; message: string }) => void;
+  /**
+   * The site's kit, when its files have no package.json to say it: a published
+   * site's, from its site.json (Q777). Unset, it is read from package.json.
+   */
+  kit?: Kit;
   /** The current time, for tests. */
   now?: () => Date;
 };
@@ -155,9 +160,12 @@ export class Runtime {
     });
   }
 
-  /** The site's kit, read again each time: the preview's package.json changes as the agent writes it. */
+  /**
+   * The site's kit: a published site's as its export said it, else read again
+   * each time, the preview's package.json changing as the agent writes it.
+   */
   private kit(): Kit {
-    return kitOf(this.source);
+    return this.options.kit ?? kitOf(this.source);
   }
 
   /** A Liquid for one render, its reads and notes that render's. */
