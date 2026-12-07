@@ -128,9 +128,12 @@ export function ThemeTab({
   useEffect(() => {
     if (working) setRenaming(undefined);
   }, [working]);
-  // After a rename the focus goes back to the palette's ⋮, after a delete to the note's Undo (Q780).
-  const focusLater = (testid: string) =>
-    requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-testid="${testid}"]`)?.focus());
+  // After a rename the focus goes back to the palette's ⋮, after a delete to the note's Undo (Q780): each
+  // takes it as it is shown again.
+  const [refocus, setRefocus] = useState<string>();
+  useEffect(() => {
+    if (refocus) setRefocus(undefined);
+  }, [refocus]);
   const renamePalette = (id: string, name: string) =>
     void spaka
       .invoke("palettes:rename", id, name)
@@ -142,7 +145,6 @@ export function ThemeTab({
       .invoke("palettes:delete", id)
       .then((gone) => {
         setDeleted(gone);
-        if (gone) focusLater("palette-deleted-undo");
         return spaka.invoke("palettes:list");
       })
       .then(setLibrary)
@@ -258,7 +260,7 @@ export function ThemeTab({
               className="h-5 px-1 text-[11px]"
               onDone={(name) => {
                 setRenaming(undefined);
-                focusLater(`palette-more-${id}`);
+                setRefocus(id);
                 if (name?.trim() && name.trim() !== p.name) renamePalette(id, name);
               }}
             />
@@ -298,7 +300,11 @@ export function ThemeTab({
             id={p.saved}
             current={current}
             working={working}
-            onRename={setRenaming}
+            focus={refocus === p.saved}
+            onRename={(id) => {
+              setRefocus(undefined);
+              setRenaming(id);
+            }}
             onDelete={deletePalette}
           />
         )}
@@ -393,6 +399,8 @@ export function ThemeTab({
               <button
                 type="button"
                 data-testid="palette-deleted-undo"
+                // biome-ignore lint/a11y/noAutofocus: the focus the deleted palette had comes here, for the keyboard.
+                autoFocus
                 onClick={() => restorePalette(deleted)}
                 className="rounded px-1.5 py-0.5 font-medium hover:bg-background/20"
               >
@@ -692,6 +700,7 @@ function PaletteMenu({
   id,
   current,
   working,
+  focus,
   onRename,
   onDelete,
 }: {
@@ -699,6 +708,8 @@ function PaletteMenu({
   current: boolean;
   /** While the agent works: a menu opened just before does nothing either (its items are not the fieldset's). */
   working: boolean;
+  /** Takes the focus as it is shown, back from a rename. */
+  focus: boolean;
   onRename: (id: string) => void;
   onDelete: (id: string) => void;
 }) {
@@ -710,6 +721,8 @@ function PaletteMenu({
           size="icon-sm"
           tip={t.theme.paletteMore}
           data-testid={`palette-more-${id}`}
+          // The focus the name's field had comes back here, for the keyboard.
+          autoFocus={focus}
           className="absolute right-0.5 bottom-0.5 size-5 rounded-sm text-muted-foreground opacity-0 group-hover/tile:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 [&_svg]:size-3"
         >
           <EllipsisVertical />
