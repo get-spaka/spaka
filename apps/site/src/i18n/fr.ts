@@ -30,7 +30,7 @@ export const fr: Words = {
   "hero.lead":
     "Spaka crée votre site ou votre app avec un agent d'IA, directement sur votre ordinateur. Décrivez votre idée, regardez-la prendre forme, modifiez ce que vous voulez à la main, publiez en un clic.",
   "hero.code": "Voir le code",
-  "hero.pillSoon": "Spaka 0.2.0 arrive bientôt",
+  "hero.pillSoon": "Spaka 0.2.1 arrive bientôt",
   "hero.pillSoonLink": "Voir ce qu'elle contient",
   "hero.pillOut": "Spaka {version} est sortie",
   "hero.pillOutLink": "Notes de version",

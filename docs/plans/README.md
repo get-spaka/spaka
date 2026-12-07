@@ -1,6 +1,6 @@
 # Build plans
 
-Each plan turns a stretch of design (the decisions in `docs/v2.0-decisions.md` and `docs/adr/`) into slices, each one committed when it works. A plan's first section says which slices are done, with their commits. Plans are written in French, the language Matt and the agent work in; the code and the product stay in English.
+Each plan turns a stretch of design (the decisions in `docs/v2.0-decisions.md` and `docs/adr/`) into slices, each one committed when it works. A plan's first section says which slices are done, with their commits. Plans are written in English, like the code, the product and the rest of the repository (Q768).
 
 | Plan | Covers | State |
 |---|---|---|
@@ -11,7 +11,7 @@ Each plan turns a stretch of design (the decisions in `docs/v2.0-decisions.md` a
 | [template-pages](template-pages.md) | Adapting a template page by page (Q302-Q313) | Complete |
 | [look-at-preview](look-at-preview.md) | The agent's look at a page (Q314-Q324) | Complete |
 | [tour-and-polish](tour-and-polish.md) | Dark appearance, menus, tooltips, the tour, statistics, icon (Q327-Q342) | Complete |
-| [distribution](distribution.md) | 0.2.0 for macOS and the Windows beta (Q361-Q382) | Slices 0-5 done; 6 (the release candidates and 0.2.0) waits for Matt's signing secrets and his try on Windows |
+| [distribution](distribution.md) | 0.2.1, the first public version, for macOS and the Windows beta (Q361-Q382, Q766-Q767) | Slices 0-5 done; 6 under way: the signing secrets set (team Nendo, 2026-12-07), the candidates made in Changesets' pre-release mode; `v0.2.1-rc.0`, the update to `rc.1` and Matt's try on Windows left |
 | [agent-across-providers](agent-across-providers.md) | The agent alike across providers, generate_image, the web-design skill (Q417-Q437) | Complete; checked with the real Gemini, Vertex AI and OpenAI accounts (2026-11-23) |
 | [hero-variety](hero-variety.md) | Heroes as varied as the businesses: the bench, seven new heroes, moves, the skills de-primed, the hero rewritten, the move by character, the surface by direction (Q439-Q445) | Complete; measured before and after with Claude and Gemini (2026-11-23) |
 | [publish-simple](publish-simple.md) | Publish for a maker with no technical knowledge: the simple way, the advanced options, the domain name (Q552-Q555) | Complete; a real website put online at Netlify left aside, Matt seeing no need for it (2026-11-28) |
