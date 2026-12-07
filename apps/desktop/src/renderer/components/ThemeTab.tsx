@@ -35,10 +35,13 @@ const APP_ACCENT: (keyof PaletteColors)[] = ["--theme-color-primary", "--theme-c
 type Tile = { id: string; name: string; tip?: string; dark?: boolean; colors: ThemeValues; saved?: string };
 
 export function ThemeTab({
+  project,
   theme,
   working,
   onAskAgent,
 }: {
+  /** The open website: a palette deleted or being renamed in another one is not this one's (Q780). */
+  project?: string;
   theme: string;
   working: boolean;
   /** Sends the agent a request: a palette, or the two modes (Q565). */
@@ -74,10 +77,6 @@ export function ThemeTab({
       setStates(got.states);
     });
     void spaka.invoke("palettes:list").then(setLibrary);
-    // Another website open now: the note of a palette deleted in the last one goes (Q780).
-    void spaka
-      .invoke("projects:current")
-      .then((project) => setDeleted((d) => (d && d.project !== project?.id ? undefined : d)));
   };
   // biome-ignore lint/correctness/useExhaustiveDependencies: read again when the theme or the mode changes.
   useEffect(() => {
@@ -140,6 +139,11 @@ export function ThemeTab({
   useEffect(() => {
     if (refocus) setRefocus(undefined);
   }, [refocus]);
+  // Another website open now: the note of a palette deleted in the last one goes, and so does a rename.
+  useEffect(() => {
+    setDeleted((d) => (d && d.project !== project ? undefined : d));
+    setRenaming(undefined);
+  }, [project]);
   const renamePalette = (id: string, name: string) =>
     void spaka
       .invoke("palettes:rename", id, name)

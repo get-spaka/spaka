@@ -234,18 +234,22 @@ describe("the palettes", () => {
     await group.getByTestId("palette-saved-margot-dark").hover();
     await w.getByTestId("palette-more-margot-dark").click();
     await w.getByTestId("palette-rename-item").click();
-    await field.waitFor();
+    await field.fill("Chez Margot by night");
     const hex = w.locator('[data-name="--theme-color-secondary"] input:not([type])');
     await hex.click();
     await until(async () => (await field.count()) === 0);
     expect(await hex.evaluate((el) => el === document.activeElement)).toBe(true);
+    await until(
+      async () => (await group.getByTestId("palette-saved-margot-dark").textContent()) === "Chez Margot by night",
+    );
+    await until(async () => kept().includes('"Chez Margot by night"'));
 
     // Deleted at once; the note's Undo puts it back at its place.
     await group.getByTestId("palette-saved-margot-dark").hover();
     await w.getByTestId("palette-more-margot-dark").click();
     await w.getByTestId("palette-delete-item").click();
     await until(async () => (await group.getByTestId("palette-saved-margot-dark").count()) === 0);
-    expect(await w.getByTestId("palette-deleted").textContent()).toContain("“Margot by night” was deleted");
+    expect(await w.getByTestId("palette-deleted").textContent()).toContain("“Chez Margot by night” was deleted");
     await until(async () => !kept().includes("margot-dark"));
     await until(async () =>
       w.evaluate(() => document.activeElement?.getAttribute("data-testid") === "palette-deleted-undo"),
@@ -260,7 +264,7 @@ describe("the palettes", () => {
     await w.getByTestId("palette-deleted-undo").click();
     await group.getByTestId("palette-saved-margot-dark").waitFor();
     expect(await w.getByTestId("palette-deleted").count()).toBe(0);
-    await until(async () => kept().includes('"Margot by night"'));
+    await until(async () => kept().includes('"Chez Margot by night"'));
     expect(JSON.parse(kept()).map((p: { id: string }) => p.id)).toEqual(["forest-edited", "margot-dark"]);
   });
 });
