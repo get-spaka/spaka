@@ -2,7 +2,7 @@
   "name": "@spaka/desktop",
   "productName": "Spaka",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.2.1-rc.0",
   "description": "Build websites by talking to an agent, on your own machine.",
   "author": "Spaka",
   "license": "MIT",
