@@ -441,8 +441,6 @@ export const en = {
   /** The welcome screen at first launch (Q769-Q772). */
   welcome: {
     title: "Welcome to Spaka",
-    intro:
-      "You describe a website or app, the agent builds it on this computer, and you put it online when it's ready.",
     steps: [
       { title: "Connect your AI", text: "The agent works with your plan or your key." },
       { title: "Describe it, or pick a template", text: "The agent writes it while you watch the page." },
