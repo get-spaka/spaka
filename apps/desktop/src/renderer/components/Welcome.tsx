@@ -62,6 +62,7 @@ export function Welcome() {
         <div className="flex flex-1 flex-col px-10 pt-6 pb-8">
           <img src={APP_ICON} alt="" className="size-12" draggable={false} />
           <h1 className="mt-5 text-2xl font-semibold tracking-tight">{w.title}</h1>
+          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{w.intro}</p>
           <ol className="mt-8 space-y-4">
             {w.steps.map((step, index) => (
               <li key={step.title} className="flex gap-3">
