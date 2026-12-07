@@ -10,19 +10,23 @@ export function RenameField({
   onDone,
   className,
   testid = "project-rename",
+  label = t.sidebar.rename,
 }: {
   name: string;
-  onDone: (name?: string) => void;
+  /** What the field is named for a screen reader: a website's name by default. */
+  label?: string;
+  /** `byKey`: left with Enter or Escape, not by a click elsewhere. */
+  onDone: (name?: string, byKey?: boolean) => void;
   className?: string;
   testid?: string;
 }) {
   const [value, setValue] = useState(name);
   const field = useRef<HTMLInputElement>(null);
   const done = useRef(false);
-  const finish = (to?: string) => {
+  const finish = (to?: string, byKey = false) => {
     if (done.current) return;
     done.current = true;
-    onDone(to);
+    onDone(to, byKey);
   };
   useEffect(() => {
     field.current?.focus();
@@ -32,18 +36,18 @@ export function RenameField({
     <input
       ref={field}
       data-testid={testid}
-      aria-label={t.sidebar.rename}
+      aria-label={label}
       value={value}
       maxLength={120}
       onChange={(event) => setValue(event.target.value)}
       onKeyDown={(event) => {
         if (event.key === "Enter") {
           event.preventDefault();
-          finish(value);
+          finish(value, true);
         } else if (event.key === "Escape") {
           event.preventDefault();
           event.stopPropagation();
-          finish();
+          finish(undefined, true);
         }
       }}
       onBlur={() => finish(value)}

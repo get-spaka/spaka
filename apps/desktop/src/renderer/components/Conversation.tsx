@@ -215,6 +215,7 @@ export function Conversation({
         />
       ) : shownTab === "theme" ? (
         <ThemeTab
+          project={project?.id}
           theme={preview.theme}
           working={editingPaused}
           onAskAgent={(message) => {

@@ -2226,6 +2226,17 @@ async function main() {
   ipc.handle("palettes:update", (id, colors) =>
     current ? paletteLibraryFor(current.id).update(id, colors) : undefined,
   );
+  ipc.handle("palettes:rename", (id, name) => (current ? paletteLibraryFor(current.id).rename(id, name) : undefined));
+  // The deleted palette names its website: Undo pressed after the maker opened another one puts nothing there.
+  ipc.handle("palettes:delete", (id) => {
+    const gone = current && paletteLibraryFor(current.id).remove(id);
+    return gone && current ? { ...gone, project: current.id } : undefined;
+  });
+  ipc.handle("palettes:restore", (deleted) =>
+    current && deleted.project === current.id
+      ? paletteLibraryFor(current.id).restore(deleted.palette, deleted.at)
+      : undefined,
+  );
   ipc.handle("theme:get", (mode) => {
     const theme = preview.runtime?.theme() ?? "";
     return {

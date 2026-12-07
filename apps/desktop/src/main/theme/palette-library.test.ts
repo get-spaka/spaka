@@ -71,3 +71,42 @@ test("a palette of the website is edited in place, its name and place kept (Q570
   expect(library.list().map((p) => p.id)).toEqual(["day", "night"]);
   expect(library.update("missing", margotDark)).toBeUndefined();
 });
+
+test("a palette of the website is renamed, its colors and place kept; a name taken gets a number (Q780)", () => {
+  const library = new PaletteLibrary(fileIn(), at);
+  library.save({ name: "Day", dark: false, colors: { "--theme-color-surface": "#ffffff" } });
+  library.save({ name: "Night", dark: true, colors: margotDark });
+  expect(library.rename("day", "  Chez Margot  ")).toMatchObject({ id: "day", name: "Chez Margot" });
+  expect(library.rename("night", "Chez Margot")?.name).toBe("Chez Margot 2");
+  // An empty name changes nothing; a palette renamed to its own name keeps it.
+  expect(library.rename("day", "   ")?.name).toBe("Chez Margot");
+  expect(library.rename("day", "Chez Margot")?.name).toBe("Chez Margot");
+  expect(library.list().map((p) => p.id)).toEqual(["night", "day"]);
+  expect(library.rename("missing", "Any")).toBeUndefined();
+});
+
+test("a deleted palette comes back at its place with Undo, never twice (Q780)", () => {
+  const file = fileIn();
+  const library = new PaletteLibrary(file, at);
+  library.save({ name: "One", dark: false, colors: { "--theme-color-surface": "#ffffff" } });
+  library.save({ name: "Two", dark: false, colors: { "--theme-color-surface": "#eeeeee" } });
+  library.save({ name: "Three", dark: false, colors: { "--theme-color-surface": "#dddddd" } });
+  const deleted = library.remove("two");
+  expect(deleted?.at).toBe(1);
+  expect(new PaletteLibrary(file).list().map((p) => p.name)).toEqual(["Three", "One"]);
+  expect(library.restore(deleted!.palette, deleted!.at)?.id).toBe("two");
+  expect(new PaletteLibrary(file).list().map((p) => p.name)).toEqual(["Three", "Two", "One"]);
+  // Its colors already there (Undo pressed twice, or saved again meanwhile): not kept twice.
+  expect(library.restore(deleted!.palette, deleted!.at)).toBeUndefined();
+  expect(library.list()).toHaveLength(3);
+  expect(library.remove("missing")).toBeUndefined();
+});
+
+test("a palette put back whose name and id were taken meanwhile gets a number (Q780)", () => {
+  const library = new PaletteLibrary(fileIn(), at);
+  library.save({ name: "Night", dark: true, colors: margotDark });
+  const deleted = library.remove("night")!;
+  library.save({ name: "Night", dark: true, colors: { "--theme-color-surface": "#000000" } });
+  expect(library.restore(deleted.palette, 9)).toMatchObject({ id: "night-2", name: "Night 2" });
+  expect(library.list().map((p) => p.id)).toEqual(["night", "night-2"]);
+});

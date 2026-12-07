@@ -148,6 +148,9 @@ export type GalleryBlock = {
 export type ThemeValues = Record<string, string>;
 /** The mode the Theme tab sets on a site with Light & dark (ADR 0017). */
 export type ThemeMode = "light" | "dark";
+/** A palette of a website just deleted, with its place in the list and its website, for Undo (Q780). */
+export type DeletedPalette = { palette: SavedPalette; at: number; project: string };
+
 /** One of this website's palettes (Q566): made by the agent for it, kept in Spaka's data for that website. */
 export type SavedPalette = {
   id: string;
@@ -1237,6 +1240,15 @@ export type Invokes = {
   "palettes:save": (colors: ThemeValues, name: string) => SavedPalette;
   /** One of the website's palettes edited in place, while it is the one shown (Q570). */
   "palettes:update": (id: string, colors: ThemeValues) => SavedPalette | undefined;
+  /** One of the website's palettes renamed by the maker (Q780). */
+  "palettes:rename": (id: string, name: string) => SavedPalette | undefined;
+  /**
+   * One of the website's palettes deleted (Q780); the Theme tab offers it for every palette but the one in
+   * use. Its place and its website are given back for Undo.
+   */
+  "palettes:delete": (id: string) => DeletedPalette | undefined;
+  /** A palette just deleted, put back at its place (Q780, Undo); none when another website is open now. */
+  "palettes:restore": (deleted: DeletedPalette) => SavedPalette | undefined;
   /** The Content tab (Q148): the project's datasources and their records. */
   "content:list": () => ContentDatasource[];
   /** Deletes a section list no page shows any more (Q211): one version, which the history can undo. */
@@ -1534,6 +1546,9 @@ export const channels = {
     "palettes:list",
     "palettes:save",
     "palettes:update",
+    "palettes:rename",
+    "palettes:delete",
+    "palettes:restore",
     "content:list",
     "content:record",
     "content:set-value",
