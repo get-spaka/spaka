@@ -29,6 +29,7 @@ test("each value is checked; a wrong or missing one is its default", () => {
       notifyDone: "yes",
       appearance: "dim",
       tourSeen: "no",
+      welcomeSeen: 1,
       projectOrder: "size",
       namingModel: "",
       imageModel: "",
@@ -44,6 +45,7 @@ test("each value is checked; a wrong or missing one is its default", () => {
     outputStyle: "detailed",
     notifyDone: false,
     tourSeen: true,
+    welcomeSeen: true,
     projectOrder: "name",
     namingModel: "gemini/gemini-3.8-flash",
     imageModel: "openai/gpt-image-2",
@@ -94,6 +96,23 @@ test("the first start with the tour: seen if a website already exists, and kept 
   const earlier = new AppSettingsStore(file);
   earlier.settleTour(true);
   expect(earlier.get()).toMatchObject({ tourSeen: true, statistics: false });
+});
+
+test("the first start with the welcome screen: passed if a website already exists, and kept once settled (Q771)", () => {
+  dir = mkdtempSync(join(tmpdir(), "spaka-settings-"));
+  const file = join(dir, "settings.json");
+  // A new maker: the welcome screen shows.
+  new AppSettingsStore(file).settleWelcome(false);
+  expect(JSON.parse(readFileSync(file, "utf8")).welcomeSeen).toBe(false);
+  // Settled: a website made since does not change it.
+  const store = new AppSettingsStore(file);
+  store.settleWelcome(true);
+  expect(store.get().welcomeSeen).toBe(false);
+  // A maker of an earlier version, with websites already: never shown.
+  writeFileSync(file, JSON.stringify({ tourSeen: true }));
+  const earlier = new AppSettingsStore(file);
+  earlier.settleWelcome(true);
+  expect(earlier.get()).toMatchObject({ welcomeSeen: true, tourSeen: true });
 });
 
 test("a model for new websites taken off the list gives way to the latest of its family (Q399)", () => {

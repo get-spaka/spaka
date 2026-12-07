@@ -15,6 +15,7 @@ import { StartPanel } from "./components/StartPanel";
 import { Startup } from "./components/Startup";
 import { Tour } from "./components/Tour";
 import { TipProvider } from "./components/ui/tip";
+import { useWelcome, Welcome } from "./components/Welcome";
 import { useCommands } from "./hooks/useCommand";
 import {
   useAgentStatus,
@@ -56,6 +57,8 @@ export function App() {
   const skills = useSkills(current?.id);
   const connectors = useConnectors(current?.id);
   const waiting = useWaiting();
+  // The welcome screen at first launch, until an AI account is connected or it is skipped (Q771).
+  const welcome = useWelcome();
   // Another website waits for the maker's answer (Q292): said on the button too while the sidebar is hidden.
   const othersWaiting = waiting.some((id) => id !== current?.id);
   // A website's own settings (Q118), over the window.
@@ -292,6 +295,7 @@ export function App() {
         {tourStep !== null && current && <Tour step={tourStep} onStep={setTourStep} onEnd={endTour} />}
         {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
         {fromGitOpen && <OpenFromGit onClose={() => setFromGitOpen(false)} />}
+        {welcome && <Welcome />}
         {settingsOpen && <SettingsPanel page={settingsPage} onPage={setSettingsPage} onClose={closeSettings} />}
       </div>
     </TipProvider>

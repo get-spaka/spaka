@@ -93,6 +93,11 @@ export type LaunchOptions = {
    * with it seen, so that it covers nothing they look at.
    */
   tour?: boolean;
+  /**
+   * The welcome screen shows, as for a new maker with no account (Q771); the other
+   * checks start with it passed, so that it covers nothing they look at.
+   */
+  welcome?: boolean;
 };
 
 export async function launchApp({
@@ -100,14 +105,16 @@ export async function launchApp({
   packaged = false,
   followAppearance = false,
   tour = false,
+  welcome = false,
 }: LaunchOptions = {}): Promise<LaunchedApp> {
   const scratch = mkdtempSync(join(tmpdir(), "spaka-e2e-"));
   const dataDir = join(scratch, "data");
   const projectsDir = join(scratch, "projects");
   mkdirSync(projectsDir, { recursive: true });
-  if (!tour) {
+  const seen = { ...(tour ? {} : { tourSeen: true }), ...(welcome ? {} : { welcomeSeen: true }) };
+  if (Object.keys(seen).length) {
     mkdirSync(dataDir, { recursive: true });
-    writeFileSync(join(dataDir, "settings.json"), JSON.stringify({ tourSeen: true }));
+    writeFileSync(join(dataDir, "settings.json"), JSON.stringify(seen));
   }
   sharePnpm(dataDir);
   const app = await _electron.launch({
