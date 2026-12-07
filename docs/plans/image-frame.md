@@ -1,6 +1,6 @@
 # Spaka v2: fitting an image in its frame
 
-## Status (2026-11-27): Done, checked on test images
+## Status (2026-12-07): Done, checked on test images and on the templates' own
 
 | Part | Done |
 |---|---|
@@ -8,7 +8,7 @@
 | The writing as Tailwind classes of the `<img>`, by display format (`main/editing/edits.ts`, action `image-frame`) | ✅ |
 | The panel in the preview, the drag, the live preview (`preload/editor/editor.ts`) | ✅ |
 | Unit and end-to-end tests (`e2e/media.e2e.ts`) | ✅ |
-| A try on the templates' images (rounded corners, hover effects) | to do |
+| A try on the templates' images (rounded corners, hover effects) | ✅ 2026-12-07: Corner, Aspect, Taper, Bolster; an arch fixed (below); `e2e/image-frame-templates.e2e.ts` |
 
 ## The need
 
@@ -66,3 +66,11 @@ A zoomed image overflows its frame for the layout, even when trimmed to the eye:
 ## Checking
 
 `pnpm check`, then `pnpm exec vitest run --config e2e/vitest.config.ts media visual-editing images-field`; capture of the panel in `e2e/.runs/image-frame.png`.
+
+## The try on the templates' images (2026-12-07)
+
+Each image zoomed to 135%, held by its top right corner, then saved, on four templates:
+
+- **Aspect, Taper, Bolster** (corners of 4 to 12 px; Bolster's image also absolute on a desktop): the frame keeps its size, the corners stay round, Bolster's desktop placing holds.
+- **Corner's arch** (`rounded-t-full rounded-b-box`) became a taller curve once zoomed. The image's own corners were scaled with it, on top of the cut's. Now the cut carries the corners alone (`rounded-none!` on a zoomed image with corners), and a `rounded-full`'s endless corners are written `9999px` rather than `12427555.56px`. The panel also reads the corners once, as the template gives them: read again at Save, they were the squared ones, and the cut was written without them. The arch's outline is now the same before and after, line by line.
+- **Hover effects**: every image of the templates with one is a list's or a record's (`{{ post.cover }}` and the like), which the panel does not offer (that is the agent's). Nothing to try by hand.

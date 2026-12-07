@@ -54,7 +54,11 @@ export function cleanFrame(input: unknown): Frame {
 
 /** A border-radius whose lengths are divided by the zoom, which then brings them back to their size. */
 function radiusUnder(radius: string, zoom: number): string {
-  return radius.replace(/([\d.]+(?:e\+?\d+)?)px/g, (_, n: string) => `${round(Number(n) / zoom)}px`);
+  // A rounded-full's corners (Tailwind's calc(infinity * 1px)) are any length longer than the image.
+  // A share of the image is scaled with it as a length is.
+  return radius.replace(/([\d.]+(?:e\+?\d+)?)(px|%)/g, (_, n: string, unit: string) =>
+    unit === "%" ? `${round(Number(n) / zoom)}%` : `${Math.min(round(Number(n) / zoom), 9999)}px`,
+  );
 }
 
 /**
@@ -75,6 +79,9 @@ export function frameDeclarations(frame: Frame): [string, string][] {
     out.push(["transform", `scale(${round(zoom)})`]);
     out.push(["transform-origin", at]);
     out.push(["clip-path", `inset(${cut(y)} ${cut(100 - x)} ${cut(100 - y)} ${cut(x)}${corners})`]);
+    // The cut carries the corners alone: the image's own, scaled with it, would round it more,
+    // an arch's top becoming a taller curve.
+    if (frame.radius) out.push(["border-radius", "0"]);
   }
   return out;
 }
@@ -127,7 +134,7 @@ const VARIANTS: Record<string, Format[]> = {
 };
 
 const OURS =
-  /^((?:max-md|md:max-lg|max-lg|md|lg):|)(object-(?:cover|contain)|object-\[[\d.]+%_[\d.]+%\]|aspect-\[[\d.]+\/[\d.]+\]|\[(?:transform|transform-origin|clip-path):[^\]\s]+\])!$/;
+  /^((?:max-md|md:max-lg|max-lg|md|lg):|)(object-(?:cover|contain)|object-\[[\d.]+%_[\d.]+%\]|aspect-\[[\d.]+\/[\d.]+\]|rounded-none|\[(?:transform|transform-origin|clip-path):[^\]\s]+\])!$/;
 
 /**
  * A frame as Tailwind utilities, without a variant: the same declarations,
@@ -139,6 +146,7 @@ export function frameUtilities(frame: Frame): string[] {
     if (name === "object-fit") return `object-${value}`;
     if (name === "object-position") return `object-[${joined}]`;
     if (name === "aspect-ratio") return `aspect-[${joined}]`;
+    if (name === "border-radius") return "rounded-none";
     return `[${name}:${joined}]`;
   });
 }

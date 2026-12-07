@@ -289,7 +289,7 @@ test("an image written in the template is set in its frame, one version (Q547)",
   expect(read()).toBe(
     list.replace(
       '<img src="/media/old.jpg" alt="The old shop">',
-      '<img class="object-cover! object-[0%_50%]! aspect-[1/1]! [transform:scale(2)]! [transform-origin:0%_50%]! [clip-path:inset(25%_50%_25%_0%_round_4px)]!" src="/media/new.jpg" alt="The new shop">',
+      '<img class="object-cover! object-[0%_50%]! aspect-[1/1]! [transform:scale(2)]! [transform-origin:0%_50%]! [clip-path:inset(25%_50%_25%_0%_round_4px)]! rounded-none!" src="/media/new.jpg" alt="The new shop">',
     ),
   );
   expect(changes.at(-1)).toEqual({ label: "Image adjusted", files: [file] });

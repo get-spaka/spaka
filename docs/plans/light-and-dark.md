@@ -11,7 +11,7 @@
 | 4. The website's palettes: their file, the IPC, the thumbnails, "Save as a palette" and the Undo note | ✅ | (to commit); `palette-library.test.ts`, `history.test.ts`, e2e `theme-palettes` |
 | 5. The Theme tab: the Modes section, the requests to the agent, the Light / Dark switcher, "Both modes" | ✅ | (to commit); e2e `modes` (the switcher, the filtered thumbnails, the preview that shows the set mode then its own) and `theme-palettes` (one mode: one list, the two palette requests, the two-modes button at the top) |
 | 6. The agent: `save_palette`, the instructions, the web-design skill (the question to the maker, the switch and the menu) | ✅ | (to commit); `save-palette.test.ts`, `tools.test.ts`, `session.test.ts` |
-| 7. A try with a real agent | ✅ Claude, ⏳ Gemini | (to commit); e2e `agent-modes` (see below) |
+| 7. A try with a real agent | ✅ Claude, ✅ Gemini | e2e `agent-modes` (see below) |
 
 ## Context
 
@@ -128,12 +128,17 @@ With Claude (Opus 5.5), on 2026-11-29, both tests pass, in 9 minutes.
   - The export shows the device's mode, light or dark. With the device in dark, a click on the switch then a reload: the page stays light.
 - **A dark bar.** First "Ask for a light palette": the palette is replaced and the website keeps a single mode. Then "Give the website light & dark", with the recommended choice: the original dark palette comes back in the dark block, and the agent adds neither a switch nor a menu.
 - **Observed:**
-  - while building the bakery, the agent saved its light palette twice ("… morning" and "… morning 2", only the accent differs);
+  - while building the bakery, Claude saved its light palette twice ("… morning" and "… morning 2", only the accent differs);
   - in the bar in light, it deliberately kept sections with a fixed dark background.
+
+With Gemini (4 Hydrogen, Spaka's own harness), on 2026-12-07, both tests pass, in 6 minutes.
+
+- **The bakery.** Its light palette kept, a dark block of 12 colors written ("Chez Margot dark", espresso and terracotta), saved among the website's palettes; the four-choice card, then a switch in the header. The export shows the device's mode, and the visitor's choice is kept.
+- **The bar.** "Ask for a light palette" replaced it ("Minuit Quinze daylight", 44 s), the website keeping one mode. "Add light & dark" with the recommended choice (25 s) gave it a dark block, no switch nor menu.
+- **Observed:** Gemini wrote a new dark palette for the bar ("Minuit Quinze dark", #121010) where Claude brought the original one back ("night", #0C0E14): the check asks for a dark block, not for the original colors.
 
 ## Remaining
 
-- The try with Gemini (`SPAKA_REAL_PI=1`), which awaits a key in `.env`.
 - Renaming and removing a website palette: nothing of it has been designed.
 - The palettes saved during building, when the agent edits the same palette (see slice 7).
 
