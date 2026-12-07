@@ -20,8 +20,7 @@ import {
 } from "@earendil-works/pi-ai";
 import { googleProvider } from "@earendil-works/pi-ai/providers/google";
 import { openaiProvider } from "@earendil-works/pi-ai/providers/openai";
-import { replaceFile } from "../../replace-file";
-import type { Vault } from "../auth";
+import { Sealed, type Vault } from "../../sealed";
 import { PI_MODELS, type PiAccount, piModel } from "./models";
 import { GCLOUD_SIGN_IN, type VertexConfig, vertexProvider } from "./vertex";
 
@@ -44,11 +43,21 @@ export function gcloudSignInFile(): string {
 /** The sign-ins pi-ai keeps (ChatGPT's tokens), encrypted in one file. */
 export class VaultCredentials implements CredentialStore {
   private queue: Promise<unknown> = Promise.resolve();
+  private readonly sealed: Sealed<Record<string, Credential>>;
 
-  constructor(
-    private readonly file: string,
-    private readonly vault: Vault,
-  ) {}
+  constructor(file: string, vault: Vault) {
+    this.sealed = new Sealed(file, vault);
+  }
+
+  /** Reads the sign-ins: once, before anything else. */
+  load(): Promise<void> {
+    return this.sealed.load();
+  }
+
+  /** Resolves once the sign-ins changed are written. */
+  saved(): Promise<void> {
+    return this.sealed.saved();
+  }
 
   async read(providerId: string) {
     return this.all()[providerId];
@@ -80,18 +89,11 @@ export class VaultCredentials implements CredentialStore {
   }
 
   private all(): Record<string, Credential> {
-    try {
-      if (!existsSync(this.file)) return {};
-      return JSON.parse(this.vault.decrypt(readFileSync(this.file)));
-    } catch {
-      return {};
-    }
+    return this.sealed.get() ?? {};
   }
 
   private write(all: Record<string, Credential>) {
-    const tmp = `${this.file}.tmp`;
-    writeFileSync(tmp, this.vault.encrypt(JSON.stringify(all)));
-    replaceFile(tmp, this.file);
+    this.sealed.set(all);
   }
 }
 
@@ -101,7 +103,7 @@ export type ChatGPTSignIn = { signingIn: boolean; url?: string; failed?: string 
 export class PiAccounts {
   readonly models: MutableModels;
   private readonly credentials: VaultCredentials;
-  private keys: Partial<Record<KeyAccount, string>> | undefined;
+  private readonly keys: Sealed<Partial<Record<KeyAccount, string>>>;
   private signIn: { abort: AbortController; url?: string } | undefined;
   private failed: string | undefined;
   private chatgpt = false;
@@ -120,6 +122,7 @@ export class PiAccounts {
   ) {
     mkdirSync(o.dir, { recursive: true });
     this.credentials = new VaultCredentials(join(o.dir, "sign-ins.bin"), o.vault);
+    this.keys = new Sealed(join(o.dir, "keys.bin"), o.vault);
     this.models = createModels({
       credentials: this.credentials,
       // Keys come from the maker through Spaka, never from the environment.
@@ -138,6 +141,7 @@ export class PiAccounts {
 
   /** Reads what is kept; call once before asking which accounts are connected. */
   async load() {
+    await Promise.all([this.credentials.load(), this.keys.load()]);
     this.chatgpt = (await this.credentials.read("openai"))?.type === "oauth";
   }
 
@@ -171,10 +175,7 @@ export class PiAccounts {
     const keys = { ...this.readKeys() };
     if (key?.trim()) keys[account] = key.trim();
     else delete keys[account];
-    this.keys = keys;
-    const file = join(this.o.dir, "keys.bin");
-    if (!Object.keys(keys).length) rmSync(file, { force: true });
-    else writeFileSync(file, this.o.vault.encrypt(JSON.stringify(keys)));
+    this.keys.set(Object.keys(keys).length ? keys : undefined);
     if (account === "vertex" && key?.trim()) rmSync(this.gcloudFile(), { force: true });
     this.o.onChange();
   }
@@ -286,13 +287,11 @@ export class PiAccounts {
   }
 
   private readKeys(): Partial<Record<KeyAccount, string>> {
-    if (this.keys) return this.keys;
-    const file = join(this.o.dir, "keys.bin");
-    try {
-      this.keys = existsSync(file) ? JSON.parse(this.o.vault.decrypt(readFileSync(file))) : {};
-    } catch {
-      this.keys = {};
-    }
-    return this.keys!;
+    return this.keys.get() ?? {};
+  }
+
+  /** Resolves once the keys and sign-ins changed are written. */
+  saved(): Promise<void> {
+    return Promise.all([this.keys.saved(), this.credentials.saved()]).then(() => {});
   }
 }

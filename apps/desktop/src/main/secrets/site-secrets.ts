@@ -4,9 +4,9 @@
 // them as `env`, the exports write them into the folder's .env or the
 // Worker's secrets, and the agent only ever learns their names. Those a
 // plugin keeps from the server (Q662) are left out of what modules read.
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Vault } from "../connectors/connectors";
+import { Sealed, type Vault } from "../sealed";
 
 /** A secret's name, as modules read it: PAYMENT_KEY. */
 export const SECRET_NAME = /^[A-Z][A-Z0-9_]{0,63}$/;
@@ -35,13 +35,20 @@ export type SecretInfo = {
 export type DeclaredSecret = { plugin: string; name: string; purpose: string; optional?: boolean; server?: false };
 
 export class SiteSecrets {
-  private readonly file: string;
+  private readonly sealed: Sealed<Record<string, Record<string, Kept>>>;
 
-  constructor(
-    userData: string,
-    private readonly vault: Vault,
-  ) {
-    this.file = join(userData, "site-secrets.bin");
+  constructor(userData: string, vault: Vault) {
+    this.sealed = new Sealed(join(userData, "site-secrets.bin"), vault);
+  }
+
+  /** Reads the secrets: once, before anything else. */
+  load(): Promise<void> {
+    return this.sealed.load();
+  }
+
+  /** Resolves once the secrets changed are written. */
+  saved(): Promise<void> {
+    return this.sealed.saved();
   }
 
   /** A website's secrets by name, for its server process and its exports, but those named in `without` (Q662). */
@@ -108,16 +115,11 @@ export class SiteSecrets {
   }
 
   private read(): Record<string, Record<string, Kept>> {
-    if (!existsSync(this.file)) return {};
-    try {
-      return JSON.parse(this.vault.decrypt(readFileSync(this.file))) as Record<string, Record<string, Kept>>;
-    } catch {
-      return {};
-    }
+    return this.sealed.get() ?? {};
   }
 
   private write(all: Record<string, Record<string, Kept>>) {
-    writeFileSync(this.file, this.vault.encrypt(JSON.stringify(all)), { mode: 0o600 });
+    this.sealed.set(all);
   }
 }
 

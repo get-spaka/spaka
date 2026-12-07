@@ -6,11 +6,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import type { GitHubAccountState } from "../../shared/ipc";
+import { allSealed } from "../sealed";
 import { GitHubAccount, type GitHubError } from "./github-account";
 
 const vault = {
-  encrypt: (text: string) => Buffer.from([...text].reverse().join("")),
-  decrypt: (data: Buffer) => [...data.toString()].reverse().join(""),
+  encrypt: async (text: string) => Buffer.from([...text].reverse().join("")),
+  decrypt: async (data: Buffer) => [...data.toString()].reverse().join(""),
 };
 
 type Answer = { status?: number; body?: unknown } | "offline";
@@ -46,8 +47,10 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-const account = (fake: typeof fetch, wait?: (ms: number, signal: AbortSignal) => Promise<void>) =>
-  new GitHubAccount({
+const account = async (fake: typeof fetch, wait?: (ms: number, signal: AbortSignal) => Promise<void>) => {
+  // What an earlier one wrote is on disk before this one reads it.
+  await allSealed();
+  const made = new GitHubAccount({
     userData: dir,
     vault,
     web: "https://github.test",
@@ -62,6 +65,9 @@ const account = (fake: typeof fetch, wait?: (ms: number, signal: AbortSignal) =>
       }),
     onChange: (state) => states.push(state),
   });
+  await made.load();
+  return made;
+};
 
 const code = {
   body: {
@@ -98,7 +104,7 @@ describe("connecting GitHub (Q589)", () => {
       "/user": [user],
       "/user/installations": [none, none, installed()],
     });
-    const a = account(gh.fake);
+    const a = await account(gh.fake);
     expect(await a.connect()).toEqual({ status: "connected", login: "camille-roux", installed: "selected" });
     expect(states.map((s) => s.status)).toEqual(["code", "install", "connected", "connected"]);
     expect(states[0]).toMatchObject({ status: "code", code: "WDJB-MJHT", expires: "2026-12-01T10:15:00.000Z" });
@@ -111,6 +117,7 @@ describe("connecting GitHub (Q589)", () => {
     });
     expect(gh.calls.find((c) => c.path === "/user")?.auth).toBe("Bearer token-1");
     // Kept by the vault: nothing readable on disk.
+    await allSealed();
     const file = readFileSync(join(dir, "github-account.bin"), "utf8");
     expect(file).not.toContain("token-1");
     expect(a.manageUrl()).toBe("https://github.test/settings/installations/42");
@@ -124,7 +131,11 @@ describe("connecting GitHub (Q589)", () => {
       "/user": [user],
       "/user/installations": [installed("all")],
     });
-    expect(await account(gh.fake).connect()).toEqual({ status: "connected", login: "camille-roux", installed: "all" });
+    expect(await (await account(gh.fake)).connect()).toEqual({
+      status: "connected",
+      login: "camille-roux",
+      installed: "all",
+    });
     expect(states.map((s) => s.status)).not.toContain("install");
   });
 
@@ -136,10 +147,11 @@ describe("connecting GitHub (Q589)", () => {
       "/user": [user],
       "/user/installations": [installed()],
     });
-    await account(gh.fake, async (ms) => {
+    const a = await account(gh.fake, async (ms) => {
       waits.push(ms);
       clock += ms;
-    }).connect();
+    });
+    await a.connect();
     expect(waits).toEqual([5000, 10000, 10000]);
   });
 
@@ -148,14 +160,14 @@ describe("connecting GitHub (Q589)", () => {
     ["Spaka refused on GitHub", { body: { error: "access_denied" } }, "denied"],
   ] as const)("%s ends it, said", async (_what, answer, error) => {
     const gh = github({ "/login/device/code": [code], "/login/oauth/access_token": [answer] });
-    const a = account(gh.fake);
+    const a = await account(gh.fake);
     await expect(a.connect()).rejects.toMatchObject({ code: error } satisfies Partial<GitHubError>);
     expect(a.state()).toEqual({ status: "signed-out", error });
   });
 
   test("the 15 minutes past, it ends", async () => {
     const gh = github({ "/login/device/code": [code], "/login/oauth/access_token": [pending] });
-    const a = account(gh.fake);
+    const a = await account(gh.fake);
     await expect(a.connect()).rejects.toMatchObject({ code: "code-over" });
   });
 
@@ -168,13 +180,14 @@ describe("connecting GitHub (Q589)", () => {
       "/user": [user],
       "/user/installations": [none],
     });
-    a = account(gh.fake, async (ms, signal) => {
+    a = await account(gh.fake, async (ms, signal) => {
       clock += ms;
       if (ms === 3000 && ++looked === 2) a.cancel();
       if (signal.aborted) return;
     });
     await expect(a.connect()).rejects.toMatchObject({ code: "cancelled" });
     expect(a.state()).toEqual({ status: "signed-out" });
+    await allSealed();
     expect(existsSync(join(dir, "github-account.bin"))).toBe(false);
   });
 });
@@ -188,7 +201,7 @@ describe("once connected", () => {
       "/user/installations": [installed()],
       ...more,
     });
-    const a = account(gh.fake);
+    const a = await account(gh.fake);
     await a.connect();
     return { a, gh };
   };
@@ -200,7 +213,7 @@ describe("once connected", () => {
     gh.calls.length = 0;
     // The renewal's answer: the next of the path's answers.
     const renewed = github({ "/login/oauth/access_token": [token(2), token(3)] });
-    const b = account(renewed.fake);
+    const b = await account(renewed.fake);
     expect(await b.token()).toBe("token-2");
     expect(renewed.calls[0]?.body).toEqual({
       client_id: "Iv-test",
@@ -216,18 +229,18 @@ describe("once connected", () => {
     await connected();
     clock += 9 * 3600_000;
     const refused = github({ "/login/oauth/access_token": [{ body: { error: "bad_refresh_token" } }] });
-    const b = account(refused.fake);
+    const b = await account(refused.fake);
     await expect(b.token()).rejects.toMatchObject({ code: "signed-out" });
     expect(b.state()).toEqual({ status: "signed-out", error: "signed-out" });
   });
 
   test("the install removed on GitHub since: read again, the account waits for it", async () => {
-    const { a } = await connected();
+    await connected();
     const later = github({ "/user/installations": [none] });
-    const b = account(later.fake);
+    const b = await account(later.fake);
     expect(await b.findInstall()).toBe(false);
     expect(b.state()).toEqual({ status: "install", login: "camille-roux", waiting: false });
-    expect(a.manageUrl()).toBeUndefined();
+    expect((await account(later.fake)).manageUrl()).toBeUndefined();
   });
 
   test("a call refused with 401 is sent once more with a renewed token", async () => {
@@ -236,7 +249,7 @@ describe("once connected", () => {
       "/repos/camille-roux/terra-lenta": [{ status: 401 }, { body: { full_name: "camille-roux/terra-lenta" } }],
       "/login/oauth/access_token": [token(2)],
     });
-    const b = account(api.fake);
+    const b = await account(api.fake);
     const answer = await b.request("/repos/camille-roux/terra-lenta");
     expect(await answer.json()).toEqual({ full_name: "camille-roux/terra-lenta" });
     expect(api.calls.map((c) => [c.path, c.auth])).toEqual([
@@ -251,6 +264,7 @@ describe("once connected", () => {
     const { a } = await connected();
     a.disconnect();
     expect(a.state()).toEqual({ status: "signed-out" });
+    await allSealed();
     expect(existsSync(join(dir, "github-account.bin"))).toBe(false);
   });
 });

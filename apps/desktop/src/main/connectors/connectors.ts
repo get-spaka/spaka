@@ -14,6 +14,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { ConnectorDraft, ConnectorInfo, ConnectorScope } from "../../shared/ipc";
 import { replaceFile } from "../replace-file";
+import { Sealed, type Vault } from "../sealed";
 
 /** Where a project keeps its connectors. */
 export const PROJECT_CONNECTORS = ".spaka/connectors.json";
@@ -40,16 +41,30 @@ export type McpConfig =
   | { type: "http" | "sse"; url: string; headers?: Record<string, string>; oauth?: SignIn }
   | { type: "stdio"; command: string; args: string[]; env?: Record<string, string> };
 
-export type Vault = { encrypt(text: string): Buffer; decrypt(data: Buffer): string };
+export type { Vault };
 
 type Secrets = Record<string, Record<string, string>>;
 type Approval = { projectId: string; name: string; command: string };
 
 export class Connectors {
+  private readonly sealed: Sealed<Secrets>;
+
   constructor(
     private readonly dataDir: string,
-    private readonly vault: Vault,
-  ) {}
+    vault: Vault,
+  ) {
+    this.sealed = new Sealed(join(dataDir, "connector-secrets.bin"), vault);
+  }
+
+  /** Reads the connectors' secrets: once, before anything else. */
+  load(): Promise<void> {
+    return this.sealed.load();
+  }
+
+  /** Resolves once the secrets changed are written. */
+  saved(): Promise<void> {
+    return this.sealed.saved();
+  }
 
   /** Every connector the open project's agent could get, with what keeps each off. */
   list(project?: { id: string; path: string }): Omit<ConnectorInfo, "status" | "error">[] {
@@ -231,18 +246,11 @@ export class Connectors {
   }
 
   private secrets(): Secrets {
-    try {
-      return JSON.parse(this.vault.decrypt(readFileSync(join(this.dataDir, "connector-secrets.bin")))) as Secrets;
-    } catch {
-      return {};
-    }
+    return this.sealed.get() ?? {};
   }
 
   private saveSecrets(secrets: Secrets) {
-    const file = join(this.dataDir, "connector-secrets.bin");
-    mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(`${file}.tmp`, this.vault.encrypt(JSON.stringify(secrets)));
-    replaceFile(`${file}.tmp`, file);
+    this.sealed.set(secrets);
   }
 }
 

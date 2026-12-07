@@ -4,19 +4,25 @@
 // approve and delete the records the site has collected, and change any of
 // their fields (Q651).
 import { randomBytes } from "node:crypto";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { StoredRecord } from "@spaka/runtime";
-import type { Vault } from "../connectors/connectors";
+import { Sealed, type Vault } from "../sealed";
 
 export class ManagementTokens {
-  private readonly file: string;
+  private readonly sealed: Sealed<Record<string, string>>;
 
-  constructor(
-    userData: string,
-    private readonly vault: Vault,
-  ) {
-    this.file = join(userData, "management-tokens.bin");
+  constructor(userData: string, vault: Vault) {
+    this.sealed = new Sealed(join(userData, "management-tokens.bin"), vault);
+  }
+
+  /** Reads the tokens: once, before anything else. */
+  load(): Promise<void> {
+    return this.sealed.load();
+  }
+
+  /** Resolves once the tokens changed are written. */
+  saved(): Promise<void> {
+    return this.sealed.saved();
   }
 
   get(projectId: string): string | undefined {
@@ -36,16 +42,11 @@ export class ManagementTokens {
   }
 
   private read(): Record<string, string> {
-    if (!existsSync(this.file)) return {};
-    try {
-      return JSON.parse(this.vault.decrypt(readFileSync(this.file))) as Record<string, string>;
-    } catch {
-      return {};
-    }
+    return this.sealed.get() ?? {};
   }
 
   private write(tokens: Record<string, string>) {
-    writeFileSync(this.file, this.vault.encrypt(JSON.stringify(tokens)));
+    this.sealed.set(tokens);
   }
 }
 

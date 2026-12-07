@@ -2,11 +2,12 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { allSealed } from "../sealed";
 import { type AccountError, type AccountState, deviceName, SpakaAccount } from "./spaka-account";
 
 const vault = {
-  encrypt: (text: string) => Buffer.from([...text].reverse().join("")),
-  decrypt: (data: Buffer) => [...data.toString()].reverse().join(""),
+  encrypt: async (text: string) => Buffer.from([...text].reverse().join("")),
+  decrypt: async (data: Buffer) => [...data.toString()].reverse().join(""),
 };
 
 /** Spaka's hosting, faked: it answers each path with the next of its answers. */
@@ -37,8 +38,10 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-const account = (fake: typeof fetch, wait?: (ms: number, signal: AbortSignal) => Promise<void>) =>
-  new SpakaAccount({
+const account = async (fake: typeof fetch, wait?: (ms: number, signal: AbortSignal) => Promise<void>) => {
+  // What an earlier one wrote is on disk before this one reads it.
+  await allSealed();
+  const made = new SpakaAccount({
     userData: dir,
     vault,
     device: () => "Matt's MacBook Air",
@@ -52,6 +55,9 @@ const account = (fake: typeof fetch, wait?: (ms: number, signal: AbortSignal) =>
       }),
     onChange: (state) => states.push(state),
   });
+  await made.load();
+  return made;
+};
 
 const started = { status: 202, body: { code: "the-code", expires: "2026-11-30T10:15:00.000Z", interval: 2 } };
 const waiting = { status: 202, body: { status: "waiting", interval: 2 } };
@@ -71,7 +77,7 @@ describe("the Spaka account", () => {
       "/auth/start": [started],
       "/auth/poll": [waiting, "offline", waiting, signedIn],
     });
-    const spaka = account(fake);
+    const spaka = await account(fake);
     expect(spaka.state()).toEqual({ status: "signed-out" });
     expect(await spaka.signIn(" Maker@Example.com")).toEqual({
       status: "signed-in",
@@ -90,8 +96,9 @@ describe("the Spaka account", () => {
     expect(spaka.session()).toBe("the-session");
     // Kept by the vault, never in clear, and read again by a new start of the app.
     const file = join(dir, "spaka-account.bin");
+    await allSealed();
     expect(readFileSync(file, "utf8")).not.toContain("the-session");
-    expect(account(fake).session()).toBe("the-session");
+    expect((await account(fake)).session()).toBe("the-session");
   });
 
   test("the hosting's refusals keep their code, and the maker stays signed out", async () => {
@@ -101,7 +108,7 @@ describe("the Spaka account", () => {
       [{ status: 500, body: { error: { code: "internal", message: "Spaka's hosting failed." } } }, "failed"],
       ["offline", "unreachable"],
     ] as const) {
-      const spaka = account(hosting({ "/auth/start": [answer] }).fake);
+      const spaka = await account(hosting({ "/auth/start": [answer] }).fake);
       const error = (await spaka.signIn("maker@example.com").catch((e) => e)) as AccountError;
       expect(error.code).toBe(code);
       expect(spaka.state()).toEqual({ status: "signed-out", error: code });
@@ -110,20 +117,20 @@ describe("the Spaka account", () => {
 
   test("a link not confirmed in time ends the sign-in, whatever the hosting answers", async () => {
     const polls = Array.from({ length: 1000 }, () => waiting);
-    const spaka = account(hosting({ "/auth/start": [started], "/auth/poll": polls }).fake);
+    const spaka = await account(hosting({ "/auth/start": [started], "/auth/poll": polls }).fake);
     await expect(spaka.signIn("maker@example.com")).rejects.toMatchObject({ code: "sign-in-over" });
     expect(clock).toBeLessThan(Date.parse("2026-11-30T10:16:00.000Z"));
     expect(spaka.state()).toEqual({ status: "signed-out", error: "sign-in-over" });
 
     const over = { status: 410, body: { error: { code: "sign-in-over", message: "This sign-in is over." } } };
-    const told = account(hosting({ "/auth/start": [started], "/auth/poll": [over] }).fake);
+    const told = await account(hosting({ "/auth/start": [started], "/auth/poll": [over] }).fake);
     await expect(told.signIn("maker@example.com")).rejects.toMatchObject({ code: "sign-in-over" });
   });
 
   test("cancelling stops the polls at once and shows no error", async () => {
     const { fake, calls } = hosting({ "/auth/start": [started], "/auth/poll": [waiting, waiting, signedIn] });
     let polls = 0;
-    const spaka: SpakaAccount = account(fake, async (_ms, signal) => {
+    const spaka: SpakaAccount = await account(fake, async (_ms, signal) => {
       if (++polls === 2) spaka.cancelSignIn();
       expect(polls === 2 ? signal.aborted : !signal.aborted).toBe(true);
     });
@@ -136,7 +143,7 @@ describe("the Spaka account", () => {
   test("a new sign-in replaces the one waiting", async () => {
     const other = { status: 202, body: { ...started.body, code: "other-code" } };
     const { fake, calls } = hosting({ "/auth/start": [started, other], "/auth/poll": [signedIn] });
-    const spaka = account(fake, (_ms, signal) => {
+    const spaka = await account(fake, (_ms, signal) => {
       if (calls.length === 1) return new Promise((r) => signal.addEventListener("abort", () => r()));
       return Promise.resolve();
     });
@@ -151,10 +158,11 @@ describe("the Spaka account", () => {
 
   test("signing out forgets the session here and ends it at the hosting, even offline", async () => {
     const { fake, calls } = hosting({ "/auth/start": [started], "/auth/poll": [signedIn], "/auth/sign-out": [] });
-    const spaka = account(fake);
+    const spaka = await account(fake);
     await spaka.signIn("maker@example.com");
     await spaka.signOut();
     expect(calls.at(-1)).toMatchObject({ path: "/auth/sign-out", auth: "Bearer the-session" });
+    await allSealed();
     expect(existsSync(join(dir, "spaka-account.bin"))).toBe(false);
     expect(spaka.state()).toEqual({ status: "signed-out" });
   });
@@ -167,7 +175,7 @@ describe("the Spaka account", () => {
       "/auth/poll": [signedIn, signedIn],
       "/account": [{ status: 200, body: me }, refused],
     });
-    const spaka = account(fake);
+    const spaka = await account(fake);
     await expect(spaka.account()).rejects.toMatchObject({ code: "signed-out" });
     await spaka.signIn("maker@example.com");
     expect(await spaka.account()).toEqual(me);

@@ -3,27 +3,34 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
+import { allSealed } from "../sealed";
 import { callSite, ManagementTokens, recordsCsv, type SiteUnavailable } from "./management";
 
 const vault = {
-  encrypt: (text: string) => Buffer.from([...text].reverse().join("")),
-  decrypt: (data: Buffer) => [...data.toString()].reverse().join(""),
+  encrypt: async (text: string) => Buffer.from([...text].reverse().join("")),
+  decrypt: async (data: Buffer) => [...data.toString()].reverse().join(""),
 };
 
 describe("management tokens", () => {
-  test("one per website, made when first needed, kept encrypted, replaced on demand", () => {
+  test("one per website, made when first needed, kept encrypted, replaced on demand", async () => {
     const dir = mkdtempSync(join(tmpdir(), "tokens-"));
-    const tokens = new ManagementTokens(dir, vault);
+    const opened = async (v = vault) => {
+      await allSealed();
+      const made = new ManagementTokens(dir, v);
+      await made.load();
+      return made;
+    };
+    const tokens = await opened();
     expect(tokens.get("a")).toBeUndefined();
     const first = tokens.ensure("a");
     expect(first).toMatch(/^[\w-]{32}$/);
     expect(tokens.ensure("a")).toBe(first);
-    expect(new ManagementTokens(dir, vault).get("a")).toBe(first);
+    expect((await opened()).get("a")).toBe(first);
     expect(tokens.ensure("b")).not.toBe(first);
     const second = tokens.create("a");
     expect(second).not.toBe(first);
     expect(tokens.get("a")).toBe(second);
-    expect(new ManagementTokens(dir, { ...vault, decrypt: () => "not json" }).get("a")).toBeUndefined();
+    expect((await opened({ ...vault, decrypt: async () => "not json" })).get("a")).toBeUndefined();
   });
 });
 

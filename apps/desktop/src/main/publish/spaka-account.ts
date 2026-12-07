@@ -5,10 +5,9 @@
 // until the maker confirms the e-mail's link, on this computer or another. The
 // session it then gets is kept encrypted by the system keychain on this
 // machine, as the management tokens are.
-import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { SpakaAccountError, SpakaAccountState } from "../../shared/ipc";
-import type { Vault } from "../connectors/connectors";
+import { Sealed, type Vault } from "../sealed";
 
 /** The hosting's API, unless SPAKA_HOSTING_API points elsewhere (a local wrangler dev, a check's fake). */
 export const HOSTING_API = "https://api.spaka.app";
@@ -51,14 +50,24 @@ const sleep = (ms: number, signal: AbortSignal) =>
   });
 
 export class SpakaAccount {
-  private readonly file: string;
+  private readonly sealed: Sealed<Session>;
   private readonly api: string;
   private signingIn: { email: string; expires: string; stop: AbortController } | undefined;
   private lastError: AccountError["code"] | undefined;
 
   constructor(private readonly deps: AccountDeps) {
-    this.file = join(deps.userData, "spaka-account.bin");
+    this.sealed = new Sealed(join(deps.userData, "spaka-account.bin"), deps.vault);
     this.api = (deps.api ?? HOSTING_API).replace(/\/$/, "");
+  }
+
+  /** Reads what is kept: once, before anything else. */
+  load(): Promise<void> {
+    return this.sealed.load();
+  }
+
+  /** Resolves once what changed is written. */
+  saved(): Promise<void> {
+    return this.sealed.saved();
   }
 
   private now() {
@@ -161,7 +170,7 @@ export class SpakaAccount {
   }
 
   private forget() {
-    rmSync(this.file, { force: true });
+    this.sealed.set(undefined);
     this.lastError = undefined;
     this.changed();
   }
@@ -198,19 +207,13 @@ export class SpakaAccount {
   }
 
   private read(): Session | undefined {
-    if (!existsSync(this.file)) return undefined;
-    try {
-      const session = JSON.parse(this.deps.vault.decrypt(readFileSync(this.file))) as Session;
-      if (!session.session || Date.parse(session.expires) <= this.now()) return undefined;
-      return session;
-    } catch {
-      return undefined;
-    }
+    const session = this.sealed.get();
+    if (!session?.session || Date.parse(session.expires) <= this.now()) return undefined;
+    return session;
   }
 
   private write(session: Session) {
-    writeFileSync(`${this.file}.tmp`, this.deps.vault.encrypt(JSON.stringify(session)));
-    renameSync(`${this.file}.tmp`, this.file);
+    this.sealed.set(session);
   }
 }
 

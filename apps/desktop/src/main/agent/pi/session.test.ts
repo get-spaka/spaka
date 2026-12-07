@@ -348,14 +348,16 @@ test("the maker's connectors: Spaka connects them, the agent calls their tools, 
     fauxAssistantMessage([fauxText("C'est noté.")]),
   ]);
   const results: AgentEvent[] = [];
+  const signIns = new VaultSignIns(join(dir, "sign-ins.bin"), {
+    encrypt: async (t) => Buffer.from(t),
+    decrypt: async (d) => d.toString(),
+  });
+  await signIns.load();
   const { s, turn, items } = session(
     models,
     {
       connectorServers: { servers: () => servers, fingerprint: () => "1" },
-      signIns: new VaultSignIns(join(dir, "sign-ins.bin"), {
-        encrypt: (t) => Buffer.from(t),
-        decrypt: (d) => d.toString(),
-      }),
+      signIns,
     },
     (e) => e.kind === "tool-result" && results.push(e),
   );

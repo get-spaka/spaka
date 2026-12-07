@@ -4,12 +4,13 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
+import { allSealed } from "../../sealed";
 import { PiConnectors, VaultSignIns } from "./connectors";
 import { answer, STDIO_SERVER } from "./mcp-test-server";
 
 const vault = {
-  encrypt: (text: string) => Buffer.from(`check:${Buffer.from(text).toString("base64")}`),
-  decrypt: (data: Buffer) => Buffer.from(data.toString().slice(6), "base64").toString(),
+  encrypt: async (text: string) => Buffer.from(`check:${Buffer.from(text).toString("base64")}`),
+  decrypt: async (data: Buffer) => Buffer.from(data.toString().slice(6), "base64").toString(),
 };
 
 let dir: string;
@@ -23,10 +24,17 @@ afterEach(async () => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-function connectorsFor(servers: ConstructorParameters<typeof PiConnectors>[0]["servers"], changes: string[] = []) {
+async function connectorsFor(
+  servers: ConstructorParameters<typeof PiConnectors>[0]["servers"],
+  changes: string[] = [],
+) {
+  // What an earlier set wrote is on disk before this one reads it.
+  await allSealed();
+  const signIns = new VaultSignIns(join(dir, "sign-ins.bin"), vault);
+  await signIns.load();
   return new PiConnectors({
     servers,
-    signIns: new VaultSignIns(join(dir, "sign-ins.bin"), vault),
+    signIns,
     cwd: dir,
     env: () => ({ PATH: process.env.PATH ?? "" }),
     onChange: () => changes.push("change"),
@@ -35,7 +43,9 @@ function connectorsFor(servers: ConstructorParameters<typeof PiConnectors>[0]["s
 
 test("a local connector runs in the project's folder; its tools are the agent's, named as Claude's", async () => {
   writeFileSync(join(dir, "server.mjs"), STDIO_SERVER);
-  const set = connectorsFor({ notes: { type: "stdio", command: process.execPath, args: [join(dir, "server.mjs")] } });
+  const set = await connectorsFor({
+    notes: { type: "stdio", command: process.execPath, args: [join(dir, "server.mjs")] },
+  });
   expect(set.status()).toEqual([{ name: "notes", status: "pending" }]);
   await set.connect();
   expect(set.status()).toEqual([{ name: "notes", status: "connected" }]);
@@ -51,7 +61,9 @@ test("a local connector runs in the project's folder; its tools are the agent's,
 
 test("a local connector that stops is connected again at the next message", async () => {
   writeFileSync(join(dir, "server.mjs"), STDIO_SERVER);
-  const set = connectorsFor({ notes: { type: "stdio", command: process.execPath, args: [join(dir, "server.mjs")] } });
+  const set = await connectorsFor({
+    notes: { type: "stdio", command: process.execPath, args: [join(dir, "server.mjs")] },
+  });
   await set.connect();
   await set.tools()[0]!.execute("id", { text: "bye" });
   for (let i = 0; i < 100 && set.status()[0]?.status === "connected"; i++) await new Promise((r) => setTimeout(r, 20));
@@ -66,7 +78,7 @@ test("a local connector that stops is connected again at the next message", asyn
 });
 
 test("a connector that cannot start, or speaks the older SSE, says why", async () => {
-  const set = connectorsFor({
+  const set = await connectorsFor({
     broken: { type: "stdio", command: join(dir, "missing"), args: [] },
     old: { type: "sse", url: "https://example.com/sse" },
   });
@@ -151,7 +163,7 @@ async function oauthServer() {
 test("a remote connector asks for a sign-in; the browser's return connects it, the token kept encrypted", async () => {
   const { url } = await oauthServer();
   const changes: string[] = [];
-  const set = connectorsFor({ crm: { type: "http", url } }, changes);
+  const set = await connectorsFor({ crm: { type: "http", url } }, changes);
   await set.connect();
   expect(set.status()).toEqual([{ name: "crm", status: "needs-auth" }]);
   const page = await set.signIn("crm");
@@ -162,12 +174,13 @@ test("a remote connector asks for a sign-in; the browser's return connects it, t
   expect(set.status()).toEqual([{ name: "crm", status: "connected" }]);
   expect(set.tools().map((t) => t.name)).toEqual(["mcp__crm__add_note", "mcp__crm__list_notes"]);
   expect(changes.length).toBeGreaterThan(0);
+  await allSealed();
   const kept = readFileSync(join(dir, "sign-ins.bin"), "utf8");
   expect(kept).not.toContain("token-e2e");
-  expect(vault.decrypt(Buffer.from(kept))).toContain("token-e2e");
+  expect(await vault.decrypt(Buffer.from(kept))).toContain("token-e2e");
   await set.close();
   // At the next start, the kept sign-in connects it at once.
-  const again = connectorsFor({ crm: { type: "http", url } });
+  const again = await connectorsFor({ crm: { type: "http", url } });
   await again.connect();
   expect(again.status()).toEqual([{ name: "crm", status: "connected" }]);
   await again.close();
@@ -175,7 +188,7 @@ test("a remote connector asks for a sign-in; the browser's return connects it, t
 
 test("a remote connector reached with a key in its headers is not signed in to: a refused key fails", async () => {
   const { url } = await oauthServer();
-  const set = connectorsFor({ crm: { type: "http", url, headers: { "x-api-key": "refused" } } });
+  const set = await connectorsFor({ crm: { type: "http", url, headers: { "x-api-key": "refused" } } });
   await set.connect();
   expect(set.status()).toEqual([{ name: "crm", status: "failed", error: expect.stringMatching(/refused its key/) }]);
   await set.close();

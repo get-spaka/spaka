@@ -13,7 +13,7 @@ import { gitBlobSha, githubPlace, githubService, pagesAddress, SPAKA_TOPIC, vali
 let dir: string;
 let gh: FakeGitHub;
 const waits: number[] = [];
-const vault = { encrypt: (t: string) => Buffer.from(t), decrypt: (d: Buffer) => d.toString() };
+const vault = { encrypt: async (t: string) => Buffer.from(t), decrypt: async (d: Buffer) => d.toString() };
 
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "spaka-github-pages-"));
@@ -36,6 +36,7 @@ async function connected() {
     wait: async () => {},
   });
   mkdirSync(join(dir, "user"), { recursive: true });
+  await account.load();
   await account.connect();
   return githubService({ account, wait });
 }
