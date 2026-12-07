@@ -4,8 +4,8 @@ import { afterEach, describe, expect, test } from "vitest";
 import { type LaunchedApp, launchApp, SLOW } from "./app.ts";
 
 // The welcome screen at first launch (Q769-Q772): with no account it shows the
-// three steps beside the AI providers; skipping it, or connecting an account
-// from it, passes it for good. The key here is a stand-in: no request reaches Google.
+// three steps beside the AI providers, with no way past it but connecting an
+// account, which passes it for good. The key here is a stand-in: no request reaches Google.
 const STAND_IN = "AIza-e2e-stand-in-not-a-key";
 
 describe("the welcome screen", () => {
@@ -40,7 +40,7 @@ describe("the welcome screen", () => {
   });
 
   test(
-    "with no account it lists the five providers; Skip for now passes it for good, the panel staying (Q771)",
+    "with no account it lists the five providers, and cannot be skipped (Q771)",
     async () => {
       const w = await fresh();
       for (const id of ["claude", "chatgpt", "openai", "gemini", "vertex"])
@@ -50,11 +50,8 @@ describe("the welcome screen", () => {
       await w.getByTestId("welcome-claude-open").click();
       await w.getByTestId("welcome-claude-key").waitFor();
       await launched!.capture("welcome-first-launch");
-      await w.getByTestId("welcome-skip").click();
-      await until(async () => (await w.getByTestId("welcome").count()) === 0);
-      expect(settings().welcomeSeen).toBe(true);
-      // The sign-in panel is still there for a maker who skipped it.
-      await w.getByTestId("sign-in").waitFor();
+      expect(await w.getByTestId("welcome-skip").count()).toBe(0);
+      expect(settings().welcomeSeen).toBe(false);
     },
     90_000 * SLOW,
   );

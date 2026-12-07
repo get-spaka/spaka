@@ -28,7 +28,7 @@ La première fois que vous ouvrez Spaka, l'écran **Welcome to Spaka** liste les
 
 Une connexion ouvre la page du fournisseur dans votre navigateur. Connectez-vous-y, puis revenez dans Spaka, qui affiche **Cancel** pendant ce temps; pour Claude, aussi **Open the sign-in page**, au cas où vous l'auriez fermée. Une clé s'enregistre avec **Save**, conservée chiffrée sur cet ordinateur.
 
-Une fois un compte connecté, l'écran d'accueil ne revient plus. **Skip for now** le ferme aussi: l'écran de démarrage affiche alors **Connect an account** au-dessus de la zone de message, avec les mêmes connexions et **Use an API key**, jusqu'à ce que vous en connectiez un.
+L'écran d'accueil reste affiché jusqu'à ce qu'un compte soit connecté, puisque l'agent ne peut rien construire sans. Ensuite, il ne revient plus.
 
 Spaka ne voit jamais votre mot de passe. Si vous utilisez déjà Claude ailleurs sur cet ordinateur, vous vous connectez quand même une fois dans Spaka: l'agent garde sa propre connexion et ses propres conversations, et démarre sans aucun de vos réglages, compétences ou connecteurs Claude.
 

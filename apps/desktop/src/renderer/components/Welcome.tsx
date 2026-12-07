@@ -24,8 +24,8 @@ const LOGOS: Record<Provider, string> = {
 
 /**
  * Whether the welcome screen shows (Q771): once the settings and the accounts are
- * known, while it was never passed and no account is connected. An account
- * connected anywhere passes it for good.
+ * known, while no account was ever connected. It has no way past it but
+ * connecting one, here or anywhere, which passes it for good.
  */
 export function useWelcome(): boolean {
   const status = useAgentStatus();
@@ -81,18 +81,6 @@ export function Welcome() {
               </li>
             ))}
           </ol>
-          <div className="mt-auto">
-            <Button
-              variant="ghost"
-              size="sm"
-              className="-ml-3 text-primary hover:text-primary"
-              data-testid="welcome-skip"
-              tip={w.skipTip}
-              onClick={() => void spaka.invoke("welcome:seen")}
-            >
-              {w.skip}
-            </Button>
-          </div>
         </div>
       </aside>
       <main className="flex min-w-0 flex-1 flex-col overflow-y-auto">

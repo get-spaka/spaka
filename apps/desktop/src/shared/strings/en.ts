@@ -448,7 +448,7 @@ export const en = {
       { title: "Publish", text: "At your-name.spaka.page, or wherever you host it." },
     ],
     connectTitle: "Connect your AI",
-    connectText: "Connect one now. You can add others later in Settings › Accounts.",
+    connectText: "Connect one to start. You can add others later in Settings › Accounts.",
     needs: {
       claude: "Your Claude Pro or Max plan, or a key from the Claude Console",
       chatgpt: "Your ChatGPT Plus or Pro plan",
@@ -474,8 +474,6 @@ export const en = {
     },
     vertexKey: "Express mode key",
     vertexProject: "Or a Google Cloud project, signed in with gcloud auth application-default login",
-    skip: "Skip for now",
-    skipTip: "Go to the start screen: you can connect an account there, or in Settings › Accounts",
   },
   /** The accounts an agent runs on, as the maker knows them (Q275). */
   accounts: {

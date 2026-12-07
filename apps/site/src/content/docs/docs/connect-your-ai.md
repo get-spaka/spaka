@@ -28,7 +28,7 @@ The first time you open Spaka, the **Welcome to Spaka** screen lists the account
 
 A sign-in opens the provider's own page in your browser. Sign in there, then come back to Spaka, which shows **Cancel** meanwhile; for Claude, also **Open the sign-in page**, in case you closed it. A key is saved with **Save**, kept encrypted on this computer.
 
-Once an account is connected, the welcome screen is gone for good. **Skip for now** closes it too: the start screen then shows **Connect an account** above the message box, with the same sign-ins and **Use an API key**, until you connect one.
+The welcome screen stays until an account is connected, since the agent can't build anything without one. After that, it doesn't come back.
 
 Spaka never sees your password. If you already use Claude elsewhere on this computer, you still sign in once inside Spaka: the agent keeps its own sign-in and conversations, and starts with none of your own Claude settings, skills or connectors.
 
