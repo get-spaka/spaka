@@ -10,7 +10,7 @@ Ran on 2026-12-07, with GPT-6.2 Sol on an OpenAI key. The trial's code is kept o
 - **The first builds were as fast or slower with apply_patch**: 434 s and 504 s for the pâtisserie, against 311 s; 161 s for the notary, against 147 s.
 - **GPT writes more with apply_patch.** A build streamed 26–44 thousand characters into patches, against 19–21 thousand into Write and Edit. Part of it is the `+` before each line and the patches redone after a refusal. The rest is in the websites themselves, 4–47 % bigger (25.3 against 23.1 kB for the pâtisserie, 28.5 against 19.4 kB for the notary). No file grew abnormally in either arm: the largest growth in a change turn was a footer or a list of questions gaining its new lines.
 - **The cost is close**: $0.37–0.49 for a build with apply_patch, $0.38–0.42 with Write and Edit.
-- **The websites are of the same quality.** Side by side, the first screens and the sections further down are as finished in both arms (pictures below). The apply_patch websites have a few more sections filled in, such as the pâtisserie's opening hours.
+- **The websites are of the same quality.** Side by side, the first screens and the sections further down are as finished in both arms (see The pictures). The apply_patch websites have a few more sections filled in, such as the pâtisserie's opening hours.
 
 **Recommendation: keep Write and Edit for GPT.** apply_patch's possible gain is the preview following the writing more closely, and the bench overstates it. It costs a refused patch in ten, with a matching that is already lenient, and turns that are no faster. Spaka chose its tools for the preview (ADR 0009), but a gain this uncertain is not worth slower turns to the maker, who waits for them. The trial does not need a decision number. It may be run again if a later model misses fewer patches: the bench is `e2e/agent-patch.e2e.ts`, on the branch, and its preview measure should then count from the first change on screen.
 
@@ -76,16 +76,4 @@ With apply_patch, the pâtisserie's second change also finished the first one: i
 
 ## The pictures
 
-From left to right: Write/Edit after the first build, apply_patch after the first build, then each after the two changes. The climbing gym was only built with Write and Edit.
-
-The first screen on a computer:
-
-![First screens](apply-patch/desktop-1.jpg)
-
-Two screens further down:
-
-![Two screens down](apply-patch/desktop-3.jpg)
-
-The first screen on a phone:
-
-![On a phone](apply-patch/phone-1.jpg)
+The bench photographed each home page after the first build and after the two changes: its first screen and two screens further down on a computer, and its first screen on a phone. Set side by side, the websites of the two arms are as finished as each other: the same kind of hero, the same care in the sections further down, nothing broken on a phone. The pictures are not kept; `e2e/agent-patch-sheet.ts`, on the branch, sets them side by side again after a run.
