@@ -112,6 +112,55 @@ export class PaletteLibrary {
     return updated;
   }
 
+  /**
+   * A palette of the website renamed by the maker (Q780), its colors and place
+   * kept. A name taken by another palette gets a number, as in save; an empty
+   * one changes nothing. None when there is no such palette.
+   */
+  rename(id: string, name: string): SavedPalette | undefined {
+    const list = this.list();
+    const at = list.findIndex((p) => p.id === id);
+    const base = name.trim().slice(0, 60);
+    if (at < 0) return undefined;
+    if (!base) return list[at];
+    const others = list.filter((p) => p.id !== id);
+    let unique = base;
+    for (let n = 2; others.some((p) => p.name === unique); n++) unique = `${base} ${n}`;
+    const renamed = { ...list[at]!, name: unique };
+    this.write(list.map((p, i) => (i === at ? renamed : p)));
+    return renamed;
+  }
+
+  /** A palette of the website deleted (Q780), with its place, for Undo to put it back. */
+  remove(id: string): { palette: SavedPalette; at: number } | undefined {
+    const list = this.list();
+    const at = list.findIndex((p) => p.id === id);
+    if (at < 0) return undefined;
+    const palette = list[at]!;
+    this.write(list.filter((_, i) => i !== at));
+    return { palette, at };
+  }
+
+  /**
+   * A deleted palette put back at its place (Q780, Undo). Its colors saved
+   * again meanwhile are not kept twice; an id or a name taken meanwhile gets a
+   * number.
+   */
+  restore(palette: SavedPalette, at: number): SavedPalette | undefined {
+    const checked = valid(palette);
+    if (!checked) return undefined;
+    const list = this.list();
+    if (list.some((p) => same(p.colors, checked.colors))) return undefined;
+    let id = checked.id;
+    for (let n = 2; list.some((p) => p.id === id); n++) id = `${checked.id}-${n}`;
+    let name = checked.name;
+    for (let n = 2; list.some((p) => p.name === name); n++) name = `${checked.name} ${n}`;
+    const back = { ...checked, id, name };
+    const place = Math.max(0, Math.min(Number.isInteger(at) ? at : 0, list.length));
+    this.write([...list.slice(0, place), back, ...list.slice(place)]);
+    return back;
+  }
+
   private write(list: SavedPalette[]) {
     mkdirSync(dirname(this.file), { recursive: true });
     writeFileSync(`${this.file}.tmp`, JSON.stringify(list, null, 2));

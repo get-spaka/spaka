@@ -5,7 +5,7 @@
 // A site has One mode or Light & dark (Q564): with Light & dark, the
 // selector chooses the mode whose palette is set, the shape and fonts being
 // both modes' (Q567).
-import { AlertTriangle, BookmarkPlus, Moon, Sun, SunMoon } from "lucide-react";
+import { AlertTriangle, BookmarkPlus, EllipsisVertical, Moon, Sun, SunMoon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { FontChoice, SavedPalette, ThemeMode, ThemeValues } from "../../shared/ipc";
 import { contrast, PALETTES, type PaletteColors, parseColor, READ_TOGETHER } from "../../shared/palettes";
@@ -13,7 +13,9 @@ import { spaka } from "../lib/bridge";
 import { messageOf } from "../lib/errors";
 import { t } from "../lib/strings";
 import { cn } from "../lib/utils";
+import { RenameField } from "./RenameField";
 import { Button } from "./ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./ui/dropdown-menu";
 import { NativeSelect } from "./ui/native-select";
 import { Tip } from "./ui/tip";
 
@@ -29,7 +31,8 @@ const APP_GROUNDS: (keyof PaletteColors)[] = [
 const APP_ACCENT: (keyof PaletteColors)[] = ["--theme-color-primary", "--theme-color-primary-content"];
 
 /** A palette offered as a tile: one of this website's (Site's own, the agent's, Q566) or one of Spaka's. */
-type Tile = { id: string; name: string; tip?: string; dark?: boolean; colors: ThemeValues };
+/** `saved`: the id of one of the website's palettes kept in its library, which the maker may rename or delete (Q780). */
+type Tile = { id: string; name: string; tip?: string; dark?: boolean; colors: ThemeValues; saved?: string };
 
 export function ThemeTab({
   theme,
@@ -58,8 +61,9 @@ export function ThemeTab({
   const mode: ThemeMode = lightAndDark ? chosenMode : "light";
   // While the maker is in a gesture, the theme read back from the disk does not overwrite what is shown.
   const gesture = useRef(false);
-  useEffect(() => {
-    if (gesture.current || !theme) return;
+  // The theme read back, and the website's palettes: when theme.css changes, and once an Undo of the tab's
+  // own is done, since theme.css may come back to what the tab last read before it read the change.
+  const reload = () => {
     void spaka.invoke("theme:get", mode).then((got) => {
       if (gesture.current) return;
       setValues(got.values);
@@ -70,6 +74,11 @@ export function ThemeTab({
       setStates(got.states);
     });
     void spaka.invoke("palettes:list").then(setLibrary);
+  };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: read again when the theme or the mode changes.
+  useEffect(() => {
+    if (gesture.current || !theme) return;
+    reload();
   }, [theme, mode]);
   // The preview shows the mode being set, and its own again once the tab is left (Q567).
   useEffect(() => {
@@ -106,6 +115,37 @@ export function ThemeTab({
     const timer = setTimeout(() => setReplaced(undefined), 8000);
     return () => clearTimeout(timer);
   }, [replaced]);
+  // A palette of the website being renamed, and the one just deleted, which Undo puts back for 8 s (Q780).
+  const [renaming, setRenaming] = useState<string>();
+  const [deleted, setDeleted] = useState<{ palette: SavedPalette; at: number }>();
+  useEffect(() => {
+    if (!deleted) return;
+    const timer = setTimeout(() => setDeleted(undefined), 8000);
+    return () => clearTimeout(timer);
+  }, [deleted]);
+  const renamePalette = (id: string, name: string) =>
+    void spaka
+      .invoke("palettes:rename", id, name)
+      .then(() => spaka.invoke("palettes:list"))
+      .then(setLibrary)
+      .catch((e) => setError(messageOf(e)));
+  const deletePalette = (id: string) =>
+    void spaka
+      .invoke("palettes:delete", id)
+      .then((gone) => {
+        setDeleted(gone);
+        return spaka.invoke("palettes:list");
+      })
+      .then(setLibrary)
+      .catch((e) => setError(messageOf(e)));
+  const restorePalette = (gone: { palette: SavedPalette; at: number }) => {
+    setDeleted(undefined);
+    void spaka
+      .invoke("palettes:restore", gone.palette, gone.at)
+      .then(() => spaka.invoke("palettes:list"))
+      .then(setLibrary)
+      .catch((e) => setError(messageOf(e)));
+  };
   const editTarget = (target: Target, next: ThemeValues) => {
     if (target?.own) setOwn((o) => ({ ...o, ...next }));
     else if (target)
@@ -170,47 +210,81 @@ export function ThemeTab({
   const tile = (p: Tile) => {
     const set = COLORS.filter((c) => p.colors[c]);
     const current = set.every((c) => same(values[c], p.colors[c]));
+    const tileLook = "overflow-hidden rounded-md border text-left text-[11px]";
+    // An app's tile: its accent first and wider, then its alternate ground and its text (Q716).
+    const strip = (
+      <div className="flex h-8" style={{ background: p.colors["--theme-color-surface"] }}>
+        {(app
+          ? (["--theme-color-primary", "--theme-color-surface-alt", "--theme-color-text"] as const)
+          : ([
+              "--theme-color-primary",
+              "--theme-color-secondary",
+              "--theme-color-accent",
+              "--theme-color-neutral",
+            ] as const)
+        ).map((c) => (
+          <span
+            key={c}
+            className={cn("m-1 rounded-sm", app && c === "--theme-color-primary" ? "flex-[2]" : "flex-1")}
+            style={{ background: p.colors[c] }}
+          />
+        ))}
+      </div>
+    );
+    const moon = p.dark && (
+      <Moon className="size-2.5 shrink-0 text-muted-foreground" aria-label={t.theme.darkPalette} />
+    );
+    // Renamed in place (Q780, as Q397): Enter or a click elsewhere keeps the name, Escape leaves it.
+    if (p.saved && renaming === p.saved) {
+      const id = p.saved;
+      return (
+        <div key={p.id} data-testid={`palette-${p.id}`} className={cn(tileLook, current && "ring-2 ring-primary")}>
+          {strip}
+          <div className="flex items-center gap-1 px-1 py-0.5">
+            {moon}
+            <RenameField
+              name={p.name}
+              label={t.theme.paletteName}
+              testid="palette-rename"
+              className="h-5 px-1 text-[11px]"
+              onDone={(name) => {
+                setRenaming(undefined);
+                if (name?.trim() && name.trim() !== p.name) renamePalette(id, name);
+              }}
+            />
+          </div>
+        </div>
+      );
+    }
     return (
-      <Tip key={p.id} text={p.tip ?? t.theme.paletteTip}>
-        <button
-          type="button"
-          data-testid={`palette-${p.id}`}
-          aria-pressed={current}
-          onClick={() => {
-            // Edited colours not saved are replaced: a note brings them back (Q570, as Q137).
-            if (unsaved) setReplaced({ ...(origin.current ? { name: origin.current } : {}), at: Date.now() });
-            origin.current = undefined;
-            apply(Object.fromEntries(set.map((c) => [c, p.colors[c]!])));
-          }}
-          className={cn(
-            "overflow-hidden rounded-md border text-left text-[11px] disabled:opacity-50",
-            current ? "ring-2 ring-primary" : "hover:border-foreground/40",
-          )}
-        >
-          {/* An app's tile: its accent first and wider, then its alternate ground and its text (Q716). */}
-          <div className="flex h-8" style={{ background: p.colors["--theme-color-surface"] }}>
-            {(app
-              ? (["--theme-color-primary", "--theme-color-surface-alt", "--theme-color-text"] as const)
-              : ([
-                  "--theme-color-primary",
-                  "--theme-color-secondary",
-                  "--theme-color-accent",
-                  "--theme-color-neutral",
-                ] as const)
-            ).map((c) => (
-              <span
-                key={c}
-                className={cn("m-1 rounded-sm", app && c === "--theme-color-primary" ? "flex-[2]" : "flex-1")}
-                style={{ background: p.colors[c] }}
-              />
-            ))}
-          </div>
-          <div className="flex items-center gap-1 px-1.5 py-1">
-            {p.dark && <Moon className="size-2.5 shrink-0 text-muted-foreground" aria-label={t.theme.darkPalette} />}
-            <span className="truncate">{p.name}</span>
-          </div>
-        </button>
-      </Tip>
+      <div key={p.id} className="group/tile relative">
+        <Tip text={p.tip ?? t.theme.paletteTip}>
+          <button
+            type="button"
+            data-testid={`palette-${p.id}`}
+            aria-pressed={current}
+            onClick={() => {
+              // Edited colours not saved are replaced: a note brings them back (Q570, as Q137).
+              if (unsaved) setReplaced({ ...(origin.current ? { name: origin.current } : {}), at: Date.now() });
+              origin.current = undefined;
+              apply(Object.fromEntries(set.map((c) => [c, p.colors[c]!])));
+            }}
+            className={cn(
+              tileLook,
+              "w-full disabled:opacity-50",
+              current ? "ring-2 ring-primary" : "hover:border-foreground/40",
+            )}
+          >
+            {strip}
+            <div className={cn("flex items-center gap-1 px-1.5 py-1", p.saved && "pr-5")}>
+              {moon}
+              <span className="truncate">{p.name}</span>
+            </div>
+          </button>
+        </Tip>
+        {/* The website's own palettes: a "⋮" at the end of the name, on hover, to rename or delete (Q780). */}
+        {p.saved && <PaletteMenu id={p.saved} current={current} onRename={setRenaming} onDelete={deletePalette} />}
+      </div>
     );
   };
   const grid = (tiles: Tile[]) => <div className="grid grid-cols-3 gap-2">{tiles.map(tile)}</div>;
@@ -284,13 +358,31 @@ export function ThemeTab({
             <div data-testid="site-palettes">
               {grid([
                 ...(own ? [{ id: "own", name: t.theme.own, tip: t.theme.ownTip, colors: own }] : []),
-                ...saved.map((p) => ({ ...p, id: `saved-${p.id}` })),
+                ...saved.map((p) => ({ ...p, id: `saved-${p.id}`, saved: p.id })),
               ])}
             </div>
             <SubTitle>{t.theme.spakas}</SubTitle>
           </>
         )}
         {grid(ready)}
+        {deleted && (
+          <div
+            data-testid="palette-deleted"
+            className="flex items-center gap-2 rounded-md bg-foreground py-1 pr-1 pl-2.5 text-xs text-background"
+          >
+            <span className="min-w-0 flex-1 truncate">{t.theme.paletteDeleted(deleted.palette.name)}</span>
+            <Tip text={t.theme.undoDeletedTip}>
+              <button
+                type="button"
+                data-testid="palette-deleted-undo"
+                onClick={() => restorePalette(deleted)}
+                className="rounded px-1.5 py-0.5 font-medium hover:bg-background/20"
+              >
+                {t.preview.undo}
+              </button>
+            </Tip>
+          </div>
+        )}
         {replaced && (
           <div
             data-testid="colors-replaced"
@@ -305,7 +397,7 @@ export function ThemeTab({
                   // The colours come back, and so does where they came from.
                   origin.current = replaced.name;
                   setReplaced(undefined);
-                  void spaka.invoke("history:undo");
+                  void spaka.invoke("history:undo").then(reload);
                 }}
                 className="rounded px-1.5 py-0.5 font-medium hover:bg-background/20"
               >
@@ -577,6 +669,47 @@ function colorsOf(values: ThemeValues): ThemeValues {
 }
 
 /** A part of a group: this website's palettes, Spaka's. */
+/** The "⋮" at the end of a website palette's name (Q780): rename it, or delete it unless it is the one in use. */
+function PaletteMenu({
+  id,
+  current,
+  onRename,
+  onDelete,
+}: {
+  id: string;
+  current: boolean;
+  onRename: (id: string) => void;
+  onDelete: (id: string) => void;
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          tip={t.theme.paletteMore}
+          data-testid={`palette-more-${id}`}
+          className="absolute right-0.5 bottom-0.5 size-5 rounded-sm text-muted-foreground opacity-0 group-hover/tile:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 [&_svg]:size-3"
+        >
+          <EllipsisVertical />
+        </Button>
+      </DropdownMenuTrigger>
+      {/* The field takes the focus once Rename is chosen: the menu does not give it back to its button. */}
+      <DropdownMenuContent align="end" onCloseAutoFocus={(event) => event.preventDefault()}>
+        <DropdownMenuItem data-testid="palette-rename-item" onClick={() => onRename(id)}>
+          {t.theme.renamePalette}
+        </DropdownMenuItem>
+        <DropdownMenuItem data-testid="palette-delete-item" disabled={current} onClick={() => onDelete(id)}>
+          <span className="flex flex-col">
+            {t.theme.deletePalette}
+            {current && <span className="text-[11px] text-muted-foreground">{t.theme.paletteInUse}</span>}
+          </span>
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 function SubTitle({ children }: { children: React.ReactNode }) {
   return <h3 className="pt-1 text-[11px] text-muted-foreground">{children}</h3>;
 }

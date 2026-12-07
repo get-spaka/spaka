@@ -2226,6 +2226,11 @@ async function main() {
   ipc.handle("palettes:update", (id, colors) =>
     current ? paletteLibraryFor(current.id).update(id, colors) : undefined,
   );
+  ipc.handle("palettes:rename", (id, name) => (current ? paletteLibraryFor(current.id).rename(id, name) : undefined));
+  ipc.handle("palettes:delete", (id) => (current ? paletteLibraryFor(current.id).remove(id) : undefined));
+  ipc.handle("palettes:restore", (palette, at) =>
+    current ? paletteLibraryFor(current.id).restore(palette, at) : undefined,
+  );
   ipc.handle("theme:get", (mode) => {
     const theme = preview.runtime?.theme() ?? "";
     return {

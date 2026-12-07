@@ -10,8 +10,11 @@ export function RenameField({
   onDone,
   className,
   testid = "project-rename",
+  label = t.sidebar.rename,
 }: {
   name: string;
+  /** What the field is named for a screen reader: a website's name by default. */
+  label?: string;
   onDone: (name?: string) => void;
   className?: string;
   testid?: string;
@@ -32,7 +35,7 @@ export function RenameField({
     <input
       ref={field}
       data-testid={testid}
-      aria-label={t.sidebar.rename}
+      aria-label={label}
       value={value}
       maxLength={120}
       onChange={(event) => setValue(event.target.value)}

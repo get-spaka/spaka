@@ -1237,6 +1237,12 @@ export type Invokes = {
   "palettes:save": (colors: ThemeValues, name: string) => SavedPalette;
   /** One of the website's palettes edited in place, while it is the one shown (Q570). */
   "palettes:update": (id: string, colors: ThemeValues) => SavedPalette | undefined;
+  /** One of the website's palettes renamed by the maker (Q780). */
+  "palettes:rename": (id: string, name: string) => SavedPalette | undefined;
+  /** One of the website's palettes deleted, never the one in use (Q780); its place is given back for Undo. */
+  "palettes:delete": (id: string) => { palette: SavedPalette; at: number } | undefined;
+  /** A palette just deleted, put back at its place (Q780, Undo). */
+  "palettes:restore": (palette: SavedPalette, at: number) => SavedPalette | undefined;
   /** The Content tab (Q148): the project's datasources and their records. */
   "content:list": () => ContentDatasource[];
   /** Deletes a section list no page shows any more (Q211): one version, which the history can undo. */
@@ -1534,6 +1540,9 @@ export const channels = {
     "palettes:list",
     "palettes:save",
     "palettes:update",
+    "palettes:rename",
+    "palettes:delete",
+    "palettes:restore",
     "content:list",
     "content:record",
     "content:set-value",

@@ -897,6 +897,14 @@ export const en = {
     changesReplaced: (from?: string) =>
       from ? `Your changes to ${from} were replaced` : "Your changed colors were replaced",
     undoReplacedTip: "Bring back the colors you changed",
+    // A palette of the website renamed or deleted from its "⋮" (Q780), never the one in use; Undo brings it back.
+    paletteMore: "Rename or delete this palette",
+    paletteName: "Palette name",
+    renamePalette: "Rename",
+    deletePalette: "Delete",
+    paletteInUse: "Choose another palette first",
+    paletteDeleted: (name: string) => `“${name}” was deleted`,
+    undoDeletedTip: "Bring this palette back",
     spakas: "Spaka's",
     darkPalette: "Dark palette",
     colors: "Colors",

@@ -186,4 +186,57 @@ describe("the palettes", () => {
       readFileSync(join(launched.dataDir, "projects", id, "palettes.json"), "utf8").includes("#1f5d43"),
     );
   });
+
+  test("a palette of the website is renamed and deleted from its ⋮, never the one in use; Undo brings it back (Q780)", async () => {
+    const w = launched.window;
+    const id = (await invoke("projects:current")).id as string;
+    const kept = () => readFileSync(join(launched.dataDir, "projects", id, "palettes.json"), "utf8");
+    const group = w.getByTestId("site-palettes");
+    // "Forest, edited" is in use: its Delete is greyed, and says why.
+    await group.getByTestId("palette-saved-forest-edited").hover();
+    await w.getByTestId("palette-more-forest-edited").click();
+    const remove = w.getByTestId("palette-delete-item");
+    await remove.waitFor();
+    expect(await remove.getAttribute("data-disabled")).not.toBeNull();
+    expect(await remove.textContent()).toContain("Choose another palette first");
+    await w.waitForTimeout(300);
+    await launched.capture("theme-palette-menu");
+    await w.keyboard.press("Escape");
+    await until(async () => (await remove.count()) === 0);
+    // Spaka's palettes and the Original have no menu.
+    expect(await w.getByTestId("palette-more-own").count()).toBe(0);
+    expect(await w.locator('[data-testid^="palette-more-"]').count()).toBe(2);
+
+    // Renamed in place: Enter keeps the name, in the tile and in the website's data.
+    await group.getByTestId("palette-saved-margot-dark").hover();
+    await w.getByTestId("palette-more-margot-dark").click();
+    await w.getByTestId("palette-rename-item").click();
+    const field = w.getByTestId("palette-rename");
+    await field.waitFor();
+    await until(async () => await field.evaluate((el) => el === document.activeElement));
+    await field.fill("Margot by night");
+    await field.press("Enter");
+    await until(async () => (await group.getByTestId("palette-saved-margot-dark").textContent()) === "Margot by night");
+    await until(async () => kept().includes('"Margot by night"'));
+    // Escape leaves the name as it was.
+    await group.getByTestId("palette-saved-margot-dark").hover();
+    await w.getByTestId("palette-more-margot-dark").click();
+    await w.getByTestId("palette-rename-item").click();
+    await field.fill("Not this one");
+    await field.press("Escape");
+    await until(async () => (await group.getByTestId("palette-saved-margot-dark").textContent()) === "Margot by night");
+
+    // Deleted at once; the note's Undo puts it back at its place.
+    await group.getByTestId("palette-saved-margot-dark").hover();
+    await w.getByTestId("palette-more-margot-dark").click();
+    await w.getByTestId("palette-delete-item").click();
+    await until(async () => (await group.getByTestId("palette-saved-margot-dark").count()) === 0);
+    expect(await w.getByTestId("palette-deleted").textContent()).toContain("“Margot by night” was deleted");
+    await until(async () => !kept().includes("margot-dark"));
+    await w.getByTestId("palette-deleted-undo").click();
+    await group.getByTestId("palette-saved-margot-dark").waitFor();
+    expect(await w.getByTestId("palette-deleted").count()).toBe(0);
+    await until(async () => kept().includes('"Margot by night"'));
+    expect(JSON.parse(kept()).map((p: { id: string }) => p.id)).toEqual(["forest-edited", "margot-dark"]);
+  });
 });
