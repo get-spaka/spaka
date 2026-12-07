@@ -72,6 +72,20 @@ describe("the image frame on the templates' images", () => {
         const tag = new RegExp(`<img src="${c.src}[^>]*>`).exec(readFileSync(join(project.path, c.file), "utf8"))?.[0];
         expect(tag).toContain("rounded-none!");
         expect(tag).toContain(`_round_${c.round.replace(/ /g, "_")}`);
+        // Set again at once, before the page is drawn again with what was saved: the corners
+        // read then are still the template's, not the squared ones the panel left on the image.
+        const saved = readFileSync(join(project.path, c.file), "utf8");
+        await click('[data-testid="editor-frame"]', true);
+        await until(() => drawn('[data-testid="frame-pop"]'));
+        await click('[data-testid="frame-pos-0-0"]', true);
+        await click('[data-testid="frame-save"]', true);
+        await until(async () => readFileSync(join(project.path, c.file), "utf8") !== saved, 20_000);
+        const again = new RegExp(`<img src="${c.src}[^>]*>`).exec(
+          readFileSync(join(project.path, c.file), "utf8"),
+        )?.[0];
+        expect(again).toContain("[transform-origin:0%_0%]!");
+        expect(again).toContain(`_round_${c.round.replace(/ /g, "_")}`);
+        expect(again?.match(/rounded-none!/g)).toHaveLength(1);
         await until(() => img("el.style.transform === '' && getComputedStyle(el).transform !== 'none'"), 20_000);
         expect(await img("getComputedStyle(el).clipPath")).toContain(` round ${c.round}`);
         await invoke("projects:close");

@@ -55,7 +55,10 @@ export function cleanFrame(input: unknown): Frame {
 /** A border-radius whose lengths are divided by the zoom, which then brings them back to their size. */
 function radiusUnder(radius: string, zoom: number): string {
   // A rounded-full's corners (Tailwind's calc(infinity * 1px)) are any length longer than the image.
-  return radius.replace(/([\d.]+(?:e\+?\d+)?)px/g, (_, n: string) => `${Math.min(round(Number(n) / zoom), 9999)}px`);
+  // A share of the image is scaled with it as a length is.
+  return radius.replace(/([\d.]+(?:e\+?\d+)?)(px|%)/g, (_, n: string, unit: string) =>
+    unit === "%" ? `${round(Number(n) / zoom)}%` : `${Math.min(round(Number(n) / zoom), 9999)}px`,
+  );
 }
 
 /**

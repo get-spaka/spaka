@@ -261,7 +261,16 @@ function rectOf(el: Element) {
   return shownRect(r, { zoom, x: (ox / (r.width / zoom)) * 100, y: (oy / (r.height / zoom)) * 100 });
 }
 
-const FRAME_STYLES = ["object-fit", "object-position", "aspect-ratio", "transform", "transform-origin", "clip-path"];
+const FRAME_STYLES = [
+  "object-fit",
+  "object-position",
+  "aspect-ratio",
+  "transform",
+  "transform-origin",
+  "clip-path",
+  // A zoomed image's own corners, squared while the cut rounds it.
+  "border-radius",
+];
 
 /**
  * An image's style without what the panel shows a frame with: after Save it stays on the
