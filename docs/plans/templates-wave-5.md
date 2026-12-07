@@ -1,118 +1,118 @@
-# Spaka v2 : la vague 5 de templates
+# Spaka v2: wave 5 of templates
 
-Décidée avec Matt le 2026-11-23 (Q450-Q474, consignées dans `docs/v2.0-decisions.md`, « Templates (build step 5) »). Le vocabulaire (vague, lot, brief, move, effet signature, niveau de mouvement) est dans `GLOSSARY.md`.
+Decided with Matt on 2026-11-23 (Q450-Q474, recorded in `docs/v2.0-decisions.md`, "Templates (build step 5)"). The vocabulary (wave, batch, brief, move, signature effect, movement level) is in `GLOSSARY.md`.
 
-## État (2026-11-25) : terminé, les neuf templates publiés (lots 1 et 2 en v14, lot 3 en v15)
+## Status (2026-11-25): complete, the nine templates published (batches 1 and 2 in v14, batch 3 in v15)
 
-| Tranche | Fait | Commits |
+| Slice | Done | Commits |
 |---|---|---|
-| 0. L'inventaire des 28 et la règle du skill | ✅ | (avec les briefs) |
-| 1. Les tendances, sujet par sujet | ✅ | (notes de travail, reprises dans chaque brief) |
-| 2. Les neuf briefs, approuvés ensemble | ✅ | e39696c |
-| 3. Lot 1 : Batten (théâtre), Covered (SaaS), Dogear (librairie) | ✅ | templates ec350d9 (Dogear), d8e01b5 (Covered), 11a72bf (Batten) ; inventaire et pointeur acafa24 |
-| 4. Lot 2 : Heats (modèle open source), Strum (école de musique), Spindle (restaurant) | ✅ | templates 4456f36 (Heats), 93a3e5a (Strum), 0f95d76 (Spindle), 4632ec3 (lien des crédits de Dogear) ; inventaire et pointeur de94d31 ; corrections de Strum : templates a7ab107, pointeur c17a8a8 |
-| 5. Lot 3 : Ruled (formation), Bolster (yoga), Overhead (coworking) | ✅ | templates 02fc4ef (Ruled), f003c5a (Overhead), d3f18b2 (Bolster) ; inventaire et pointeur c7e1d5f |
-| 6. Releases v14 et v15, et pointeur | ✅ | templates a7ab107, tag v14 (2026-11-25) : 34 templates, les lots 1 et 2, sans attendre le lot 3 (Matt) ; puis templates d3f18b2, tag v15 (2026-11-25) : 37 templates, avec le lot 3 |
+| 0. The inventory of the 28 and the skill's rule | ✅ | (with the briefs) |
+| 1. The trends, subject by subject | ✅ | (working notes, carried into each brief) |
+| 2. The nine briefs, approved together | ✅ | e39696c |
+| 3. Batch 1: Batten (theater), Covered (SaaS), Dogear (bookshop) | ✅ | templates ec350d9 (Dogear), d8e01b5 (Covered), 11a72bf (Batten); inventory and pointer acafa24 |
+| 4. Batch 2: Heats (open source model), Strum (music school), Spindle (restaurant) | ✅ | templates 4456f36 (Heats), 93a3e5a (Strum), 0f95d76 (Spindle), 4632ec3 (Dogear's credits link); inventory and pointer de94d31; Strum's corrections: templates a7ab107, pointer c17a8a8 |
+| 5. Batch 3: Ruled (course), Bolster (yoga), Overhead (coworking) | ✅ | templates 02fc4ef (Ruled), f003c5a (Overhead), d3f18b2 (Bolster); inventory and pointer c7e1d5f |
+| 6. Releases v14 and v15, and pointer | ✅ | templates a7ab107, tag v14 (2026-11-25): 34 templates, batches 1 and 2, without waiting for batch 3 (Matt); then templates d3f18b2, tag v15 (2026-11-25): 37 templates, with batch 3 |
 
-## D'où l'on part
+## Where we start from
 
-Le plan initial (Q230) visait 30 à 50 templates, en vagues, « surtout des designs originaux et animés ». Il ne reste aucun sujet en attente : les quatre vagues ont fait tous les sujets choisis, y compris les quatre que la vague 3 avait gardés pour la vague 4 (fleuriste, domaine viticole, CV, food truck). La release v13 compte 28 templates : 16 business, 5 portfolio, 3 event, 2 blog, 1 launch, 1 app.
+The initial plan (Q230) aimed at 30 to 50 templates, in waves, "mostly original, animated designs". No subject is left waiting: the four waves made all the chosen subjects, including the four that wave 3 had kept for wave 4 (florist, winery, résumé, food truck). The v13 release has 28 templates: 16 business, 5 portfolio, 3 event, 2 blog, 1 launch, 1 app.
 
-## Ce que la vague 5 fait
+## What wave 5 does
 
-**Neuf templates, 37 en tout (Q450, Q462).** Quatre hors de la catégorie business, pour remplir les plus minces (Q451, Q455, Q459), et cinq commerces qu'aucun des 28 ne sert (Q456, Q460) :
+**Nine templates, 37 in all (Q450, Q462).** Four outside the business category, to fill the thinnest ones (Q451, Q455, Q459), and five businesses that none of the 28 serves (Q456, Q460):
 
-| Sujet | Catégorie | Ce qui le distingue des 28 |
+| Subject | Category | What sets it apart from the 28 |
 |---|---|---|
-| Un logiciel SaaS pour des équipes non techniques (Q463) | app | un produit déjà lancé : fonctionnalités, intégrations, tarifs par siège, essai, démo, clients. Pocket est une app mobile grand public, Beacon une page d'attente |
-| Un projet open source | app | un outil de développeur : installation, documentation, sponsors, contributeurs |
-| La saison d'un théâtre | event | une troupe ou une petite scène : les spectacles, les dates, l'abonnement. Marquee est un festival, Plinth une exposition |
-| Une formation en cohorte | launch | un cours en ligne qui ouvre ses inscriptions : programme, dates, formateur, inscription |
-| Une école de musique (Q461) | business | instruments et niveaux, professeurs, auditions d'élèves, location d'instruments |
-| Une librairie indépendante | business | coups de cœur, rencontres d'auteurs, commande à retirer |
-| Un studio de yoga ou de pilates | business | cours et planning, professeurs, carnets et abonnements, retraites |
-| Un restaurant de quartier | business | la carte, les plats du jour, la réservation, l'emporter. Ember est un bar à vin du soir, Saucer un café de jour |
-| Un coworking | business | postes et bureaux, formules, visite à réserver, la communauté |
+| A SaaS product for non-technical teams (Q463) | app | a product already launched: features, integrations, per-seat pricing, trial, demo, customers. Pocket is a consumer mobile app, Beacon a waiting page |
+| An open source project | app | a developer tool: installation, documentation, sponsors, contributors |
+| A theater's season | event | a company or a small stage: the shows, the dates, the subscription. Marquee is a festival, Plinth an exhibition |
+| A cohort course | launch | an online course opening its enrollment: curriculum, dates, instructor, sign-up |
+| A music school (Q461) | business | instruments and levels, teachers, student recitals, instrument rental |
+| An independent bookshop | business | staff picks, author events, order for pickup |
+| A yoga or pilates studio | business | classes and schedule, teachers, class packs and memberships, retreats |
+| A neighborhood restaurant | business | the menu, the daily specials, booking, takeout. Ember is an evening wine bar, Saucer a daytime café |
+| A coworking space | business | desks and offices, plans, a tour to book, the community |
 
-Écartés : un blog de recettes, un blog de voyage, un auteur, un club de sport amateur, un garage, un vétérinaire ou toiletteur, une école de langues (trop proche de la formation), un cabinet dentaire (trop proche de Mend).
+Set aside: a recipe blog, a travel blog, an author, an amateur sports club, a car repair shop, a vet or groomer, a language school (too close to the course), a dental practice (too close to Mend).
 
-**Plus de « standard » ni d'« original » (Q454).** Ces mots ne vivaient plus que dans les briefs des vagues 1 à 3, depuis que Q396 a retiré `original` des manifestes, et la vague 4 ne les utilisait déjà plus. Chaque brief fixe son **niveau de mouvement** selon le caractère du commerce, parmi les quatre du skill web-design : still, gentle, expressive, orchestrated. Les templates ont en plus un cinquième niveau, au-dessus d'orchestrated (Q467) : **immersive**, où toute la page est une histoire qui se déroule au scroll (défilement de côté, transitions entre pages, une scène WebGL sur toute la page), comme bougent déjà Reel, Seam, Chalk et Pocket. La limite du skill web-design, « un moment orchestré par page », ne s'y applique pas. Chaque page reste lisible au téléphone et complète sous reduced motion et en mode édition. Les sites de l'agent gardent les quatre niveaux. La vague compte au moins trois niveaux, au moins deux templates expressive ou au-delà, et au moins un immersive, pour garder l'intention de Q230.
+**No more "standard" or "original" (Q454).** These words only lived on in the briefs of waves 1 to 3, since Q396 removed `original` from the manifests, and wave 4 already no longer used them. Each brief sets its **movement level** according to the business's character, among the four of the web-design skill: still, gentle, expressive, orchestrated. Templates also have a fifth level, above orchestrated (Q467): **immersive**, where the whole page is a story that unfolds as it scrolls (sideways scrolling, transitions between pages, a WebGL scene over the whole page), the way Reel, Seam, Chalk and Pocket already move. The web-design skill's limit, "one orchestrated moment per page", does not apply to it. Each page stays readable on a phone and complete under reduced motion and in edit mode. The agent's websites keep the four levels. The wave has at least three levels, at least two templates expressive or beyond, and at least one immersive, to keep Q230's intent.
 
-**Ce qu'aucun template de la vague ne partage avec un autre** : le sujet, les polices, l'effet signature (règles des vagues précédentes) et maintenant le **move** du héros, choisi parmi les onze du skill web-design (Q453). Les polices et les moves sont aussi comparés aux 28 : une police déjà livrée n'est pas reprise, et un move déjà pris n'est repris que si sa composition reste différente.
+**What no template of the wave shares with another**: the subject, the fonts, the signature effect (rules of the previous waves) and now the hero's **move**, picked among the eleven of the web-design skill (Q453). The fonts and the moves are also compared with the 28: a font already shipped is not reused, and a move already taken is reused only if its composition stays different.
 
-**Les images générées (Q452).** Chaque brief dit où une illustration, une texture ou une scène d'ambiance générée sert mieux son style qu'une photo libre, et les demande là. C'est `pnpm template:image generate`, payé par la clé du `.env`. Jamais l'équipe, une vraie personne, un logo ou du texte. Le template demande alors l'app 0.2.0.
+**Generated images (Q452).** Each brief says where a generated illustration, texture or mood scene serves its style better than a free photo, and asks for them there. That is `pnpm template:image generate`, paid for by the key in `.env`. Never the team, a real person, a logo or text. The template then requires app 0.2.0.
 
-**Comment on construit (Q457, Q458, Q464).** Les neuf briefs sont écrits dans cette session et approuvés ensemble. Ensuite chaque template est construit par une session à lui, dans sa worktree et sur sa branche `template/<id>` de get-spaka/templates, trois à la fois, en lots mélangés. Chacun est relu ici, puis mergé à son tour dans le main des templates. Une seule release, v14, à la fin. Le pointeur du submodule passe par une PR de spaka-editor.
+**How we build (Q457, Q458, Q464).** The nine briefs are written in this session and approved together. Then each template is built by a session of its own, in its worktree and on its `template/<id>` branch of get-spaka/templates, three at a time, in mixed batches. Each is reviewed here, then merged in turn into the templates' main. A single release, v14, at the end. The submodule pointer goes through a spaka-editor PR.
 
-**Les contrôles (Q465).** Ceux des vagues 2 à 4 : `template:check`, `template:shoot` et sa feuille de relecture, `e2e/templates-again.e2e.ts`. Pas d'adaptation par l'agent réel.
+**The checks (Q465).** Those of waves 2 to 4: `template:check`, `template:shoot` and its review sheet, `e2e/templates-again.e2e.ts`. No adaptation by the real agent.
 
-## Tranches
+## Slices
 
-### 0. L'inventaire des 28 et la règle du skill
+### 0. The inventory of the 28 and the skill's rule
 
-- `docs/template-briefs/inventory.md`, une ligne par template :
-  - le nom et la catégorie ;
-  - le niveau de mouvement, lu dans le brief et le code ;
-  - le move du héros ;
-  - l'effet signature ;
-  - les polices, d'après les `@font-face` ;
-  - la couleur primaire et la teinte qui lui « appartient » (le violet est à Transfer, le pourpre raisin à Coteau, l'indigo à Cursus…).
-- Les niveaux et les moves des 28 sont attribués après coup : je les relis dans les briefs et les pages, et je les marque ainsi.
-- Le skill making-templates :
-  - le brief donne déjà son move, et depuis l'écriture de ce plan son niveau de mouvement et son effet signature ;
-  - il gagne : avant d'écrire un brief, on lit l'inventaire ; après le merge d'un template, on y ajoute sa ligne.
-- **Fini quand** l'inventaire a ses 28 lignes, et que le skill et l'index des plans sont à jour.
+- `docs/template-briefs/inventory.md`, one line per template:
+  - the name and the category;
+  - the movement level, read in the brief and the code;
+  - the hero's move;
+  - the signature effect;
+  - the fonts, from the `@font-face` rules;
+  - the primary color and the hue that "belongs" to it (violet is Transfer's, grape purple Coteau's, indigo Cursus's…).
+- The levels and moves of the 28 are assigned after the fact: I read them again in the briefs and the pages, and mark them as such.
+- The making-templates skill:
+  - the brief already gives its move, and since this plan was written its movement level and its signature effect;
+  - it gains: before writing a brief, read the inventory; after a template is merged, add its line to it.
+- **Done when** the inventory has its 28 lines, and the skill and the plans index are up to date.
 
-### 1. Les tendances, sujet par sujet
+### 1. The trends, subject by subject
 
-- L'étape 1 du skill, pour les neuf sujets : au moins huit sites récents par sujet (Awwwards, Siteinspire, Land-book, Godly, Lapa Ninja, One Page Love), et de trois à six tendances vues chacune sur au moins deux sites, avec leurs adresses.
-- Neuf subagents en parallèle, un par sujet ; leurs listes reviennent ici. Ce sont des sources d'inspiration, jamais la mise en page d'un site.
-- **Fini quand** chaque sujet a sa liste de tendances.
+- Step 1 of the skill, for the nine subjects: at least eight recent websites per subject (Awwwards, Siteinspire, Land-book, Godly, Lapa Ninja, One Page Love), and three to six trends each seen on at least two websites, with their addresses.
+- Nine subagents in parallel, one per subject; their lists come back here. They are sources of inspiration, never a website's layout.
+- **Done when** each subject has its list of trends.
 
-### 2. Les neuf briefs, approuvés ensemble
+### 2. The nine briefs, approved together
 
-- Un brief par template dans `docs/template-briefs/<id>.md`, au format de l'étape 2 du skill, plus :
-  - le niveau de mouvement et le move ;
-  - l'effet signature ;
-  - les images libres et générées ;
-  - le nom, vérifié contre les produits et les templates du commerce (Framer, Webflow, ThemeForest, BigCommerce… comme pour Transfer et Chalk).
-- Les commerces fictifs sont écrits en anglais, à l'orthographe américaine, dans des lieux différents.
-- Vérifié sur les neuf ensemble :
-  - aucun sujet, police, effet signature ou move partagé ;
-  - au moins trois niveaux de mouvement, au moins deux templates expressive ou au-delà, et au moins un immersive ;
-  - aucune police livrée par les 28 ;
-  - aucune teinte déjà prise ;
-  - le SaaS et l'open source ne se ressemblent pas.
-- Je te les présente ensemble. Tes corrections sont écrites dedans, et l'approbation est consignée dans les décisions, comme pour la vague 4.
-- Les briefs et l'inventaire passent par une PR de spaka-editor (case non cochée), mergée avant les sessions : elles partent de main et y trouvent leur brief.
-- **Fini quand** les neuf briefs sont approuvés et mergés.
+- One brief per template in `docs/template-briefs/<id>.md`, in the format of step 2 of the skill, plus:
+  - the movement level and the move;
+  - the signature effect;
+  - the free and generated images;
+  - the name, checked against commercial products and templates (Framer, Webflow, ThemeForest, BigCommerce… as for Transfer and Chalk).
+- The fictional businesses are written in English, in American spelling, in different places.
+- Checked on the nine together:
+  - no shared subject, font, signature effect or move;
+  - at least three movement levels, at least two templates expressive or beyond, and at least one immersive;
+  - no font shipped by the 28;
+  - no hue already taken;
+  - the SaaS and the open source don't look alike.
+- I present them to you together. Your corrections are written into them, and the approval is recorded in the decisions, as for wave 4.
+- The briefs and the inventory go through a spaka-editor PR (box unticked), merged before the sessions: they start from main and find their brief there.
+- **Done when** the nine briefs are approved and merged.
 
-### 3 à 5. Les trois lots
+### 3 to 5. The three batches
 
-| Lot | Templates |
+| Batch | Templates |
 |---|---|
-| 1 | Batten (théâtre), Covered (SaaS), Dogear (librairie) |
-| 2 | Heats (modèle open source), Strum (école de musique), Spindle (restaurant) |
-| 3 | Ruled (formation), Bolster (yoga), Overhead (coworking) |
+| 1 | Batten (theater), Covered (SaaS), Dogear (bookshop) |
+| 2 | Heats (open source model), Strum (music school), Spindle (restaurant) |
+| 3 | Ruled (course), Bolster (yoga), Overhead (coworking) |
 
-Pour chaque lot :
-- Trois sessions, lancées d'ici, une par template, chacune dans sa worktree partant de main, avec un brief court :
-  - le chemin de son brief approuvé ;
-  - les étapes 3 à 5 du skill making-templates ;
-  - sa branche `template/<id>` dans le submodule, poussée sur get-spaka/templates ;
-  - fini quand `template:check` ne trouve rien, que `template:shoot` a fait ses photos et sa feuille de relecture sans rien relever, et que `templates-again` passe sur ce template.
-- Je relis chaque template ici : la feuille de relecture, les pages en mouvement et sous reduced motion, le guide `TEMPLATE.md` et les notes de design, les crédits et les images générées.
-- Ce que je trouve repart à sa session. Une fois le template bon, il est mergé dans le main des templates, à son tour, et sa ligne entre dans l'inventaire.
-- Le lot suivant part quand les trois sont mergés, ce qui laisse corriger le skill entre deux lots.
-- **Fini quand** les trois templates du lot sont sur le main des templates.
+For each batch:
+- Three sessions, started from here, one per template, each in its worktree starting from main, with a short brief:
+  - the path of its approved brief;
+  - steps 3 to 5 of the making-templates skill;
+  - its `template/<id>` branch in the submodule, pushed to get-spaka/templates;
+  - done when `template:check` finds nothing, `template:shoot` has made its pictures and its review sheet without flagging anything, and `templates-again` passes on this template.
+- I review each template here: the review sheet, the pages in motion and under reduced motion, the `TEMPLATE.md` guide and the design notes, the credits and the generated images.
+- What I find goes back to its session. Once the template is right, it is merged into the templates' main, in turn, and its line goes into the inventory.
+- The next batch starts when all three are merged, which leaves room to correct the skill between two batches.
+- **Done when** the batch's three templates are on the templates' main.
 
-### 6. Release v14 et pointeur
+### 6. Release v14 and pointer
 
-- `pnpm template:release` en local d'abord, avec le catalogue de v13, puis le tag v14 et la CI du dépôt des templates : 37 templates, Latest.
-- Le pointeur du submodule passe sur ce commit par une PR de spaka-editor (case non cochée), avec le tableau d'état et les décisions à jour.
-- **Fini quand** v14 est publiée et la PR du pointeur mergée.
+- `pnpm template:release` locally first, with v13's catalog, then the v14 tag and the templates repository's CI: 37 templates, Latest.
+- The submodule pointer moves to this commit through a spaka-editor PR (box unticked), with the status table and the decisions up to date.
+- **Done when** v14 is published and the pointer PR merged.
 
-## Ce qui reste hors de ce plan
+## What stays outside this plan
 
-- La vague 6, de 0 à 13 templates de plus pour atteindre 50. Les sujets écartés ci-dessus en sont les premiers candidats.
-- La fabrication de templates dans l'app par les makers (Q266), conçue plus tard.
+- Wave 6, from 0 to 13 more templates to reach 50. The subjects set aside above are its first candidates.
+- Making templates in the app by makers (Q266), designed later.

@@ -1,204 +1,204 @@
-# Spaka v2 : plan de construction des questions de l'agent et du mode plan (Q281-Q296)
+# Spaka v2: build plan for the agent's questions and plan mode (Q281-Q296)
 
-## État (2026-11-22) : terminé
+## Status (2026-11-22): complete
 
-| Tranche | Fait | Commits |
+| Slice | Done | Commits |
 |---|---|---|
-| 0. La sonde et le modèle partagé | ✅ | 96831ba |
-| 1. Les questions avec Claude | ✅ | bdfa3fc |
-| 2. Les questions avec le harness Pi | ✅ | d575f10 |
-| 3. La carte dans la conversation | ✅ | 4f3774a |
-| 4. Le mode plan | ✅ | 4f3774a |
-| 5. Les règles de l'agent | ✅ | 0fdd984 |
-| 6. Les questions des templates | ✅, puis remplacé | 47aaad9 ; remplacé par le guide `TEMPLATE.md` (Q297-Q301, plan [template-guide](template-guide.md)) |
-| 7. Vérifications avec les vrais agents | ✅ | 67b0bb9 |
+| 0. The probe and the shared model | ✅ | 96831ba |
+| 1. Questions with Claude | ✅ | bdfa3fc |
+| 2. Questions with the Pi harness | ✅ | d575f10 |
+| 3. The card in the conversation | ✅ | 4f3774a |
+| 4. Plan mode | ✅ | 4f3774a |
+| 5. The agent's rules | ✅ | 0fdd984 |
+| 6. The templates' questions | ✅, then replaced | 47aaad9; replaced by the `TEMPLATE.md` guide (Q297-Q301, plan [template-guide](template-guide.md)) |
+| 7. Checks with the real agents | ✅ | 67b0bb9 |
 
-Ensuite : les cartes de plusieurs questions s'affichent une à une, comme dans Claude Desktop (Q387-Q390, 9f3339f).
+Afterwards: the cards of several questions show one at a time, as in Claude Desktop (Q387-Q390, 9f3339f).
 
-## Contexte
+## Context
 
-Vous avez choisi de construire maintenant les questions de l'agent (Q281). La conception est faite : Q282 à Q296, dans `docs/v2.0-decisions.md`, section « The agent asks the maker ». Le glossaire a trois nouveaux termes : Question, Plan mode et Template question. Le commit est `e4cf933`.
+You chose to build the agent's questions now (Q281). The design is done: Q282 to Q296, in `docs/v2.0-decisions.md`, section "The agent asks the maker". The glossary has three new terms: Question, Plan mode and Template question. The commit is `e4cf933`.
 
-Le but :
-- l'agent pose des questions dans des cartes de la conversation, et attend la réponse ;
-- un mode plan, à tout moment ;
-- des questions de template sur l'écran de départ ;
-- le tout pour Claude et pour le harness Pi.
+The goal:
+- the agent asks questions in cards in the conversation, and waits for the answer;
+- a plan mode, at any moment;
+- template questions on the start screen;
+- all of it for Claude and for the Pi harness.
 
-## Ce que le SDK de Claude apporte (0.3.321, d'après sa documentation)
+## What Claude's SDK brings (0.3.321, according to its documentation)
 
 **AskUserQuestion**
-- C'est un outil du binaire, à ajouter à `tools`.
-- Chaque appel arrive dans `canUseTool`, quel que soit le mode, même `acceptEdits`, et y reste en attente sans limite.
-- L'app répond `{ behavior: "allow", updatedInput: { questions, answers } }`. `answers` associe le texte d'une question au libellé choisi, ou au texte du créateur. On peut aussi répondre par `response`, une réponse libre (« The user responded: … »).
-- Une réponse peut dire qu'une question a été passée, si le binaire annonce la capacité `ask_user_question_unanswered_v1`.
-- Le réglage `dialogExpiry` vaut 5 min par défaut pour un dialogue « transmis à un client distant ». Je le mets à `never`, au cas où.
-- `toolConfig.askUserQuestion.previewFormat` ajoute un champ `preview` à chaque choix.
+- It is a tool of the binary, to add to `tools`.
+- Each call arrives in `canUseTool`, whatever the mode, even `acceptEdits`, and waits there with no limit.
+- The app answers `{ behavior: "allow", updatedInput: { questions, answers } }`. `answers` maps a question's text to the label chosen, or to the maker's text. One can also answer with `response`, a free answer ("The user responded: …").
+- An answer can say that a question was skipped, if the binary announces the capability `ask_user_question_unanswered_v1`.
+- The setting `dialogExpiry` is 5 min by default for a dialog "passed on to a remote client". I set it to `never`, just in case.
+- `toolConfig.askUserQuestion.previewFormat` adds a `preview` field to each choice.
 
-**Mode plan**
-- `permissionMode: "plan"`, changé en cours de session par `setPermissionMode()`.
-- `planModeInstructions` remplace le déroulé du binaire, pensé pour du code, par celui de Spaka.
-- Le plan est rendu par ExitPlanMode.
-- Le réglage `useAutoModeDuringPlan: false` envoie à notre `canUseTool`, au lieu du classifieur, les commandes qui ne sont pas en lecture seule.
+**Plan mode**
+- `permissionMode: "plan"`, changed during the session by `setPermissionMode()`.
+- `planModeInstructions` replaces the binary's flow, designed for code, with Spaka's.
+- The plan is handed in by ExitPlanMode.
+- The setting `useAutoModeDuringPlan: false` sends the commands that are not read-only to our `canUseTool` instead of the classifier.
 
-**À vérifier par une sonde (tranche 0) :**
-- ce que reçoit `canUseTool` pour ExitPlanMode (le texte du plan) ;
-- où le binaire écrit son fichier de plan ;
-- les outils MCP de Spaka en mode plan ;
-- le retour à `acceptEdits` dans le même tour après « Build » ;
-- une attente de plus de 5 minutes ;
-- la reprise après une app quittée pendant une question.
+**To check with a probe (slice 0):**
+- what `canUseTool` receives for ExitPlanMode (the plan's text);
+- where the binary writes its plan file;
+- Spaka's MCP tools in plan mode;
+- the return to `acceptEdits` in the same turn after "Build";
+- a wait of more than 5 minutes;
+- resuming after the app was quit during a question.
 
-## Choix techniques (sans nouvelle décision de produit)
+## Technical choices (with no new product decision)
 
-**Une question dans le modèle de la conversation**
-- `shared/conversation.ts` gagne une partie `question` dans un tour de l'agent : `{ id, questions, state: "waiting" | "answered" | "skipped" | "unanswered", answers? }`.
-- Il gagne aussi une partie `plan` : `{ id, text, state: "proposed" | "approved" | "replaced" | "unanswered" }`.
-- Les nouveaux événements sont `question`, `question-settled`, `plan` et `plan-settled`.
-- `isWaiting(items)` dit qu'un tour attend le créateur.
-- Le réducteur reste partagé entre le processus principal et l'interface, comme aujourd'hui.
+**A question in the conversation's model**
+- `shared/conversation.ts` gains a `question` part in an agent turn: `{ id, questions, state: "waiting" | "answered" | "skipped" | "unanswered", answers? }`.
+- It also gains a `plan` part: `{ id, text, state: "proposed" | "approved" | "replaced" | "unanswered" }`.
+- The new events are `question`, `question-settled`, `plan` and `plan-settled`.
+- `isWaiting(items)` says that a turn is waiting for the maker.
+- The reducer stays shared between the main process and the interface, as today.
 
-**`AgentRunner` gagne :**
-- `answer(id, réponse)`, où la réponse est soit des choix, soit des mots à soi, soit « Skip » ;
-- `approvePlan(id)` ;
+**`AgentRunner` gains:**
+- `answer(id, réponse)`, where the answer is either choices, or one's own words, or "Skip";
+- `approvePlan(id)`;
 - `setMode("build" | "plan")`.
-- Les deux adaptateurs les implémentent. Un message envoyé pendant une attente devient la réponse avec ses propres mots (`response`), jamais un nouveau tour.
+- Both adapters implement them. A message sent during a wait becomes the answer in one's own words (`response`), never a new turn.
 
-**Les aperçus (Q291)**
-- `previewFormat: "markdown"`, et les instructions disent qu'un aperçu est seulement `block:<id>` ou le chemin d'une image du site.
-- La carte dessine le premier avec la vignette du bloc, rendue avec le thème du site par `thumbnails.ts`, et le second avec l'image du site. Tout autre aperçu est ignoré.
-- Le harness Pi a le même champ, sous le même nom.
+**The previews (Q291)**
+- `previewFormat: "markdown"`, and the instructions say that a preview is only `block:<id>` or the path of an image of the website.
+- The card draws the first with the block's thumbnail, rendered with the website's theme by `thumbnails.ts`, and the second with the website's image. Any other preview is ignored.
+- The Pi harness has the same field, under the same name.
 
-**Ce que le créateur a changé pendant l'attente (Q294)**
-- Le hook PostToolUse d'AskUserQuestion (`TurnChecks.afterTool`) ajoute la note des changements faits à la main. C'est la note qu'un message suivant porte déjà.
-- Côté Pi, c'est `afterToolCall`.
+**What the maker changed during the wait (Q294)**
+- AskUserQuestion's PostToolUse hook (`TurnChecks.afterTool`) adds the note of the changes made by hand. It is the note that a following message already carries.
+- On Pi's side, it is `afterToolCall`.
 
-**L'app quittée ou le site fermé pendant une question**
-- Le tour se termine, et la carte garde « Not answered ».
-- Pour Pi, un résultat « The maker did not answer: Spaka was closed » ferme l'appel en attente dans la mémoire.
-- Pour Claude, ce qu'il faut faire dépend de la sonde.
+**The app quit or the website closed during a question**
+- The turn ends, and the card keeps "Not answered".
+- For Pi, a result "The maker did not answer: Spaka was closed" closes the pending call in the memory.
+- For Claude, what to do depends on the probe.
 
-**Le mode plan côté Claude**
-- `setPermissionMode("plan")`, puis, sur « Build », le retour au mode de construction de `confinement()`.
-- ExitPlanMode est ajouté à `tools`, comme AskUserQuestion.
-- En mode plan, les outils de Spaka arrivent dans `canUseTool` même quand ils sont autorisés (vu par la sonde). `canUseTool` laisse passer ceux qui ne font que lire et refuse use_block et use_image. Il n'y a donc pas de hook PreToolUse.
-- Changer le plan avec ses mots devient un refus d'ExitPlanMode qui porte ces mots. L'agent rend alors un nouveau plan, et l'ancienne carte passe à « Replaced ».
+**Plan mode on Claude's side**
+- `setPermissionMode("plan")`, then, on "Build", the return to the building mode of `confinement()`.
+- ExitPlanMode is added to `tools`, like AskUserQuestion.
+- In plan mode, Spaka's tools arrive in `canUseTool` even when they are allowed (seen by the probe). `canUseTool` lets through those that only read and refuses use_block and use_image. So there is no PreToolUse hook.
+- Changing the plan in one's own words becomes a refusal of ExitPlanMode that carries those words. The agent then hands in a new plan, and the old card moves to "Replaced".
 
-**Le mode plan côté Pi**
-- Les outils de lecture seulement (Read, Glob, Grep, WebSearch, WebFetch, find_blocks, find_images, look_at_preview), plus AskUserQuestion et un outil ExitPlanMode (`plan`).
-- Les instructions du mode plan sont les mêmes que pour Claude.
-- Sur « Build », l'outil répond « The maker approved the plan: build it now », et les outils complets reviennent pour la suite du tour.
+**Plan mode on Pi's side**
+- The read-only tools (Read, Glob, Grep, WebSearch, WebFetch, find_blocks, find_images, look_at_preview), plus AskUserQuestion and an ExitPlanMode tool (`plan`).
+- The plan mode's instructions are the same as for Claude.
+- On "Build", the tool answers "The maker approved the plan: build it now", and the full tools come back for the rest of the turn.
 
-**Le sélecteur Build / Plan**
-- `ProjectInfo.mode` est gardé dans project.json, comme l'effort (Q296).
-- Il est désactivé pendant que l'agent travaille ou attend, et s'applique au message suivant.
+**The Build / Plan selector**
+- `ProjectInfo.mode` is kept in project.json, like the effort (Q296).
+- It is disabled while the agent works or waits, and applies to the next message.
 
-## Tranches
+## Slices
 
-### 0. La sonde et le modèle partagé (aucun changement de comportement)
-- La sonde, avec le vrai binaire et la connexion Claude de Spaka, en arrière-plan : tous les points « à vérifier » ci-dessus. Je vous en rends compte, et je vous pose une question si elle révèle un écart avec la conception.
-- `conversation.ts` : les parties, les événements et `isWaiting`, avec leurs tests.
-- `runner.ts` : `answer`, `approvePlan` et `setMode`.
+### 0. The probe and the shared model (no change of behavior)
+- The probe, with the real binary and Spaka's Claude connection, in the background: all the "to check" points above. I report on it to you, and I ask you a question if it reveals a gap with the design.
+- `conversation.ts`: the parts, the events and `isWaiting`, with their tests.
+- `runner.ts`: `answer`, `approvePlan` and `setMode`.
 
-### 1. Les questions avec Claude
-- `session.ts` :
-  - AskUserQuestion dans `tools`, et `canUseTool` qui attend la réponse (une promesse par question) ;
-  - Stop interrompt l'attente ;
-  - `dialogExpiry: "never"` et `previewFormat: "markdown"`.
-- `stream.ts` : l'appel d'AskUserQuestion ne fait pas de ligne d'activité, puisque la carte la remplace.
-- La note des changements ajoutée par le hook PostToolUse.
-- L'enregistrement et le rejeu (`replay.ts`) gardent les questions et les réponses. Au rejeu, `canUseTool` est rappelé avec la question enregistrée et attend la réponse.
-- Tests unitaires : une réponse par un choix, par ses mots, Skip, et Stop pendant l'attente.
+### 1. Questions with Claude
+- `session.ts`:
+  - AskUserQuestion in `tools`, and `canUseTool` that waits for the answer (one promise per question);
+  - Stop interrupts the wait;
+  - `dialogExpiry: "never"` and `previewFormat: "markdown"`.
+- `stream.ts`: the AskUserQuestion call makes no activity line, since the card replaces it.
+- The note of the changes added by the PostToolUse hook.
+- Recording and replay (`replay.ts`) keep the questions and the answers. On replay, `canUseTool` is called again with the recorded question and waits for the answer.
+- Unit tests: an answer by a choice, in one's own words, Skip, and Stop during the wait.
 
-### 2. Les questions avec le harness Pi
-- `pi/tools.ts` : un outil AskUserQuestion au schéma de Claude, aperçu compris, qui attend la réponse. Il renvoie le même texte de résultat que Claude.
-- `pi/session.ts` : Stop et l'appel resté ouvert quand l'app a été quittée. `pi/replay.ts` garde les réponses.
-- Tests sur le fournisseur faux de pi-ai.
+### 2. Questions with the Pi harness
+- `pi/tools.ts`: an AskUserQuestion tool with Claude's schema, preview included, that waits for the answer. It returns the same result text as Claude.
+- `pi/session.ts`: Stop and the call left open when the app was quit. `pi/replay.ts` keeps the answers.
+- Tests on pi-ai's fake provider.
 
-### 3. La carte dans la conversation
-- `QuestionCard` dans le tour de l'agent :
-  - les puces d'en-tête ;
-  - les choix en boutons, le recommandé en premier et marqué « Recommended » (un « (Recommended) » écrit par le modèle est retiré du libellé) ;
-  - les aperçus ;
-  - « Skip ».
-- Une seule question à choix unique se répond d'un clic. Sinon, on choisit puis on clique « Answer ».
-- Une fois réglée, la carte est repliée : la question et sa réponse, ou « Skipped », ou « Not answered ».
-- La zone de message, pendant une attente, porte le texte « Answer in your own words… ».
-- L'édition à la main revient pendant l'attente (Q294) : la pause de Q91 regarde « travaille et n'attend pas ».
-- Q292 :
-  - une notification « The agent has a question », sous le réglage `notifyDone` ;
-  - un statut `waiting` par site, et une marque dans la barre latérale.
-- Les textes dans `en.ts`.
-- e2e `questions.e2e.ts`, en arrière-plan, sur les rejeux de Claude et de Pi :
-  - répondre par un choix, par ses mots, Skip ;
-  - modifier un texte pendant l'attente ;
-  - la notification ;
-  - la marque dans la barre latérale.
+### 3. The card in the conversation
+- `QuestionCard` in the agent's turn:
+  - the header chips;
+  - the choices as buttons, the recommended one first and marked "Recommended" (a "(Recommended)" written by the model is removed from the label);
+  - the previews;
+  - "Skip".
+- A single single-choice question is answered with one click. Otherwise, one chooses, then clicks "Answer".
+- Once settled, the card is folded: the question and its answer, or "Skipped", or "Not answered".
+- The message box, during a wait, carries the text "Answer in your own words…".
+- Editing by hand comes back during the wait (Q294): Q91's pause looks at "working and not waiting".
+- Q292:
+  - a notification "The agent has a question", under the `notifyDone` setting;
+  - a `waiting` status per website, and a mark in the sidebar.
+- The texts in `en.ts`.
+- e2e `questions.e2e.ts`, in the background, on the replays of Claude and Pi:
+  - answering by a choice, in one's own words, Skip;
+  - changing a text during the wait;
+  - the notification;
+  - the mark in the sidebar.
 
-### 4. Le mode plan
-- Le sélecteur Build / Plan dans la conversation et sur l'écran de départ, gardé par site.
-- Claude : le mode, les instructions du plan, le hook, ExitPlanMode, puis « Build » et le retour au mode de construction.
-- Pi : les outils de lecture, l'outil ExitPlanMode, puis « Build ».
-- `PlanCard` : le plan en texte mis en forme, avec le bouton « Build ». Pour le changer, on répond avec ses mots, et la carte devient « Replaced ». Une fois approuvé, le plan est replié.
-- Un premier message en mode plan, depuis l'écran de départ, avec ou sans template.
-- e2e `plan.e2e.ts` sur les rejeux : un plan, un changement, Build, puis la construction ; le sélecteur revenu à Build ; le mode gardé à la réouverture.
+### 4. Plan mode
+- The Build / Plan selector in the conversation and on the start screen, kept per website.
+- Claude: the mode, the plan's instructions, the hook, ExitPlanMode, then "Build" and the return to the building mode.
+- Pi: the reading tools, the ExitPlanMode tool, then "Build".
+- `PlanCard`: the plan as formatted text, with the "Build" button. To change it, one answers in one's own words, and the card becomes "Replaced". Once approved, the plan is folded.
+- A first message in plan mode, from the start screen, with or without a template.
+- e2e `plan.e2e.ts` on the replays: a plan, a change, Build, then the building; the selector back to Build; the mode kept on reopening.
 
-### 5. Les règles de l'agent
-- Une section « Questions » dans `instructions.ts`, pour Claude et les familles de Pi :
-  - quand demander de lui-même (Q289) ;
-  - la carte à la fin du premier site, sur ce qu'il a deviné et qui compte, et rien sinon (Q288) ;
-  - le choix recommandé en premier ;
-  - les aperçus `block:<id>` ou l'image ;
-  - ce que signifient Skip et une réponse avec ses mots ;
-  - toujours dans la langue du créateur.
-- `adaptMessage` : la même carte à la fin de l'adaptation d'un template.
+### 5. The agent's rules
+- A "Questions" section in `instructions.ts`, for Claude and Pi's families:
+  - when to ask on its own (Q289);
+  - the card at the end of the first website, on what it guessed and what matters, and nothing otherwise (Q288);
+  - the recommended choice first;
+  - the previews `block:<id>` or the image;
+  - what Skip and an answer in one's own words mean;
+  - always in the maker's language.
+- `adaptMessage`: the same card at the end of a template's adaptation.
 
-### 6. Les questions des templates
-- Le format :
-  - `questions` dans template.json (de 1 à 4, au format AskUserQuestion, le premier choix étant le recommandé) ;
-  - vérifié par `template:check` ;
-  - documenté dans `FORMAT.md` du dépôt spaka-templates : les notes de design disent ce que change chaque réponse.
-- Le catalogue porte les questions, pour que l'écran de départ les montre avant tout téléchargement.
-- `StartPanel` : quand un template est choisi, ses questions s'affichent sous la zone de message, en choix préréglés sur la réponse recommandée.
-- `adaptMessage` reçoit les réponses, chacune marquée « choisie par le créateur » ou « laissée sur la recommandée ». Le message l'emporte sur une réponse laissée telle quelle.
-- La vague 1 :
-  - 1 à 3 questions pour chacun des huit templates, avec leurs notes de design ;
-  - je vous les montre ensemble avant la release v5 ;
-  - la compétence making-templates les demande pour les suivants.
-- e2e `start.e2e.ts`, étendu.
+### 6. The templates' questions
+- The format:
+  - `questions` in template.json (from 1 to 4, in the AskUserQuestion format, the first choice being the recommended one);
+  - checked by `template:check`;
+  - documented in `FORMAT.md` of the spaka-templates repository: the design notes say what each answer changes.
+- The catalog carries the questions, so that the start screen shows them before any download.
+- `StartPanel`: when a template is chosen, its questions show under the message box, as choices preset to the recommended answer.
+- `adaptMessage` receives the answers, each marked "chosen by the maker" or "left on the recommended one". The message wins over an answer left as it is.
+- Wave 1:
+  - 1 to 3 questions for each of the eight templates, with their design notes;
+  - I show them to you together before the v5 release;
+  - the making-templates skill asks for them for the next ones.
+- e2e `start.e2e.ts`, extended.
 
-### 7. Vérifications avec les vrais agents, app empaquetée, en arrière-plan
-- **Claude (Sonnet 5.5)**, trois cas :
-  - un site depuis un message court, puis la carte de fin de premier site : on répond, et l'agent applique la réponse ;
-  - un site plus grand en mode plan : les questions, le plan, Build, puis la construction suivant le plan ;
-  - Ember avec ses questions répondues sur l'écran de départ.
-- **Le harness Pi** (Gemini 4 Hydrogen avec la clé AI Studio, ou GPT-6.1 Terra avec ChatGPT) : une question et un plan.
-- Puis je vous propose de l'essayer dans la fenêtre de dev.
+### 7. Checks with the real agents, packaged app, in the background
+- **Claude (Sonnet 5.5)**, three cases:
+  - a website from a short message, then the card at the end of the first website: we answer, and the agent applies the answer;
+  - a bigger website in plan mode: the questions, the plan, Build, then the building following the plan;
+  - Ember with its questions answered on the start screen.
+- **The Pi harness** (Gemini 4 Hydrogen with the AI Studio key, or GPT-6.1 Terra with ChatGPT): a question and a plan.
+- Then I suggest you try it in the dev window.
 
-## Avancement
-- Tranche 0, 2026-11-14 (96831ba) : la sonde ([son rapport](../spikes/questions.md)) confirme la conception.
-  - Les questions passent par `canUseTool` en `acceptEdits`, et les choix, les mots du créateur et « Skip » arrivent à l'agent comme tels.
-  - Les aperçus demandés (`block:` et chemin d'image) reviennent tels quels.
-  - ExitPlanMode apporte `plan`, un refus avec les mots du créateur donne un nouveau plan, et `setPermissionMode` repasse en construction dans le même tour.
-  - Une question laissée quand l'app se ferme devient « rejetée » à la reprise.
-  - Le modèle partagé est fait : `conversation.ts` (cartes, `waitingFor`, `isWaiting`, `answerText`), le résumé de passation, et `answer` / `settlePlan` / `setMode` dans `AgentRunner`.
-- Tranche 2, 2026-11-14 (d575f10) : l'outil AskUserQuestion du harness Pi, au texte de résultat de Claude ; fermer Spaka pendant un tour garde maintenant ce qu'il a fait, une question restée ouverte lue comme « non répondue, Spaka fermé ».
-- Tranche 1, 2026-11-14 (bdfa3fc) : Claude pose ses questions (`questions.ts`, `canUseTool` dans `session.ts`, la note des modifications à la main par un hook PostToolUse, le rejeu qui demande à l'app).
-  - Trouvé avec le vrai binaire sous le confinement de l'app (`session.real.test.ts`) : `denyInsteadOfPrompting` retire AskUserQuestion des outils. Il n'est plus mis ; `canUseTool` refuse tout sauf les questions, et une écriture hors du projet reste refusée d'emblée.
-- Tranches 3 et 4, 2026-11-14 (4f3774a), dans un même commit car elles touchent les mêmes fichiers :
-  - les cartes de question (`QuestionCard.tsx`), la marque dans la barre latérale, la notification, l'édition à la main pendant l'attente ;
-  - le mode plan : le sélecteur Build / Plan gardé par site, `permissionMode: "plan"` avec les consignes de Spaka pour Claude (les hooks de permission s'effacent en Plan), les outils d'écriture bloqués et un outil ExitPlanMode pour Pi, la carte du plan (`PlanCard.tsx`) avec Build ;
-  - e2e `questions.e2e.ts` et `plan.e2e.ts` sur des enregistrements fabriqués ; le vrai binaire construit après un plan changé puis approuvé.
-- Tranche 5, 2026-11-14 (0fdd984) : la section « Questions to the maker » des consignes, pour Claude et les familles de Pi ; l'adaptation d'un template finit par la même carte.
-- Tranche 6, 2026-11-14 (47aaad9, templates 454a6dd) : `questions` dans template.json, vérifié par `template:check`, porté par le catalogue, montré sous la zone de message de l'écran de départ, et transmis à l'agent avec le premier message. Les huit templates de la vague 1 posent 2 questions chacun et passent en 1.1.0, poussés sans release : à montrer à Matt avant la v5.
-- Tranche 7, 2026-11-14 (67b0bb9) : `e2e/agent-questions.e2e.ts`, avec les vrais agents.
-  - Claude, dans l'app empaquetée : la carte de fin (129 s), le mode plan avec changement puis Build (209 s), et Ember avec ses questions réglées à « By phone » et « Events only », servi depuis une release locale (490 s). Tous passent.
-  - Gemini 4 Hydrogen : la carte de fin et le plan passent. Deux corrections : le plan est écrit pour le créateur, sans fichiers, identifiants de blocs ni adresses ; et des coordonnées, horaires ou prix inventés comptent toujours.
-  - Le plan est terminé. Restent : montrer à Matt les questions de la vague 1 avant la release v5, et lui proposer d'essayer dans la fenêtre de dev.
+## Progress
+- Slice 0, 2026-11-14 (96831ba): the probe ([its report](../spikes/questions.md)) confirms the design.
+  - The questions go through `canUseTool` in `acceptEdits`, and the choices, the maker's words and "Skip" reach the agent as they are.
+  - The previews asked for (`block:` and image path) come back as they are.
+  - ExitPlanMode brings `plan`, a refusal with the maker's words gives a new plan, and `setPermissionMode` goes back to building in the same turn.
+  - A question left when the app closes becomes "rejected" on resuming.
+  - The shared model is done: `conversation.ts` (cards, `waitingFor`, `isWaiting`, `answerText`), the handover summary, and `answer` / `settlePlan` / `setMode` in `AgentRunner`.
+- Slice 2, 2026-11-14 (d575f10): the Pi harness's AskUserQuestion tool, with Claude's result text; closing Spaka during a turn now keeps what it did, a question left open read as "not answered, Spaka closed".
+- Slice 1, 2026-11-14 (bdfa3fc): Claude asks its questions (`questions.ts`, `canUseTool` in `session.ts`, the note of the changes by hand through a PostToolUse hook, the replay that asks the app).
+  - Found with the real binary under the app's confinement (`session.real.test.ts`): `denyInsteadOfPrompting` removes AskUserQuestion from the tools. It is no longer set; `canUseTool` refuses everything but the questions, and a write outside the project is still refused outright.
+- Slices 3 and 4, 2026-11-14 (4f3774a), in one commit since they touch the same files:
+  - the question cards (`QuestionCard.tsx`), the mark in the sidebar, the notification, editing by hand during the wait;
+  - plan mode: the Build / Plan selector kept per website, `permissionMode: "plan"` with Spaka's instructions for Claude (the permission hooks step aside in Plan), the writing tools blocked and an ExitPlanMode tool for Pi, the plan's card (`PlanCard.tsx`) with Build;
+  - e2e `questions.e2e.ts` and `plan.e2e.ts` on made-up recordings; the real binary builds after a plan changed then approved.
+- Slice 5, 2026-11-14 (0fdd984): the "Questions to the maker" section of the instructions, for Claude and Pi's families; a template's adaptation ends with the same card.
+- Slice 6, 2026-11-14 (47aaad9, templates 454a6dd): `questions` in template.json, checked by `template:check`, carried by the catalog, shown under the message box of the start screen, and passed to the agent with the first message. The eight templates of wave 1 ask 2 questions each and move to 1.1.0, pushed without a release: to show Matt before v5.
+- Slice 7, 2026-11-14 (67b0bb9): `e2e/agent-questions.e2e.ts`, with the real agents.
+  - Claude, in the packaged app: the closing card (129 s), plan mode with a change then Build (209 s), and Ember with its questions set to "By phone" and "Events only", served from a local release (490 s). All pass.
+  - Gemini 4 Hydrogen: the closing card and the plan pass. Two fixes: the plan is written for the maker, without files, block ids or addresses; and made-up contact details, hours or prices always count.
+  - The plan is complete. Left: show Matt wave 1's questions before the v5 release, and suggest he try it in the dev window.
 
-## Règles de travail
-- Lancements en arrière-plan (`SPAKA_BACKGROUND=1`).
-- Un commit par tranche qui fonctionne, avec des chemins explicites et un contrôle des clés avant, puis un push.
-- `pnpm lint` reste propre.
-- Les questions des templates de la vague 1 vous sont montrées avant toute release.
-- Toute question de produit vous est posée, à partir de Q297.
+## Working rules
+- Launches in the background (`SPAKA_BACKGROUND=1`).
+- One commit per working slice, with explicit paths and a key check before, then a push.
+- `pnpm lint` stays clean.
+- The questions of wave 1's templates are shown to you before any release.
+- Every product question is asked to you, from Q297 on.

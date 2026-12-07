@@ -1,152 +1,152 @@
-# Spaka v2 : plan de construction du harnais Pi (ADR 0012, Q268-Q279)
+# Spaka v2: build plan for the Pi harness (ADR 0012, Q268-Q279)
 
-## État (2026-11-22) : terminé
+## Status (2026-11-22): complete
 
-| Tranche | Fait | Commits |
+| Slice | Done | Commits |
 |---|---|---|
-| 0. Une interface, des outils et des contrôles partagés | ✅ | 4b4c5b2 |
-| 1. La session Pi avec une clé Gemini ou OpenAI | ✅ | a277fce |
-| 2. Les comptes | ✅ | a277fce |
-| 3. Le shell sous sandbox, le web, les connecteurs, les compétences | ✅ | 13e7f8b |
+| 0. One interface, shared tools and checks | ✅ | 4b4c5b2 |
+| 1. The Pi session with a Gemini or OpenAI key | ✅ | a277fce |
+| 2. The accounts | ✅ | a277fce |
+| 3. The sandboxed shell, the web, connectors, skills | ✅ | 13e7f8b |
 | 4. Vertex AI (Q280) | ✅ | ec2740c |
-| 5. Vérification | ✅ | 13e7f8b (Pi rejoué en e2e), bbb35ad (ChatGPT réel) |
+| 5. Checks | ✅ | 13e7f8b (Pi replayed in e2e), bbb35ad (real ChatGPT) |
 
-`agent-pi.e2e.ts` (`SPAKA_REAL_PI=1`) a tourné en entier le 2026-11-23 avec Gemini, par une clé AI Studio et sur Vertex AI. Pas encore essayé : un tour sur une clé OpenAI. Le harnais a été aligné ensuite sur Claude par le plan [agent-across-providers](agent-across-providers.md).
+`agent-pi.e2e.ts` (`SPAKA_REAL_PI=1`) ran in full on 2026-11-23 with Gemini, through an AI Studio key and on Vertex AI. Not tried yet: a turn on an OpenAI key. The harness was then aligned with Claude by the plan [agent-across-providers](agent-across-providers.md).
 
-## Contexte
+## Context
 
-Vous avez décidé (Q268) d'avoir une seule interface d'agent et deux adaptateurs :
-- Claude, par l'Agent SDK, comme aujourd'hui ;
-- un harnais propre à Spaka, sur les bibliothèques de Pi (`@earendil-works/pi-ai` et `pi-agent-core` 1.5.2, MIT).
+You decided (Q268) to have a single agent interface and two adapters:
+- Claude, through the Agent SDK, as today;
+- a harness of Spaka's own, on Pi's libraries (`@earendil-works/pi-ai` and `pi-agent-core` 1.5.2, MIT).
 
-La conception est faite : Q269 à Q279, dans `docs/v2.0-decisions.md`, section « Other models, in Spaka's own harness ».
+The design is done: Q269 to Q279, in `docs/v2.0-decisions.md`, section "Other models, in Spaka's own harness".
 
-Vous avez dit de commencer l'implémentation. La clé Vertex viendra plus tard, pour valider le flux Vertex.
+You said to start the implementation. The Vertex key will come later, to validate the Vertex flow.
 
-## Ce que Pi apporte, et ce qu'il manque
+## What Pi brings, and what it lacks
 
 **pi-agent-core**
-- `Agent` : la boucle de l'agent, ses événements (`message_update` avec `toolcall_delta`, `tool_execution_*`, `agent_end`), `abort()`, et `state.messages`, sérialisable.
-- Des crochets :
-  - `beforeToolCall` et `afterToolCall` (après un outil) ;
-  - `finishTurn` et `followUp()` (à l'arrêt) ;
+- `Agent`: the agent's loop, its events (`message_update` with `toolcall_delta`, `tool_execution_*`, `agent_end`), `abort()`, and `state.messages`, serializable.
+- Hooks:
+  - `beforeToolCall` and `afterToolCall` (after a tool);
+  - `finishTurn` and `followUp()` (on stopping);
   - `prepareRequest`.
-- `toolExecution: "sequential"` : indispensable, pour qu'un `Append` suive son `Write`.
+- `toolExecution: "sequential"`: essential, so that an `Append` follows its `Write`.
 
 **pi-ai**
 - `createModels()`, `CredentialStore`.
-- `models.login("openai", "oauth", interaction, { agentName: "Spaka", getDeviceId })`. C'est Sign in with ChatGPT sous le nom de Spaka : `agent_name_hint`, avec un identifiant d'installation stable.
-- Une clé passée par requête (`apiKey`) l'emporte sur l'identifiant stocké.
-- `fauxProvider()` pour les tests : les arguments d'un appel d'outil y arrivent en morceaux.
+- `models.login("openai", "oauth", interaction, { agentName: "Spaka", getDeviceId })`. This is Sign in with ChatGPT under Spaka's name: `agent_name_hint`, with a stable installation id.
+- A key passed per request (`apiKey`) wins over the stored credential.
+- `fauxProvider()` for tests: a tool call's arguments arrive there in pieces.
 
-**Ce qui manque au catalogue de pi-ai 1.5.2**
-- Ni Gemini 4 Hydrogen ni Carbon n'y sont. Spaka les déclare lui-même : des objets `Model` sur le modèle d'Argon, `api: "google-generative-ai"`, avec leurs prix mesurés au spike.
-- GPT-6.1 Terra et Sol y sont.
+**What pi-ai 1.5.2's catalog lacks**
+- Neither Gemini 4 Hydrogen nor Carbon is in it. Spaka declares them itself: `Model` objects modeled on Argon, `api: "google-generative-ai"`, with their prices measured in the spike.
+- GPT-6.1 Terra and Sol are in it.
 
-## Choix techniques (sans nouvelle décision de produit)
+## Technical choices (no new product decision)
 
-**Une interface `AgentRunner`**
-- C'est ce qu'`AgentSession` expose déjà : start, send, stop, setModel, setEffort, startOver, update, close, refreshExtensions, connectorStatus, signInConnector, busy, problems.
-- `Agent` choisit l'implémentation selon le compte du modèle du projet.
+**An `AgentRunner` interface**
+- It is what `AgentSession` already exposes: start, send, stop, setModel, setEffort, startOver, update, close, refreshExtensions, connectorStatus, signInConnector, busy, problems.
+- `Agent` picks the implementation by the account of the project's model.
 
-**L'identifiant d'un modèle porte son compte**
+**A model's id carries its account**
 - `chatgpt/gpt-6.1-terra`, `openai/gpt-6.1-terra`, `gemini/gemini-4-hydrogen`.
-- Sans préfixe, c'est Claude, comme aujourd'hui : rien ne change pour les projets existants.
-- `ModelChoice` gagne `account`.
+- Without a prefix, it is Claude, as today: nothing changes for existing projects.
+- `ModelChoice` gains `account`.
 
-**Les noms d'outils canoniques sont ceux que l'app lit déjà**
-- Read, Write, Edit, Bash, Glob, Grep, avec `file_path`, `content`, `old_string`, `new_string`, `command`.
-- S'y ajoute `Append` (`file_path`, `content`), pour Gemini.
-- Le harnais Pi donne ces outils au modèle sous ces noms et ces schémas. FileTap, les libellés d'activité et data-check n'ont donc pas de traduction à faire.
-- Les outils de Spaka (find_blocks, use_block, find_images, use_image, look_at_preview) sont décrits une seule fois, avec leur schéma zod et leur fonction :
-  - l'Agent SDK les reçoit par `createSdkMcpServer`, sous `mcp__spaka__*` ;
-  - Pi les reçoit par `z.toJSONSchema`, sous leur nom court.
+**The canonical tool names are the ones the app already reads**
+- Read, Write, Edit, Bash, Glob, Grep, with `file_path`, `content`, `old_string`, `new_string`, `command`.
+- Added to them: `Append` (`file_path`, `content`), for Gemini.
+- The Pi harness gives these tools to the model under these names and schemas. FileTap, the activity labels and data-check therefore have nothing to translate.
+- Spaka's tools (find_blocks, use_block, find_images, use_image, look_at_preview) are described only once, with their zod schema and their function:
+  - the Agent SDK receives them through `createSdkMcpServer`, as `mcp__spaka__*`;
+  - Pi receives them through `z.toJSONSchema`, under their short name.
 
-**Les contrôles de fin d'outil et de fin de tour sont sortis de `index.ts`**
-- Ils deviennent un objet neutre, `TurnChecks` : `afterTool(name, input)` → une note, `beforeStop(again)` → des notes.
-- Côté Claude, ils sont branchés sur les hooks PostToolUse et Stop.
-- Côté Pi, ils sont branchés sur `afterToolCall` (la note s'ajoute au résultat) et sur `finishTurn` avec `followUp`.
+**The end-of-tool and end-of-turn checks are taken out of `index.ts`**
+- They become a neutral object, `TurnChecks`: `afterTool(name, input)` → a note, `beforeStop(again)` → notes.
+- On Claude's side, they are plugged into the PostToolUse and Stop hooks.
+- On Pi's side, they are plugged into `afterToolCall` (the note is added to the result) and into `finishTurn` with `followUp`.
 
-**FileTap apprend `Append`**
-- La base d'un `Append` est le contenu affiché pour ce fichier : celui d'un `Write` encore en attente, sinon le disque.
-- Le résultat d'un appel ne rend la main au disque que si plus aucun appel en attente ne vise ce fichier.
+**FileTap learns `Append`**
+- An `Append`'s base is the content shown for that file: that of a `Write` still pending, otherwise the disk.
+- A call's result hands back to the disk only if no pending call targets that file anymore.
 
-**La mémoire du harnais Pi**
-- C'est `state.messages`, écrit dans les données du projet (`pi-session.json`) à chaque fin de tour.
-- Elle est reprise au lancement suivant. « Repartir de zéro » l'efface.
+**The Pi harness's memory**
+- It is `state.messages`, written to the project's data (`pi-session.json`) at the end of each turn.
+- It is picked up again at the next launch. "Start over" clears it.
 
-**Les outils de fichiers de Pi**
-- Ils écrivent dans le projet seul : un chemin hors du projet est refusé.
-- Read peut aussi lire les compétences assemblées.
+**Pi's file tools**
+- They write in the project only: a path outside the project is refused.
+- Read can also read the assembled skills.
 
-**Le shell**
-- `sandbox-exec`, avec un profil propre à Spaka (Q278) :
-  - écriture : le projet et les dossiers temporaires ;
-  - lecture : le projet, le système, le Node de Spaka et les dossiers lisibles du lanceur ; rien d'autre sous /Users ni /Volumes ;
-  - réseau permis, comme le bac à sable de Claude (npm, curl) ;
-  - les compétences assemblées, en lecture seule.
-- Sous macOS seulement. Ailleurs, pas de shell.
+**The shell**
+- `sandbox-exec`, with a profile of Spaka's own (Q278):
+  - write: the project and the temporary folders;
+  - read: the project, the system, Spaka's Node and the launcher's readable folders; nothing else under /Users or /Volumes;
+  - network allowed, like Claude's sandbox (npm, curl);
+  - the assembled skills, read-only.
+- On macOS only. Elsewhere, no shell.
 
-## Tranches
+## Slices
 
-### 0. Une interface, des outils et des contrôles partagés (aucun changement de comportement)
-- `agent/runner.ts` : l'interface. `Agent` passe par une fabrique.
-- `agent/spaka-tools.ts` : les définitions des outils de Spaka. `preview-tool.ts` les enveloppe pour le SDK.
-- `agent/turn-checks.ts` : les contrôles, sortis d'`index.ts`. Les hooks du SDK en sont dérivés.
-- FileTap : `Append`, et des appels en attente par fichier.
-- Les tests existants passent, et de nouveaux tests couvrent FileTap `Append` et `TurnChecks`.
+### 0. One interface, shared tools and checks (no change in behavior)
+- `agent/runner.ts`: the interface. `Agent` goes through a factory.
+- `agent/spaka-tools.ts`: the definitions of Spaka's tools. `preview-tool.ts` wraps them for the SDK.
+- `agent/turn-checks.ts`: the checks, taken out of `index.ts`. The SDK's hooks are derived from them.
+- FileTap: `Append`, and pending calls per file.
+- The existing tests pass, and new tests cover FileTap `Append` and `TurnChecks`.
 
-### 1. La session Pi avec une clé Gemini ou OpenAI
-- `agent/pi/models.ts` : les quatre modèles et leurs comptes ; l'effort traduit en niveau de réflexion.
-- `agent/pi/tools.ts` : Read, Write, Edit, Append (Gemini), Glob, Grep, Bash sous sandbox, WebFetch, plus les outils de Spaka.
-- `agent/pi/session.ts` (`PiSession`, qui implémente `AgentRunner`) :
-  - les événements de pi-agent-core traduits en `AgentEvent`, avec l'entrée partielle d'un outil lue par `parsePartialInput` ;
-  - la transcription persistée ;
-  - les contrôles ;
-  - stop par `abort()`.
-- `instructions.ts` : un jeu d'instructions par famille, avec les mêmes règles :
-  - pour Claude, comme aujourd'hui ;
-  - pour Pi : sans MultiEdit ni Skill du SDK ; pour Gemini, une section « Writing long files » (Write puis Append).
-- Les tests passent par le fournisseur faux de pi-ai : flux, FileTap, contrôles, reprise.
+### 1. The Pi session with a Gemini or OpenAI key
+- `agent/pi/models.ts`: the four models and their accounts; effort translated into a thinking level.
+- `agent/pi/tools.ts`: Read, Write, Edit, Append (Gemini), Glob, Grep, sandboxed Bash, WebFetch, plus Spaka's tools.
+- `agent/pi/session.ts` (`PiSession`, which implements `AgentRunner`):
+  - pi-agent-core's events translated into `AgentEvent`, with a tool's partial input read by `parsePartialInput`;
+  - the persisted transcript;
+  - the checks;
+  - stop through `abort()`.
+- `instructions.ts`: one set of instructions per family, with the same rules:
+  - for Claude, as today;
+  - for Pi: without the SDK's MultiEdit or Skill; for Gemini, a "Writing long files" section (Write then Append).
+- The tests go through pi-ai's fake provider: stream, FileTap, checks, resuming.
 
-### 2. Les comptes
-- `agent/accounts.ts` :
-  - un `CredentialStore` chiffré par le Vault (le jeton de Sign in with ChatGPT) ;
-  - les clés OpenAI et Gemini, dans le Vault ;
-  - un identifiant d'installation.
-- `AgentStatus` gagne des `accounts` (Claude, ChatGPT, clé OpenAI, clé Gemini : branché ou non).
-- `models` liste les modèles des comptes branchés.
-- L'interface :
-  - le panneau de première connexion : Claude, ChatGPT, ou une clé ;
-  - la page Agent des réglages devient « Accounts » ;
-  - le sélecteur de modèle, groupé par compte, avec « Connect another account… ».
-- Le changement de modèle :
-  - entre deux modèles Pi, la conversation continue ;
-  - entre Claude et Pi, la nouvelle session reçoit un résumé et une note de ce qui a changé (Q274).
+### 2. The accounts
+- `agent/accounts.ts`:
+  - a `CredentialStore` encrypted by the Vault (the Sign in with ChatGPT token);
+  - the OpenAI and Gemini keys, in the Vault;
+  - an installation id.
+- `AgentStatus` gains `accounts` (Claude, ChatGPT, OpenAI key, Gemini key: connected or not).
+- `models` lists the models of the connected accounts.
+- The interface:
+  - the first sign-in panel: Claude, ChatGPT, or a key;
+  - the settings' Agent page becomes "Accounts";
+  - the model picker, grouped by account, with "Connect another account…".
+- Changing models:
+  - between two Pi models, the conversation continues;
+  - between Claude and Pi, the new session receives a summary and a note of what changed (Q274).
 
-### 3. Le shell sous sandbox, le web, les connecteurs, les compétences
-- Le profil `sandbox-exec` et ses tests (une écriture hors du projet est refusée).
-- La recherche web : `web_search` d'OpenAI et Google Search grounding. Avant cela, je vérifie qu'ils marchent sur un forfait ChatGPT et en même temps que les outils de fonction.
-- Le client MCP de Spaka (pi-mcp) pour les connecteurs du créateur, OAuth compris, avec les jetons dans le Vault (Q277).
-- Les compétences : leur liste dans les instructions, lues par Read.
+### 3. The sandboxed shell, the web, connectors, skills
+- The `sandbox-exec` profile and its tests (a write outside the project is refused).
+- Web search: OpenAI's `web_search` and Google Search grounding. Before that, I check that they work on a ChatGPT plan and alongside function tools.
+- Spaka's MCP client (pi-mcp) for the maker's connectors, OAuth included, with the tokens in the Vault (Q277).
+- Skills: their list in the instructions, read by Read.
 
 ### 4. Vertex AI
-- Les arguments d'un appel streamés (`streamFunctionCallArguments`), à valider avec votre clé quand vous me la donnerez.
+- A call's arguments streamed (`streamFunctionCallArguments`), to validate with your key when you give it to me.
 
-### 5. Vérification
-- Les tests, le lint, les e2e en arrière-plan.
-- Avec la vraie clé Gemini (`homes/keys.env` du spike, jamais affichée) : un site de bout en bout. La page doit grandir dans la preview par Write puis Append.
-- Avec ChatGPT Plus : une fois que vous serez connecté dans l'app.
+### 5. Checks
+- The tests, lint, the e2e in the background.
+- With the real Gemini key (the spike's `homes/keys.env`, never displayed): a website from end to end. The page must grow in the preview through Write then Append.
+- With ChatGPT Plus: once you are signed in in the app.
 
-## Règles de travail
-- Lancements en arrière-plan (`SPAKA_BACKGROUND=1`).
-- Un commit par tranche qui fonctionne, avec des chemins explicites et un contrôle des clés avant, puis un push.
-- Toute question de produit vous est posée, à partir de Q280.
+## Working rules
+- Launches in the background (`SPAKA_BACKGROUND=1`).
+- One commit per working slice, with explicit paths and a key check first, then a push.
+- Every product question is put to you, from Q280 on.
 
-## Avancement (2026-11-14)
-- Tranches 0, 1 et 2 : faites (4b4c5b2, a277fce).
-- Recherche web : un outil WebSearch qui fait une requête à part, avec la recherche du fournisseur comme seul outil. Google Search à côté des outils de fonction exige des parties « côté serveur » que pi-ai ne garde pas.
-- Connecteurs : pi-mcp 1.5.2 (stdio hors bac à sable, Streamable HTTP avec OAuth par retour local, jetons chiffrés par le Vault). SSE n'est pas pris en charge, et le connecteur le dit.
-- Rejeu : `SPAKA_PI_REPLAY` / `SPAKA_PI_RECORD`, e2e `agent-pi-replay.e2e.ts`.
-- Vertex (Q280) : mesuré par ADC sur un projet Google Cloud de Matt (l'organisation de Matt refuse les clés), puis construit. Un adaptateur (pi/vertex.ts) demande les arguments par morceaux, les assemble avant pi-ai et raconte l'appel au fil de l'eau ; Write.content devient `text` et Edit.new_string `replacement` pour Vertex, qui envoie les arguments par ordre alphabétique. Accounts : clé express mode, ou gcloud et un projet.
-- Vérification ChatGPT faite le 2026-11-14 (forfait de Matt, fenêtre de dev) : site en 93 s, `web_search` marche sur le forfait. Le plan du harness Pi est terminé.
+## Progress (2026-11-14)
+- Slices 0, 1 and 2: done (4b4c5b2, a277fce).
+- Web search: a WebSearch tool that makes a separate request, with the provider's search as its only tool. Google Search alongside function tools requires "server-side" parts that pi-ai does not keep.
+- Connectors: pi-mcp 1.5.2 (stdio outside the sandbox, Streamable HTTP with OAuth through a local callback, tokens encrypted by the Vault). SSE is not supported, and the connector says so.
+- Replay: `SPAKA_PI_REPLAY` / `SPAKA_PI_RECORD`, e2e `agent-pi-replay.e2e.ts`.
+- Vertex (Q280): measured through ADC on one of Matt's Google Cloud projects (Matt's organization refuses keys), then built. An adapter (pi/vertex.ts) asks for the arguments in pieces, assembles them before pi-ai and reports the call as it goes; Write.content becomes `text` and Edit.new_string `replacement` for Vertex, which sends the arguments in alphabetical order. Accounts: express mode key, or gcloud and a project.
+- ChatGPT check done on 2026-11-14 (Matt's plan, dev window): website in 93 s, `web_search` works on the plan. The Pi harness plan is complete.

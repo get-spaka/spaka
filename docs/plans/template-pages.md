@@ -1,209 +1,209 @@
-# Spaka v2 : l'adaptation d'un template page par page (Q302 à Q313)
+# Spaka v2: adapting a template page by page (Q302 to Q313)
 
-## État (2026-11-22) : terminé
+## Status (2026-11-22): complete
 
-| Tranche | Fait | Commits |
+| Slice | Done | Commits |
 |---|---|---|
-| 0. Les décisions | ✅ | a5225c9 |
-| 1. L'état de l'adaptation et le format | ✅ | f6de3e2 |
-| 2. La carte des pages | ✅ | f6de3e2 |
-| 3. Les tours d'adaptation | ✅ | f6de3e2 |
-| 4. Ailleurs dans l'app | ✅ | 81256ad |
-| 5. Les huit templates | ✅ | dff1691 (templates 12ccfef) |
-| 6. Vérification | ✅ | 794738c, d448d82 (la langue du message du créateur) |
+| 0. The decisions | ✅ | a5225c9 |
+| 1. The adaptation's state and the format | ✅ | f6de3e2 |
+| 2. The card of pages | ✅ | f6de3e2 |
+| 3. The adaptation turns | ✅ | f6de3e2 |
+| 4. Elsewhere in the app | ✅ | 81256ad |
+| 5. The eight templates | ✅ | dff1691 (templates 12ccfef) |
+| 6. Checks | ✅ | 794738c, d448d82 (the language of the maker's message) |
 
-## Contexte
+## Context
 
-Avec le guide, l'adaptation d'un template se fait en un seul tour : Claude a mis 550 s sur Ember avant que le créateur voie quoi que ce soit, et tout le site est traité d'un coup. La conception est refaite en Q302 à Q313 (`docs/v2.0-decisions.md`, section « Adapting a template, page by page », commit a5225c9). Le glossaire gagne Adaptation et Page type.
+With the guide, a template is adapted in a single turn: Claude took 550 s on Ember before the maker saw anything, and the whole website is handled at once. The design is redone in Q302 to Q313 (`docs/v2.0-decisions.md`, section "Adapting a template, page by page", commit a5225c9). The glossary gains Adaptation and Page type.
 
-Ce qui change :
-- **Le site parti d'un template est adapté type de page par type de page**, l'accueil d'abord. Un type de page regroupe les pages d'un même premier dossier de `pages/`, avec leurs enregistrements.
-- **Le premier tour commence par deux cartes** :
-  - la carte des pages : chaque type de page avec sa vignette, coché ou non selon le message, l'accueil toujours gardé, les pages nouvelles marquées ;
-  - puis, s'il en reste, les choix ouverts pour l'accueil et pour tout le site.
-- **L'accueil se fait d'abord, avec tout ce que les pages partagent** : header, footer, navigation et nom du site. Les types de page non gardés sont supprimés au même moment.
-- **Après chaque type de page, l'agent s'arrête** sur une ou deux phrases qui disent ce qu'il a inventé. Spaka montre alors la liste et le bouton « Continuer : <page> ». Un clic sur une page à faire en fait la suivante.
-- **Les pages à faire gardent le contenu du template**, marquées « à adapter ». Le contrôle des textes du template ne regarde que les pages faites et les parties communes.
-- **L'adaptation reprend quand le site est rouvert**, et finit avec la dernière page. Publier pendant l'adaptation déclenche un avertissement.
-- **Pas de mode Plan avec un template.**
-- **Le guide est rangé par type de page.** Pendant l'adaptation, il est gardé dans `.spaka/`. À chaque type de page, l'agent reçoit la partie générale du guide et la section de ce type.
+What changes:
+- **A website started from a template is adapted page type by page type**, the home page first. A page type groups the pages of one same first folder of `pages/`, with their records.
+- **The first turn starts with two cards**:
+  - the card of pages: each page type with its thumbnail, checked or not according to the message, the home page always kept, the new pages marked;
+  - then, if any are left, the open choices for the home page and for the whole website.
+- **The home page is done first, with everything the pages share**: header, footer, navigation and the website's name. The page types not kept are deleted at the same time.
+- **After each page type, the agent stops** on one or two sentences that say what it made up. Spaka then shows the list and the button "Continue: <page>". A click on a page to do makes it the next one.
+- **The pages to do keep the template's contents**, marked "To adapt". The check of the template's texts only looks at the pages done and the shared parts.
+- **The adaptation resumes when the website is reopened**, and ends with the last page. Publishing during the adaptation brings up a warning.
+- **No Plan mode with a template.**
+- **The guide is arranged by page type.** During the adaptation, it is kept in `.spaka/`. For each page type, the agent receives the general part of the guide and that type's section.
 
-## Règles de travail (inchangées)
+## Working rules (unchanged)
 
-- Les lancements de l'app se font en arrière-plan (`SPAKA_BACKGROUND=1`). La fenêtre de dev de l'onglet « dev window » est arrêtée pendant les builds, puis relancée pour vous.
-- Un commit par tranche sur `main`, sans attribution, poussé ensuite. Le sous-module des templates est poussé sur son `main`, sans tag ni release.
-- Avant de stager, je fais un scan des clés, puis j'ajoute les fichiers par chemins explicites. `keys.env` et les fichiers `auth.json` ne sont jamais ajoutés.
-- `pnpm lint` reste propre.
+- The app is launched in the background (`SPAKA_BACKGROUND=1`). The dev window of the "dev window" tab is stopped during builds, then relaunched for you.
+- One commit per slice on `main`, without attribution, then pushed. The templates' submodule is pushed to its `main`, without a tag or a release.
+- Before staging, I scan for keys, then add the files by explicit paths. `keys.env` and the `auth.json` files are never added.
+- `pnpm lint` stays clean.
 
-## Le format du guide
+## The guide's format
 
 ```
 # Ember
-Ce qu'est le template, à qui il convient.
-## How it is made        les parties communes, le thème, les listes
-## When adapting         les règles valables pour tout le site
+What the template is, who it suits.
+## How it is made        the shared parts, the theme, the lists
+## When adapting         the rules that hold for the whole website
 ## Pages
 ### Home (`/`)
-Ce que la page montre.
-#### <un choix pour l'accueil ou pour tout le site>
-- **Option** (as built): ce qu'elle veut dire. Ce qu'il faut changer.
+What the page shows.
+#### <a choice for the home page or the whole website>
+- **Option** (as built): what it means. What to change.
 ### Menu (`/menu`)
-Ce que la page montre.
-#### <un choix pour cette page>
+What the page shows.
+#### <a choice for this page>
 ### Private dining (`/private-dining`)
-Ce que la page montre.
-When removed: ce qu'il faut changer ailleurs (les liens qui y menaient, ses sources).
+What the page shows.
+When removed: what to change elsewhere (the links that led to it, its sources).
 ```
 
-- **L'ordre des sections est l'ordre de l'adaptation.** L'accueil vient en premier.
-- **`template:check`** :
-  - avertit quand un type de page n'a pas sa section, ou quand une section ne correspond à aucun type ;
-  - avertit quand l'accueil n'est pas en premier ;
-  - avertit quand il manque `## Pages`.
-- **Disparaissent** :
-  - `## Before building` ;
-  - les choix qui décident si une page existe (« Private dining and events? »). La carte des pages les remplace, et la ligne `When removed:` de chaque section dit quoi changer.
+- **The order of the sections is the order of the adaptation.** The home page comes first.
+- **`template:check`**:
+  - warns when a page type has no section, or when a section matches no type;
+  - warns when the home page is not first;
+  - warns when `## Pages` is missing.
+- **Gone**:
+  - `## Before building`;
+  - the choices that decide whether a page exists ("Private dining and events?"). The card of pages replaces them, and the `When removed:` line of each section says what to change.
 
-## Tranches
+## Slices
 
-### 0. Les décisions (fait : a5225c9, poussé)
+### 0. The decisions (done: a5225c9, pushed)
 
-### 1. L'état de l'adaptation et le format
+### 1. The adaptation's state and the format
 
-**Les types de page** (`main/templates/reader.ts`, nouveau `pages.ts`)
-- `pageTypes(files)` : les routes groupées par premier dossier. `index.liquid` donne seul `/`, et `events/[events].liquid` ainsi que `events/index.liquid` donnent `/events`.
-- `guideSections(guide)` : la partie générale, puis une section par type, chacune avec sa route.
+**The page types** (`main/templates/reader.ts`, new `pages.ts`)
+- `pageTypes(files)`: the routes grouped by first folder. `index.liquid` alone gives `/`, and `events/[events].liquid` as well as `events/index.liquid` give `/events`.
+- `guideSections(guide)`: the general part, then one section per type, each with its route.
 
-**L'état** (nouveau `main/templates/adaptation.ts`)
-- Il est rangé dans `.spaka/adaptation/` : `state.json` et `TEMPLATE.md`.
-- `state.json` contient le template et les étapes `{ type, name, line, status: "todo" | "doing" | "ready" | "done" | "removed", new? }`, où `ready` veut dire « faite, en relecture ».
-- Ses fonctions :
-  - `startAdaptation(root, manifest, guide, types)` est appelée par `copyTemplate` ;
-  - `choosePages(answer)` ;
-  - `next()` et `pick(type)` ;
-  - `remove(type)` ;
-  - `finish()`, qui supprime le dossier.
-- Les fichiers d'un type de page se calculent ainsi :
-  - ses pages ;
-  - les sources que ses pages lisent (le `RenderResult.datasources` de chaque page rendue) ;
-  - les parties que seules ses pages rendent ;
-  - tout le reste est commun.
+**The state** (new `main/templates/adaptation.ts`)
+- It is kept in `.spaka/adaptation/`: `state.json` and `TEMPLATE.md`.
+- `state.json` holds the template and the steps `{ type, name, line, status: "todo" | "doing" | "ready" | "done" | "removed", new? }`, where `ready` means "done, being reviewed".
+- Its functions:
+  - `startAdaptation(root, manifest, guide, types)` is called by `copyTemplate`;
+  - `choosePages(answer)`;
+  - `next()` and `pick(type)`;
+  - `remove(type)`;
+  - `finish()`, which deletes the folder.
+- A page type's files are worked out this way:
+  - its pages;
+  - the sources its pages read (the `RenderResult.datasources` of each rendered page);
+  - the parts that only its pages render;
+  - everything else is shared.
 
-**Le contrôle** (`templates/check.ts`)
-- Il applique les avertissements du format décrits ci-dessus. `BEFORE_BUILDING` disparaît.
+**The check** (`templates/check.ts`)
+- It applies the format's warnings described above. `BEFORE_BUILDING` goes away.
 
-**Les tests unitaires**
-- Les types de page des huit templates.
-- Les sections du guide.
-- Les transitions d'état.
-- Les fichiers d'un type de page.
-- Les avertissements du contrôle.
+**The unit tests**
+- The page types of the eight templates.
+- The guide's sections.
+- The state transitions.
+- A page type's files.
+- The check's warnings.
 
-### 2. La carte des pages
+### 2. The card of pages
 
-**L'outil de l'agent `choose_pages`** (`agent/spaka-tools.ts`, pour Claude comme pour le harnais Pi)
-- Ce qu'il reçoit : `pages: [{ type, label, line, checked }]` et `new: [{ label, line, route }]`, tout dans la langue du créateur.
-- Spaka refuse :
-  - un type inconnu ;
-  - l'accueil décoché ;
-  - un appel hors du premier tour d'une adaptation.
-- La carte attend la réponse, comme les questions : la notification, l'édition à la main pendant l'attente (Q294) et Skip, qui garde les coches de l'agent.
-- La réponse est enregistrée dans `state.json`.
-- L'agent reçoit la liste gardée, dans l'ordre du guide, avec les pages nouvelles à la fin.
+**The agent's tool `choose_pages`** (`agent/spaka-tools.ts`, for Claude as for the Pi harness)
+- What it receives: `pages: [{ type, label, line, checked }]` and `new: [{ label, line, route }]`, all in the maker's language.
+- Spaka refuses:
+  - an unknown type;
+  - the home page unchecked;
+  - a call outside the first turn of an adaptation.
+- The card waits for the answer, like the questions: the notification, editing by hand during the wait (Q294) and Skip, which keeps the agent's checks.
+- The answer is saved in `state.json`.
+- The agent receives the list kept, in the guide's order, with the new pages at the end.
 
-**La carte** (nouveau `renderer/components/PagesCard.tsx`)
-- Une vignette par type de page, dessinée à partir des pages du projet par le mécanisme des vignettes de blocs, avec le thème du site.
-- Les cases à cocher, une ligne de description par page, l'accueil verrouillé, la marque « nouvelle ».
-- Les boutons « Garder ces pages » et Skip.
-- Dans l'historique, elle reste repliée : « 5 pages gardées ».
+**The card** (new `renderer/components/PagesCard.tsx`)
+- One thumbnail per page type, drawn from the project's pages by the mechanism of the block thumbnails, with the website's theme.
+- The checkboxes, one line of description per page, the home page locked, the "new" mark.
+- The buttons "Keep these pages" and Skip.
+- In the history, it stays folded: "5 pages kept".
 
-**Les tests**
-- Unitaires : l'outil et ses refus.
-- e2e avec le faux agent : la carte, les coches, la validation, l'état écrit.
+**The tests**
+- Unit: the tool and its refusals.
+- e2e with the fake agent: the card, the checks, the confirmation, the state written.
 
-### 3. Les tours d'adaptation
+### 3. The adaptation turns
 
-**Le premier message** (`adaptMessage`, réécrit)
-- Il contient :
-  - la partie générale du guide et la liste des types avec leur ligne ;
-  - la consigne de montrer `choose_pages` avant tout changement ;
-  - puis, s'il en reste, une carte AskUserQuestion avec les choix ouverts de l'accueil et du site.
-- Ensuite l'agent adapte seulement l'accueil et les parties communes, et supprime les types non gardés comme le disent leurs lignes `When removed:`.
-- Il finit sur une ou deux phrases qui disent ce qu'il a inventé, sans carte.
+**The first message** (`adaptMessage`, rewritten)
+- It contains:
+  - the general part of the guide and the list of types with their line;
+  - the instruction to show `choose_pages` before any change;
+  - then, if any are left, an AskUserQuestion card with the open choices of the home page and the website.
+- Then the agent adapts only the home page and the shared parts, and deletes the types not kept as their `When removed:` lines say.
+- It ends on one or two sentences that say what it made up, without a card.
 
-**Les tours suivants**
-- « Continuer » envoie à l'agent un message pour le type suivant :
-  - la section de ce type et les règles générales ;
-  - la consigne de n'adapter que ce type ;
-  - la carte avant de construire, seulement pour les choix que les messages laissent ouverts.
-- Dans la conversation, le créateur voit « Continuer : Menu ».
-- Une page nouvelle est construite avec les blocs de la galerie, dans le design du template, et reçoit un lien dans la navigation.
-- Un type retiré de la liste est supprimé au début du tour suivant, ou tout de suite s'il n'en reste aucun.
-- Un message écrit pendant la relecture garde le type en cours : l'agent fait le changement sans passer à la suite.
+**The following turns**
+- "Continue" sends the agent a message for the next type:
+  - that type's section and the general rules;
+  - the instruction to adapt only that type;
+  - the card before building, only for the choices that the messages leave open.
+- In the conversation, the maker sees "Continue: Menu".
+- A new page is built with the gallery's blocks, in the template's design, and gets a link in the navigation.
+- A type taken off the list is deleted at the start of the next turn, or right away if none is left.
+- A message written during the review keeps the current type: the agent makes the change without moving on.
 
-**La barre d'adaptation** (nouveau `renderer/components/AdaptationBar.tsx`, sous la conversation)
-- Elle montre la liste (✓ fait, ● en cours, ○ à faire, barré pour un type retiré) et le bouton « Continuer : <page> ».
-- Un clic sur une page à faire en fait la suivante. Un « Retirer » apparaît au survol d'une page à faire.
-- Elle est désactivée pendant que l'agent travaille.
-- Elle disparaît à la fin, avec un mot : « Votre site est adapté ».
-- Elle revient quand un site en cours d'adaptation est rouvert.
+**The adaptation bar** (new `renderer/components/AdaptationBar.tsx`, under the conversation)
+- It shows the list (✓ done, ● in progress, ○ to do, struck through for a type taken off) and the button "Continue: <page>".
+- A click on a page to do makes it the next one. A "Remove" appears on hovering a page to do.
+- It is disabled while the agent works.
+- It disappears at the end, with a word: "Your website is adapted".
+- It comes back when a website being adapted is reopened.
 
-**Le contrôle des textes du template** (`agent/turn-checks.ts`, `adapt.ts`)
-- Il ne porte que sur les types faits et en cours, et sur les fichiers communs.
+**The check of the template's texts** (`agent/turn-checks.ts`, `adapt.ts`)
+- It only covers the types done and in progress, and the shared files.
 
-**Les instructions** (`agent/instructions.ts`)
-- La clause sur le template est remplacée par celle de l'adaptation : une carte de pages au premier tour, un type par tour, pas de carte de fin.
-- Les autres demandes, faites pendant l'adaptation, sont traitées normalement.
+**The instructions** (`agent/instructions.ts`)
+- The clause about the template is replaced by the adaptation's: a card of pages on the first turn, one type per turn, no closing card.
+- The other requests, made during the adaptation, are handled as usual.
 
 **IPC** (`shared/ipc.ts`)
-- `adaptation:state`, `adaptation:continue`, `adaptation:pick` et `adaptation:remove`.
-- Un événement qui signale chaque changement d'état.
+- `adaptation:state`, `adaptation:continue`, `adaptation:pick` and `adaptation:remove`.
+- An event that signals each change of state.
 
-**Les tests**
-- Unitaires : les messages par type, le contrôle limité.
-- e2e avec le faux agent :
-  - le parcours accueil → Continuer → page suivante ;
-  - un clic qui choisit la suivante ;
-  - un type retiré ;
-  - la reprise après fermeture ;
-  - la fin.
+**The tests**
+- Unit: the messages per type, the limited check.
+- e2e with the fake agent:
+  - the path home page → Continue → next page;
+  - a click that picks the next one;
+  - a type taken off;
+  - resuming after closing;
+  - the end.
 
-### 4. Ailleurs dans l'app
+### 4. Elsewhere in the app
 
-- **L'onglet Pages** (`PagesGrid.tsx`) : la marque « à adapter » sur les pages des types qui restent à faire.
-- **La publication** (`publish/`, dialogue) : quand des pages restent à faire, l'avertissement les nomme et propose « Continuer l'adaptation » ou « Publier quand même ».
-- **L'écran de départ** (`StartPanel.tsx`) : le choix Construire / Planifier est caché quand un template est choisi.
-- **Les e2e** : `start.e2e.ts` (pas de mode Plan avec un template), la publication et les Pages.
+- **The Pages tab** (`PagesGrid.tsx`): the "To adapt" mark on the pages of the types still to do.
+- **Publishing** (`publish/`, dialog): when pages are still to do, the warning names them and offers "Continue the adaptation" or "Publish anyway".
+- **The start screen** (`StartPanel.tsx`): the Build / Plan choice is hidden when a template is chosen.
+- **The e2e**: `start.e2e.ts` (no Plan mode with a template), publishing and the Pages.
 
-### 5. Les huit templates (sous-module `apps/desktop/templates`)
+### 5. The eight templates (submodule `apps/desktop/templates`)
 
-- **Les huit guides passent au format par type de page.** La méthode est celle de la dernière fois :
-  - un sous-agent par template, en parallèle, avec `template:check` comme juge ;
-  - chaque diff relu, pour qu'aucune consigne ne se perde.
-- Les choix qui décidaient si une page existait deviennent des lignes `When removed:`. Exemples :
-  - Ember, « Private dining and events? » ;
-  - Pocket, la tarification « Free » pour la page de prix.
-- `FORMAT.md`, `scripts/release.mjs` (reconstruit) et la fixture `e2e/fixtures/templates/atelier/TEMPLATE.md`.
-- **Le skill `making-templates`** : le brief dit les types de page et ce qui varie dans chacun. L'étape de construction écrit le guide par page.
+- **The eight guides move to the format by page type.** The method is the one from last time:
+  - one subagent per template, in parallel, with `template:check` as the judge;
+  - each diff reviewed, so that no instruction gets lost.
+- The choices that decided whether a page existed become `When removed:` lines. Examples:
+  - Ember, "Private dining and events?";
+  - Pocket, the "Free" pricing for the pricing page.
+- `FORMAT.md`, `scripts/release.mjs` (rebuilt) and the fixture `e2e/fixtures/templates/atelier/TEMPLATE.md`.
+- **The `making-templates` skill**: the brief states the page types and what varies in each. The building step writes the guide by page.
 
-### 6. Vérification
+### 6. Checks
 
-- Tests unitaires, lint et typecheck, puis les e2e.
-- `template:check --finished` sur les huit templates.
-- **Avec l'agent réel** (`e2e/agent-questions.e2e.ts`, opt-in), le cas Ember : « un bar à vins à Lyon, réservation par téléphone uniquement, des soirées flamenco le jeudi ».
-  - **La carte des pages** arrive avant tout changement. Les salons privés y sont décochés ou laissés au choix, et les événements sont cochés.
-  - **La carte de l'accueil** ne demande rien sur la réservation.
-  - **L'accueil est fait, et le site s'arrête là.** On mesure le délai jusqu'à l'accueil, à comparer aux 550 s d'aujourd'hui.
-  - **Après Continuer :**
-    - la page Visite a le bouton d'appel ;
-    - les autres pages ont encore le contenu du template ;
-    - il n'y a pas de carte de fin.
-  - Claude dans l'app empaquetée, puis Gemini via Pi.
-- Je relance ensuite la fenêtre de dev pour que vous essayiez. La release v5 des templates attend toujours votre accord.
+- Unit tests, lint and typecheck, then the e2e.
+- `template:check --finished` on the eight templates.
+- **With the real agent** (`e2e/agent-questions.e2e.ts`, opt-in), the Ember case: "un bar à vins à Lyon, réservation par téléphone uniquement, des soirées flamenco le jeudi".
+  - **The card of pages** arrives before any change. The private dining rooms are unchecked or left to choose, and the events are checked.
+  - **The home page's card** asks nothing about booking.
+  - **The home page is done, and the website stops there.** We measure the time until the home page, to compare with today's 550 s.
+  - **After Continue:**
+    - the Visit page has the call button;
+    - the other pages still have the template's contents;
+    - there is no closing card.
+  - Claude in the packaged app, then Gemini through Pi.
+- I then relaunch the dev window for you to try. The templates' v5 release is still waiting for your go-ahead.
 
-## Avancement
+## Progress
 
-- Tranches 1 à 3 : faites, `f6de3e2` (poussé).
-- Tranche 4 : faite, `81256ad` (poussé).
-- Tranche 5 : faite, `dff1691`, templates `12ccfef` (poussés, sans tag).
-- Tranche 6 : faite. `794738c` : `e2e/adaptation.e2e.ts` (enregistrement inventé, la carte des pages jouée pour de vrai) passe ; le cas Ember réel est réécrit. Puis la langue : Claude écrivait la carte en espagnol pour un message en anglais sur un bar de Séville ; `choose_pages` demande d'abord `language`, la langue du message. Cas Ember réel avec Claude (app empaquetée) : accueil 152 s (550 s avant pour tout le site), Visite 64 s, carte en anglais. Pi Gemini, avec `language` : accueil 131 s, Visite 69 s (241 s avant pour tout le site), carte en anglais.
+- Slices 1 to 3: done, `f6de3e2` (pushed).
+- Slice 4: done, `81256ad` (pushed).
+- Slice 5: done, `dff1691`, templates `12ccfef` (pushed, without a tag).
+- Slice 6: done. `794738c`: `e2e/adaptation.e2e.ts` (made-up recording, the card of pages played for real) passes; the real Ember case is rewritten. Then the language: Claude wrote the card in Spanish for a message in English about a bar in Seville; `choose_pages` first asks for `language`, the message's language. Real Ember case with Claude (packaged app): home page 152 s (550 s before for the whole website), Visit 64 s, card in English. Pi Gemini, with `language`: home page 131 s, Visit 69 s (241 s before for the whole website), card in English.

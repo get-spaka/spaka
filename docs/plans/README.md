@@ -1,6 +1,6 @@
 # Build plans
 
-Each plan turns a stretch of design (the decisions in `docs/v2.0-decisions.md` and `docs/adr/`) into slices, each one committed when it works. A plan's first section says which slices are done, with their commits. Plans are written in French, the language Matt and the agent work in; the code and the product stay in English.
+Each plan turns a stretch of design (the decisions in `docs/v2.0-decisions.md` and `docs/adr/`) into slices, each one committed when it works. A plan's first section says which slices are done, with their commits. Plans are written in English, like the code, the product and the rest of the repository (Q768).
 
 | Plan | Covers | State |
 |---|---|---|
