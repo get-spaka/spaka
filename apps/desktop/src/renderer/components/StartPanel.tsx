@@ -24,7 +24,6 @@ import {
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
   type AgentStatus,
-  accountReady,
   TEMPLATE_CATEGORIES,
   type TemplateCategory,
   type TemplateImport,
