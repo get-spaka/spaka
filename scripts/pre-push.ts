@@ -1,7 +1,8 @@
-// Before a push (Lefthook's pre-push, Q446): the types and the unit tests.
-// The whole-app checks the pushed change calls for (e2e/changed.ts) are named,
-// not run (Q706): `SPAKA_PUSH_E2E=1 git push` runs them too, after building
-// the app, as the CI will. The change is what the push brings:
+// Before a push (Lefthook's pre-push, Q446): the types and the unit tests,
+// then the whole-app checks the pushed change calls for (e2e/changed.ts),
+// after building the app, as the CI will, when they are ten at most (Q773).
+// More are named, not run (Q706): `SPAKA_PUSH_E2E=1 git push` runs them all
+// the same, `SPAKA_PUSH_E2E=0 git push` runs none. The change is what the push brings:
 // for each branch it sends (Git says which on the hook's input, Lefthook's
 // use_stdin), the difference from the commit GitHub has of it, or from main
 // for a new branch. Run by hand, it is the current branch's, from its remote
@@ -85,13 +86,19 @@ if (process.argv.includes("--list")) process.exit(0);
 if (found && !changed.length) process.exit(0);
 run("types", ["typecheck"]);
 run("unit tests", ["exec", "vitest", "run", "--bail", "1"]);
-// The whole-app checks only when asked for (Q706): pnpm e2e runs them all, the CI on main and with the box ticked.
-if (chosen.length && process.env.SPAKA_PUSH_E2E !== "1") {
+// The whole-app checks run by themselves when they are few (Q773); more only when asked for (Q706).
+// pnpm e2e runs them all, the CI on main and with the box ticked.
+const E2E_AT_MOST = 10;
+const asked = process.env.SPAKA_PUSH_E2E;
+const runE2e = chosen.length > 0 && asked !== "0" && (asked === "1" || chosen.length <= E2E_AT_MOST);
+if (chosen.length && !runE2e) {
+  const why =
+    asked === "0" ? "SPAKA_PUSH_E2E=0" : `${chosen.length} checks, more than the ${E2E_AT_MOST} run by themselves`;
   console.log(
-    `\npre-push: whole-app checks not run; by hand: pnpm --filter @spaka/desktop build && pnpm background-electron && pnpm exec vitest run --config e2e/vitest.config.ts ${chosen.join(" ")}\n(or SPAKA_PUSH_E2E=1 git push)`,
+    `\npre-push: whole-app checks not run (${why}); by hand: pnpm --filter @spaka/desktop build && pnpm background-electron && pnpm exec vitest run --config e2e/vitest.config.ts ${chosen.join(" ")}\n(or SPAKA_PUSH_E2E=1 git push)`,
   );
 }
-if (chosen.length && process.env.SPAKA_PUSH_E2E === "1") {
+if (runE2e) {
   run("build", ["--filter", "@spaka/desktop", "build"]);
   run("background Electron", ["background-electron"]);
   // Vitest takes a name as part of a path: gallery.e2e.ts also runs agent-gallery.e2e.ts, which without a real

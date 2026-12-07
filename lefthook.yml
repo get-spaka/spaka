@@ -1,8 +1,8 @@
 # Git hooks, installed by `pnpm install` (Lefthook): before each commit, the
 # lint the CI runs; for each commit's message, Conventional Commits (Q756,
 # commitlint.config.mjs); before each push, the types and the unit tests (Q446); the
-# whole-app checks the pushed change calls for only with SPAKA_PUSH_E2E=1
-# (Q706). `git commit --no-verify` and `git push --no-verify` skip them once.
+# whole-app checks the pushed change calls for when they are ten at most (Q773),
+# more only with SPAKA_PUSH_E2E=1 (Q706), none with SPAKA_PUSH_E2E=0. `git commit --no-verify` and `git push --no-verify` skip them once.
 # Only what the commands print and what fails.
 output:
   - execution_out
@@ -24,7 +24,7 @@ commit-msg:
     commitlint:
       run: pnpm exec commitlint --edit {1}
 # The types, the unit tests, and the whole-app checks named after what the
-# push changes, run with SPAKA_PUSH_E2E=1 alone (scripts/pre-push.ts, e2e/changed.ts).
+# push changes, run when they are ten at most or with SPAKA_PUSH_E2E=1 (scripts/pre-push.ts, e2e/changed.ts).
 # A script, not a command: Lefthook skips a pre-push command when it sees no
 # changed file ("no matching push files"), as for a new branch, which has no
 # @{push} to compare with; scripts/pre-push.ts reads the change itself.

@@ -1,6 +1,6 @@
 // Which whole-app checks a change calls for, by the files it touches: the
-// pre-push hook names them, and runs them with SPAKA_PUSH_E2E=1 (scripts/pre-push.ts,
-// Q446, Q706), the CI running them all on main, and on a pull request whose box
+// pre-push hook runs them when they are ten at most, else names them, and runs them
+// with SPAKA_PUSH_E2E=1 (scripts/pre-push.ts, Q446, Q706, Q773), the CI running them all on main, and on a pull request whose box
 // is ticked (Q447).
 //
 // - a check that changed runs, and so does every check that imports a helper
