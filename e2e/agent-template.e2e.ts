@@ -59,6 +59,48 @@ const CASES = [
     effects: ["data-reorder", "data-map-panel", "data-map-toggle"],
     lang: "en",
   },
+  {
+    // An app template, a sign-up sheet, turned from a block party to a school's bake sale.
+    name: "bunting",
+    template: "bunting",
+    message:
+      "A sign-up sheet for the Riverside Elementary spring bake sale in Portland, Oregon, run by me, Priya Nair, for the PTA: parents take a shift at the table on Saturday, April 17, from 9 to 1, or say what they'll bring (cookies, brownies, something gluten-free, a cash box).",
+    business: /riverside|bake sale/i,
+    invented: /maple street|theo banks|bloomington/i,
+    effects: ["data-popover"],
+    lang: "en",
+    // An app with no pictures of its own; its private link's page opens from the e-mail.
+    images: 0,
+    inner: ["/mine"],
+  },
+  {
+    // An app template, an idea box with votes, turned from a library to a café.
+    name: "corkboard",
+    template: "corkboard",
+    message:
+      "An idea box for Hearth & Bean, our café in Asheville, North Carolina: regulars suggest what we should add or change (drinks, pastries, music nights, opening hours) and vote for the ones they want, and I, Marcus Webb, the owner, answer each one and say where it stands.",
+    business: /hearth|asheville/i,
+    invented: /linden|wen li|akron/i,
+    effects: ["data-board-src", "data-popover"],
+    lang: "en",
+    // No pictures; an idea's page opens from the list, the private link's from the e-mail.
+    images: 0,
+    inner: ["/idea", "/mine"],
+  },
+  {
+    // An app template, a date poll, the maker writing in French: the poll is in French.
+    name: "calends",
+    template: "calends",
+    message:
+      "Un sondage pour fixer la date du dîner des anciens de la promo 2015 de l'IUT de Grenoble, que j'organise, Camille Roux : chacun dit quels soirs de mars lui conviennent, puis j'annonce la date retenue et le restaurant.",
+    business: /grenoble|promo 2015/i,
+    invented: /second thursday|ocotillo|june okafor|tucson|middlemarch/i,
+    effects: ["data-month", "data-row"],
+    lang: "fr",
+    // No pictures; the answer's page opens from the private link.
+    images: 0,
+    inner: ["/answer"],
+  },
 ];
 const only = process.env.SPAKA_TEMPLATE_CASE;
 
@@ -72,7 +114,7 @@ const TEXT_FILE = /^(?:pages|parts|fragments)\/.+\.(?:liquid|html?)$|^data\/[^/]
 
 describe.skipIf(!real).each(CASES.filter((c) => !only || c.name === only))(
   "Starting from $template with the real agent, packaged",
-  ({ name, template: TEMPLATE, message, business, invented, effects, lang }) => {
+  ({ name, template: TEMPLATE, message, business, invented, effects, lang, images = 3, inner = [] }) => {
     let launched: LaunchedApp;
     const shots = join(runsDir, `agent-template-${name}`);
     const record = join(runsDir, `real-agent-template-${name}.jsonl`);
@@ -221,7 +263,7 @@ describe.skipIf(!real).each(CASES.filter((c) => !only || c.name === only))(
         const shown = siteFiles.map(read).join("\n") + read("theme.css");
         report.templateImagesShown = templateMedia.filter((f) => shown.includes(f.slice("media/".length)));
         report.templateImagesKept = templateMedia.filter((f) => existsSync(join(path, f)));
-        checks["images found"] = (report.useImage as number) >= 3;
+        checks["images found"] = (report.useImage as number) >= images;
         checks["no template image shown"] = (report.templateImagesShown as string[]).length === 0;
 
         // The design kept: the theme, the scripts and the effects' attributes.
@@ -246,7 +288,7 @@ describe.skipIf(!real).each(CASES.filter((c) => !only || c.name === only))(
           .join("\n");
         report.routes = routes;
         report.unlinked = routes.filter(
-          (r) => r !== "/" && !new RegExp(`href:\\s*["']?${r}/?["']?\\s*$`, "m").test(nav),
+          (r) => r !== "/" && !inner.includes(r) && !new RegExp(`href:\\s*["']?${r}/?["']?\\s*$`, "m").test(nav),
         );
         checks["every page linked"] = (report.unlinked as string[]).length === 0;
 
