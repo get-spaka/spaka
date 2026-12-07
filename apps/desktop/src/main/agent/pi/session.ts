@@ -24,7 +24,7 @@ import { replaceFile } from "../../replace-file";
 import { type AssembledSkills, readSkill } from "../../skills/skills";
 import { outcomeOf } from "../account-trouble";
 import { Activities } from "../activity";
-import type { InstructionsFamily, SkillListing } from "../instructions";
+import { type InstructionsFamily, type SkillListing, withApplyPatch } from "../instructions";
 import { NAMING_DEFAULTS } from "../naming";
 import { parsePartialInput } from "../partial-input";
 import {
@@ -55,6 +55,7 @@ import {
   withSummary,
 } from "./context";
 import { familyOf, type PiAccount, parseModelId, piModel, thinkingFor } from "./models";
+import { APPLY_PATCH, patchedPaths } from "./patch";
 import type { PiRecorder } from "./replay";
 import { sandboxAvailable, type WindowsShell } from "./shell";
 import {
@@ -99,6 +100,11 @@ export type PiDeps = {
   signIns?: VaultSignIns;
   /** A connector's state changed: the interface asks again. */
   onConnectorsChange?: () => void;
+  /**
+   * The apply_patch trial (docs/spikes/apply-patch.md, SPAKA_PI_APPLY_PATCH=1):
+   * GPT on a ChatGPT plan or an OpenAI key writes with apply_patch in place of Write and Edit.
+   */
+  applyPatch?: boolean;
   /** Keeps each reply of the model, to play it back in checks (replay.ts). */
   recorder?: PiRecorder;
   /** The waits before each new try after a passing error, in place of RETRY_WAITS_MS: for checks. */
@@ -182,6 +188,11 @@ export class PiSession implements AgentRunner {
     return parsed.account;
   }
 
+  /** Whether the agent writes with apply_patch: the trial, on GPT alone (not Gemini on Vertex). */
+  private patching(): boolean {
+    return !!this.deps.applyPatch && (this.account === "chatgpt" || this.account === "openai");
+  }
+
   private model(): Model<Api> {
     const { model } = parseModelId(this.project.model);
     const found = piModel(this.account, model);
@@ -196,6 +207,7 @@ export class PiSession implements AgentRunner {
     const kit = this.deps.kit(this.project);
     this.toolsKey = this.deps.toolsKey?.(this.project);
     const skills = this.assembleSkills();
+    const patching = this.patching();
     const spaka = spakaTools(kit.tools);
     this.spakaNames = new Set(spaka.map((t) => t.name));
     const tools = [
@@ -203,6 +215,7 @@ export class PiSession implements AgentRunner {
         root: this.project.path,
         readable: skills ? [skills.dir] : [],
         family,
+        applyPatch: patching,
         shell: this.shell(skills?.dir),
         search: canSearch(model) ? (query, signal, callId) => this.search(query, signal, callId) : undefined,
         // Played-back models answer only the recorded replies: the page itself then.
@@ -217,9 +230,10 @@ export class PiSession implements AgentRunner {
     ];
     this.baseTools = tools;
     this.startConnectors();
+    const instructions = this.deps.instructions(family, skills?.listing ?? [], canSearch(model));
     const loop = new Loop({
       initialState: {
-        systemPrompt: this.deps.instructions(family, skills?.listing ?? [], canSearch(model)),
+        systemPrompt: patching ? withApplyPatch(instructions) : instructions,
         model,
         thinkingLevel: thinkingFor(model, this.project.effort),
         tools,
@@ -239,7 +253,14 @@ export class PiSession implements AgentRunner {
           ? { block: true, reason: PLAN_REFUSED }
           : undefined,
       afterToolCall: async ({ toolCall, args, result }) => {
-        const note = kit.checks.afterTool(canonicalTool(toolCall.name, this.spakaNames), args);
+        // A patch is checked as a Write of each file it names.
+        const note =
+          toolCall.name === APPLY_PATCH
+            ? patchedPaths((args as { input?: unknown })?.input)
+                .map((file_path) => kit.checks.afterTool("Write", { file_path }))
+                .filter((n, i, all) => n && all.indexOf(n) === i)
+                .join("\n\n")
+            : kit.checks.afterTool(canonicalTool(toolCall.name, this.spakaNames), args);
         return note ? { content: [...result.content, { type: "text", text: note }] } : undefined;
       },
       finishTurn: async ({ message }) => {
@@ -322,10 +343,11 @@ export class PiSession implements AgentRunner {
 
   async setModel(model: string) {
     const before = familyOf(this.account);
+    const patchedBefore = this.patching();
     this.project = { ...this.project, model };
     if (!this.loop) return;
     const now = familyOf(this.account);
-    if (now !== before) {
+    if (now !== before || this.patching() !== patchedBefore) {
       // Other tools and instructions: the agent starts again with them, now or after this turn.
       if (this.working) this.rebuild = true;
       else {

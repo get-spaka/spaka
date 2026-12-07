@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
-import { instructionsFor } from "../instructions";
+import { instructionsFor, withApplyPatch } from "../instructions";
 import { spakaTools } from "../spaka-tools";
 import { canonicalTool, type HarnessTool, piFileTools, piSpakaTools } from "./tools";
 import { pageMarkdown } from "./web-fetch";
@@ -362,4 +362,43 @@ test("set_kit sets the kit, and an app's agent still finds and places blocks: it
   expect(await tool("use_block").run({ page: "pages/index.liquid", blocks: [] })).toEqual([
     { type: "text", text: "placed" },
   ]);
+});
+
+test("the apply_patch trial: apply_patch in place of Write and Edit, all of a patch or nothing", async () => {
+  const list = piFileTools({ root, readable: [], family: "openai", applyPatch: true });
+  expect(list.map((t) => t.name)).toEqual(["Read", "apply_patch", "Glob", "Grep", "WebFetch"]);
+  const patch = list.find((t) => t.name === "apply_patch") as HarnessTool;
+  expect(patch.constrainedSampling).toMatchObject({ type: "grammar" });
+  const run = async (input: string) =>
+    (await patch.execute("id", { input })).content.map((c) => (c.type === "text" ? c.text : "")).join("");
+  writeFileSync(join(root, "theme.css"), ":root {\n  --color-primary: #224;\n}\n");
+  expect(
+    await run(
+      "*** Begin Patch\n*** Add File: pages/about.liquid\n+<h1>About</h1>\n*** Update File: theme.css\n-  --color-primary: #224;\n+  --color-primary: #a33;\n*** End Patch",
+    ),
+  ).toBe("Done:\nA pages/about.liquid\nM theme.css");
+  expect(readFileSync(join(root, "pages/about.liquid"), "utf8")).toBe("<h1>About</h1>\n");
+  expect(readFileSync(join(root, "theme.css"), "utf8")).toContain("#a33");
+  // A change that does not apply writes nothing, not even the file added before it.
+  await expect(
+    run("*** Begin Patch\n*** Add File: pages/new.liquid\n+x\n*** Update File: theme.css\n-nothing\n+y\n*** End Patch"),
+  ).rejects.toThrow(/not in the file/);
+  expect(() => readFileSync(join(root, "pages/new.liquid"))).toThrow();
+  await expect(run("*** Begin Patch\n*** Add File: ../out.txt\n+x\n*** End Patch")).rejects.toThrow(
+    /outside the project/,
+  );
+  await expect(run("*** Begin Patch\n*** Add File: node_modules/x/a.js\n+x\n*** End Patch")).rejects.toThrow(
+    /node_modules/,
+  );
+  expect(await run("*** Begin Patch\n*** Delete File: pages/about.liquid\n*** End Patch")).toBe(
+    "Done:\nD pages/about.liquid",
+  );
+  // Claude's and Gemini's tools are untouched by the trial's absence.
+  expect(piFileTools({ root, readable: [], family: "gemini" }).map((t) => t.name)).not.toContain("apply_patch");
+});
+
+test("the apply_patch trial's instructions say apply_patch where GPT's say Write and Edit", () => {
+  const text = withApplyPatch(instructionsFor("short", "openai"));
+  expect(text).toMatch(/Write files with apply_patch/);
+  expect(text).not.toMatch(/single Write call/);
 });

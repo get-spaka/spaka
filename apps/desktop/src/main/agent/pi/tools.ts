@@ -11,6 +11,7 @@ import {
   readdirSync,
   readFileSync,
   realpathSync,
+  rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
@@ -32,6 +33,7 @@ import {
 import { type SpakaToolDef, spakaToolName } from "../spaka-tools";
 import { GREP_LIMIT, GREP_TYPES, type GrepInput, grepExpression, grepFiles } from "./grep";
 import type { PiFamily } from "./models";
+import { APPLY_PATCH, APPLY_PATCH_DESCRIPTION, addedText, applyChunks, PATCH_GRAMMAR, parsePatch } from "./patch";
 import { runShell, type ShellPlace } from "./shell";
 import { type FetchedPage, fetchAnswer, fetchPage } from "./web-fetch";
 
@@ -41,6 +43,8 @@ export type PiToolsOptions = {
   /** Folders Read may read besides the project: the assembled skills. */
   readable: string[];
   family: PiFamily;
+  /** The apply_patch trial (docs/spikes/apply-patch.md): apply_patch in place of Write and Edit, for GPT. */
+  applyPatch?: boolean;
   /**
    * The shell's place and environment; no shell without it (Q278): bash in
    * Spaka's sandbox on macOS, PowerShell under Spaka's sandbox on Windows (Q606).
@@ -153,7 +157,15 @@ export function pagesOf(spec: string, total: number): number[] {
 }
 
 /** The file tools, the shell and the page fetch. */
-export function piFileTools({ root, readable, family, shell, search, summarize }: PiToolsOptions): HarnessTool[] {
+export function piFileTools({
+  root,
+  readable,
+  family,
+  applyPatch,
+  shell,
+  search,
+  summarize,
+}: PiToolsOptions): HarnessTool[] {
   const project = [root];
   const readRoots = [root, ...readable];
   // The files read in this session, with when they were last changed then: a file is read before it is
@@ -461,12 +473,62 @@ export function piFileTools({ root, readable, family, shell, search, summarize }
         return answer(output);
       },
     });
+  if (applyPatch) {
+    const at = tools.findIndex((t) => t.name === "Write");
+    tools.splice(at, 2, patchTool(writable));
+  }
   // What changes the project runs in the order written: a long file's parts (Q273), an edit after a write.
   for (const tool of tools) tool.executionMode = WRITERS.has(tool.name) ? "sequential" : "parallel";
   return tools;
 }
 
-const WRITERS = new Set(["Write", "Edit", "Append", "Bash", "PowerShell"]);
+const WRITERS = new Set(["Write", "Edit", "Append", APPLY_PATCH, "Bash", "PowerShell"]);
+
+/**
+ * apply_patch (the trial of docs/spikes/apply-patch.md): a custom tool whose
+ * input the provider holds to the patch's grammar. Every change is worked
+ * out before any file is written: a patch that does not apply writes nothing.
+ * The lines it changes must be in the file as it is, so it needs no Read first.
+ */
+function patchTool(writable: (path: string) => { abs: string; shown: string }): HarnessTool {
+  return {
+    name: APPLY_PATCH,
+    label: APPLY_PATCH,
+    description: APPLY_PATCH_DESCRIPTION,
+    parameters: fileSchema({ input: str("The whole patch, from *** Begin Patch to *** End Patch") }, ["input"]),
+    constrainedSampling: { type: "grammar", variants: { openai_lark: PATCH_GRAMMAR } },
+    async execute(_id, { input }: { input: string }) {
+      if (typeof input !== "string") throw new Error("Give the patch in input.");
+      const { ops } = parsePatch(input);
+      const writes: { abs: string; shown: string; content?: string; letter: string }[] = [];
+      for (const op of ops) {
+        const at = writable(op.path);
+        if (op.kind === "add") {
+          writes.push({ ...at, content: addedText(op.lines), letter: existsSync(at.abs) ? "M" : "A" });
+          continue;
+        }
+        if (!existsSync(at.abs) || statSync(at.abs).isDirectory())
+          throw new Error(`${at.shown} does not exist: add it with *** Add File.`);
+        if (op.kind === "delete") {
+          writes.push({ ...at, letter: "D" });
+          continue;
+        }
+        const content = applyChunks(readFileSync(at.abs, "utf8"), op.chunks, at.shown);
+        if (op.moveTo) {
+          writes.push({ ...writable(op.moveTo), content, letter: "A" }, { ...at, letter: "D" });
+        } else writes.push({ ...at, content, letter: "M" });
+      }
+      for (const w of writes) {
+        if (w.content === undefined) rmSync(w.abs, { force: true });
+        else {
+          mkdirSync(dirname(w.abs), { recursive: true });
+          writeFileSync(w.abs, w.content);
+        }
+      }
+      return answer(`Done:\n${writes.map((w) => `${w.letter} ${w.shown}`).join("\n")}`);
+    },
+  };
+}
 
 /** The shell tool's name, as Claude's: PowerShell on Windows, Bash elsewhere. */
 export const shellToolName = (place: ShellPlace) => (place.windows ? "PowerShell" : "Bash");

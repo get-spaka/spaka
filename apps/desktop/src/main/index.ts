@@ -964,6 +964,7 @@ async function main() {
         connectorServers: connectors,
         signIns,
         recorder: env.piRecord ? new PiRecorder(env.piRecord) : undefined,
+        applyPatch: env.piApplyPatch,
         onConnectorsChange: () => {
           clearTimeout(connectorStateTimer);
           connectorStateTimer = setTimeout(async () => ipc.emit("connectors:changed", await connectorList()), 100);

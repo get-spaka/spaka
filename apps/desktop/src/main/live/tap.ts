@@ -9,6 +9,7 @@ import { realpathSync } from "node:fs";
 import { isAbsolute, relative } from "node:path";
 import { repairTemplate } from "@spaka/runtime";
 import { isShellTool } from "../agent/confinement";
+import { APPLY_PATCH, previewPatch } from "../agent/pi/patch";
 import type { AgentEvent } from "../agent/stream";
 
 export type TapTarget = {
@@ -24,7 +25,15 @@ export type TapTarget = {
   follow(rel: string): void;
 };
 
-type Call = { name: string; rel?: string; base?: string; shown?: boolean };
+type Call = {
+  name: string;
+  rel?: string;
+  base?: string;
+  shown?: boolean;
+  /** A patch's files (the apply_patch trial): each as the disk had it before, and those shown. */
+  bases?: Map<string, string | undefined>;
+  patched?: Set<string>;
+};
 
 /** The calls that write a file, by their canonical names. */
 const WRITES = ["Write", "Edit", "Append"];
@@ -49,6 +58,7 @@ export class FileTap {
       case "tool-input":
       case "tool-input-end": {
         const call = this.calls.get(e.id);
+        if (call?.name === APPLY_PATCH) return this.patch(call, e.kind === "tool-input" ? e.fields : strings(e.input));
         if (!call || !WRITES.includes(call.name)) return;
         const fields = e.kind === "tool-input" ? e.fields : strings(e.input);
         const done = e.kind === "tool-input" ? e.done : allDone(fields);
@@ -80,13 +90,17 @@ export class FileTap {
         if (!call) return;
         // Written (or refused): the disk has the last word, once no other call on the file is pending.
         if (call.rel && call.shown && !this.pendingOn(call.rel)) this.target.set(call.rel, undefined);
+        for (const rel of call.patched ?? []) if (!this.pendingOn(rel)) this.target.set(rel, undefined);
         // A shell command may have changed any file.
-        if (call.shown || isShellTool(call.name)) this.target.changed(true);
+        if (call.shown || call.patched?.size || isShellTool(call.name)) this.target.changed(true);
         return;
       }
       case "result": {
         // A turn that ended in the middle of a call leaves nothing unfinished on screen.
-        for (const call of this.calls.values()) if (call.rel && call.shown) this.target.set(call.rel, undefined);
+        for (const call of this.calls.values()) {
+          if (call.rel && call.shown) this.target.set(call.rel, undefined);
+          for (const rel of call.patched ?? []) this.target.set(rel, undefined);
+        }
         this.calls.clear();
         this.target.changed(true);
         return;
@@ -95,8 +109,39 @@ export class FileTap {
   }
 
   private pendingOn(rel: string) {
-    for (const call of this.calls.values()) if (call.rel === rel && call.shown) return true;
+    for (const call of this.calls.values()) if ((call.rel === rel && call.shown) || call.patched?.has(rel)) return true;
     return false;
+  }
+
+  /** A patch under way: each file it adds or changes, as far as it has arrived. */
+  private patch(call: Call, fields: Record<string, string>) {
+    if (fields.input === undefined) return;
+    call.bases ??= new Map();
+    call.patched ??= new Set();
+    const bases = call.bases;
+    const files = previewPatch(
+      fields.input,
+      (path) => {
+        const rel = this.rel(path);
+        if (!rel) return undefined;
+        if (!bases.has(rel)) bases.set(rel, this.target.read(rel));
+        return bases.get(rel);
+      },
+      // As an Edit's: a page's unfinished piece closed, a stylesheet's shown once whole.
+      (piece, path) => (/\.(liquid|html)$/.test(path) ? repairTemplate(piece).src : undefined),
+    );
+    let changed = false;
+    for (const file of files) {
+      const rel = this.rel(file.path);
+      if (!rel) continue;
+      this.target.set(rel, file.content);
+      changed = true;
+      if (!call.patched.has(rel)) {
+        call.patched.add(rel);
+        this.target.follow(rel);
+      }
+    }
+    if (changed) this.target.changed(false);
   }
 
   private rel(file: string | undefined): string | undefined {

@@ -7,6 +7,7 @@ import { isAbsolute, relative } from "node:path";
 import type { ConversationEvent, Grounded } from "../../shared/conversation";
 import { en } from "../../shared/strings/en";
 import { log } from "../log";
+import { APPLY_PATCH, patchedPaths } from "./pi/patch";
 import { CARD_TOOLS } from "./questions";
 import {
   ADD_PACKAGE_TOOL,
@@ -51,6 +52,14 @@ export class Activities {
       case "tool-start":
         return this.activity(e.id, e.name, {}, "running");
       case "tool-input":
+        // A patch names its file once the line naming it is whole (the apply_patch trial).
+        if (e.name === APPLY_PATCH && typeof e.fields.input === "string")
+          return this.activity(
+            e.id,
+            e.name,
+            { input: e.fields.input.slice(0, e.fields.input.lastIndexOf("\n") + 1) },
+            "running",
+          );
         // Only complete fields: a path is shown once, not letter by letter.
         return this.activity(e.id, e.name, complete(e.fields, e.done), "running");
       case "tool-input-end":
@@ -81,7 +90,8 @@ export class Activities {
     if ("name" in e && typeof e.name === "string" && CARD_TOOLS.has(e.name)) return;
     if (e.kind === "tool-input-end") {
       this.called.set(e.id, Date.now());
-      const file = typeof e.input.file_path === "string" ? shortPath(e.input.file_path, this.projectDir()) : undefined;
+      const path = e.name === APPLY_PATCH ? patchedPaths(e.input.input)[0] : e.input.file_path;
+      const file = typeof path === "string" ? shortPath(path, this.projectDir()) : undefined;
       log("agent", "tool called", { tool: e.name, id: e.id, ...(file ? { file } : {}) });
     } else if (e.kind === "tool-result") {
       const at = this.called.get(e.id);
@@ -138,6 +148,13 @@ export function activityLabel(name: string, input: Record<string, unknown>, proj
   if ((name === "Write" || name === "Edit") && path && isAbsolute(path) && PLAN_FILE.test(path))
     return en.activity.writePlan;
   switch (name) {
+    case APPLY_PATCH: {
+      // A patch: the file it adds or changes first (the apply_patch trial).
+      const text = typeof input.input === "string" ? input.input : "";
+      const first = patchedPaths(text)[0];
+      const shown = first ? shortPath(first, projectDir) : undefined;
+      return text.includes(`*** Add File: ${first}`) ? en.activity.write(shown) : en.activity.edit(shown);
+    }
     case "Write":
     case "Append":
       return en.activity.write(path);
@@ -269,6 +286,7 @@ export function activityDetail(name: string, input: Record<string, unknown>): st
     case "Write":
     case "Append":
     case "Edit":
+    case APPLY_PATCH:
     case "Read":
     case "Skill":
     case LOOK_TOOL:

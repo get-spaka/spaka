@@ -76,6 +76,20 @@ const HARNESS_CHANGES: Record<Exclude<InstructionsFamily, "claude">, [string, st
   ],
 };
 
+/** The line on writing files, as GPT has it, and as it reads in the apply_patch trial (docs/spikes/apply-patch.md). */
+const WRITE_LINE: [string, string] = [
+  "- Write each new file with a single Write call, top to bottom in reading order. Use Edit for later changes, one Edit per change.",
+  "- Write files with apply_patch, the only tool that writes: each new file with a single *** Add File, top to bottom in reading order, one new file per call so that the preview follows it; later changes with *** Update File, one call per change or per few changes close together. Where these instructions or a skill say Write or Edit, use apply_patch; a file need not be read before a patch changes it, but the lines a change keeps or removes must be copied exactly from the file.",
+];
+
+/** GPT's instructions for the apply_patch trial: apply_patch in place of Write and Edit. */
+export function withApplyPatch(instructions: string): string {
+  if (!instructions.includes(WRITE_LINE[0])) throw new Error(`The instructions no longer say: ${WRITE_LINE[0]}`);
+  return instructions
+    .replace(WRITE_LINE[0], WRITE_LINE[1])
+    .replace("(Write creates folders)", "(apply_patch creates folders)");
+}
+
 /** How many lines a part of a long file holds, for Gemini (spike 3: the page starts showing at about 7 s). */
 export const PART_LINES = 25;
 

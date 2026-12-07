@@ -56,6 +56,8 @@ export type Environment = {
   piReplay: string | undefined;
   /** Where to record the replies of the harness's models. */
   piRecord: string | undefined;
+  /** The apply_patch trial: GPT writes with apply_patch in place of Write and Edit (docs/spikes/apply-patch.md). */
+  piApplyPatch: boolean;
   /**
    * Where Spaka's templates are published (Q560): the app then reads their
    * catalogue and downloads them, as a packaged app does from
@@ -112,6 +114,7 @@ export function readEnvironment(
     agentRecord: env.SPAKA_AGENT_RECORD || undefined,
     piReplay: env.SPAKA_PI_REPLAY || undefined,
     piRecord: env.SPAKA_PI_RECORD || undefined,
+    piApplyPatch: env.SPAKA_PI_APPLY_PATCH === "1",
     templatesUrl: env.SPAKA_TEMPLATES_URL || undefined,
     templatesSnapshot: env.SPAKA_TEMPLATES_SNAPSHOT || undefined,
     nameReply: env.SPAKA_NAME_REPLY || undefined,

@@ -212,6 +212,7 @@ export const PLAN_WRITERS = new Set([
   "Write",
   "Edit",
   "Append",
+  "apply_patch",
   "Bash",
   "PowerShell",
   USE_BLOCK_TOOL,

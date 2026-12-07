@@ -143,3 +143,26 @@ test("an Append to a file already on the disk adds to it", () => {
   for (const e of streamed("a", "Append", { file_path: "styles/site.css", content: ".b{}\n" }, 4)) tap.handle(e);
   expect(shown.get("styles/site.css")).toBe(".a{}\n.b{}\n");
 });
+
+test("a patch under way (the apply_patch trial) shows each file it adds or changes, then the disk takes over", () => {
+  const { t, shown, log } = target({ "theme.css": ":root {\n  --color-primary: #224;\n}\n" });
+  const tap = new FileTap(t);
+  const input =
+    "*** Begin Patch\n*** Update File: theme.css\n@@ :root {\n-  --color-primary: #224;\n+  --color-primary: #a33;\n*** Add File: pages/about.liquid\n+<h1>About us</h1>\n+<p>Since 1998</p>\n*** End Patch\n";
+  const seen: string[] = [];
+  for (const e of streamed("p1", "apply_patch", { input }, 9)) {
+    tap.handle(e);
+    const now = shown.get("pages/about.liquid");
+    if (now !== undefined && now !== seen.at(-1)) seen.push(now);
+  }
+  expect(seen.length).toBeGreaterThan(2);
+  expect(seen.at(-1)).toBe("<h1>About us</h1>\n<p>Since 1998</p>\n");
+  expect(shown.get("theme.css")).toBe(":root {\n  --color-primary: #a33;\n}\n");
+  expect(log.filter((l) => l.startsWith("follow"))).toEqual([
+    "follow theme.css present",
+    "follow pages/about.liquid present",
+  ]);
+  tap.handle({ kind: "tool-result", id: "p1", name: "apply_patch", isError: false, text: "" });
+  expect(shown.size).toBe(0);
+  expect(log.at(-1)).toBe("final");
+});
