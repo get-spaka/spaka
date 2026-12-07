@@ -28,7 +28,7 @@ export const en = {
   "hero.lead":
     "Spaka builds your website or app with an AI agent, right on your desktop. Describe it, watch it take shape, change anything by hand, publish in one click.",
   "hero.code": "View the code",
-  "hero.pillSoon": "Spaka 0.2.0 is almost here",
+  "hero.pillSoon": "Spaka 0.2.1 is almost here",
   "hero.pillSoonLink": "See what's in it",
   "hero.pillOut": "Spaka {version} is out",
   "hero.pillOutLink": "Release notes",

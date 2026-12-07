@@ -1,6 +1,6 @@
-# Spaka v2 : plan de la diffusion (0.2.0, macOS et bêta Windows)
+# Spaka v2 : plan de la diffusion (0.2.1, macOS et bêta Windows)
 
-## État (2026-11-26) : tranches 0 à 5 faites, la 6 suit le passage sur get-spaka
+## État (2026-12-07) : tranches 0 à 5 faites, la 6 en cours (secrets posés, candidates en pré-version)
 
 | Tranche | Fait | Commits |
 |---|---|---|
@@ -9,12 +9,12 @@
 | 2. La mise à jour automatique (Q367, Q378) | ✅ | 11a687b |
 | 3. macOS signé et notarisé (Q369, Q379) | ✅ en configuration | 3de4898. Aucune app n'a encore été signée ni notarisée avec les vrais secrets : cela se vérifie en tranche 6 |
 | 4. Windows (Q361, Q365, Q372, Q375) | ✅ | 884a0fd ; ensuite, Git Bash sous garde pour le harnais Pi (Q381-Q382, 1078df6) |
-| 5. La CI et la release | ✅ | c13b17d, 9f7af89, b968702 ; CI verte sur macOS et Windows depuis 4de9819. `release.yml`, `docs/releasing.md` et `docs/releases/0.2.0.md` sont écrits |
-| 6. Les candidates et la 0.2.0 | ⏸ mise de côté le 2026-11-21 | Le projet change de nom (Matt, 2026-11-25) : la release suit son passage sur get-spaka/spaka |
+| 5. La CI et la release | ✅ | c13b17d, 9f7af89, b968702 ; CI verte sur macOS et Windows depuis 4de9819. `release.yml`, `docs/releasing.md` et les notes (`docs/releases/0.2.0.md`, devenues `0.2.1.md` par Q766) sont écrits |
+| 6. Les candidates et la 0.2.1 (Q766) | 🔄 | Mise de côté le 2026-11-21 pour le changement de nom. Le 2026-12-07 : les cinq secrets de signature posés par Matt, de l'équipe Apple Nendo (Q767) ; la première version publique devient 0.2.1, ses candidates faites par le mode pré-version de Changesets (Q766, cette PR). Restent : `v0.2.1-rc.0`, une `rc.1` pour essayer la mise à jour, l'essai de Matt sous Windows, puis `0.2.1` |
 
 Le 2026-11-25, Matt demande la release, puis répond que le nom va changer et que le dépôt reste privé : rien n'est tagué. Ce jour-là, gitleaks ne trouve rien sur les 335 commits de main, et le dépôt n'a encore aucun secret de signature. Le même jour, le projet prend le nom Spaka et le dépôt devient get-spaka/spaka, public (Q479-Q481) : les releases s'y publient, et la mise à jour automatique comme la page de téléchargement y lisent la dernière.
 
-Reste, pour la tranche 6 : Matt crée les secrets de signature ; puis `v0.2.0-rc.1`, `v0.2.0-rc.2` (mise à jour depuis la rc.1) et `v0.2.0`, avec l'essai de Matt sous Windows. Le nom, l'identifiant (`app.spaka.desktop`), les dépôts et les notes (37 templates) sont faits par le passage sur get-spaka.
+Reste, pour la tranche 6 (mis à jour le 2026-12-07, Q766) : `v0.2.1-rc.0`, `v0.2.1-rc.1` (mise à jour depuis la rc.0) et `v0.2.1`. Avant cela, l'ancien plan prévoyait : Matt crée les secrets de signature (fait le 2026-12-07) ; puis `v0.2.0-rc.1`, `v0.2.0-rc.2` (mise à jour depuis la rc.1) et `v0.2.0`, avec l'essai de Matt sous Windows. Le nom, l'identifiant (`app.spaka.desktop`), les dépôts et les notes (37 templates) sont faits par le passage sur get-spaka.
 
 ## Contexte
 
