@@ -36,6 +36,7 @@ import { spaka } from "../lib/bridge";
 import { t } from "../lib/strings";
 import { cn } from "../lib/utils";
 import { ModelOptions } from "../settings/model";
+import { AccountBar, accountBarShown } from "./AccountBar";
 import { AdaptationBar, useAdaptation } from "./AdaptationBar";
 import { AgentText } from "./AgentText";
 import { BlocksTab } from "./BlocksTab";
@@ -44,7 +45,6 @@ import { PagesCard } from "./PagesCard";
 import { PlanCard } from "./PlanCard";
 import { QuestionCard } from "./QuestionCard";
 import { SecretCard } from "./SecretCard";
-import { SignInPanel } from "./SignInPanel";
 import { ThemeTab } from "./ThemeTab";
 import { ExpandSidebarButton } from "./UpdateNote";
 import { Button } from "./ui/button";
@@ -233,13 +233,16 @@ export function Conversation({
             <Messages items={items} />
           )}
 
-          {!accountReady(status, model) && <SignInPanel status={status} modelName={modelName(status, model)} />}
-
           {adaptation && (adaptation.chosen || !working) && <AdaptationBar state={adaptation} working={working} />}
 
           <MessageBox
             project={project}
             status={status}
+            above={
+              accountBarShown(status, model) && (
+                <AccountBar status={status} model={model} modelName={modelName(status, model)} />
+              )
+            }
             draft={draft}
             onDraft={setDraft}
             onSend={send}
@@ -300,6 +303,7 @@ export function MessageBox({
   newSettings,
   onNewSettings,
   className,
+  above,
   children,
   noPlan = false,
   active = false,
@@ -319,6 +323,8 @@ export function MessageBox({
   newSettings: NewSettings;
   onNewSettings: (settings: NewSettings) => void;
   className?: string;
+  /** Joined to the box's top: the bar of an account with trouble (Q775). */
+  above?: ReactNode;
   /** Shown above the field, inside its frame: the template chosen (Q249). */
   children?: ReactNode;
   /** A website started from a template has no plan mode: the card of pages and the adaptation stand for it (Q312). */
@@ -345,12 +351,14 @@ export function MessageBox({
         onSend();
       }}
     >
+      {above}
       <div
         data-tour="conversation"
         data-active={active || undefined}
         className={cn(
           "rounded-xl border bg-background p-2 shadow-xs focus-within:ring-[3px] focus-within:ring-ring/30",
           active && "border-2 border-primary p-[7px]",
+          above && "rounded-t-none",
         )}
       >
         {children}

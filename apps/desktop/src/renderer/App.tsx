@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { isWaiting, isWorking } from "../shared/conversation";
-import type { SettingsPage } from "../shared/ipc";
+import { type SettingsPage, workingAccount } from "../shared/ipc";
+import { AccountsPanel } from "./components/AccountsPanel";
 import { Conversation } from "./components/Conversation";
 import { FileRecordPane } from "./components/FileRecordPane";
 import { MailPane } from "./components/MailPane";
@@ -272,9 +273,16 @@ export function App() {
               {mailShown && <MailPane shown={shownMail} />}
             </div>
           </>
-        ) : (
-          // No website open: the start screen, one large panel (Q245).
+        ) : // No website open: the start screen, one large panel (Q245); with no account that works, the accounts (Q774).
+        workingAccount(status) ? (
           <StartPanel
+            status={status}
+            sidebarOpen={sidebarDocked}
+            onExpandSidebar={expandSidebar}
+            othersWaiting={othersWaiting}
+          />
+        ) : (
+          <AccountsPanel
             status={status}
             sidebarOpen={sidebarDocked}
             onExpandSidebar={expandSidebar}

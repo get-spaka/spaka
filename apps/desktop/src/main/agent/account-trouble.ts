@@ -1,0 +1,89 @@
+import type { AccountTrouble, AgentAccount } from "../../shared/ipc";
+
+/**
+ * What Spaka knows of an account's trouble (Q776): its sign-in ended, its key
+ * was refused, or its provider did not answer. The OpenAI and Gemini keys are
+ * checked by asking for the provider's list of models, which costs nothing; the
+ * other accounts are known when a turn fails.
+ */
+
+/** Where the keys are checked; a check points them at its own fake. */
+export type CheckUrls = { openai: string; gemini: string };
+export const PROVIDER_URLS: CheckUrls = {
+  openai: "https://api.openai.com/v1/models",
+  gemini: "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1",
+};
+
+/** An OpenAI or Gemini key, asked for the provider's models: undefined when it works. */
+export async function checkKey(
+  account: "openai" | "gemini",
+  key: string,
+  urls: CheckUrls = PROVIDER_URLS,
+  timeoutMs = 8_000,
+): Promise<AccountTrouble | undefined> {
+  const headers: Record<string, string> =
+    account === "openai" ? { authorization: `Bearer ${key}` } : { "x-goog-api-key": key };
+  let response: Response;
+  try {
+    response = await fetch(urls[account], { headers, signal: AbortSignal.timeout(timeoutMs) });
+  } catch {
+    return "unreachable";
+  }
+  await response.body?.cancel().catch(() => {});
+  if (response.ok || response.status === 429) return undefined;
+  // Google answers 400 API_KEY_INVALID for a key it does not know.
+  if (response.status === 401 || response.status === 403 || (account === "gemini" && response.status === 400))
+    return "refused";
+  return response.status >= 500 ? "unreachable" : undefined;
+}
+
+const NETWORK =
+  /fetch failed|ENOTFOUND|ECONNREFUSED|ECONNRESET|ETIMEDOUT|EAI_AGAIN|ENETUNREACH|getaddrinfo|socket hang up|network error|connection error|unable to connect/i;
+const SIGN_IN =
+  /\b401\b|\b403\b|unauthori[sz]ed|invalid.?api.?key|api key|no credentials|not configured|invalid_grant|reconnect|not logged in|log ?in|authenticat/i;
+
+/** How a turn ended for its account: it worked, the provider refused it, or did not answer. */
+export type TurnOutcome = "ok" | "denied" | "no-answer";
+
+/** What a failed turn's error says of its account, if anything. */
+export function outcomeOf(error: string): TurnOutcome | undefined {
+  if (NETWORK.test(error)) return "no-answer";
+  if (SIGN_IN.test(error)) return "denied";
+  return undefined;
+}
+
+/** A refusal is a refused key for an account on a key, an ended sign-in for one signed in. */
+export function troubleOf(outcome: TurnOutcome, onKey: boolean): AccountTrouble | undefined {
+  if (outcome === "no-answer") return "unreachable";
+  if (outcome === "denied") return onKey ? "refused" : "ended";
+  return undefined;
+}
+
+/** The troubles of the accounts, kept until a turn succeeds, a sign-in is made again or the key changes. */
+export class AccountTroubles {
+  private troubles = new Map<AgentAccount, AccountTrouble>();
+
+  constructor(private readonly changed: () => void) {}
+
+  set(account: AgentAccount, trouble: AccountTrouble | undefined) {
+    if (this.troubles.get(account) === trouble) return;
+    if (trouble) this.troubles.set(account, trouble);
+    else this.troubles.delete(account);
+    this.changed();
+  }
+
+  get(account: AgentAccount) {
+    return this.troubles.get(account);
+  }
+
+  /** Forgets the troubles that may have passed by themselves: no answer, once the connection is back. */
+  forgetUnreachable() {
+    for (const [account, trouble] of this.troubles) if (trouble === "unreachable") this.set(account, undefined);
+  }
+
+  /** The troubles of the accounts still connected. */
+  of(connected: (account: AgentAccount) => boolean): Partial<Record<AgentAccount, AccountTrouble>> | undefined {
+    const listed = [...this.troubles].filter(([account]) => connected(account));
+    return listed.length ? Object.fromEntries(listed) : undefined;
+  }
+}

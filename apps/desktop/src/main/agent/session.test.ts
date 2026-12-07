@@ -266,16 +266,56 @@ test("a sign-in failure says so", async () => {
     ],
   ]);
   let items: ConversationItem[] = [];
+  const outcomes: string[] = [];
   const s = new AgentSession(
     { id: "p1", name: "B", path: dir, model: "m", effort: "medium" },
     data,
     { binary: "b", env: () => ({}), readable: [], query: fake.query },
-    { onConversation: (e) => (items = applyEvent(items, e)), onSignInNeeded: () => asked++ },
+    {
+      onConversation: (e) => (items = applyEvent(items, e)),
+      onSignInNeeded: () => asked++,
+      onAccount: (account, outcome) => outcomes.push(`${account}:${outcome}`),
+    },
   );
   s.send("Hi");
   await new Promise((r) => setTimeout(r, 20));
   expect(asked).toBeGreaterThan(0);
   expect(items.at(-1)).toMatchObject({ status: "failed", error: expect.stringMatching(/not signed in/) });
+  // Its account's trouble, for the start screen and the bar over the message box (Q776).
+  expect(outcomes).toContain("claude:denied");
+});
+
+test("a turn that fails on the network says Claude did not answer (Q776)", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "spaka-session-"));
+  const data = join(dir, "data");
+  const fake = fakeQuery([
+    [
+      {
+        type: "result",
+        subtype: "error_during_execution",
+        is_error: true,
+        result: "TypeError: fetch failed",
+        duration_ms: 1,
+      },
+    ],
+  ]);
+  let items: ConversationItem[] = [];
+  const outcomes: string[] = [];
+  const s = new AgentSession(
+    { id: "p1", name: "B", path: dir, model: "m", effort: "medium" },
+    data,
+    { binary: "b", env: () => ({}), readable: [], query: fake.query },
+    {
+      onConversation: (e) => (items = applyEvent(items, e)),
+      onAccount: (account, outcome) => outcomes.push(`${account}:${outcome}`),
+    },
+  );
+  s.send("Hi");
+  await new Promise((r) => setTimeout(r, 20));
+  expect(outcomes).toEqual(["claude:no-answer"]);
+  expect(items.at(-1)).toMatchObject({ status: "failed", error: expect.stringMatching(/couldn't reach/) });
+  s.close();
+  rmSync(dir, { recursive: true, force: true });
 });
 
 test("activity lines", () => {

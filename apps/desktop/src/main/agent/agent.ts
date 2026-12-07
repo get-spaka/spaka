@@ -19,6 +19,7 @@ import {
   waitingFor,
 } from "../../shared/conversation";
 import {
+  type AgentAccount,
   type AgentMode,
   type AgentStatus,
   accountOf,
@@ -30,6 +31,7 @@ import {
 } from "../../shared/ipc";
 import { en } from "../../shared/strings/en";
 import { replaceFile } from "../replace-file";
+import { AccountTroubles, type CheckUrls, checkKey, type TurnOutcome, troubleOf } from "./account-trouble";
 import type { AgentAuth, AuthState } from "./auth";
 import { CLAUDE_MODELS, claudeChoices } from "./claude-models";
 import { handoverNote } from "./handover";
@@ -60,6 +62,8 @@ export type AgentOptions = {
   /** `seq` numbers the event among the project's, from 1 at each launch. */
   emitConversation: (projectId: string, event: ConversationEvent, seq: number) => void;
   emitStatus: (status: AgentStatus) => void;
+  /** Where the OpenAI and Gemini keys are checked (Q776); false checks none, as the checks do by default. */
+  checkUrls?: CheckUrls | false;
   onAgentEvent?: (projectId: string, event: AgentEvent) => void;
   /**
    * How a new website is named (Q407): by default, a request of its own to the
@@ -71,6 +75,11 @@ export type AgentOptions = {
 /** How long a website's name may take before the one from the first sentence is kept. */
 const NAMING_TIMEOUT = 30_000;
 
+/** The troubles in the status only when there are some. */
+function withTrouble(trouble: AgentStatus["trouble"]) {
+  return trouble ? { trouble } : {};
+}
+
 export class Agent {
   private readonly sessions = new Map<string, AgentRunner>();
   /** What a new agent is told at its first message, after a switch between Claude and the harness (Q274). */
@@ -80,6 +89,10 @@ export class Agent {
   private readonly seqs = new Map<string, number>();
   private current: ProjectInfo | undefined;
   private authState: AuthState | undefined;
+  /** What went wrong with the accounts (Q776). */
+  private readonly troubles = new AccountTroubles(() => this.o.emitStatus(this.status()));
+  /** ChatGPT's sign-in was under way at the last change of the accounts. */
+  private chatgptSigningIn = false;
   /** The models Claude offers, as the binary last listed them. */
   private claudeModels: ModelChoice[] = [];
   /**
@@ -376,17 +389,61 @@ export class Agent {
       ...(vertexGcloud ? { vertexGcloud: { project: vertexGcloud.project, signedIn: vertexGcloud.signedIn } } : {}),
       chatgpt: { signingIn: !!chatgpt?.signingIn, ...(chatgpt?.failed ? { failed: chatgpt.failed } : {}) },
       models: [...(this.authState?.loggedIn !== false ? this.claudeModels : []), ...piChoices(connected)],
+      ...withTrouble(
+        this.troubles.of((a) => (a === "claude" ? this.authState?.loggedIn !== false : connected.includes(a))),
+      ),
     };
   }
 
-  /** An OpenAI, Gemini or Vertex AI key for Spaka's own harness; null removes it. */
+  /**
+   * Checks the accounts again (Q776): the troubles of no answer are forgotten,
+   * the OpenAI and Gemini keys tried, and Claude's sign-in asked for unless
+   * the agent is played back.
+   */
+  async checkAccounts({ signIn = true } = {}) {
+    this.troubles.forgetUnreachable();
+    // gcloud's sign-in, made again in a terminal, is tried by the next message.
+    if (this.troubles.get("vertex") === "ended" && this.o.pi?.accounts.vertexGcloud()?.signedIn)
+      this.troubles.set("vertex", undefined);
+    await Promise.all([signIn && this.checkSignIn(), this.checkKey("openai"), this.checkKey("gemini")]);
+    return this.status();
+  }
+
+  private async checkKey(account: "openai" | "gemini") {
+    const key = this.o.pi?.accounts.apiKey(account);
+    if (!key || this.o.checkUrls === false) return;
+    const trouble = await checkKey(account, key, this.o.checkUrls);
+    // The key may have changed meanwhile.
+    if (this.o.pi?.accounts.apiKey(account) === key) this.troubles.set(account, trouble);
+  }
+
+  /** Spaka's own harness's accounts changed: a ChatGPT sign-in that finished clears its trouble. */
+  piAccountsChanged() {
+    const chatgpt = this.o.pi?.accounts.chatgptState();
+    if (this.chatgptSigningIn && !chatgpt?.signingIn && !chatgpt?.failed) this.troubles.set("chatgpt", undefined);
+    this.chatgptSigningIn = !!chatgpt?.signingIn;
+  }
+
+  /** How a turn ended for its account (Q776). */
+  private turnAccount(account: AgentAccount, outcome: TurnOutcome) {
+    const onKey =
+      account === "claude"
+        ? this.o.auth.hasApiKey
+        : account === "openai" || account === "gemini" || !!this.o.pi?.accounts.hasVertexKey();
+    this.troubles.set(account, troubleOf(outcome, onKey));
+  }
+
+  /** An OpenAI, Gemini or Vertex AI key for Spaka's own harness; null removes it. A new key is tried at once (Q776). */
   setKey(account: KeyAccount, key: string | null) {
     this.o.pi?.accounts.setKey(account, key);
+    this.troubles.set(account, undefined);
+    if (key && account !== "vertex") void this.checkKey(account);
   }
 
   /** Vertex AI on gcloud's sign-in, for a project; null stops using it (Q280). */
   setVertexGcloud(project: string | null) {
     this.o.pi?.accounts.setVertexGcloud(project);
+    this.troubles.set("vertex", undefined);
   }
 
   signInChatGPT() {
@@ -424,6 +481,7 @@ export class Agent {
   /** The sign-in changed (signed in, key added or removed): idle agents start again with it. */
   async signInChanged() {
     const before = this.authState?.loggedIn;
+    this.troubles.set("claude", undefined);
     await this.checkSignIn();
     if (this.authState?.loggedIn && !before) this.restartIdle();
   }
@@ -455,6 +513,7 @@ export class Agent {
       onConversation: (event) => this.record(id, event),
       onAgentEvent: this.o.onAgentEvent && ((event) => this.o.onAgentEvent!(id, event)),
       onSignInNeeded: () => void this.checkSignIn(),
+      onAccount: (account, outcome) => this.turnAccount(account, outcome),
       onIdle: () => {
         // An agent left working in a project that is no longer shown stops once its turn is over.
         if (id !== this.current?.id) {

@@ -133,6 +133,8 @@ export async function launchApp({
       SPAKA_STATS_LOG: join(scratch, "stats.jsonl"),
       // Spaka's hosting is never the real one in a check: a port that answers nothing, or a check's fake.
       SPAKA_HOSTING_API: "http://127.0.0.1:9",
+      // The OpenAI and Gemini keys are not checked with the providers (Q776): a check that wants it gives its fake.
+      SPAKA_ACCOUNT_CHECKS: "off",
       ...env,
     },
   });

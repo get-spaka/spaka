@@ -7,9 +7,10 @@ import { readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Query, SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 import type { ConversationEvent, QuestionAnswer } from "../../shared/conversation";
-import type { AgentMode, Effort, ProjectInfo } from "../../shared/ipc";
+import type { AgentAccount, AgentMode, Effort, ProjectInfo } from "../../shared/ipc";
 import { en } from "../../shared/strings/en";
 import type { AssembledSkills } from "../skills/skills";
+import { outcomeOf, type TurnOutcome } from "./account-trouble";
 import { Activities } from "./activity";
 import { confinement, grantedInSandbox, isShellTool, shellToolFor } from "./confinement";
 import { SPAKA_INSTRUCTIONS } from "./instructions";
@@ -101,6 +102,8 @@ export type SessionHandlers = {
   onAgentEvent?: (event: AgentEvent) => void;
   /** The agent found it is not signed in. */
   onSignInNeeded?: () => void;
+  /** How a turn ended for the model's account (Q776). */
+  onAccount?: (account: AgentAccount, outcome: TurnOutcome) => void;
   /** A turn ended (whatever the outcome). */
   onIdle?: () => void;
 };
@@ -516,16 +519,25 @@ export class AgentSession implements AgentRunner {
       case "auth":
         this.turnFailed = en.errors.signInNeeded;
         this.handlers.onSignInNeeded?.();
+        this.handlers.onAccount?.("claude", "denied");
         return;
       case "result": {
         if (!this.working) return;
         if (this.stopping) return this.endTurn("stopped");
         if (this.turnFailed) return this.endTurn("failed", this.turnFailed);
-        if (e.subtype === "success" && !e.isError) return this.endTurn("done");
+        if (e.subtype === "success" && !e.isError) {
+          this.handlers.onAccount?.("claude", "ok");
+          return this.endTurn("done");
+        }
         if (e.subtype === "error_max_turns") return this.endTurn("failed", en.errors.agentLimit);
         if (/not logged in|log in|login|authenticat|api key/i.test(e.text)) {
           this.handlers.onSignInNeeded?.();
+          this.handlers.onAccount?.("claude", "denied");
           return this.endTurn("failed", en.errors.signInNeeded);
+        }
+        if (outcomeOf(e.text) === "no-answer") {
+          this.handlers.onAccount?.("claude", "no-answer");
+          return this.endTurn("failed", en.errors.noAnswer);
         }
         this.problems.push(`result ${e.subtype}: ${e.text}`);
         return this.endTurn("failed", en.errors.agentStopped);

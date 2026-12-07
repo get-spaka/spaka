@@ -24,7 +24,6 @@ import {
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
   type AgentStatus,
-  accountReady,
   TEMPLATE_CATEGORIES,
   type TemplateCategory,
   type TemplateImport,
@@ -34,8 +33,8 @@ import {
 import { spaka } from "../lib/bridge";
 import { t } from "../lib/strings";
 import { cn } from "../lib/utils";
+import { AccountBar, accountBarShown } from "./AccountBar";
 import { MessageBox, modelName, useNewSettings } from "./Conversation";
-import { SignInPanel } from "./SignInPanel";
 import { ExpandSidebarButton } from "./UpdateNote";
 import { Button } from "./ui/button";
 import { NativeSelect } from "./ui/native-select";
@@ -283,9 +282,6 @@ export function StartPanel({
         onPointerDown={() => setZone("prompt")}
         onFocus={() => setZone("prompt")}
       >
-        {!accountReady(status, newSettings.model) && (
-          <SignInPanel status={status} modelName={modelName(status, newSettings.model)} />
-        )}
         {sendProblem && (
           <div
             data-testid="start-problem"
@@ -297,6 +293,11 @@ export function StartPanel({
           </div>
         )}
         <MessageBox
+          above={
+            accountBarShown(status, newSettings.model) && (
+              <AccountBar status={status} model={newSettings.model} modelName={modelName(status, newSettings.model)} />
+            )
+          }
           className={cn(
             "mx-auto w-full px-8 pb-5 transition-[max-width] duration-300 ease-out motion-reduce:transition-none",
             scratch ? "max-w-3xl" : "max-w-6xl",

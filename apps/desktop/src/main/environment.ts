@@ -37,6 +37,12 @@ export type Environment = {
   packagesFixture: string | undefined;
   /** Spaka's hosting API, when not api.spaka.app: a local wrangler dev, or a check's fake. */
   hostingApi: string | undefined;
+  /**
+   * Where the OpenAI and Gemini keys are checked (Q776): "off" checks none, an
+   * address a check's fake answering /openai/v1/models and /gemini/v1beta/models
+   * (SPAKA_ACCOUNT_CHECKS); the providers otherwise.
+   */
+  accountChecks: "off" | { openai: string; gemini: string } | undefined;
   /** github.com and its API, when a check's fake stands for them (SPAKA_GITHUB, both at one address). */
   github: string | undefined;
   /**
@@ -91,6 +97,15 @@ export function readEnvironment(
     imagesGenerated: env.SPAKA_IMAGES_GENERATED === "1",
     packagesFixture: env.SPAKA_PACKAGES_FIXTURE || undefined,
     hostingApi: env.SPAKA_HOSTING_API || undefined,
+    accountChecks:
+      env.SPAKA_ACCOUNT_CHECKS === "off"
+        ? "off"
+        : env.SPAKA_ACCOUNT_CHECKS
+          ? {
+              openai: `${env.SPAKA_ACCOUNT_CHECKS}/openai/v1/models`,
+              gemini: `${env.SPAKA_ACCOUNT_CHECKS}/gemini/v1beta/models`,
+            }
+          : undefined,
     github: env.SPAKA_GITHUB || undefined,
     githubSecondMs: Number(env.SPAKA_GITHUB_SECOND_MS) || undefined,
     statsLog: env.SPAKA_STATS_LOG || undefined,
