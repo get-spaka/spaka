@@ -69,7 +69,7 @@ describe("the welcome screen", () => {
       expect(readFileSync(join(launched!.dataDir, "accounts/keys.bin"), "utf8")).not.toContain(STAND_IN);
       // Removing the key later does not bring it back.
       await invoke("agent:set-key", "gemini", null);
-      await w.getByTestId("sign-in").waitFor();
+      await w.getByTestId("accounts-panel").waitFor();
       expect(await w.getByTestId("welcome").count()).toBe(0);
     },
     90_000 * SLOW,

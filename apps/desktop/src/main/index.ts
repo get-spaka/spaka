@@ -892,6 +892,7 @@ async function main() {
     },
     onChange: () => {
       if (!agent) return;
+      agent.piAccountsChanged();
       ipc.emit("agent:status", agent.status());
       // An account that generates images, connected or let go: the agents start again with generate_image or without it.
       agent.refreshExtensions();
@@ -1006,6 +1007,7 @@ async function main() {
       if (event.type === "turn-end" && projectId === current?.id) void syncPackages(current);
     },
     emitStatus: (status) => ipc.emit("agent:status", status),
+    checkUrls: env.accountChecks === "off" ? false : env.accountChecks,
     // A replayed agent asks no model for a website's name: a check may give it one.
     ...(env.nameReply || env.agentReplay || env.piReplay ? { nameWith: async () => env.nameReply } : {}),
     // What the agent writes reaches the preview before the disk (ADR 0009).
@@ -1104,6 +1106,8 @@ async function main() {
     }),
   });
   if (!env.agentReplay) void agent.checkSignIn();
+  // The keys are tried once their accounts are read (Q776).
+  void piAccounts.load().then(() => agent.checkAccounts({ signIn: false }));
 
   // A website's view in the preview, and whether it already went to all its pages on its own (Q131).
   type ViewData = { view?: PreviewView; switched?: boolean };
@@ -2764,6 +2768,7 @@ async function main() {
     agent.setKey(account, key);
     return agent.status();
   });
+  ipc.handle("agent:check-accounts", () => agent.checkAccounts({ signIn: !env.agentReplay }));
   ipc.handle("agent:set-vertex-gcloud", (project) => {
     agent.setVertexGcloud(project);
     return agent.status();

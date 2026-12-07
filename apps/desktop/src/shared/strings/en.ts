@@ -410,6 +410,7 @@ export const en = {
       "The model of this website or app could not reach its account: its key was refused or its sign-in ended. Connect it again in the settings, under Accounts.",
     gcloudSignInNeeded:
       "The model of this website or app could not reach Vertex AI: the Google Cloud sign-in made with gcloud has ended, or does not give access to the project. Run gcloud auth application-default login in a terminal, then send your message again.",
+    noAnswer: "Spaka couldn't reach the AI provider. Check your internet connection, then send your message again.",
     agentStopped: "The agent stopped before finishing. You can send your message again.",
     agentLimit: "The agent stopped: it reached the limit of steps for one message.",
     notIsolated: "The agent did not start in Spaka's isolated setup, so it was stopped.",
@@ -437,6 +438,47 @@ export const en = {
     save: "Save",
     saveTip: "Keep this key, encrypted on this computer",
     failed: "Signing in did not finish. Try again.",
+  },
+  /** An account that no longer works, on the start screen and over the message box (Q774-Q776). */
+  trouble: {
+    noneTitle: "Connect your AI",
+    noneLead: "Spaka's agent works with your own AI account. Connect one to build or change a website or app.",
+    noneFoot: "You can add others later in Settings › Accounts.",
+    endedTitle: (name: string) => `Sign in to ${name} again`,
+    endedLead: (name: string) =>
+      `${name} was your only account, and its sign-in has ended. Your websites and their conversations are all here.`,
+    refusedTitle: (name: string) => `Your ${name} key no longer works`,
+    refusedLead: (name: string) => `${name} was your only account. Replace its key, or connect another account.`,
+    manyTitle: "Your AI accounts need you",
+    manyLead: "None of your accounts works right now. Fix one, or connect another.",
+    note: {
+      ended: "Your sign-in has ended. Sign in again to keep working: nothing is lost.",
+      endedGcloud:
+        "The Google Cloud sign-in made with gcloud has ended. Run gcloud auth application-default login in a terminal, then check again.",
+      refused: "This key was refused: it may have been revoked, or its credit is used up.",
+    },
+    signInAgain: "Sign in again",
+    signInAgainTip: (name: string) => `Sign in to ${name} again: the sign-in opens in your browser`,
+    replaceKey: "Replace the key…",
+    replaceKeyTip: "Paste a new key in place of the refused one",
+    remove: "Remove",
+    removeTip: "Forget this key",
+    checkAgain: "Check again",
+    checkAgainTip: "Ask the provider again whether the account works",
+    bar: {
+      ended: (name: string) => `Your ${name} sign-in has ended.`,
+      endedGcloud: "The Google Cloud sign-in made with gcloud has ended: run gcloud auth application-default login.",
+      refused: (name: string) => `${name} refused its key.`,
+      unreachable: (provider: string) => `Spaka can't reach ${provider}. Check your internet connection.`,
+      missing: (model: string) => `This uses ${model}, whose account isn't connected.`,
+      orOther: "Or pick another model below.",
+    },
+    providers: { claude: "Anthropic", chatgpt: "OpenAI", openai: "OpenAI", gemini: "Google", vertex: "Google Cloud" },
+    connect: "Connect…",
+    connectTip: "Open Settings › Accounts",
+    replaceKeyBarTip: "Open Settings › Accounts to replace the key",
+    tryAgain: "Try again",
+    tryAgainTip: "Ask the provider again",
   },
   /** The welcome screen at first launch (Q769-Q772). */
   welcome: {

@@ -1,6 +1,6 @@
 import { Loader2 } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
-import { type AgentStatus, anyAccount, DEFAULT_APP_SETTINGS } from "../../shared/ipc";
+import { type AccountTrouble, type AgentStatus, anyAccount, DEFAULT_APP_SETTINGS } from "../../shared/ipc";
 import claudeLogo from "../assets/providers/claude-color.svg";
 import geminiLogo from "../assets/providers/gemini-color.svg";
 import openaiLogo from "../assets/providers/openai.svg";
@@ -91,32 +91,98 @@ export function Welcome() {
           {(status.signInFailed || status.chatgpt.failed) && (
             <p className="mt-3 text-sm text-destructive">{t.signIn.failed}</p>
           )}
-          <div className="mt-5 divide-y rounded-xl border">
-            {PROVIDERS.map((provider) => (
-              <ProviderRow key={provider} provider={provider} status={status} />
-            ))}
-          </div>
+          <AccountList status={status} prefix="welcome" className="mt-5" />
         </div>
       </main>
     </div>
   );
 }
 
-function ProviderRow({ provider, status }: { provider: Provider; status: AgentStatus }) {
+/**
+ * The AI accounts, one row each (Q769), as the welcome screen and the start
+ * screen with no working account show them (Q774): an account with trouble
+ * first, with what went wrong and its fix.
+ */
+export function AccountList({
+  status,
+  prefix,
+  className,
+}: {
+  status: AgentStatus;
+  /** The rows' test ids start with it: "welcome-claude", "accounts-claude". */
+  prefix: string;
+  className?: string;
+}) {
+  const troubled = (p: Provider) => (status.trouble?.[p] === "ended" || status.trouble?.[p] === "refused" ? 0 : 1);
+  const providers = [...PROVIDERS].sort((a, b) => troubled(a) - troubled(b));
+  return (
+    <div className={cn("divide-y overflow-hidden rounded-xl border", className)}>
+      {providers.map((provider) => (
+        <ProviderRow
+          key={provider}
+          provider={provider}
+          status={status}
+          prefix={prefix}
+          trouble={troubled(provider) ? undefined : status.trouble?.[provider]}
+        />
+      ))}
+    </div>
+  );
+}
+
+function ProviderRow({
+  provider,
+  status,
+  prefix,
+  trouble,
+}: {
+  provider: Provider;
+  status: AgentStatus;
+  prefix: string;
+  trouble?: AccountTrouble;
+}) {
   const w = t.welcome;
+  const tr = t.trouble;
   const name = t.accounts.names[provider];
   const [open, setOpen] = useState(false);
   const waiting =
     (provider === "claude" && status.auth === "signing-in") || (provider === "chatgpt" && status.chatgpt.signingIn);
-  const action =
-    provider === "claude" || provider === "chatgpt" ? w.signIn : provider === "vertex" ? w.connect : w.useKey;
+  // Vertex AI on gcloud's sign-in is signed in again in a terminal, not here.
+  const gcloud = provider === "vertex" && !!status.vertexGcloud && trouble === "ended";
+  const action = trouble
+    ? trouble === "refused"
+      ? tr.replaceKey
+      : gcloud
+        ? tr.checkAgain
+        : tr.signInAgain
+    : provider === "claude" || provider === "chatgpt"
+      ? w.signIn
+      : provider === "vertex"
+        ? w.connect
+        : w.useKey;
   const start = () => {
     // ChatGPT has one way in: its sign-in starts at once.
     if (provider === "chatgpt") void spaka.invoke("agent:chatgpt-sign-in");
+    else if (gcloud) void spaka.invoke("agent:check-accounts");
     else setOpen(true);
   };
+  const remove = () =>
+    void (provider === "claude"
+      ? spaka.invoke("agent:set-api-key", null)
+      : provider !== "chatgpt" && spaka.invoke("agent:set-key", provider, null));
+  const note = trouble
+    ? trouble === "refused"
+      ? tr.note.refused
+      : gcloud
+        ? tr.note.endedGcloud
+        : tr.note.ended
+    : w.needs[provider];
   return (
-    <div data-testid={`welcome-${provider}`}>
+    <div
+      data-testid={`${prefix}-${provider}`}
+      data-trouble={trouble}
+      className={cn(trouble === "ended" && "bg-warning-muted", trouble === "refused" && "bg-destructive/5")}
+    >
       <div className="flex items-center gap-4 px-4 py-3.5">
         <span className="flex size-10 shrink-0 items-center justify-center rounded-lg border bg-background">
           <img
@@ -128,25 +194,57 @@ function ProviderRow({ provider, status }: { provider: Provider; status: AgentSt
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-medium">{name}</span>
-          <span className="block text-[13px] text-muted-foreground">{w.needs[provider]}</span>
+          <span
+            className={cn(
+              "block text-[13px]",
+              !trouble && "text-muted-foreground",
+              trouble === "ended" && "text-warning",
+              trouble === "refused" && "text-destructive",
+            )}
+          >
+            {note}
+          </span>
         </span>
         {waiting ? (
           <Waiting provider={provider} status={status} />
         ) : (
           !open && (
-            <Button
-              size="sm"
-              variant="outline"
-              data-testid={`welcome-${provider}-open`}
-              tip={w.openTip(name)}
-              onClick={start}
-            >
-              {action}
-            </Button>
+            <>
+              {trouble === "refused" && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  data-testid={`${prefix}-${provider}-remove`}
+                  tip={tr.removeTip}
+                  onClick={remove}
+                >
+                  {tr.remove}
+                </Button>
+              )}
+              <Button
+                size="sm"
+                variant={trouble ? "default" : "outline"}
+                data-testid={`${prefix}-${provider}-open`}
+                tip={
+                  trouble === "refused"
+                    ? tr.replaceKeyTip
+                    : gcloud
+                      ? tr.checkAgainTip
+                      : trouble
+                        ? tr.signInAgainTip(name)
+                        : w.openTip(name)
+                }
+                onClick={start}
+              >
+                {action}
+              </Button>
+            </>
           )
         )}
       </div>
-      {open && !waiting && <Choices provider={provider} onClose={() => setOpen(false)} />}
+      {open && !waiting && (
+        <Choices provider={provider} prefix={prefix} keyFirst={trouble === "refused"} onClose={() => setOpen(false)} />
+      )}
     </div>
   );
 }
@@ -179,13 +277,25 @@ function Waiting({ provider, status }: { provider: Provider; status: AgentStatus
 }
 
 /** What a provider asks for, under its row: Claude's three ways in, a key, or Vertex AI's key or project. */
-function Choices({ provider, onClose }: { provider: Provider; onClose: () => void }) {
+function Choices({
+  provider,
+  prefix,
+  keyFirst = false,
+  onClose,
+}: {
+  provider: Provider;
+  prefix: string;
+  /** A refused key: Claude's key form opens at once. */
+  keyFirst?: boolean;
+  onClose: () => void;
+}) {
   const w = t.welcome;
-  const [claudeKey, setClaudeKey] = useState(false);
+  const [claudeKey, setClaudeKey] = useState(keyFirst);
   let body: ReactNode = null;
   if (provider === "claude")
     body = claudeKey ? (
       <ValueForm
+        prefix={prefix}
         id="claude"
         label={t.settings.agent.apiKey}
         secret
@@ -209,7 +319,7 @@ function Choices({ provider, onClose }: { provider: Provider; onClose: () => voi
         <Button
           size="sm"
           variant="ghost"
-          data-testid="welcome-claude-key"
+          data-testid={`${prefix}-claude-key`}
           tip={w.claudeKeyTip}
           onClick={() => setClaudeKey(true)}
         >
@@ -220,6 +330,7 @@ function Choices({ provider, onClose }: { provider: Provider; onClose: () => voi
   else if (provider === "openai" || provider === "gemini")
     body = (
       <ValueForm
+        prefix={prefix}
         id={provider}
         label={t.settings.agent[`${provider}Key`]}
         secret
@@ -233,6 +344,7 @@ function Choices({ provider, onClose }: { provider: Provider; onClose: () => voi
     body = (
       <div className="space-y-3">
         <ValueForm
+          prefix={prefix}
           id="vertex"
           label={w.vertexKey}
           secret
@@ -242,6 +354,7 @@ function Choices({ provider, onClose }: { provider: Provider; onClose: () => voi
         />
         <p className="text-[13px] text-muted-foreground">{w.vertexProject}</p>
         <ValueForm
+          prefix={prefix}
           id="vertex-project"
           label={t.settings.agent.vertexGcloud}
           placeholder={t.settings.agent.projectPlaceholder}
@@ -254,6 +367,7 @@ function Choices({ provider, onClose }: { provider: Provider; onClose: () => voi
 
 /** A key or a project to paste, saved by the provider's own call. */
 function ValueForm({
+  prefix,
   id,
   label,
   secret = false,
@@ -262,6 +376,7 @@ function ValueForm({
   onSave,
   onCancel,
 }: {
+  prefix: string;
   id: string;
   label: string;
   secret?: boolean;
@@ -289,7 +404,7 @@ function ValueForm({
         onChange={(event) => setValue(event.target.value)}
         placeholder={placeholder}
         aria-label={label}
-        data-testid={`welcome-${id}-input`}
+        data-testid={`${prefix}-${id}-input`}
         className="h-8 min-w-0 flex-1 rounded-md border bg-background px-2 font-mono text-xs outline-none focus:ring-[3px] focus:ring-ring/30"
       />
       {link && (
@@ -312,7 +427,7 @@ function ValueForm({
         size="sm"
         type="submit"
         disabled={!value.trim()}
-        data-testid={`welcome-${id}-save`}
+        data-testid={`${prefix}-${id}-save`}
         tip={t.signIn.saveTip}
       >
         {a.saveKey}

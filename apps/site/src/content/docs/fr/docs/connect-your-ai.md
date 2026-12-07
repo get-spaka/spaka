@@ -63,6 +63,11 @@ Si vous faites passer un site ou une app d'un modèle Claude à celui d'un autre
 
 ## Quand un compte ne fonctionne plus
 
-Si une clé est refusée ou qu'une connexion a pris fin, la conversation le dit: « Spaka is not signed in to Claude yet. Sign in to continue. » pour Claude, « The model of this website or app could not reach its account » pour les autres fournisseurs. Reconnectez-le dans **Settings › Accounts**, puis renvoyez votre message. Pour Vertex AI avec gcloud, le message vous demande de relancer `gcloud auth application-default login`.
+Spaka essaie vos clés OpenAI et Gemini à son lancement, et apprend l'état des autres comptes quand un message échoue. Ce que vous voyez dépend de ce qu'un autre compte marche encore ou non.
+
+- **Aucun compte ne marche**: l'écran de démarrage devient la liste des comptes, celui en panne en tête avec ce qui ne va pas. Cliquez sur **Sign in again** quand une connexion a pris fin, ou sur **Replace the key…** quand une clé a été refusée (**Remove** l'oublie). Vos sites restent dans la barre latérale.
+- **Un autre compte marche**, ou c'est la connexion internet: un bandeau au-dessus de la zone de message dit ce qui ne va pas, avec de quoi le réparer: **Sign in again**, **Replace the key…**, ou **Try again** quand Spaka ne joint pas le fournisseur. Vous pouvez aussi choisir un autre modèle en dessous. L'envoi attend que ce soit réglé.
+
+Pour Vertex AI avec gcloud, lancez `gcloud auth application-default login` dans un terminal, puis cliquez sur **Check again**.
 
 Ensuite: [partir d'un template](/fr/docs/start-from-a-template/) ou [décrire un site ou une app à partir de zéro](/fr/docs/describe-a-website/).

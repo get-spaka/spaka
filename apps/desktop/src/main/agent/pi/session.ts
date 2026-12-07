@@ -22,6 +22,7 @@ import { en } from "../../../shared/strings/en";
 import type { McpConfig } from "../../connectors/connectors";
 import { replaceFile } from "../../replace-file";
 import { type AssembledSkills, readSkill } from "../../skills/skills";
+import { outcomeOf } from "../account-trouble";
 import { Activities } from "../activity";
 import type { InstructionsFamily, SkillListing } from "../instructions";
 import { NAMING_DEFAULTS } from "../naming";
@@ -537,11 +538,19 @@ export class PiSession implements AgentRunner {
     });
     if (!this.working) return;
     if (this.stopping || reason === "aborted") return this.endTurn("stopped");
-    if (failure === undefined && reason === "stop") return this.endTurn("done");
+    if (failure === undefined && reason === "stop") {
+      this.handlers.onAccount?.(this.account, "ok");
+      return this.endTurn("done");
+    }
     this.problems.push(`pi ${reason ?? "failure"}: ${error ?? ""}`);
     if (error && SIGN_IN.test(error)) {
       this.handlers.onSignInNeeded?.();
+      this.handlers.onAccount?.(this.account, "denied");
       return this.endTurn("failed", this.deps.signInHelp?.(this.account) ?? en.errors.accountNeeded);
+    }
+    if (error && outcomeOf(error) === "no-answer") {
+      this.handlers.onAccount?.(this.account, "no-answer");
+      return this.endTurn("failed", en.errors.noAnswer);
     }
     return this.endTurn("failed", en.errors.agentStopped);
   }

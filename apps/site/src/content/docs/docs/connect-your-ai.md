@@ -63,6 +63,11 @@ Also under **For new websites and apps**:
 
 ## When an account stops working
 
-If a key is refused or a sign-in has ended, the conversation says so: "Spaka is not signed in to Claude yet. Sign in to continue." for Claude, "The model of this website or app could not reach its account" for the other providers. Connect it again in **Settings › Accounts**, then send your message again. For Vertex AI through gcloud, the message asks you to run `gcloud auth application-default login` again.
+Spaka tries your OpenAI and Gemini keys when it starts, and learns about the other accounts when a message fails. What you see depends on whether another account still works.
+
+- **No account works**: the start screen becomes the list of accounts, the broken one first with what went wrong. Click **Sign in again** when a sign-in has ended, or **Replace the key…** when a key was refused (**Remove** forgets it). Your websites stay in the sidebar.
+- **Another account works**, or the trouble is the connection: a bar above the message box says what's wrong, with its fix: **Sign in again**, **Replace the key…**, or **Try again** when Spaka can't reach the provider. You can also pick another model below. Sending waits until it's fixed.
+
+For Vertex AI through gcloud, run `gcloud auth application-default login` in a terminal, then click **Check again**.
 
 Next: [start from a template](/docs/start-from-a-template/) or [describe a website or app from scratch](/docs/describe-a-website/).

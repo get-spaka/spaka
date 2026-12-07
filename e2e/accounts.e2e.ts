@@ -4,8 +4,8 @@ import type { Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { type LaunchedApp, launchApp, SLOW } from "./app.ts";
 
-// The accounts (Q269, Q275): at first launch the panel offers Claude, ChatGPT
-// or an API key; a key connects its account, whose models the selector then
+// The accounts (Q269, Q275): with no account, the start screen is the list of
+// accounts (Q774); a key connects its account, whose models the selector then
 // lists, grouped by account; the settings' Accounts page shows all four. The
 // key here is a stand-in: no request reaches Google.
 const STAND_IN = "AIza-e2e-stand-in-not-a-key";
@@ -44,7 +44,7 @@ describe("the accounts", () => {
     // The binary is asked whether it is signed in, which a replayed agent skips.
     launched = await launchApp({ env: { SPAKA_AGENT_REPLAY: "" } });
     w = launched.window;
-    await w.getByTestId("message-input").waitFor();
+    await w.getByTestId("accounts-panel").waitFor();
     // A fresh installation: Claude's binary is not signed in.
     await until(async () => (await invoke("agent:status")).auth === "signed-out", 30_000);
   }, 60_000 * SLOW);
@@ -52,34 +52,33 @@ describe("the accounts", () => {
     await launched?.close();
   });
 
-  test("with no account, the panel offers Claude, ChatGPT or a key, and nothing can be sent", async () => {
-    const panel = w.getByTestId("sign-in");
-    await panel.waitFor();
-    expect(await panel.textContent()).toContain("Connect an account");
-    expect(await w.getByTestId("sign-in-chatgpt").textContent()).toBe("Sign in with ChatGPT");
-    await w.getByTestId("message-input").fill("Un site pour un fleuriste");
-    expect(await w.getByTestId("send").isDisabled()).toBe(true);
+  test("with no account, the start screen becomes the list of accounts, with nothing to send (Q774)", async () => {
+    const panel = w.getByTestId("accounts-panel");
+    expect(await panel.locator("h1").textContent()).toBe("Connect your AI");
+    for (const id of ["claude", "chatgpt", "openai", "gemini", "vertex"])
+      expect(await w.getByTestId(`accounts-${id}`).count()).toBe(1);
+    expect(await w.getByTestId("message-input").count()).toBe(0);
     await launched.capture("accounts-first-launch");
   });
 
-  test("a Gemini key pasted in the panel connects Gemini: its models are offered, its default chosen (Q414)", async () => {
-    await w.getByTestId("sign-in-key").click();
-    await w.getByTestId("sign-in-key-input").fill(STAND_IN);
-    // The key's start says whose it is.
-    expect(await w.getByTestId("sign-in-key-account").inputValue()).toBe("gemini");
-    await w.getByTestId("sign-in-key-input").press("Enter");
-    await until(async () => (await w.getByTestId("sign-in").count()) === 0);
+  test("a Gemini key pasted in the list connects Gemini: its models are offered, its default chosen (Q414)", async () => {
+    await w.getByTestId("accounts-gemini-open").click();
+    await w.getByTestId("accounts-gemini-input").fill(STAND_IN);
+    await w.getByTestId("accounts-gemini-input").press("Enter");
+    await until(async () => (await w.getByTestId("accounts-panel").count()) === 0);
     const status = await invoke("agent:status");
     expect(status.accounts).toEqual({ chatgpt: false, openai: false, gemini: true, vertex: false });
     expect(await groups()).toEqual(["Gemini: Gemini 4 Hydrogen, Gemini 4 Carbon, Gemini 4 Neon, Gemini 3.8 Flash"]);
     expect(await w.getByTestId("model-select").inputValue()).toBe("gemini/gemini-4-neon");
+    expect(await w.getByTestId("account-bar").count()).toBe(0);
+    await w.getByTestId("message-input").fill("Un site pour un fleuriste");
     expect(await w.getByTestId("send").isDisabled()).toBe(false);
     // Kept encrypted, never as typed.
     expect(readFileSync(join(launched.dataDir, "accounts/keys.bin"), "utf8")).not.toContain(STAND_IN);
     await launched.capture("accounts-gemini-connected");
   });
 
-  test("the settings' Accounts page shows the four accounts; removing the key brings the panel back", async () => {
+  test("the settings' Accounts page shows the four accounts; removing the key brings the list back", async () => {
     await invoke("settings:open", "agent");
     await until(async () => (await w.getByTestId("settings-title").textContent()) === "Accounts");
     // The panel asks for the accounts as it opens.
@@ -94,7 +93,7 @@ describe("the accounts", () => {
     await w.getByTestId("gemini-key-remove").click();
     await until(async () => (await invoke("agent:status")).accounts.gemini === false);
     await w.getByTestId("settings-close").click();
-    await w.getByTestId("sign-in").waitFor();
+    await w.getByTestId("accounts-panel").waitFor();
   });
 
   test("an OpenAI key typed in the settings connects OpenAI's models; the selector also offers to connect another", async () => {
@@ -104,7 +103,7 @@ describe("the accounts", () => {
     await w.getByTestId("openai-key-input").press("Enter");
     await until(async () => (await invoke("agent:status")).accounts.openai === true);
     await w.getByTestId("settings-close").click();
-    await until(async () => (await w.getByTestId("sign-in").count()) === 0);
+    await until(async () => (await w.getByTestId("accounts-panel").count()) === 0);
     expect(await groups()).toEqual(["OpenAI: GPT-6.1 Terra, GPT-6.1 Sol, GPT-6.2 Sol, GPT-6.2 Astra"]);
     await w.getByTestId("model-select").selectOption("connect-another-account");
     await until(async () => (await w.getByTestId("settings-title").textContent()) === "Accounts");
@@ -118,7 +117,7 @@ describe("the accounts", () => {
     await w.getByTestId("vertex-key-input").press("Enter");
     await until(async () => (await invoke("agent:status")).accounts.vertex === true);
     await w.getByTestId("settings-close").click();
-    await until(async () => (await w.getByTestId("sign-in").count()) === 0);
+    await until(async () => (await w.getByTestId("accounts-panel").count()) === 0);
     expect(await groups()).toEqual(["Vertex AI: Gemini 4 Hydrogen, Gemini 4 Carbon, Gemini 4 Neon, Gemini 3.8 Flash"]);
     expect(await w.getByTestId("model-select").inputValue()).toBe("vertex/gemini-4-neon");
     expect(readFileSync(join(launched.dataDir, "accounts/keys.bin"), "utf8")).not.toContain("AQ.e2e");

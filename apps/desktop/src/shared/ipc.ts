@@ -464,12 +464,39 @@ export type AgentStatus = {
   chatgpt: { signingIn: boolean; failed?: string };
   /** The models of the connected accounts. */
   models: ModelChoice[];
+  /** What went wrong with connected accounts, by account; an account that works is not listed (Q776). */
+  trouble?: Partial<Record<AgentAccount, AccountTrouble>>;
 };
 
-/** Whether a model's account is connected now; Claude's while its state is unknown counts as connected. */
+/**
+ * What went wrong with a connected account (Q776): its sign-in ended, its key
+ * was refused, or its provider did not answer (the connection, or the provider).
+ */
+export type AccountTrouble = "ended" | "refused" | "unreachable";
+
+/** Whether an account is connected, whatever its trouble; Claude's while its state is unknown counts. */
+export function accountConnected(status: AgentStatus, account: AgentAccount): boolean {
+  return account === "claude" ? status.auth === "signed-in" || status.auth === "unknown" : status.accounts[account];
+}
+
+/**
+ * Whether any connected account can still work (Q774): one whose sign-in ended
+ * or key was refused cannot; one that did not answer may, once the connection is back.
+ */
+export function workingAccount(status: AgentStatus): boolean {
+  return AGENT_ACCOUNTS.some((a) => {
+    const trouble = status.trouble?.[a];
+    return accountConnected(status, a) && trouble !== "ended" && trouble !== "refused";
+  });
+}
+
+/**
+ * Whether a model's account is connected now and has no trouble (Q775); Claude's
+ * while its state is unknown counts as connected.
+ */
 export function accountReady(status: AgentStatus, model: string): boolean {
   const account = accountOf(model);
-  return account === "claude" ? status.auth === "signed-in" || status.auth === "unknown" : status.accounts[account];
+  return accountConnected(status, account) && !status.trouble?.[account];
 }
 
 /** Whether any account is connected, or may be: the first launch's panel shows when none is (Q275). */
@@ -1056,6 +1083,8 @@ export type Invokes = {
   "agent:set-model": (model: string) => ProjectInfo;
   "agent:set-effort": (effort: Effort) => ProjectInfo;
   /** Keeps an OpenAI, Gemini or Vertex AI key for Spaka's own harness, encrypted by the system; null removes it. */
+  /** Checks the accounts again (Q776): after the connection came back, or a sign-in made elsewhere. */
+  "agent:check-accounts": () => AgentStatus;
   "agent:set-key": (account: KeyAccount, key: string | null) => AgentStatus;
   /** Vertex AI on the Google Cloud sign-in made with gcloud, for a project; null stops using it (Q280). */
   "agent:set-vertex-gcloud": (project: string | null) => AgentStatus;
@@ -1427,6 +1456,7 @@ export const channels = {
     "agent:set-model",
     "agent:set-effort",
     "agent:set-key",
+    "agent:check-accounts",
     "agent:set-vertex-gcloud",
     "agent:chatgpt-sign-in",
     "agent:chatgpt-cancel",
