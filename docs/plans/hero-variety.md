@@ -1,72 +1,72 @@
-# Spaka v2 : des héros aussi variés que les commerces
+# Spaka v2: heroes as varied as the businesses
 
-## État (2026-11-23) : les cinq suggestions appliquées et mesurées, puis le geste par caractère (Q444) et le fond par direction (Q445)
+## Status (2026-11-23): the five suggestions applied and measured, then the move by character (Q444) and the surface by direction (Q445)
 
-| Suggestion | Fait | Commits |
+| Suggestion | Done | Commits |
 |---|---|---|
-| 1. Le banc élargi : six commerces opposés, Claude et Gemini, la variété comptée (Q439) | ✅ | bc726bc, 417c69b |
-| 2. Sept héros de compositions nouvelles, seize en tout (Q440) | ✅ | 68e5206 |
-| 3. Le skill et la galerie parlent des mêmes gestes (Q441) | ✅ | 4a9897e |
-| 4. Les exemples des skills ne poussent plus vers un seul look (Q442) | ✅ | a1a21dd |
-| 5. L'agent peut réécrire la structure du héros (Q443) | ✅ | a56bafd |
-| Mesure et consignation | ✅ | a0061a2 |
-| 6. Le geste suit le caractère du commerce, plus son métier (Q444) | ✅ | 46bbbd3, bd837cd |
-| 7. Le fond clair suit la direction (Q445) | ✅ | cb4235d |
+| 1. The wider bench: six opposite businesses, Claude and Gemini, the variety counted (Q439) | ✅ | bc726bc, 417c69b |
+| 2. Seven heroes with new compositions, sixteen in all (Q440) | ✅ | 68e5206 |
+| 3. The skill and the gallery speak of the same moves (Q441) | ✅ | 4a9897e |
+| 4. The skills' examples no longer push toward a single look (Q442) | ✅ | a1a21dd |
+| 5. The agent can rewrite the hero's structure (Q443) | ✅ | a56bafd |
+| Measurement and record | ✅ | a0061a2 |
+| 6. The move follows the business's character, no longer its trade (Q444) | ✅ | 46bbbd3, bd837cd |
+| 7. The light surface follows the direction (Q445) | ✅ | cb4235d |
 
-Mesuré le 2026-11-23 avec le banc, six commerces par agent :
+Measured on 2026-11-23 with the bench, six businesses per agent:
 
-| | Claude avant | Claude après | Gemini avant | Gemini après |
+| | Claude before | Claude after | Gemini before | Gemini after |
 |---|---|---|---|---|
-| Héros différents sur 6 | 4 (éditorial ×3) | 6 | 3 (éditorial ×4) | 6 |
-| Polices de titre différentes | 6 | 6 | 3 (Cormorant ×4) | 4 |
-| Titres en serif | 4 | 1 | 5 | 3 |
-| Sites sombres | 2 | 2 | 1 | 1 |
-| Temps pour les six | 2 316 s | 2 479 s | 1 388 s | 1 250 s |
+| Different heroes out of 6 | 4 (editorial ×3) | 6 | 3 (editorial ×4) | 6 |
+| Different heading fonts | 6 | 6 | 3 (Cormorant ×4) | 4 |
+| Serif headings | 4 | 1 | 5 | 3 |
+| Dark sites | 2 | 2 | 1 | 1 |
+| Time for the six | 2 316 s | 2 479 s | 1 388 s | 1 250 s |
 
-Après, chaque site s'ouvre sur le geste que le skill donne à son caractère, chez les deux agents : mosaïque pour la pâtisserie, giant type pour le tatoueur, déclaration sombre pour le bar, index pour la notaire, écran partagé pour l'escalade, photo pleine page pour le mariage. Le giant type dans une police large dépassait de quelques pixels sa règle sur ordinateur : son titre est un peu plus petit (`12vw`, `11rem` au plus).
+After, each site opens on the move the skill gives its character, with both agents: mosaic for the pastry shop, giant type for the tattoo artist, dark statement for the bar, index for the notary, split screen for the climbing gym, full-bleed photo for the wedding. The giant type in a wide font overflowed its rule by a few pixels on a computer: its heading is a little smaller (`12vw`, `11rem` at most).
 
-Restait ouvert après cette mesure :
-- les deux agents choisissaient le même geste pour le même métier, le tableau du skill donnant un geste par métier : deux tatoueurs s'ouvriraient pareil. Tu as choisi de faire suivre le geste au caractère du commerce (Q444, ci-dessous) ;
-- Gemini garde un fond crème sur cinq sites sur six : réglé par Q445, plus bas.
+Still open after this measurement:
+- both agents chose the same move for the same trade, since the skill's table gave one move per trade: two tattoo artists would open the same way. You chose to make the move follow the business's character (Q444, below);
+- Gemini keeps a cream surface on five sites out of six: settled by Q445, further down.
 
-## Le geste par caractère (Q444)
+## The move by character (Q444)
 
-Le tableau du skill web-design décrit chaque geste par le caractère qu'il sert (bruyant et graphique, sensoriel, précis et sobre…), et ses exemples mettent un même métier sous plusieurs gestes. L'agent lit le caractère dans les mots du maker. Les exemples du skill ne nomment pas les commerces du banc, pour que le banc mesure la règle et pas un exemple.
+The web-design skill's table describes each move by the character it serves (loud and graphic, sensory, precise and sober…), and its examples put the same trade under several moves. The agent reads the character in the maker's words. The skill's examples do not name the bench's businesses, so that the bench measures the rule and not an example.
 
-Le banc gagne deux commerces d'un métier déjà présent : Trait Fin, un tatoueur fine line calme et sur rendez-vous, et Chou Bidou, une pâtisserie colorée que les familles aiment. Son tableau dit si chaque paire s'ouvre sur des héros différents.
+The bench gains two businesses of a trade already present: Trait Fin, a calm, by-appointment fine line tattoo artist, and Chou Bidou, a colorful pastry shop that families love. Its table says whether each pair opens on different heroes.
 
-Mesuré le 2026-11-23 : Gemini sur les huit commerces, Claude sur les deux paires.
+Measured on 2026-11-23: Gemini on the eight businesses, Claude on the two pairs.
 
-| Paire | Claude | Gemini |
+| Pair | Claude | Gemini |
 |---|---|---|
-| Encre Sauvage / Trait Fin | giant type / overlap (réécrit en panneau clair à côté de planches botaniques) | déclaration sombre / magazine serif |
-| Maison Odile / Chou Bidou | mosaïque / écran partagé | mosaïque / écran partagé |
+| Encre Sauvage / Trait Fin | giant type / overlap (rewritten as a light panel beside botanical plates) | dark statement / serif magazine |
+| Maison Odile / Chou Bidou | mosaic / split screen | mosaic / split screen |
 
-Les deux paires s'ouvrent différemment chez les deux agents. Chez Gemini, les huit sites s'ouvrent sur sept héros différents, le tatoueur et le bar tous deux sur la déclaration sombre. Les deux agents ne s'accordent plus toujours pour un même commerce : Encre Sauvage s'ouvre sur le giant type avec Claude, sur la déclaration sombre avec Gemini. Temps : Claude 1 631 s pour quatre, Gemini 1 915 s pour huit.
+Both pairs open differently with both agents. With Gemini, the eight sites open on seven different heroes, the tattoo artist and the bar both on the dark statement. The two agents no longer always agree on the same business: Encre Sauvage opens on giant type with Claude, on the dark statement with Gemini. Time: Claude 1 631 s for four, Gemini 1 915 s for eight.
 
-## Le fond clair suit la direction (Q445)
+## The light surface follows the direction (Q445)
 
-Le crème de Gemini venait de son propre goût : aucun texte de Spaka ne le suggérait, et le skill ne disait que « clair ou sombre par caractère ». La section Color du skill donne maintenant au fond clair une famille choisie avec la direction : blanc pur ou gris froid pour le précis et le graphique, une teinte pâle de la couleur primaire pour le vif et le joueur, un papier chaud seulement pour le chaleureux ou le littéraire. « Le blanc cassé chaud de tous les sites » rejoint ce qui fait générique. Le tableau du banc compte les sites sur un blanc cassé chaud.
+Gemini's cream came from its own taste: no text of Spaka's suggested it, and the skill only said "light or dark by character". The skill's Color section now gives the light surface a family chosen with the direction: pure white or cool gray for the precise and the graphic, a pale tint of the primary color for the bright and the playful, a warm paper only for the warm or the literary. "The warm off-white of every site" joins what looks generic. The bench's table counts the sites on a warm off-white.
 
-| Sites clairs sur un blanc cassé chaud | Avant Q445 | Après Q445 |
+| Light sites on a warm off-white | Before Q445 | After Q445 |
 |---|---|---|
-| Gemini (huit commerces) | 5 sur 6 | 2 sur 6 (le mariage sur papier chaud, Chou Bidou sur un rose pâle tiré de sa couleur) |
-| Claude (les deux paires) | 2 sur 4 | 0 sur 4 |
+| Gemini (eight businesses) | 5 out of 6 | 2 out of 6 (the wedding on warm paper, Chou Bidou on a pale pink drawn from its color) |
+| Claude (the two pairs) | 2 out of 4 | 0 out of 4 |
 
-La pâtisserie et la notaire de Gemini sont maintenant sur blanc. Les paires d'un même métier s'ouvrent toujours différemment chez les deux agents.
+Gemini's pastry shop and notary are now on white. Pairs of the same trade still open differently with both agents.
 
-## Contexte
+## Context
 
-Après le banc web-design avec Gemini (Q438), la pâtisserie et le studio d'architecture s'ouvraient pareil, avec Claude comme avec Gemini. Tu as demandé une analyse, puis d'appliquer ses cinq suggestions dans l'ordre, sur une branche.
+After the web-design bench with Gemini (Q438), the pastry shop and the architecture studio opened the same way, with Claude as with Gemini. You asked for an analysis, then to apply its five suggestions in order, on a branch.
 
-Les causes trouvées :
-- la galerie avait neuf héros, tous un titre à côté ou au-dessus d'une image, et interdisait un texte sur une image ;
-- le skill web-design nommait des gestes qu'aucun héros n'avait (l'image qui chevauche son texte) : l'agent se rabattait sur le héros éditorial ;
-- ses exemples amorçaient un look littéraire : un serif en tête des polices, une direction « quiet and literary », le héros éditorial dans l'exemple du skill gallery ;
-- un bloc placé gardait sa structure, le héros compris.
+The causes found:
+- the gallery had nine heroes, all a heading beside or above an image, and forbade text over an image;
+- the web-design skill named moves that no hero had (the image that overlaps its text): the agent fell back on the editorial hero;
+- its examples primed a literary look: a serif at the top of the fonts, a "quiet and literary" direction, the editorial hero in the gallery skill's example;
+- a placed block kept its structure, the hero included.
 
-## Le banc
+## The bench
 
-`e2e/agent-design.e2e.ts` (opt-in, `SPAKA_REAL_AGENT=1`, l'agent choisi par `SPAKA_DESIGN_AGENT`, une partie des commerces par `SPAKA_DESIGN_BRIEFS`, l'étiquette par `SPAKA_DESIGN_LABEL`). Pour chaque site : le bloc qui ouvre l'accueil, ce que l'agent a demandé à la galerie pour son héros, les polices, la surface et la couleur primaire du thème. Un tableau par passage dans `e2e/.runs/agent-design/<étiquette>-<agent>.md`, et `node e2e/agent-design-sheet.ts [desktop-1|phone-1]` met les premiers écrans côte à côte.
+`e2e/agent-design.e2e.ts` (opt-in, `SPAKA_REAL_AGENT=1`, the agent chosen by `SPAKA_DESIGN_AGENT`, some of the businesses by `SPAKA_DESIGN_BRIEFS`, the label by `SPAKA_DESIGN_LABEL`). For each site: the block that opens the home page, what the agent asked the gallery for its hero, the fonts, the theme's surface and primary color. One table per run in `e2e/.runs/agent-design/<label>-<agent>.md`, and `node e2e/agent-design-sheet.ts [desktop-1|phone-1]` puts the first screens side by side.
 
-Le « avant » a tourné sur une copie de `main` (0dd9669) avec le banc (bc726bc) et la correction de la connexion de Claude depuis un worktree (417c69b), sans les suggestions 2 à 5 ; le « après » sur cette branche.
+The "before" ran on a copy of `main` (0dd9669) with the bench (bc726bc) and the fix to Claude's connection from a worktree (417c69b), without suggestions 2 to 5; the "after" on this branch.

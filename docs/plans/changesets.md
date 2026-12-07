@@ -1,41 +1,41 @@
-# Changesets et Conventional Commits dans get-spaka/spaka et get-spaka/templates
+# Changesets and Conventional Commits in get-spaka/spaka and get-spaka/templates
 
-## État (2026-12-05) : fait (#146, templates#25, puis le submodule)
+## Status (2026-12-05): Done (#146, templates#25, then the submodule)
 
-| Tranche | Fait | Commits |
+| Slice | Done | Commits |
 |---|---|---|
-| 1. Conventional Commits dans spaka : `commitlint.config.mjs`, le hook commit-msg de Lefthook (installé aussi dans les clones existants par `scripts/hooks.mjs`), le check du titre de PR (`pr-title.yml`), le modèle de PR et AGENTS.md (Q756) | ✅ #146 (`17a296d`) | `eda14b3` |
-| 2. Changesets pour l'app : `.changeset/` (config, générateur du CHANGELOG avec le numéro de PR, README), `pnpm changeset`, les notes de version assemblées depuis les paragraphes « Notes: » (`scripts/release-notes.ts`), le check « Changeset » de la CI (`scripts/changeset-check.ts`), la PR « chore: release » (`version.yml`) (Q757) | ✅ #146 | `b0aae6e`, `c1ca434` |
-| 3. Les checks des templates de Spaka acceptent Changesets : un changeset à la place d'une nouvelle version dans la PR, les titres `### … Changes` dans un CHANGELOG.md, `name` et `version` dans le package.json (la version égale à celle de template.json), retirés du package.json copié dans un site ; le skill making-templates (Q758) | ✅ #146 | `51268f9`, `d98e490`, `52127bc`, `4acf8f5` |
-| 4. get-spaka/templates : `package.json` racine et workspace pnpm (`sharedWorkspaceLockfile: false`), un `package.json` `@spaka-templates/<id>` par template avec sa version, `.changeset/`, la synchro des versions vers template.json, la PR « chore: release templates », commitlint et le check du titre, `scripts/publish.mjs` refait, FORMAT.md et README.md | ✅ templates#25 (`3b87bb3`) | `d541a88`, `6c81b61`, `87c3786`, `d697ebf` |
-| 5. Le submodule de spaka sur cette version de get-spaka/templates | ✅ ce commit | |
+| 1. Conventional Commits in spaka: `commitlint.config.mjs`, Lefthook's commit-msg hook (also installed in existing clones by `scripts/hooks.mjs`), the PR title check (`pr-title.yml`), the PR template and AGENTS.md (Q756) | ✅ #146 (`17a296d`) | `eda14b3` |
+| 2. Changesets for the app: `.changeset/` (config, CHANGELOG generator with the PR number, README), `pnpm changeset`, the release notes put together from the "Notes:" paragraphs (`scripts/release-notes.ts`), the CI's "Changeset" check (`scripts/changeset-check.ts`), the "chore: release" PR (`version.yml`) (Q757) | ✅ #146 | `b0aae6e`, `c1ca434` |
+| 3. The checks of Spaka's templates accept Changesets: a changeset instead of a new version in the PR, the `### … Changes` headings in a CHANGELOG.md, `name` and `version` in package.json (the version equal to template.json's), removed from the package.json copied into a site; the making-templates skill (Q758) | ✅ #146 | `51268f9`, `d98e490`, `52127bc`, `4acf8f5` |
+| 4. get-spaka/templates: root `package.json` and pnpm workspace (`sharedWorkspaceLockfile: false`), one `package.json` `@spaka-templates/<id>` per template with its version, `.changeset/`, syncing the versions to template.json, the "chore: release templates" PR, commitlint and the title check, `scripts/publish.mjs` redone, FORMAT.md and README.md | ✅ templates#25 (`3b87bb3`) | `d541a88`, `6c81b61`, `87c3786`, `d697ebf` |
+| 5. spaka's submodule on this version of get-spaka/templates | ✅ this commit | |
 
-Reste à faire par Matt, administrateur de l'organisation : autoriser GitHub Actions à créer des pull requests dans les réglages de get-spaka (Settings, Actions, General, « Allow GitHub Actions to create and approve pull requests »), puis dans ceux des deux dépôts ; l'organisation le refuse aujourd'hui, et changesets/action ne peut pas ouvrir la PR « chore: release » sans. Le titre des squash merges est réglé sur « Pull request title » dans les deux dépôts (2026-12-05).
+Left for Matt, the organization's administrator: allow GitHub Actions to create pull requests in get-spaka's settings (Settings, Actions, General, "Allow GitHub Actions to create and approve pull requests"), then in those of both repositories; the organization refuses it today, and changesets/action cannot open the "chore: release" PR without it. The title of squash merges is set to "Pull request title" in both repositories (2026-12-05).
 
-## Contexte
+## Context
 
-Matt veut des changelogs plus simples à produire dans les deux dépôts, et adopter Conventional Commits. Ses choix (2026-12-05) :
+Matt wants changelogs that are simpler to produce in both repositories, and to adopt Conventional Commits. His choices (2026-12-05):
 
-- Templates : de vrais Changesets, un `package.json` par template dont la version fait foi, recopiée dans template.json.
-- Spaka : un CHANGELOG technique et des notes de version orientées produit, pour le changelog public du site ; ces notes s'écrivent dans chaque changeset (« Notes: »).
-- Conventional Commits : le titre de PR vérifié par la CI, et un hook commit-msg avec commitlint dans les deux dépôts.
-- Versions : une PR « Version » ouverte et tenue à jour par changesets/action ; pour spaka, Matt pousse ensuite le tag ; pour les templates, la fusion publie comme aujourd'hui.
+- Templates: real Changesets, one `package.json` per template whose version is authoritative, copied into template.json.
+- Spaka: a technical CHANGELOG and product-oriented release notes, for the site's public changelog; these notes are written in each changeset ("Notes:").
+- Conventional Commits: the PR title checked by CI, and a commit-msg hook with commitlint in both repositories.
+- Versions: a "Version" PR opened and kept up to date by changesets/action; for spaka, Matt then pushes the tag; for the templates, the merge publishes as it does today.
 
-Les raisons et les options écartées sont dans l'[ADR 0024](../adr/0024-versions-and-changelogs-are-made-by-changesets.md).
+The reasons and the options set aside are in [ADR 0024](../adr/0024-versions-and-changelogs-are-made-by-changesets.md).
 
-## Comment c'est fait
+## How it is done
 
 ### Spaka
 
-- Un seul paquet est versionné, `@spaka/desktop` ; `@spaka/site`, `@spaka/builder` et `@spaka/runtime` sont ignorés (`ignore`), les deux derniers étant livrés dans l'app : une PR qui les change demande un changeset pour `@spaka/desktop`. `privatePackages: { version: true, tag: false }` : l'app est privée, Changesets ne la versionnerait pas sinon, et le tag reste celui de Matt.
-- Le générateur `.changeset/changelog.mjs` écrit la ligne Conventional Commits du changeset, sans hash, suivie de la PR lue dans le titre du commit de squash (« … (#145) »), et laisse de côté le paragraphe « Notes: ». `format: false` : Changesets passerait sinon Biome sur le CHANGELOG.md, que Biome ne sait pas formater.
-- `pnpm release:version` lance `scripts/release-notes.ts` avant `changeset version`, qui efface les changesets : il lit `changeset status --output`, prend les notes des changesets de l'app et écrit `docs/releases/X.Y.Z.md`. En mode pré-version, rien : les changesets y restent d'une pré-version à l'autre.
-- `scripts/changeset-check.ts` lit les fichiers de la PR depuis l'API de GitHub, comme le job « What changed » : un fichier de l'app (son code, ses scripts, ses skills, ses fichiers de build, son package.json, le `src/` de builder et runtime ; pas ses tests) demande un changeset ajouté qui nomme `@spaka/desktop`, ou vide. La PR `changeset-release/main` n'en demande pas.
-- Une PR ouverte par le jeton de GitHub ne lance aucun workflow : `version.yml` demande donc `ci.yml` sur `changeset-release/main`, comme `ci-box.yml`.
+- Only one package is versioned, `@spaka/desktop`; `@spaka/site`, `@spaka/builder` and `@spaka/runtime` are ignored (`ignore`), the last two being shipped in the app: a PR that changes them requires a changeset for `@spaka/desktop`. `privatePackages: { version: true, tag: false }`: the app is private, Changesets would not version it otherwise, and the tag stays Matt's.
+- The generator `.changeset/changelog.mjs` writes the changeset's Conventional Commits line, without a hash, followed by the PR read from the squash commit's title ("… (#145)"), and leaves out the "Notes:" paragraph. `format: false`: Changesets would otherwise run Biome on CHANGELOG.md, which Biome cannot format.
+- `pnpm release:version` runs `scripts/release-notes.ts` before `changeset version`, which deletes the changesets: it reads `changeset status --output`, takes the notes from the app's changesets and writes `docs/releases/X.Y.Z.md`. In pre-release mode, nothing: the changesets stay there from one pre-release to the next.
+- `scripts/changeset-check.ts` reads the PR's files from GitHub's API, like the "What changed" job: a file of the app (its code, its scripts, its skills, its build files, its package.json, the `src/` of builder and runtime; not its tests) requires an added changeset that names `@spaka/desktop`, or an empty one. The `changeset-release/main` PR does not require one.
+- A PR opened with GitHub's token starts no workflow: `version.yml` therefore requests `ci.yml` on `changeset-release/main`, like `ci-box.yml`.
 
 ### Templates
 
-- La racine du dépôt devient un workspace pnpm dont chaque dossier est un paquet ; `pnpm install --filter spaka-templates` n'installe que Changesets, sans les dépendances des templates, et `sharedWorkspaceLockfile: false` garde un `pnpm-lock.yaml` par template. Le pnpm de Spaka installe un template avec `--ignore-workspace` : rien ne change pour `pnpm template:install`.
-- Après `changeset version`, `scripts/sync-versions.mjs` recopie la version de chaque `package.json` dans son `template.json`.
-- Le générateur du CHANGELOG écrit les lignes de Q561 ; Changesets ajoute `### Patch Changes` (ou Minor, Major) au-dessus des lignes, ce que `changelogProblems` accepte désormais. Un CHANGELOG.md existant garde son titre et son introduction : Changesets insère au-dessus du premier `## `.
-- Ajouter `name` et `version` aux 44 `package.json` ne change aucun template : le check de PR laisse de côté un `package.json` qui ne change que par `name`, `version` et `private` (`releaseFieldsAlone`), sinon la PR des templates aurait demandé une nouvelle version de chacun.
+- The repository's root becomes a pnpm workspace in which each folder is a package; `pnpm install --filter spaka-templates` installs only Changesets, without the templates' dependencies, and `sharedWorkspaceLockfile: false` keeps one `pnpm-lock.yaml` per template. Spaka's pnpm installs a template with `--ignore-workspace`: nothing changes for `pnpm template:install`.
+- After `changeset version`, `scripts/sync-versions.mjs` copies the version of each `package.json` into its `template.json`.
+- The CHANGELOG generator writes Q561's lines; Changesets adds `### Patch Changes` (or Minor, Major) above the lines, which `changelogProblems` now accepts. An existing CHANGELOG.md keeps its title and its introduction: Changesets inserts above the first `## `.
+- Adding `name` and `version` to the 44 `package.json` files changes no template: the PR check leaves out a `package.json` that changes only by `name`, `version` and `private` (`releaseFieldsAlone`), otherwise the templates' PR would have required a new version of each.

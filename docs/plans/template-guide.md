@@ -1,128 +1,128 @@
-# Spaka v2 : le guide d'un template (Q297 à Q301)
+# Spaka v2: a template's guide (Q297 to Q301)
 
-## État (2026-11-22) : terminé
+## Status (2026-11-22): complete
 
-| Tranche | Fait | Commits |
+| Slice | Done | Commits |
 |---|---|---|
-| 0. Les décisions | ✅ | fd33191 |
-| 1. L'app | ✅ | cc78a44 |
-| 2. Les templates | ✅ | cc78a44 (templates af8a934) |
-| 3. Vérification avec les vrais agents | ✅ | 0dbf940 |
+| 0. The decisions | ✅ | fd33191 |
+| 1. The app | ✅ | cc78a44 |
+| 2. The templates | ✅ | cc78a44 (templates af8a934) |
+| 3. Checks with the real agents | ✅ | 0dbf940 |
 
-## Contexte
+## Context
 
-En essayant les questions des templates, vous avez trouvé qu'elles nuisaient à la lisibilité de l'écran de départ. La conception est refaite en Q297 à Q301 (`docs/v2.0-decisions.md`, section « The agent asks the maker »). Le glossaire gagne deux termes, Template guide et Design notes, et perd Template question.
+While trying the templates' questions, you found that they hurt the start screen's readability. The design is redone in Q297 to Q301 (`docs/v2.0-decisions.md`, section "The agent asks the maker"). The glossary gains two terms, Template guide and Design notes, and loses Template question.
 
-Ce qui change :
-- **L'écran de départ** ne montre plus que les templates et la zone de message.
-- **Chaque template a un guide**, `TEMPLATE.md`, à sa racine. Il dit ce qu'est le template et à qui il convient, comment il est fait, comment l'adapter, et ce qu'il faut demander avant de construire, dans une section `## Before building`.
-- **Le guide est lu une seule fois.** Spaka le met dans le premier message de l'adaptation et ne le copie pas dans le site.
-- **Les notes de design** (le skill `<id>-design`) restent dans le site, pour ce qui vaut toute sa vie : la typo, les couleurs, les effets, le fonctionnement des listes.
-- **L'agent lit le message d'abord.** Il pose dans une carte, avant de construire, les choix de « Before building » que le message laisse ouverts. Quand le message tranche tout, il construit tout de suite.
-- **La carte de fin reste**, comme pour tout nouveau site (Q301). Une adaptation peut donc avoir deux cartes dans son tour.
-- **`questions` disparaît de `template.json`.** Aucune release n'a encore publié ce champ, et les templates de la vague 1 sont refaits.
+What changes:
+- **The start screen** shows only the templates and the message box.
+- **Each template has a guide**, `TEMPLATE.md`, at its root. It says what the template is and whom it suits, how it is made, how to adapt it, and what to ask before building, in a `## Before building` section.
+- **The guide is read only once.** Spaka puts it in the adaptation's first message and does not copy it into the website.
+- **The design notes** (the `<id>-design` skill) stay in the website, for what holds for its whole life: the type, the colors, the effects, how the lists work.
+- **The agent reads the message first.** Before building, it asks in a card the "Before building" choices that the message leaves open. When the message settles everything, it builds right away.
+- **The closing card stays**, as for any new website (Q301). An adaptation can therefore have two cards in its turn.
+- **`questions` goes away from `template.json`.** No release has published this field yet, and the wave 1 templates are redone.
 
-## Règles de travail (inchangées)
+## Working rules (unchanged)
 
-- Les lancements de l'app se font en arrière-plan (`SPAKA_BACKGROUND=1`). La fenêtre de dev de l'onglet « dev window » reste ouverte pour vous.
-- Un commit par tranche sur `main`, sans attribution, poussé ensuite. Le sous-module des templates est poussé sur son `main`, sans tag ni release.
-- Avant de stager, je fais un scan des clés, puis j'ajoute les fichiers par chemins explicites. `keys.env` et les fichiers `auth.json` ne sont jamais ajoutés.
-- `pnpm lint` reste propre.
+- The app is launched in the background (`SPAKA_BACKGROUND=1`). The dev window of the "dev window" tab stays open for you.
+- One commit per slice on `main`, without attribution, then pushed. The templates' submodule is pushed to its `main`, with no tag or release.
+- Before staging, I scan for keys, then add the files by explicit paths. `keys.env` and the `auth.json` files are never added.
+- `pnpm lint` stays clean.
 
-## Tranches
+## Slices
 
-### 0. Les décisions (fait : fd33191, poussé)
-- `docs/v2.0-decisions.md` : Q297 à Q301. Q287 et Q293 sont marquées comme remplacées.
-- `GLOSSARY.md` : les deux termes ajoutés et le terme retiré.
+### 0. The decisions (done: fd33191, pushed)
+- `docs/v2.0-decisions.md`: Q297 to Q301. Q287 and Q293 are marked as replaced.
+- `GLOSSARY.md`: the two terms added and the term removed.
 
-### 1. L'app
+### 1. The app
 
-**Le format** (`main/templates/`)
-- `reader.ts` : `TEMPLATE.md` rejoint `TEMPLATE_ENTRIES`, et `projectFiles` le laisse hors du site, comme le README.
-- `manifest.ts` : `TemplateQuestion` et `questions` disparaissent. Un vieux `template.json` qui a encore le champ est lu sans erreur, puisque la clé inconnue est ignorée.
+**The format** (`main/templates/`)
+- `reader.ts`: `TEMPLATE.md` joins `TEMPLATE_ENTRIES`, and `projectFiles` leaves it out of the website, like the README.
+- `manifest.ts`: `TemplateQuestion` and `questions` go away. An old `template.json` that still has the field is read without error, since the unknown key is ignored.
 
-**L'adaptation** (`main/templates/adapt.ts`)
-- `copyTemplate` rend aussi le texte du guide.
-- `adaptMessage(manifest, message, guide)` met le guide en entier dans le message, sous un titre, avant « Adapt it ». L'agent y reçoit ces consignes :
-  - lire le message du créateur au regard de « Before building » ;
-  - poser dans une seule carte, avant d'écrire quoi que ce soit, les choix que le message laisse ouverts : dans la langue du créateur, chaque option avec ce qu'elle change, le template tel qu'il est construit en premier et recommandé ;
-  - quand le message tranche tout, construire tout de suite ;
-  - avec Skip, construire avec les choix recommandés.
-- La carte de fin reste, avec une précision : « les choix posés avant de construire sont réglés ».
-- Les éléments liés aux réponses de l'écran de départ disparaissent : `TemplateAnswer`, `templateAnswers` et le paragraphe des réponses.
-- En mode plan, la carte vient d'abord, puis le plan.
+**The adaptation** (`main/templates/adapt.ts`)
+- `copyTemplate` also returns the guide's text.
+- `adaptMessage(manifest, message, guide)` puts the whole guide in the message, under a heading, before "Adapt it". There the agent receives these instructions:
+  - read the maker's message against "Before building";
+  - ask in a single card, before writing anything, the choices the message leaves open: in the maker's language, each option with what it changes, the template as built first and recommended;
+  - when the message settles everything, build right away;
+  - with Skip, build with the recommended choices.
+- The closing card stays, with one clarification: "the choices asked before building are settled".
+- The pieces tied to the start screen's answers go away: `TemplateAnswer`, `templateAnswers` and the answers paragraph.
+- In plan mode, the card comes first, then the plan.
 
-**Les instructions** (`main/agent/instructions.ts`, section « Questions to the maker »)
-- Une phrase ajoute l'exception : une adaptation commence par la carte de son guide, qui ne compte pas dans « une carte par tour ».
+**The instructions** (`main/agent/instructions.ts`, section "Questions to the maker")
+- A sentence adds the exception: an adaptation starts with its guide's card, which does not count toward "one card per turn".
 
-**L'envoi** (`index.ts`, `shared/ipc.ts`, `templates/library.ts`)
-- `answers` disparaît de `conversation:send`, avec `answersOf`.
-- `questions` disparaît de `TemplateSummary` et du résumé du catalogue.
+**Sending** (`index.ts`, `shared/ipc.ts`, `templates/library.ts`)
+- `answers` goes away from `conversation:send`, along with `answersOf`.
+- `questions` goes away from `TemplateSummary` and from the catalog summary.
 
-**L'écran de départ** (`renderer/components/StartPanel.tsx`, `en.ts`)
-- `TemplateQuestions`, l'état `answers`, `labelsOf`, `sentAnswers` et `t.start.questions` disparaissent.
-- La zone de message reprend son espacement d'avant.
+**The start screen** (`renderer/components/StartPanel.tsx`, `en.ts`)
+- `TemplateQuestions`, the `answers` state, `labelsOf`, `sentAnswers` and `t.start.questions` go away.
+- The message box gets back its former spacing.
 
-**Le contrôle** (`templates/check.ts`)
-- Il avertit quand `TEMPLATE.md` manque, ou quand il n'a pas de `## Before building`.
-- Le contrôle « les notes disent ce que change chaque réponse » disparaît.
+**The check** (`templates/check.ts`)
+- It warns when `TEMPLATE.md` is missing, or when it has no `## Before building`.
+- The check "the notes say what each answer changes" goes away.
 
-**Les tests**
-- `adapt.test.ts` :
-  - le guide est dans le message, avec la consigne de la carte d'avant la construction ;
-  - un template sans guide ne parle ni de carte ni de Before building.
-- `templates.test.ts` :
-  - `TEMPLATE.md` n'est pas copié dans le site ;
-  - le contrôle avertit sans `Before building`.
-- `e2e/start.e2e.ts` :
-  - le test des questions de Reel est remplacé : aucune question sous la zone de message une fois Reel choisi, et le premier message envoyé contient son guide.
+**The tests**
+- `adapt.test.ts`:
+  - the guide is in the message, with the instruction for the before-building card;
+  - a template without a guide speaks of neither a card nor Before building.
+- `templates.test.ts`:
+  - `TEMPLATE.md` is not copied into the website;
+  - the check warns without `Before building`.
+- `e2e/start.e2e.ts`:
+  - the test of Reel's questions is replaced: no question under the message box once Reel is picked, and the first message sent contains its guide.
 
-### 2. Les templates (sous-module `apps/desktop/templates`)
+### 2. The templates (submodule `apps/desktop/templates`)
 
-**Les huit templates de la vague 1**
-- Chacun gagne un `TEMPLATE.md`, avec :
-  - ce qu'il est et à qui il convient : le paragraphe « It was written for… it suits… », déplacé des notes ;
-  - comment il est fait : ses pages et ce que chacune montre, avec un renvoi aux notes pour les listes ;
-  - `## When adapting`, déplacé des notes ;
-  - `## Before building` : ses questions d'aujourd'hui (`template.json` et « Template questions »), réécrites en prose, avec chaque option et les fichiers qu'elle change.
-- Les notes de design perdent « When adapting » et « Template questions ».
-  - Elles gardent les règles qui durent, chacune placée sous son sujet. Par exemple, pour Ember : « quand les horaires changent, changer ensemble les enregistrements `hours`, les lignes open tonight et les heures du formulaire », ou « une seule bande oxblood par page ».
-- `questions` disparaît de chaque `template.json`. La version reste 1.1.0, qui n'a jamais été publiée.
-- Méthode :
-  - un sous-agent par template, en parallèle, avec la même consigne et le contrôle `template:check` comme juge ;
-  - je relis chaque diff, pour vérifier que rien n'est perdu entre les deux documents.
+**The eight wave 1 templates**
+- Each one gains a `TEMPLATE.md`, with:
+  - what it is and whom it suits: the "It was written for… it suits…" paragraph, moved from the notes;
+  - how it is made: its pages and what each one shows, with a pointer to the notes for the lists;
+  - `## When adapting`, moved from the notes;
+  - `## Before building`: its current questions (`template.json` and "Template questions"), rewritten as prose, with each option and the files it changes.
+- The design notes lose "When adapting" and "Template questions".
+  - They keep the lasting rules, each placed under its subject. For example, for Ember: "when the hours change, change together the `hours` records, the open tonight lines and the form's times", or "a single oxblood band per page".
+- `questions` goes away from each `template.json`. The version stays 1.1.0, which was never published.
+- Method:
+  - one subagent per template, in parallel, with the same instructions and the `template:check` check as the judge;
+  - I reread each diff, to check that nothing is lost between the two documents.
 
-**Le reste du dépôt**
-- `FORMAT.md` décrit `TEMPLATE.md` (son rôle, `Before building`, ce qui va plutôt dans les notes de design) et retire `questions`.
-- `scripts/release.mjs` est reconstruit à partir du code de l'app. Je vérifie que les archives de la release contiennent `TEMPLATE.md`.
+**The rest of the repository**
+- `FORMAT.md` describes `TEMPLATE.md` (its role, `Before building`, what rather goes in the design notes) and removes `questions`.
+- `scripts/release.mjs` is rebuilt from the app's code. I check that the release's archives contain `TEMPLATE.md`.
 
-**Dans l'app**
-- `.claude/skills/making-templates/SKILL.md` :
-  - le brief dit « ce qui varie », et non plus « ses questions » ;
-  - l'étape de construction écrit `TEMPLATE.md` puis les notes, chacun avec son rôle.
+**In the app**
+- `.claude/skills/making-templates/SKILL.md`:
+  - the brief says "what varies", no longer "its questions";
+  - the build step writes `TEMPLATE.md` then the notes, each with its role.
 
-### 3. Vérification
-- Tests unitaires, lint, puis les e2e `start`, `plan`, `questions` et `templates`.
-- `template:check --finished` sur les huit templates.
-- **Avec l'agent réel**, dans `e2e/agent-questions.e2e.ts` (opt-in) :
-  - **Claude, cas Ember.** Le message est « un bar à vins à Lyon, réservation par téléphone uniquement ». La première carte ne demande que les salons privés et les événements, sans la réservation. Une fois la carte répondue, le site a le bouton d'appel sans formulaire, puis vient la carte de fin. Avec Skip, le site est construit selon les choix recommandés.
-  - **Pi (Gemini), même cas.** C'est ce qui montre si les familles de Pi obéissent à « seulement ce qui reste ouvert ».
-- Je relance ensuite la fenêtre de dev pour que vous l'essayiez. La release v5 des templates attend toujours votre accord.
+### 3. Checks
+- Unit tests, lint, then the e2e `start`, `plan`, `questions` and `templates`.
+- `template:check --finished` on the eight templates.
+- **With the real agent**, in `e2e/agent-questions.e2e.ts` (opt-in):
+  - **Claude, Ember case.** The message is « un bar à vins à Lyon, réservation par téléphone uniquement ». The first card asks only about the private rooms and the events, not about booking. Once the card is answered, the website has the call button without a form, then comes the closing card. With Skip, the website is built with the recommended choices.
+  - **Pi (Gemini), same case.** This is what shows whether Pi's families obey "only what remains open".
+- I then relaunch the dev window for you to try it. The templates' v5 release still awaits your approval.
 
-## Avancement
+## Progress
 
-- 2026-11-15, tranches 1 et 2 construites :
-  - **L'app** : le guide est lu et mis dans le premier message, n'est pas copié, et est contrôlé. L'écran de départ n'a plus de questions.
-  - **Les huit guides** sont écrits par quatre sous-agents, puis relus. Les corrections de relecture :
-    - Ember « Events only » renvoie ailleurs les liens vers la page des salons privés ;
-    - Beacon : les précommandes gardent les offres ;
-    - Corner « No » garde le formulaire pour les messages ;
-    - Folio : la ligne de disponibilité est dans le hero ;
-    - Marquee nomme où le nombre de jours est écrit ;
-    - Margin : la règle `author` reste dans les notes.
-  - **La première option est la recommandée**, le plus souvent le template tel qu'il est construit, marqué `(as built)`. Pour Reel, c'est « No open roles » qui est recommandé, car les offres d'emploi inventées ne sont pas celles du créateur.
-  - Les huit templates passent `template:check --finished` sans erreur ni avertissement. Lint, typecheck et les tests unitaires (1860) passent.
-- 2026-11-15, tranche 3 (vérification avec les vrais agents) : passée.
-  - **Claude** (app empaquetée), en 550 s : une carte avant tout changement, sur les salons privés et les événements seulement ; le site est construit selon la réponse ; puis la carte de fin. Claude a mis en premier « Events only », le choix que suggérait le message.
-  - **Gemini 4 Hydrogen via Pi**, en 241 s : le même déroulé, avec une carte réduite aux deux choix restés ouverts.
-  - Les tests opt-in ont maintenant leur propre délai (40 min). Le plan est terminé.
+- 2026-11-15, slices 1 and 2 built:
+  - **The app**: the guide is read and put in the first message, is not copied, and is checked. The start screen no longer has questions.
+  - **The eight guides** are written by four subagents, then reread. The corrections from the review:
+    - Ember "Events only" points the links to the private rooms page elsewhere;
+    - Beacon: the preorders keep the offers;
+    - Corner "No" keeps the form for messages;
+    - Folio: the availability line is in the hero;
+    - Marquee names where the number of days is written;
+    - Margin: the `author` rule stays in the notes.
+  - **The first option is the recommended one**, most often the template as built, marked `(as built)`. For Reel, "No open roles" is recommended, because made-up job offers are not the maker's.
+  - The eight templates pass `template:check --finished` with no error or warning. Lint, typecheck and the unit tests (1860) pass.
+- 2026-11-15, slice 3 (checks with the real agents): passed.
+  - **Claude** (packaged app), in 550 s: one card before any change, on the private rooms and the events only; the website is built according to the answer; then the closing card. Claude put "Events only" first, the choice the message suggested.
+  - **Gemini 4 Hydrogen via Pi**, in 241 s: the same sequence, with a card reduced to the two choices left open.
+  - The opt-in tests now have their own timeout (40 min). The plan is complete.

@@ -1,148 +1,148 @@
-# Spaka v2 : plan de construction, de meilleurs scores Lighthouse pour tous les sites (Q740-Q754)
+# Spaka v2: build plan, better Lighthouse scores for every website (Q740-Q754)
 
-## État (2026-12-05) : fait
+## Status (2026-12-05): done
 
-| Tranche | Fait | Commits |
+| Slice | Done | Commits |
 |---|---|---|
-| 0. La mesure : Lighthouse sur chaque template, servi comme une fois publié | premier relevé fait (41 templates, export Node) ; `pnpm lighthouse:templates [dossier…] [--json] [--against] [--out]` refait la mesure avec le code de l'app | 2f8bf306 |
-| 1. Les polices : des secours aux mêmes mesures, et le préchargement | fait : fontaine 1.0.3, secours dans `site.css`, noms dans le thème et les règles, fichiers latins du titre et du texte préchargés | #124 |
-| 2. Le cache des `load` partagé sur Cloudflare | fait : Cache API, clés faites avec le jeton du site | #121 |
-| 3. Moins de requêtes qui bloquent l'affichage | fait : le thème et le garde dans la page | #119, hosting#13 |
-| 4. Le poids : CSS minifiée, cache long, htmx là où il sert | fait : htmx seulement avec `hx-`, paquets `immutable`, `site.css` minifié par lightningcss | #119, #122, hosting#13 |
-| 5. Les scripts du site regroupés avec ce qu'ils importent, à l'export | fait : mode `scripts` de l'hôte de build ; Swash passe de 59 Ko compressés (Motion entier) à 26 Ko ; un import non résolu garde l'ancien export | #125 |
-| 6. L'icône par défaut | fait : `favicon.svg` de Spaka et son lien | #119 |
-| 7. Les `sizes` des images, l'image du haut (Q748), WebP à 75 (Q749) | skill et 65 blocs de la galerie faits ; restent les templates (tranche 8) | #123 |
-| 8. Les défauts propres aux templates | fait : 42 templates en version de correctif (image du haut, `sizes`, contraste, libellés, décalages, blocs de Pail) ; textes estompés : Pocket, Ember et Transfer en version A, Bolster et Decal gardés | templates#22 |
-| 9. La vérification : avant et après, sur tous les templates et sur Swash en ligne | plateforme puis templates mesurés sur les 42 (tableaux ci-dessous) ; la mesure a trouvé trois défauts de plateforme, corrigés : bundle et `import.meta.resolve` (#125), minification avec daisyUI (#122), italique du titre préchargé (Q754, #124) ; Swash republié et mesuré en ligne : 100 partout | #130, #133 |
+| 0. The measurement: Lighthouse on each template, served as once published | first survey done (41 templates, Node export); `pnpm lighthouse:templates [dossier…] [--json] [--against] [--out]` redoes the measurement with the app's code | 2f8bf306 |
+| 1. Fonts: fallbacks with the same metrics, and preloading | done: fontaine 1.0.3, fallbacks in `site.css`, names in the theme and the rules, latin files of the heading and body text preloaded | #124 |
+| 2. The cache of `load` shared on Cloudflare | done: Cache API, keys made with the site's token | #121 |
+| 3. Fewer requests that block rendering | done: the theme and the guard in the page | #119, hosting#13 |
+| 4. Weight: minified CSS, long cache, htmx where it serves | done: htmx only with `hx-`, packages `immutable`, `site.css` minified by lightningcss | #119, #122, hosting#13 |
+| 5. The site's scripts bundled with what they import, at export | done: `scripts` mode of the build host; Swash goes from 59 KB compressed (all of Motion) to 26 KB; an unresolved import keeps the old export | #125 |
+| 6. The default icon | done: Spaka's `favicon.svg` and its link | #119 |
+| 7. Image `sizes`, the top image (Q748), WebP at 75 (Q749) | skill and 65 blocks of the gallery done; the templates remain (slice 8) | #123 |
+| 8. The templates' own defects | done: 42 templates in a patch version (top image, `sizes`, contrast, labels, shifts, Pail's blocks); dimmed texts: Pocket, Ember and Transfer in version A, Bolster and Decal kept | templates#22 |
+| 9. The check: before and after, on all templates and on Swash online | platform then templates measured on the 42 (tables below); the measurement found three platform defects, fixed: bundle and `import.meta.resolve` (#125), minification with daisyUI (#122), heading italic preloaded (Q754, #124); Swash republished and measured online: 100 everywhere | #130, #133 |
 
-### Ce que la plateforme a gagné (tranches 1 à 7, 2026-12-05)
+### What the platform gained (slices 1 to 7, 2026-12-05)
 
-Les 41 templates du premier relevé, mêmes versions, export Node, `pnpm lighthouse:templates --against` ; moyennes :
+The 41 templates of the first survey, same versions, Node export, `pnpm lighthouse:templates --against`; averages:
 
-| | Performance | Accessibilité | Bonnes pratiques | SEO | CLS | LCP |
+| | Performance | Accessibility | Best practices | SEO | CLS | LCP |
 |---|---|---|---|---|---|---|
-| Mobile, avant | 84,5 | 98,3 | 96 | 99,8 | 0,050 | 5,0 s |
-| Mobile, après | 88,8 | 98,4 | 100 | 99,8 | 0,012 | 3,9 s |
-| Desktop, avant | 94,7 | 97,9 | 96 | 99,8 | 0,039 | 1,2 s |
-| Desktop, après | 97,8 | 98,1 | 100 | 99,8 | 0,003 | 0,9 s |
+| Mobile, before | 84.5 | 98.3 | 96 | 99.8 | 0.050 | 5.0 s |
+| Mobile, after | 88.8 | 98.4 | 100 | 99.8 | 0.012 | 3.9 s |
+| Desktop, before | 94.7 | 97.9 | 96 | 99.8 | 0.039 | 1.2 s |
+| Desktop, after | 97.8 | 98.1 | 100 | 99.8 | 0.003 | 0.9 s |
 
-Templates au-dessus de 0,1 de CLS : 9 → 2 sur mobile (Linen, Pocket), 6 → 0 sur desktop. Aucune erreur de console, scripts regroupés compris. L'export Node local ne compresse pas : le LCP mobile y reste plus long qu'en ligne.
+Templates above 0.1 CLS: 9 → 2 on mobile (Linen, Pocket), 6 → 0 on desktop. No console error, bundled scripts included. The local Node export does not compress: mobile LCP stays longer there than online.
 
-### Ce que les templates ont gagné (tranche 8, 2026-12-05)
+### What the templates gained (slice 8, 2026-12-05)
 
-Les 42 templates, avant (ceux de `main` sur la nouvelle plateforme) et après leurs corrections ; moyennes :
+The 42 templates, before (those of `main` on the new platform) and after their fixes; averages:
 
-| | Performance | Accessibilité | CLS | LCP |
+| | Performance | Accessibility | CLS | LCP |
 |---|---|---|---|---|
-| Mobile, avant | 88,8 | 98,8 | 0,012 | 3,9 s |
-| Mobile, après | 89,7 | 99,8 | 0,011 | 3,6 s |
-| Desktop, avant | 97,8 | 98,6 | 0,003 | 0,9 s |
-| Desktop, après | 99,3 | 99,8 | 0,007 | 0,7 s |
+| Mobile, before | 88.8 | 98.8 | 0.012 | 3.9 s |
+| Mobile, after | 89.7 | 99.8 | 0.011 | 3.6 s |
+| Desktop, before | 97.8 | 98.6 | 0.003 | 0.9 s |
+| Desktop, after | 99.3 | 99.8 | 0.007 | 0.7 s |
 
-Mesuré avant le préchargement de l'italique (Q754), qui fait passer Linen de 0,18 à 0 de CLS sur mobile. Bonnes pratiques et SEO à 100 partout. Bolster et Decal restent à 96 en accessibilité, leurs textes estompés gardés par choix.
+Measured before the italic was preloaded (Q754), which takes Linen from 0.18 to 0 CLS on mobile. Best practices and SEO at 100 everywhere. Bolster and Decal stay at 96 in accessibility, their dimmed texts kept by choice.
 
-### Swash en ligne (tranche 9, 2026-12-05)
+### Swash online (slice 9, 2026-12-05)
 
-Swash republié sur `swash-surf.spaka.page` avec l'app construite depuis `main` (847184b) et le template téléchargé depuis `templates.spaka.app`, Swash 1.0.1. Lighthouse 13.6.0, trois passes de chaque côté, la médiane :
+Swash republished on `swash-surf.spaka.page` with the app built from `main` (847184b) and the template downloaded from `templates.spaka.app`, Swash 1.0.1. Lighthouse 13.6.0, three passes on each side, the median:
 
-| | Performance | Accessibilité | Bonnes pratiques | SEO | LCP | CLS |
+| | Performance | Accessibility | Best practices | SEO | LCP | CLS |
 |---|---|---|---|---|---|---|
-| Mobile, avant | 98 | 96 | 96 | 100 | | |
-| Mobile, après | 100 | 100 | 100 | 100 | 1,7 s | 0,014 |
-| Desktop, avant | 94 | 96 | 96 | 100 | | |
-| Desktop, après | 100 | 100 | 100 | 100 | 0,4 s | 0,013 |
+| Mobile, before | 98 | 96 | 96 | 100 | | |
+| Mobile, after | 100 | 100 | 100 | 100 | 1.7 s | 0.014 |
+| Desktop, before | 94 | 96 | 96 | 100 | | |
+| Desktop, after | 100 | 100 | 100 | 100 | 0.4 s | 0.013 |
 
-La première passe mobile donne 99 en performance. Publiée d'abord avec Swash 1.0.0 (le sous-module du dépôt, que lit l'app en développement), la plateforme seule donnait déjà 100 en performance et en bonnes pratiques ; l'accessibilité y restait à 96, les petits libellés que corrige 1.0.1. Le seul conseil restant : 22 Ko de JavaScript inutilisé dans `scripts/ladder.js`.
+The first mobile pass gives 99 in performance. Published first with Swash 1.0.0 (the repository's submodule, which the app reads in development), the platform alone already gave 100 in performance and in best practices; accessibility stayed at 96 there, the small labels that 1.0.1 fixes. The only advice left: 22 KB of unused JavaScript in `scripts/ladder.js`.
 
-## Contexte
+## Context
 
-Le 2026-12-04, Swash est le premier site publié pour de vrai sur `spaka.page`. Lighthouse lui donne :
+On 2026-12-04, Swash is the first website published for real on `spaka.page`. Lighthouse gives it:
 
-| | Performance | Accessibilité | Bonnes pratiques | SEO |
+| | Performance | Accessibility | Best practices | SEO |
 |---|---|---|---|---|
 | Mobile | 98 | 96 | 96 | 100 |
 | Desktop | 94 | 96 | 96 | 100 |
 
-Presque tout ce qui coûte des points vient de la plateforme, et donc de tous les sites. Matt veut que chaque amélioration vaille pour tous les sites et pas seulement pour un template (Q740).
+Almost everything that costs points comes from the platform, and so from every website. Matt wants each improvement to count for every website and not only for one template (Q740).
 
-Ce qui coûte des points sur Swash :
+What costs points on Swash:
 
-- **Le décalage dû aux polices** (CLS 0,154 en desktop, le plus gros coût). Les trois polices de Sofia Sans arrivent après le texte et le décalent.
-- **La réponse lente.** L'accueil répond en 600 à 700 ms, contre 200 ms pour `/school`. Sa météo passe par un `load` avec `cache = "30m"`, mais ce cache vit dans la mémoire d'un seul isolat du Worker (`server.ts`, une `Map`) : souvent vide, il laisse la page rappeler Open-Meteo.
-- **Trois requêtes avant le premier affichage** : `theme.css` (722 octets), le garde des cookies (647 octets) et `site.css`, soit environ 100 à 150 ms sur mobile.
-- **Le poids** :
-  - `site.css` n'est pas minifié (4 Ko de trop) ;
-  - htmx (15 Ko) se charge sur chaque page, même sans `hx-` ;
-  - Motion pèse 63 Ko, dont 54 Ko ne servent pas, parce que les paquets sont servis entiers ;
-  - les fichiers versionnés (`/assets/packages/motion@14.9.0.js`) sont revalidés à chaque visite.
-- **`/favicon.ico` en 404** : une erreur dans la console de tout site sans icône.
-- **Des images trop grandes** : `sizes="100vw"` par défaut (`media.ts`), si bien que l'image du haut, affichée en demi-largeur, se télécharge en 960 px (35 à 60 Ko de trop).
-- **Un contraste insuffisant** dans le haut de l'accueil, propre au template.
+- **The shift due to fonts** (CLS 0.154 on desktop, the biggest cost). Sofia Sans's three fonts arrive after the text and shift it.
+- **The slow response.** The home page responds in 600 to 700 ms, against 200 ms for `/school`. Its weather goes through a `load` with `cache = "30m"`, but that cache lives in the memory of a single isolate of the Worker (`server.ts`, a `Map`): often empty, it lets the page call Open-Meteo again.
+- **Three requests before the first render**: `theme.css` (722 bytes), the cookie guard (647 bytes) and `site.css`, about 100 to 150 ms on mobile.
+- **The weight**:
+  - `site.css` is not minified (4 KB too many);
+  - htmx (15 KB) loads on every page, even without `hx-`;
+  - Motion weighs 63 KB, of which 54 KB go unused, because packages are served whole;
+  - versioned files (`/assets/packages/motion@14.9.0.js`) are revalidated at each visit.
+- **`/favicon.ico` as a 404**: an error in the console of every website without an icon.
+- **Images too large**: `sizes="100vw"` by default (`media.ts`), so that the top image, shown at half width, downloads at 960 px (35 to 60 KB too many).
+- **Insufficient contrast** at the top of the home page, specific to the template.
 
-## Les décisions (Matt, 2026-12-04)
+## The decisions (Matt, 2026-12-04)
 
-- **Q740.** On améliore la plateforme pour tous les sites, et on mesure sur tous les templates, avant et après. Les défauts propres à un template sont corrigés dans le dépôt des templates.
-- **Q741.** Les polices d'un site ont des secours aux mêmes mesures. À l'export, chaque `@font-face` du site reçoit une police locale ajustée (`size-adjust`, `ascent-override`, `descent-override`, `line-gap-override`), placée juste après elle dans chaque `font-family`, comme le font fontaine ou next/font. Les polices du haut de page sont préchargées.
-- **Q742.** Sur Cloudflare, le résultat d'un `load` qui a un `cache` est gardé dans le Cache API, partagé par toutes les requêtes d'un même datacenter, en plus de la mémoire de l'isolat. Sur Node, la mémoire suffit, puisqu'il n'y a qu'un processus.
-- **Q743.** `theme.css` est écrit dans la page, et le garde des cookies (Q738) est injecté dans la page par le dispatch Worker au lieu d'être servi à `/_spaka/cookie-guard.js`. On revient sur le fichier séparé de Q738, qui visait une CSP `'self'` qu'aucun site Spaka n'a.
-- **Q744.** À l'export, `site.css` est minifié. Les fichiers versionnés par leur nom (`/assets/packages/<nom>@<version>…`) sont servis `immutable` pour un an, par un `_headers` de Workers assets et par l'hôte Node. htmx ne se charge que sur les pages qui s'en servent.
-- **Q745.** À l'export seulement, Rolldown regroupe chaque script du site avec ce qu'il importe vraiment. L'aperçu garde la carte d'import et les paquets entiers, qui rendent chaque modification instantanée.
-- **Q746.** Un site sans icône reçoit l'icône de Spaka. Plus tard, on proposera au maker de donner la sienne.
-- **Q747.** La skill web-design fait écrire à l'agent un vrai `sizes` pour toute image qui ne prend pas toute la largeur, et les templates sont corrigés de même. `sizes="100vw"` reste le défaut pour une image sans `sizes`.
-- **Q748** (2026-12-05). L'image du haut, la plus grande peinture de la page, est marquée par qui écrit la page : la skill web-design fait mettre `fetchpriority="high"` et jamais `loading="lazy"`, et les templates sont corrigés de même. Pas de règle dans le builder, qui ne voit pas la page affichée.
-- **Q749** (2026-12-05). Les copies WebP du builder passent de la qualité 80 à 75.
-- **Q754** (2026-12-05). Une page dont le premier titre (`h1`) contient un mot en italique (`<em>`, `<i>`) précharge aussi l'italique latin de la police des titres : arrivé tard, il recoupait le titre de Linen (CLS 0,18 sur téléphone). Des secours mesurés pour l'italique ont été essayés et ont empiré les choses (Codicil de 0,016 à 0,168).
+- **Q740.** We improve the platform for every website, and we measure on every template, before and after. Defects specific to a template are fixed in the templates' repository.
+- **Q741.** A website's fonts have fallbacks with the same metrics. At export, each `@font-face` of the site gets an adjusted local font (`size-adjust`, `ascent-override`, `descent-override`, `line-gap-override`), placed right after it in each `font-family`, as fontaine or next/font do. The fonts at the top of the page are preloaded.
+- **Q742.** On Cloudflare, the result of a `load` that has a `cache` is kept in the Cache API, shared by all the requests of one datacenter, on top of the isolate's memory. On Node, memory is enough, since there is only one process.
+- **Q743.** `theme.css` is written into the page, and the cookie guard (Q738) is injected into the page by the dispatch Worker instead of being served at `/_spaka/cookie-guard.js`. We go back on Q738's separate file, which aimed at a `'self'` CSP that no Spaka website has.
+- **Q744.** At export, `site.css` is minified. Files versioned by their name (`/assets/packages/<name>@<version>…`) are served `immutable` for a year, by a Workers assets `_headers` and by the Node host. htmx only loads on the pages that use it.
+- **Q745.** At export only, Rolldown bundles each of the site's scripts with what it really imports. The preview keeps the import map and the whole packages, which make each change instant.
+- **Q746.** A website without an icon gets Spaka's icon. Later, we will offer the maker to give their own.
+- **Q747.** The web-design skill makes the agent write a real `sizes` for any image that does not take the full width, and the templates are fixed likewise. `sizes="100vw"` stays the default for an image without `sizes`.
+- **Q748** (2026-12-05). The top image, the page's largest paint, is marked by whoever writes the page: the web-design skill has `fetchpriority="high"` set and never `loading="lazy"`, and the templates are fixed likewise. No rule in the builder, which does not see the rendered page.
+- **Q749** (2026-12-05). The builder's WebP copies go from quality 80 to 75.
+- **Q754** (2026-12-05). A page whose first heading (`h1`) contains a word in italics (`<em>`, `<i>`) also preloads the latin italic of the headings' font: arriving late, it reflowed Linen's heading (CLS 0.18 on a phone). Measured fallbacks for the italic were tried and made things worse (Codicil from 0.016 to 0.168).
 
-## Tranche 0. La mesure
+## Slice 0. The measurement
 
-- Un script, `pnpm lighthouse:templates`, fait passer Lighthouse (une version fixe) sur la page d'accueil de chaque template, servie comme une fois publiée, en mobile et en desktop. Il écrit un tableau des scores, CLS et LCP compris, et les audits qui échouent.
-- Le premier relevé donne la ligne de départ de chaque template et la liste des défauts propres aux templates (tranche 8).
+- A script, `pnpm lighthouse:templates`, runs Lighthouse (a fixed version) on the home page of each template, served as once published, on mobile and desktop. It writes a table of the scores, CLS and LCP included, and the audits that fail.
+- The first survey gives each template's starting line and the list of the templates' own defects (slice 8).
 
-## Tranche 1. Les polices
+## Slice 1. Fonts
 
-- `packages/builder` : après la compilation de `site.css`, lire les `@font-face`, mesurer chaque fichier de police et écrire les `@font-face` de secours. Le paquet fontaine fait cette transformation ; reste à vérifier qu'il tient sur les polices variables et sans réseau.
-- Précharger, dans le head de l'export, le fichier latin normal de chaque famille utilisée par les variables du thème pour les titres et le texte.
-- Tests sur Swash : CLS mesuré avant et après.
+- `packages/builder`: after compiling `site.css`, read the `@font-face` rules, measure each font file and write the fallback `@font-face` rules. The fontaine package does this transformation; it remains to check that it holds up on variable fonts and without network.
+- Preload, in the export's head, the normal latin file of each family used by the theme's variables for headings and body text.
+- Tests on Swash: CLS measured before and after.
 
-## Tranche 2. Le cache des `load` sur Cloudflare
+## Slice 2. The cache of `load` on Cloudflare
 
-- `packages/runtime` : sur l'hôte Worker, `caches.default` avec une clé faite du site, du module et des arguments, et une durée tirée de `cache`. La mémoire de l'isolat reste en premier.
-- Tests : un faux Cache API, et un e2e qui vérifie qu'un deuxième isolat lit le cache.
+- `packages/runtime`: on the Worker host, `caches.default` with a key made of the site, the module and the arguments, and a duration taken from `cache`. The isolate's memory stays first.
+- Tests: a fake Cache API, and an e2e that checks that a second isolate reads the cache.
 
-## Tranche 3. Moins de requêtes bloquantes
+## Slice 3. Fewer blocking requests
 
-- `exportHead` écrit le thème dans un `<style>` au lieu d'un lien vers `/theme.css`.
-- get-spaka/hosting : le dispatch Worker injecte le garde dans un `<script>` au lieu de `<script src>`. `/_spaka/cookie-guard.js` reste servi un temps pour les pages déjà en cache.
+- `exportHead` writes the theme in a `<style>` instead of a link to `/theme.css`.
+- get-spaka/hosting: the dispatch Worker injects the guard in a `<script>` instead of `<script src>`. `/_spaka/cookie-guard.js` stays served for a while for pages already in cache.
 
-## Tranche 4. Le poids
+## Slice 4. The weight
 
-- `site.css` minifié à l'export (l'option de Tailwind).
-- Un `_headers` dans `public/` pour Cloudflare et la même règle dans l'hôte Node : `/assets/packages/*` en `public, max-age=31536000, immutable`.
-- htmx seulement sur une page qui a un attribut `hx-` ou un formulaire relié à un module serveur ou à un datasource.
+- `site.css` minified at export (Tailwind's option).
+- A `_headers` in `public/` for Cloudflare and the same rule in the Node host: `/assets/packages/*` as `public, max-age=31536000, immutable`.
+- htmx only on a page that has an `hx-` attribute or a form tied to a server module or to a datasource.
 
-## Tranche 5. Les scripts regroupés à l'export
+## Slice 5. Scripts bundled at export
 
-- `packages/builder` : Rolldown, déjà là pour les modules serveur, regroupe `scripts/*.js` avec leurs imports et les découpe en morceaux partagés. Plus de carte d'import dans l'export.
-- Les e2e vérifient que le site exporté bouge comme l'aperçu (Swash, Ember et un template qui utilise Lenis ou OGL).
+- `packages/builder`: Rolldown, already there for the server modules, bundles `scripts/*.js` with their imports and splits them into shared chunks. No more import map in the export.
+- The e2e check that the exported site moves like the preview (Swash, Ember and a template that uses Lenis or OGL).
 
-## Tranche 6. L'icône par défaut
+## Slice 6. The default icon
 
-- À l'export, un site sans icône reçoit l'icône de Spaka (`favicon.ico` et un `<link rel="icon">`), prise dans les ressources de l'app.
-- À faire plus tard, hors de ce plan : proposer au maker de donner son icône.
+- At export, a website without an icon gets Spaka's icon (`favicon.ico` and a `<link rel="icon">`), taken from the app's resources.
+- To do later, outside this plan: offer the maker to give their icon.
 
-## Tranche 7. Les `sizes` des images
+## Slice 7. Image `sizes`
 
-- La skill web-design : une image en colonne ou dans une carte reçoit un `sizes` qui dit sa largeur réelle.
-- Les templates corrigés dans get-spaka/templates, d'après le relevé.
+- The web-design skill: an image in a column or in a card gets a `sizes` that states its real width.
+- The templates fixed in get-spaka/templates, from the survey.
 
-## Tranche 8. Les défauts propres aux templates
+## Slice 8. The templates' own defects
 
-Le relevé du 2026-12-04 (41 templates) : l'image du haut sans `fetchpriority` sur 25, des petits textes peu contrastés sur 16, un `aria-label` qui remplace le texte visible sur 8 (surtout le lien d'accueil du header), des notes en étoiles sans `role="img"` (Earshot, Pocket), un `tablist` sans `tab` (Covered), des images sans dimensions (Folio, Heats, Plinth, Spindle), l'ordre des titres de Batten, le lien « Start » de Bolster, un champ sans libellé chez Earshot. Overhead, Reel et Shim n'ont rien en propre.
+The survey of 2026-12-04 (41 templates): the top image without `fetchpriority` on 25, small low-contrast texts on 16, an `aria-label` that replaces the visible text on 8 (mostly the header's home link), star ratings without `role="img"` (Earshot, Pocket), a `tablist` without `tab` (Covered), images without dimensions (Folio, Heats, Plinth, Spindle), Batten's heading order, Bolster's "Start" link, a field without a label at Earshot. Overhead, Reel and Shim have nothing of their own.
 
 
-- D'après le relevé de la tranche 0 (contraste, libellés, ordre des titres…), dans get-spaka/templates, une version de correctif par template.
+- From slice 0's survey (contrast, labels, heading order…), in get-spaka/templates, one patch version per template.
 
-## Tranche 9. La vérification
+## Slice 9. The check
 
-- Le relevé refait sur tous les templates, comparé à celui de la tranche 0.
-- Swash republié, et Lighthouse sur `swash-surf.spaka.page`.
+- The survey redone on all templates, compared with slice 0's.
+- Swash republished, and Lighthouse on `swash-surf.spaka.page`.

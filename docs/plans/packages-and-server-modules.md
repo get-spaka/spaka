@@ -1,74 +1,74 @@
-# Spaka v2 : plan de construction des paquets et des modules serveur (Q490-Q535)
+# Spaka v2: build plan for packages and server modules (Q490-Q535)
 
-## État (2026-11-29) : la sonde et les tranches 1 à 7 et 9 faites, la 8 mise de côté
+## Status (2026-11-29): the probe and slices 1 to 7 and 9 done, 8 set aside
 
-| Tranche | Fait | Commits |
+| Slice | Done | Commits |
 |---|---|---|
-| 0. La sonde : pnpm 12, Vite, wrangler et Node sous permissions | ✅ | e762c96 (résultats dans [`docs/spikes/packages.md`](../spikes/packages.md)) ; correctif trouvé en passant, le `node` du shell Pi sous `/Users` : get-spaka/spaka#4 |
-| 1. Le pnpm de Spaka et le `node_modules` du projet | ✅ | 999d123 |
-| 2. `add_package`, ses règles et la section Paquets | ✅ | 0cc63a3 |
-| 3. Les paquets dans le navigateur | ✅ | 7936aee ; sous Windows, Rolldown seul (Q557) ec86e33 |
-| 4. Les 37 templates passent aux paquets | ✅ | aed0742 ; get-spaka/templates 6fa8752 (branche `template/packages`) |
-| 5. Les modules serveur dans l'aperçu | ✅ | 57c1276 |
-| 6. Les secrets | ✅ | 3ea6df4 |
-| 7. Les exports statique, Node et Cloudflare | ✅ | 75fb817 |
-| 8. Le déploiement sur Cloudflare depuis Spaka | mise de côté (2026-11-29) | |
-| 9. Le template de l'école de surf | ✅ | get-spaka/templates#8 (611b02a) ; ici, PR #32 |
-| 10. Registres privés et dépôts git | | |
-| 11. Vérifications avec les vrais agents | | |
+| 0. The probe: pnpm 12, Vite, wrangler and Node under permissions | ✅ | e762c96 (results in [`docs/spikes/packages.md`](../spikes/packages.md)); fix found along the way, the Pi shell's `node` under `/Users`: get-spaka/spaka#4 |
+| 1. Spaka's pnpm and the project's `node_modules` | ✅ | 999d123 |
+| 2. `add_package`, its rules and the Packages section | ✅ | 0cc63a3 |
+| 3. Packages in the browser | ✅ | 7936aee; on Windows, Rolldown alone (Q557) ec86e33 |
+| 4. The 37 templates move to packages | ✅ | aed0742; get-spaka/templates 6fa8752 (branch `template/packages`) |
+| 5. Server modules in the preview | ✅ | 57c1276 |
+| 6. Secrets | ✅ | 3ea6df4 |
+| 7. The static, Node and Cloudflare exports | ✅ | 75fb817 |
+| 8. Deploying to Cloudflare from Spaka | set aside (2026-11-29) | |
+| 9. The surf school template | ✅ | get-spaka/templates#8 (611b02a); here, PR #32 |
+| 10. Private registries and git repositories | | |
+| 11. Checks with the real agents | | |
 
-## Contexte
+## Context
 
-Tu as constaté qu'un site ne pouvait installer aucun paquet ni faire tourner son propre code serveur, et tu as demandé un plan (Q490). La conception est faite : Q490 à Q535, dans `docs/v2.0-decisions.md`, section « Packages and server modules ». Elle est complétée par trois ADR :
-- [0013](../adr/0013-packages-installed-by-spakas-own-pnpm.md) : les paquets ;
-- [0014](../adr/0014-server-modules-run-by-spakas-node.md) : les modules serveur ;
-- [0015](../adr/0015-the-cloudflare-builder-deploys-with-spakas-wrangler.md) : le déploiement sur Cloudflare.
+You found that a website could install no package and could not run its own server code, and you asked for a plan (Q490). The design is done: Q490 to Q535, in `docs/v2.0-decisions.md`, section "Packages and server modules". It is completed by three ADRs:
+- [0013](../adr/0013-packages-installed-by-spakas-own-pnpm.md): packages;
+- [0014](../adr/0014-server-modules-run-by-spakas-node.md): server modules;
+- [0015](../adr/0015-the-cloudflare-builder-deploys-with-spakas-wrangler.md): deploying to Cloudflare.
 
-Le glossaire gagne Package, Server module et Secret ; Builder et Published site sont revus.
+The glossary gains Package, Server module and Secret; Builder and Published site are revised.
 
-L'ordre suit Q490 : d'abord le côté navigateur (tranches 1 à 4), qui pose l'installation, puis le serveur (5 à 8), qui la réutilise. Viennent ensuite le template qui prouve le tout (9), les autres sources de paquets (10) et les vérifications de bout en bout (11).
+The order follows Q490: first the browser side (slices 1 to 4), which sets up installation, then the server (5 to 8), which reuses it. Then come the template that proves it all (9), the other package sources (10) and the end-to-end checks (11).
 
-## Ce que la recherche a établi (2026-11-27)
+## What the research established (2026-11-27)
 
 **pnpm 12**
-- C'est un exécutable natif en Rust (`@pnpm/exe.<plateforme>`, environ 55 Mo). Le paquet npm `pnpm` ne contient qu'un lanceur, qui télécharge ce binaire s'il manque. Spaka lance donc le binaire lui-même, par son chemin absolu.
-- La dernière version en JavaScript est pnpm 11.29.
-- `.npmrc` ne sert plus qu'aux registres, aux jetons, au TLS et aux proxys ; tous les autres réglages vivent dans `pnpm-workspace.yaml` ou dans un `config.yaml` global.
-- `--ignore-workspace` écarte tout `pnpm-workspace.yaml`. Rien ne permet d'ignorer le `.npmrc` du projet : Spaka le supprime lui-même.
-- `minimumReleaseAge` se compte en minutes et s'applique à toutes les dépendances. Quand la dernière version est trop jeune, pnpm prend la plus récente qui a l'âge, et `--config.minimum-release-age-strict=true` le rend strict.
-- `trustPolicy=no-downgrade` refuse une version qui a perdu la provenance des précédentes, et `blockExoticSubdeps` (activé par défaut) bloque les sous-dépendances venues de git ou d'une URL.
-- Le rangement isolated pose des liens relatifs qui restent dans le projet. `clone-or-copy` clone les fichiers sur macOS et les copie sous Windows ; une écriture dans `node_modules` ne touche jamais le store.
-- `--reporter=ndjson` donne la version choisie (`pnpm:root.added.version`).
-- pnpm 12 lance une fois `node --version` depuis le PATH : il lui faut un PATH sans les gestionnaires de Node du maker.
-- La sonde l'a vérifié (2026-11-27, [le rapport](../spikes/packages.md)) : les pièges posés dans le dossier personnel et dans le projet n'ont rien changé, mais le jeton d'un `.npmrc` du projet part bien vers le registre. Il faut donc le supprimer.
+- It is a native executable in Rust (`@pnpm/exe.<plateforme>`, about 55 MB). The npm package `pnpm` contains only a launcher, which downloads this binary if it is missing. Spaka therefore runs the binary itself, by its absolute path.
+- The last version in JavaScript is pnpm 11.29.
+- `.npmrc` now only serves for registries, tokens, TLS and proxies; all the other settings live in `pnpm-workspace.yaml` or in a global `config.yaml`.
+- `--ignore-workspace` sets aside any `pnpm-workspace.yaml`. Nothing allows ignoring the project's `.npmrc`: Spaka deletes it itself.
+- `minimumReleaseAge` is counted in minutes and applies to all dependencies. When the latest version is too young, pnpm takes the most recent one that is old enough, and `--config.minimum-release-age-strict=true` makes it strict.
+- `trustPolicy=no-downgrade` refuses a version that has lost the provenance of the previous ones, and `blockExoticSubdeps` (on by default) blocks subdependencies that come from git or a URL.
+- The isolated layout lays relative links that stay inside the project. `clone-or-copy` clones the files on macOS and copies them on Windows; a write in `node_modules` never touches the store.
+- `--reporter=ndjson` gives the chosen version (`pnpm:root.added.version`).
+- pnpm 12 runs `node --version` once from the PATH: it needs a PATH without the maker's Node managers.
+- The probe checked it (2026-11-27, [the report](../spikes/packages.md)): the traps laid in the home folder and in the project changed nothing, but the token of a project `.npmrc` does go to the registry. It must therefore be deleted.
 
-**Node d'Electron 45 (Node 24.22.2), mesuré**
-- Avec `--permission` et la lecture et l'écriture limitées au projet, sont refusés : le dossier personnel, `child_process`, les workers, `process.binding`, les addons et un `import()` venu d'ailleurs.
-- Restent ouverts : le réseau, les variables d'environnement, et un lien symbolique posé dans le projet qui pointe ailleurs (une limite documentée).
-- `--allow-net` n'arrive qu'avec Node 25.
-- Le TypeScript « effaçable » passe sans drapeau. `enum` et les propriétés de constructeur demandent `--experimental-transform-types`, et passent avec. Les imports écrivent `.ts`.
+**Electron 45's Node (Node 24.22.2), measured**
+- With `--permission` and reading and writing limited to the project, these are refused: the home folder, `child_process`, workers, `process.binding`, addons and an `import()` from elsewhere.
+- Still open: the network, environment variables, and a symbolic link laid in the project that points elsewhere (a documented limit).
+- `--allow-net` only arrives with Node 25.
+- "Erasable" TypeScript passes without a flag. `enum` and constructor properties require `--experimental-transform-types`, and pass with it. Imports write `.ts`.
 
-**Signaux publics**
-- Le score de recherche de npm vaut 1 pour tous les paquets : il ne sert plus.
-- Les signaux utiles : les téléchargements, les dates du registre (`time.created` pour le paquet, `time[version]` pour la version), les attestations Sigstore (`dist.attestations`), deps.dev (failles, licence, dépôt, OpenSSF Scorecard) et OSV.
+**Public signals**
+- npm's search score is 1 for every package: it is no longer of use.
+- The useful signals: downloads, the registry's dates (`time.created` for the package, `time[version]` for the version), Sigstore attestations (`dist.attestations`), deps.dev (vulnerabilities, license, repository, OpenSSF Scorecard) and OSV.
 
-## Choix techniques (sans nouvelle décision de produit)
+## Technical choices (with no new product decision)
 
-**Les dossiers de Spaka** (`<userData>` est le dossier de données de l'app)
-- `tools/pnpm-<version>/pnpm`, plus `tools/vite/` pour Vite (et un dossier à lui pour wrangler), installés par ce pnpm depuis un `package.json` et un lockfile livrés avec l'app.
-  - Vite pèse 20 Mo sans ses programmes natifs (tranche 3), et vient avec le premier paquet.
-  - Wrangler ne démarre pas sans workerd : avec lui, l'ensemble pèse environ 300 Mo, téléchargés au premier export pour Cloudflare. sharp (17 Mo) n'est pas nécessaire ; la façon de le laisser de côté se règle dans la tranche 7.
-- `pnpm/home`, `pnpm/config` (un `config.yaml` de Spaka, sans `auth.ini`), `pnpm/store`, `pnpm/cache`, `pnpm/state`, `pnpm/run` et un `npmrc` vide.
-- `server-files/<id du projet>/` : le dossier inscriptible des modules serveur dans l'aperçu (Q528).
-- Les secrets, à côté des comptes, chiffrés par `safeStorage` (comme `agent/auth.ts`).
+**Spaka's folders** (`<userData>` is the app's data folder)
+- `tools/pnpm-<version>/pnpm`, plus `tools/vite/` for Vite (and a folder of its own for wrangler), installed by this pnpm from a `package.json` and a lockfile shipped with the app.
+  - Vite weighs 20 MB without its native programs (slice 3), and comes with the first package.
+  - Wrangler does not start without workerd: with it, the whole weighs about 300 MB, downloaded on the first export for Cloudflare. sharp (17 MB) is not needed; how to leave it out is settled in slice 7.
+- `pnpm/home`, `pnpm/config` (a Spaka `config.yaml`, without `auth.ini`), `pnpm/store`, `pnpm/cache`, `pnpm/state`, `pnpm/run` and an empty `npmrc`.
+- `server-files/<project id>/`: the server modules' writable folder in the preview (Q528).
+- The secrets, next to the accounts, encrypted by `safeStorage` (like `agent/auth.ts`).
 
-**L'appel à pnpm**
-- L'environnement est une copie nettoyée : sans `npm_config_*`, `pnpm_config_*`, `PNPM_HOME`, `PNPM_CONFIG_HOME`, `XDG_*`, `CI`, `COREPACK_*` ni `NODE_OPTIONS`. Puis `PNPM_HOME`, `PNPM_CONFIG_HOME` et `XDG_RUNTIME_DIR` pointent vers les dossiers de Spaka, et le PATH ne contient que les dossiers du système et le `node` de Spaka.
-- La commande, telle que la sonde l'a lancée (les réglages que `pnpm add` n'a pas en drapeau passent par `--config.<nom>`) :
+**Calling pnpm**
+- The environment is a cleaned copy: without `npm_config_*`, `pnpm_config_*`, `PNPM_HOME`, `PNPM_CONFIG_HOME`, `XDG_*`, `CI`, `COREPACK_*` or `NODE_OPTIONS`. Then `PNPM_HOME`, `PNPM_CONFIG_HOME` and `XDG_RUNTIME_DIR` point to Spaka's folders, and the PATH contains only the system's folders and Spaka's `node`.
+- The command, as the probe ran it (the settings that `pnpm add` has no flag for go through `--config.<name>`):
 
   ```
-  pnpm add <nom> --save-exact --dir <projet> --ignore-workspace
-    --store-dir … --config.cache-dir=… --state-dir … --npmrc-auth-file <npmrc vide>
+  pnpm add <name> --save-exact --dir <project> --ignore-workspace
+    --store-dir … --config.cache-dir=… --state-dir … --npmrc-auth-file <empty npmrc>
     --registry=https://registry.npmjs.org/ --config.strict-ssl=true
     --ignore-scripts --ignore-pnpmfile --config.pm-on-fail=ignore --config.runtime=false
     --config.minimum-release-age=10080 --config.minimum-release-age-strict=true
@@ -79,298 +79,298 @@ L'ordre suit Q490 : d'abord le côté navigateur (tranches 1 à 4), qui pose l'i
     --config.update-notifier=false --reporter=ndjson   < /dev/null
   ```
 
-- `pnpm install` prend les mêmes drapeaux. Sans terminal, une version trop jeune demandée nommément est refusée au lieu d'être proposée ; sans version, pnpm prend la plus récente qui a l'âge.
-- Avant chaque installation, Spaka nettoie `package.json` :
-  - il retire `devEngines`, qui fait encore résoudre un Node par pnpm malgré `runtime=false` ;
-  - il pose `"type": "module"`, sans lequel Node lit chaque module serveur deux fois.
+- `pnpm install` takes the same flags. Without a terminal, a too-young version asked for by name is refused instead of being offered; without a version, pnpm takes the most recent one that is old enough.
+- Before each installation, Spaka cleans `package.json`:
+  - it removes `devEngines`, which still makes pnpm resolve a Node despite `runtime=false`;
+  - it sets `"type": "module"`, without which Node reads each server module twice.
 
-  L'agent est prévenu, comme pour le `.npmrc`.
-- Spaka valide d'abord le nom et la version : `npm`, `node`, `yarn`, `bun` et `deno` ont un sens spécial pour pnpm 12, comme les préfixes `jsr:`, `gh:`, `crate:`, `pypi:` et les autres.
+  The agent is told, as for the `.npmrc`.
+- Spaka validates the name and the version first: `npm`, `node`, `yarn`, `bun` and `deno` have a special meaning for pnpm 12, as do the prefixes `jsr:`, `gh:`, `crate:`, `pypi:` and the others.
 
-**Les outils de l'agent**
-- `add_package(name)`, `remove_package(name)` et `ask_secret(name, purpose, where_to_find)`, pour Claude (`spaka-tools.ts`) et pour le harness Pi (`pi/tools.ts`), comme `find_images`.
-- La carte de la zone grise et celle du secret sont des cartes de question (Q283), avec un champ masqué pour le secret.
+**The agent's tools**
+- `add_package(name)`, `remove_package(name)` and `ask_secret(name, purpose, where_to_find)`, for Claude (`spaka-tools.ts`) and for the Pi harness (`pi/tools.ts`), like `find_images`.
+- The gray-zone card and the secret's card are question cards (Q283), with a masked field for the secret.
 
-**Le process serveur de l'aperçu**
-- Un process par site ouvert : `ELECTRON_RUN_AS_NODE=1 <Electron> --permission --allow-fs-read=<projet> --allow-fs-write=<server-files> --experimental-transform-types <hôte>`.
-- L'hôte est un petit module de Spaka qui charge `server/*.ts|js` et parle au runtime du processus principal par un canal local (des requêtes `load`, `action` et `route`, et des réponses JSON ou des `Response`).
-- Sur macOS, le tout tourne sous `sandbox-exec`, dans un profil tiré de celui du shell du harness Pi (`agent/pi/shell.ts`). Il écrit seulement dans `server-files/<id>/`, et ne lance rien d'autre qu'Electron.
-  - Il permet de lire les métadonnées des dossiers du chemin de l'app, sans quoi Electron meurt au démarrage quand l'app est sous `/Users` (un checkout de développement, ou une app dans `~/Applications`).
-  - Il donne à Electron son vrai chemin, et non un chemin qui passe par un lien symbolique.
-- L'hôte doit être lisible sous `--permission` : `--allow-fs-read` le permet, ou il est lu hors de l'archive (`app.asar.unpacked`).
-- Il redémarre quand un fichier de `server/`, `package.json` ou le lockfile changent.
-- Ses erreurs et son `console` arrivent parmi les erreurs de la page (`look_at_preview`, les vérifications de fin de tour).
+**The preview's server process**
+- One process per open website: `ELECTRON_RUN_AS_NODE=1 <Electron> --permission --allow-fs-read=<project> --allow-fs-write=<server-files> --experimental-transform-types <host>`.
+- The host is a small Spaka module that loads `server/*.ts|js` and talks to the main process's runtime over a local channel (`load`, `action` and `route` requests, and JSON or `Response` replies).
+- On macOS, the whole runs under `sandbox-exec`, in a profile drawn from the Pi harness's shell's (`agent/pi/shell.ts`). It writes only in `server-files/<id>/`, and runs nothing other than Electron.
+  - It allows reading the metadata of the folders on the app's path, without which Electron dies at startup when the app is under `/Users` (a development checkout, or an app in `~/Applications`).
+  - It gives Electron its real path, not a path that goes through a symbolic link.
+- The host must be readable under `--permission`: `--allow-fs-read` allows it, or it is read outside the archive (`app.asar.unpacked`).
+- It restarts when a file in `server/`, `package.json` or the lockfile changes.
+- Its errors and its `console` arrive among the page's errors (`look_at_preview`, the end-of-turn checks).
 
-**Dans le runtime**
-- La balise `{% load nom … %}` attend la réponse du process, et le rendu devient asynchrone partout (`parseAndRender`).
-  - La sonde l'a mesuré : 3 à 6 % plus lent, le même HTML, et 0,1 à 0,2 ms par `load` jusqu'à un process enfant.
-  - `runtime.fetch` est déjà asynchrone. Environ 13 appels directs au rendu suivent, avec 6 fichiers de tests.
-  - Les notes et les datasources lues passent de l'instance du runtime au rendu lui-même, puisque deux rendus peuvent alors s'entrelacer.
-- `/_server/<nom>` (action et route) passe par le champ piège et la limite par visiteur de `collected.ts`.
-- L'API `data` réutilise `Datasources` et la validation des formulaires.
+**In the runtime**
+- The `{% load nom … %}` tag waits for the process's reply, and rendering becomes asynchronous everywhere (`parseAndRender`).
+  - The probe measured it: 3 to 6% slower, the same HTML, and 0.1 to 0.2 ms per `load` to a child process.
+  - `runtime.fetch` is already asynchronous. About 13 direct calls to rendering follow, with 6 test files.
+  - The notes and the datasources read move from the runtime instance to the render itself, since two renders can then interleave.
+- `/_server/<name>` (action and route) goes through `collected.ts`'s trap field and per-visitor limit.
+- The `data` API reuses `Datasources` and form validation.
 
-## Les tranches
+## The slices
 
-### 0. La sonde
+### 0. The probe
 
-But : vérifier avant de construire ce qui n'a été que lu.
-- Télécharger pnpm 12 (le binaire de la plateforme, son sha256) et lancer l'appel ci-dessus sur un projet jetable. Lire la configuration effective (`pnpm config list --json`), et voir une installation strict sans TTY, une version trop jeune et un `.npmrc` piégé.
-- Installer Vite et wrangler avec ce pnpm. Lancer Vite (build SSR et build d'un paquet pour le navigateur) et `wrangler deploy --dry-run --outdir`, avec le Node d'Electron. Essayer wrangler sans ses dépendances optionnelles (sans workerd).
-- Lancer un module serveur qui importe un paquet installé (les liens isolated), sous `--permission`, dans le sandbox macOS.
-- Mesurer ce que coûte un rendu asynchrone pour `{% load %}` dans LiquidJS.
-- Rapport dans `docs/spikes/` si quelque chose change le plan.
+Goal: check, before building, what has only been read.
+- Download pnpm 12 (the platform's binary, its sha256) and run the call above on a throwaway project. Read the effective configuration (`pnpm config list --json`), and see a strict installation without a TTY, a too-young version and a trapped `.npmrc`.
+- Install Vite and wrangler with this pnpm. Run Vite (SSR build and build of a package for the browser) and `wrangler deploy --dry-run --outdir`, with Electron's Node. Try wrangler without its optional dependencies (without workerd).
+- Run a server module that imports an installed package (the isolated links), under `--permission`, in the macOS sandbox.
+- Measure what an asynchronous render costs for `{% load %}` in LiquidJS.
+- A report in `docs/spikes/` if something changes the plan.
 
-### 1. Le pnpm de Spaka et le `node_modules` du projet
+### 1. Spaka's pnpm and the project's `node_modules`
 
-- `main/packages/pnpm.ts` : téléchargement à la première demande (version et sha256 dans un fichier épinglé de l'app), environnement nettoyé, appel, lecture du ndjson.
-- `node_modules` est exclu des exports, des archives de templates et du Glob et du Grep des deux agents. L'historique l'exclut déjà ([history.ts:33](../../apps/desktop/src/main/history/history.ts)), et l'aperçu l'ignore déjà.
-- Les outils de fichiers des deux agents refusent d'écrire dans `node_modules`.
-- Un `.npmrc` du projet est supprimé avant chaque installation, et l'agent est prévenu.
-- Tests unitaires : l'environnement, les drapeaux, l'analyse du ndjson, les exclusions.
+- `main/packages/pnpm.ts`: download on first request (version and sha256 in a file pinned in the app), cleaned environment, call, reading the ndjson.
+- `node_modules` is excluded from exports, template archives and both agents' Glob and Grep. The history already excludes it ([history.ts:33](../../apps/desktop/src/main/history/history.ts)), and the preview already ignores it.
+- Both agents' file tools refuse to write in `node_modules`.
+- A project `.npmrc` is deleted before each installation, and the agent is told.
+- Unit tests: the environment, the flags, parsing the ndjson, the exclusions.
 
-Fait le 2026-11-27 :
-- **`main/packages/pnpm.ts`** :
-  - Le téléchargement vérifie l'intégrité sha512 que donne le registre, plutôt qu'un sha256 : `pnpm.json` l'épingle pour six systèmes, avec la version 12.23.0.
-  - Le programme est lu dans le `.tgz` par un petit lecteur tar, puis écrit dans `tools/pnpm-<version>/` d'un seul coup. Un seul téléchargement sert tous les appels simultanés.
-  - L'environnement est nettoyé, les réglages passent tous par `--config.<nom>` (ils valent pour `add`, `remove` et `install`), et l'appel se fait sans terminal.
-  - `packageSpec` n'accepte qu'un nom du registre npm, avec une version exacte ou sans version.
-  - `readReport` lit le ndjson : les paquets ajoutés et retirés, les avertissements (y compris ceux en texte brut) et les erreurs avec leur code.
-- **`main/packages/project.ts`**, avant chaque appel :
-  - le `.npmrc` est supprimé, `devEngines` retiré et `"type": "module"` posé, et l'agent reçoit une phrase pour chaque changement ;
-  - un `.ignore` liste `node_modules/`. Fichier caché, il n'entre ni dans l'historique ni dans les exports.
-- **L'exclusion de `node_modules`** :
-  - Les exports (par `published`), les archives de templates, l'adaptation et le Glob et le Grep du harness Pi l'excluaient déjà.
-  - Le Grep de Claude lit le `.ignore`. Son Glob le lit aussi une fois `CLAUDE_CODE_GLOB_NO_IGNORE=false` posé dans l'environnement de l'agent.
-  - Une limite, vue avec ripgrep sur les arguments mêmes du binaire : un motif qui désigne le dossier lui-même, comme `**/*`, y entre encore, car un `--glob` de ripgrep passe devant les fichiers d'ignore.
-- **Les écritures** dans `node_modules` sont refusées :
-  - pour Claude, par une règle `Edit(<projet>/node_modules/**)` ;
-  - pour le harness Pi, dans ses `Write`, `Edit` et `Append`.
+Done on 2026-11-27:
+- **`main/packages/pnpm.ts`**:
+  - The download checks the sha512 integrity that the registry gives, rather than a sha256: `pnpm.json` pins it for six systems, with version 12.23.0.
+  - The program is read from the `.tgz` by a small tar reader, then written to `tools/pnpm-<version>/` in one go. A single download serves all simultaneous calls.
+  - The environment is cleaned, the settings all go through `--config.<name>` (they apply to `add`, `remove` and `install`), and the call is made without a terminal.
+  - `packageSpec` accepts only a name from the npm registry, with an exact version or without a version.
+  - `readReport` reads the ndjson: the packages added and removed, the warnings (including those in plain text) and the errors with their code.
+- **`main/packages/project.ts`**, before each call:
+  - the `.npmrc` is deleted, `devEngines` removed and `"type": "module"` set, and the agent receives a sentence for each change;
+  - a `.ignore` lists `node_modules/`. Being a hidden file, it enters neither the history nor the exports.
+- **Excluding `node_modules`**:
+  - The exports (through `published`), the template archives, the adaptation and the Pi harness's Glob and Grep already excluded it.
+  - Claude's Grep reads the `.ignore`. Its Glob reads it too once `CLAUDE_CODE_GLOB_NO_IGNORE=false` is set in the agent's environment.
+  - A limit, seen with ripgrep on the binary's actual arguments: a pattern that designates the folder itself, such as `**/*`, still goes into it, because a ripgrep `--glob` takes precedence over the ignore files.
+- **Writes** in `node_modules` are refused:
+  - for Claude, by an `Edit(<project>/node_modules/**)` rule;
+  - for the Pi harness, in its `Write`, `Edit` and `Append`.
 
-  La lecture reste permise : un README ou des types aident l'agent.
-- **Vérifié** : les tests unitaires, et `pnpm.real.test.ts` (`SPAKA_REAL_PNPM=1`). Ce dernier télécharge pnpm, l'ajoute à un projet piégé (un `.npmrc` à jeton, un `pnpm-workspace.yaml`, un `.pnpmfile.cjs`, `devEngines`), puis le retire, en 4,5 s.
+  Reading stays allowed: a README or types help the agent.
+- **Checked**: the unit tests, and `pnpm.real.test.ts` (`SPAKA_REAL_PNPM=1`). The latter downloads pnpm, adds it to a trapped project (a `.npmrc` with a token, a `pnpm-workspace.yaml`, a `.pnpmfile.cjs`, `devEngines`), then removes it, in 4.5 s.
 
-### 2. `add_package`, ses règles et la section Paquets
+### 2. `add_package`, its rules and the Packages section
 
-- `main/packages/rules.ts` lit les signaux : les téléchargements (l'API de téléchargements de npm), `time` et `dist.attestations` (le registre), la présence d'un script d'installation, deps.dev et OSV, le dépôt lié. Il compare aussi le nom aux paquets les plus téléchargés.
-- Le résultat est « accepté », « refusé » (une faille, ou un script d'installation nécessaire) ou « à demander » (moins de 90 jours, moins de 1 000 téléchargements par semaine, un nom proche d'un paquet connu, pas de dépôt).
-- `add_package` et `remove_package` pour les deux agents, et la carte au maker pour la zone grise.
-- Un `package.json` changé à la main est installé, avec les mêmes règles.
-- Dans les réglages du site, une section Paquets : nom, version, licence, source, côté, poids servi aux visiteurs, et un bouton Retirer.
-- Les failles : à l'ouverture d'un site et avant un export, les versions installées sont comparées à OSV. Une faille donne une carte qui propose une mise à jour à l'agent, et l'export l'avertit.
-- Tests unitaires des règles sur des réponses enregistrées ; vérification e2e de la carte.
+- `main/packages/rules.ts` reads the signals: downloads (npm's downloads API), `time` and `dist.attestations` (the registry), whether there is an install script, deps.dev and OSV, the linked repository. It also compares the name to the most downloaded packages.
+- The result is "accepted", "refused" (a vulnerability, or a required install script) or "to ask" (under 90 days, under 1,000 downloads a week, a name close to a known package, no repository).
+- `add_package` and `remove_package` for both agents, and the card to the maker for the gray zone.
+- A `package.json` changed by hand is installed, with the same rules.
+- In the website's settings, a Packages section: name, version, license, source, side, weight served to visitors, and a Remove button.
+- Vulnerabilities: when a website opens and before an export, the installed versions are compared with OSV. A vulnerability gives a card that offers the agent an update, and the export warns about it.
+- Unit tests of the rules on recorded responses; e2e check of the card.
 
-Décidé en route (Q536 à Q540, dans `docs/v2.0-decisions.md`) :
-- Ce que l'agent écrit lui-même dans les dépendances de `package.json` est remis comme installé, et l'agent est renvoyé à `add_package` ; ce que le maker écrit à la main hors d'un tour est installé, la zone grise avec une notice (Q536).
-- La faille à l'ouverture est une notice avec un bouton « Ask for the update » (Q538).
-- Seul un paquet qui compile du code natif à l'installation est refusé ; les autres scripts ne tournent pas, et l'agent le sait (Q539).
-- Une ligne refusée est retirée de `package.json` avant d'installer le reste, avec une notice (Q540).
+Decided along the way (Q536 to Q540, in `docs/v2.0-decisions.md`):
+- What the agent writes itself in `package.json`'s dependencies is put back as installed, and the agent is sent back to `add_package`; what the maker writes by hand outside a turn is installed, the gray zone with a notice (Q536).
+- The vulnerability at opening is a notice with an "Ask for the update" button (Q538).
+- Only a package that compiles native code at installation is refused; the other scripts do not run, and the agent knows it (Q539).
+- A refused line is removed from `package.json` before installing the rest, with a notice (Q540).
 
-Fait le 2026-11-27 :
-- **`main/packages/rules.ts`** :
-  - La version : la plus récente dans la plage demandée (une version, une plage ou un tag), sinon pas plus récente que `latest`, ni pré-version ni dépréciée, publiée il y a au moins 7 jours.
-  - Les signaux de cette version : le document complet du registre (l'abrégé n'a pas `time`), les téléchargements, OSV, et deps.dev pour la licence et le dépôt, que deps.dev vérifie par la provenance. deps.dev est facultatif ; le registre, les téléchargements et OSV hors d'atteinte font répondre à l'agent qu'il réessaie.
-  - Le verdict suit Q500 et Q539. `node-gyp-build` compte parmi les compilateurs : son script compile quand aucun binaire préparé ne convient.
-- **`main/packages/osv.ts`** : les failles d'un paquet, lues une fois avec toutes les versions qu'elles touchent (les intervalles d'OSV), d'où la version qui corrige ; et le lot des versions installées (`querybatch`, puis chaque faille lue une fois).
-- **`main/packages/names.ts`** : un nom à une lettre près (ajoutée, ôtée, changée, deux voisines inversées) d'un des 15 913 paquets les plus téléchargés (`well-known.json`, tiré de npm-high-impact 1.13.0, MIT), dès 5 caractères, ou le même nom sans ses tirets, points ni portée. Aucune des 100 bibliothèques web courantes essayées n'est prise pour un typosquat.
-- **`main/packages/lockfile.ts`** lit `pnpm-lock.yaml` : les paquets du projet avec leur plage, et chaque paquet installé avec ceux du projet qui l'amènent. `node_modules/.pnpm/lock.yaml` dit si `node_modules` est à jour (un dossier copié sans lui est réinstallé).
-- **`main/packages/packages.ts`** : `add`, `remove`, la remise en place après l'agent, la synchronisation d'un `package.json` changé à la main, la liste des réglages et les failles. Une installation à la fois par projet. Un site sans paquet ne lance jamais pnpm ni ne télécharge rien.
-- **Les agents** : `add_package` et `remove_package` dans `spaka-tools.ts`, pour Claude et pour le harness Pi, refusés en mode plan. La carte est une carte de question de Spaka (`agent.askQuestions`, qui partage l'attente de la carte des pages), sans choix recommandé ; l'agent rejoué fait tourner ces deux outils pour de vrai.
-- **L'interface** : la section Packages des réglages du site (nom, version, licence, source, côté, Remove avec confirmation), les notices après un changement à la main, la notice d'une faille avec son bouton, une notice dite une seule fois, et les avertissements de l'export.
-- **Vérifié** :
-  - 27 tests unitaires, sur des réponses enregistrées (nanoid, lodash, sqlite3, core-js) et un vrai lockfile (Vite et wrangler), dont celui des vérifications de fin d'outil ;
-  - `rules.real.test.ts` (`SPAKA_REAL_PACKAGES=1`) contre les vrais services, en 2 s ;
-  - `e2e/packages.e2e.ts` : la carte, refusée puis acceptée, la section, la faille à la réouverture et son bouton, Remove, avec un pnpm qui n'installe rien (pas sous Windows pour l'installation, où pnpm est un programme).
-- **Laissé à la tranche 3** : le poids servi aux visiteurs (la section l'affiche dès qu'il est connu), et la description de `add_package` et le skill site-scripts qui disent comment importer un paquet. Les modules de `scripts/` ne peuvent pas encore l'importer dans le navigateur.
-- **Une limite** : mettre à jour un paquet du projet ne met pas à jour une dépendance déjà résolue dans le lockfile. La notice d'une faille amenée par un autre paquet demande la mise à jour de celui-ci, mais l'agent peut devoir le retirer et l'ajouter de nouveau.
+Done on 2026-11-27:
+- **`main/packages/rules.ts`**:
+  - The version: the most recent in the requested range (a version, a range or a tag), otherwise no more recent than `latest`, neither a pre-release nor deprecated, published at least 7 days ago.
+  - That version's signals: the registry's full document (the abbreviated one has no `time`), downloads, OSV, and deps.dev for the license and the repository, which deps.dev checks through provenance. deps.dev is optional; the registry, downloads and OSV out of reach make the agent get the answer to try again.
+  - The verdict follows Q500 and Q539. `node-gyp-build` counts among the compilers: its script compiles when no prepared binary fits.
+- **`main/packages/osv.ts`**: a package's vulnerabilities, read once with all the versions they affect (OSV's ranges), hence the version that fixes them; and the batch of installed versions (`querybatch`, then each vulnerability read once).
+- **`main/packages/names.ts`**: a name one letter away (added, removed, changed, two neighbors swapped) from one of the 15,913 most downloaded packages (`well-known.json`, drawn from npm-high-impact 1.13.0, MIT), from 5 characters on, or the same name without its hyphens, dots or scope. None of the 100 common web libraries tried is taken for a typosquat.
+- **`main/packages/lockfile.ts`** reads `pnpm-lock.yaml`: the project's packages with their range, and each installed package with the project's packages that bring it in. `node_modules/.pnpm/lock.yaml` says whether `node_modules` is up to date (a folder copied without it is reinstalled).
+- **`main/packages/packages.ts`**: `add`, `remove`, putting things back after the agent, syncing a `package.json` changed by hand, the settings' list and the vulnerabilities. One installation at a time per project. A website without packages never runs pnpm or downloads anything.
+- **The agents**: `add_package` and `remove_package` in `spaka-tools.ts`, for Claude and for the Pi harness, refused in plan mode. The card is a Spaka question card (`agent.askQuestions`, which shares the wait of the pages card), with no recommended choice; the replayed agent runs these two tools for real.
+- **The interface**: the Packages section of the website's settings (name, version, license, source, side, Remove with confirmation), the notices after a change by hand, the notice of a vulnerability with its button, a notice said only once, and the export's warnings.
+- **Checked**:
+  - 27 unit tests, on recorded responses (nanoid, lodash, sqlite3, core-js) and a real lockfile (Vite and wrangler), including the one for the end-of-tool checks;
+  - `rules.real.test.ts` (`SPAKA_REAL_PACKAGES=1`) against the real services, in 2 s;
+  - `e2e/packages.e2e.ts`: the card, refused then accepted, the section, the vulnerability on reopening and its button, Remove, with a pnpm that installs nothing (not on Windows for the installation, where pnpm is a program).
+- **Left to slice 3**: the weight served to visitors (the section shows it as soon as it is known), and the description of `add_package` and the site-scripts skill that say how to import a package. The modules in `scripts/` cannot import it in the browser yet.
+- **A limit**: updating one of the project's packages does not update a dependency already resolved in the lockfile. The notice of a vulnerability brought in by another package asks for the update of that one, but the agent may have to remove it and add it again.
 
-### 3. Les paquets dans le navigateur
+### 3. Packages in the browser
 
-- Pour chaque paquet importé par `scripts/*.js` (lu dans les imports), Vite fait un module ES servi à `/_spaka/packages/<nom>@<version>.js`, avec sa notice de licence, gardé en cache par version.
-- L'entrée de Vite réexporte aussi l'export par défaut (`export *` le laisse de côté). Spaka ajoute lui-même la notice de licence en tête du module : `build.license` de Vite ne fait que lister les licences dans `.vite/license.md`.
-- La page reçoit une import map, dans l'aperçu (`preview/server.ts`) comme dans les trois exports.
-- `scripts/libraries.json` et `scripts/lib/` ne sont plus lus (`runtime/scripts.ts`, `head.ts`). `template:check` les refuse.
-- Le skill site-scripts est réécrit : les paquets à la place des librairies, et les imports à la place des globales (`import { animate } from "motion"`).
-- Vérification : un site qui ajoute embla-carousel, dans l'aperçu et dans un export statique servi hors ligne.
+- For each package imported by `scripts/*.js` (read from the imports), Vite makes an ES module served at `/_spaka/packages/<name>@<version>.js`, with its license notice, cached per version.
+- Vite's entry also re-exports the default export (`export *` leaves it out). Spaka adds the license notice at the top of the module itself: Vite's `build.license` only lists the licenses in `.vite/license.md`.
+- The page receives an import map, in the preview (`preview/server.ts`) as in the three exports.
+- `scripts/libraries.json` and `scripts/lib/` are no longer read (`runtime/scripts.ts`, `head.ts`). `template:check` refuses them.
+- The site-scripts skill is rewritten: packages instead of libraries, and imports instead of globals (`import { animate } from "motion"`).
+- Check: a website that adds embla-carousel, in the preview and in a static export served offline.
 
-Décidé en route (des choix techniques, sans nouvelle question) :
-- **Rolldown en WebAssembly.** L'app publiée est signée avec le runtime renforcé de macOS, qui refuse de charger une bibliothèque native signée par un autre : le binding natif de rolldown, téléchargé par pnpm, ne se chargerait pas. Plutôt que d'ôter cette protection (`disable-library-validation`), Vite s'installe sans ses paquets optionnels, avec `@rolldown/binding-wasm32-wasi`, et l'hôte de build tourne sous les permissions de Node, qui refusent tout code natif. Mesuré : deux à six fois plus lent qu'en natif, mais sous la seconde (three.js en 0,3 à 0,5 s, Motion en 0,2 à 0,4 s), et gardé en cache. Le même chemin vaut sur chaque système et en développement.
-- **L'adresse** est `/assets/packages/<nom>@<version>[/<chemin>].js` plutôt que `/_spaka/packages/` : `/_spaka/` est la route de gestion des sites publiés, où le Worker de Cloudflare passe en premier.
-- **L'entrée de Vite est le nom importé lui-même**, résolu comme un navigateur le résout, avec `preserveEntrySignatures: "strict"` : le module exporte ce que le paquet exporte, son export par défaut compris, sans fichier d'entrée à écrire. Un paquet CommonJS n'a que son export par défaut.
-- **`scripts/libraries.json` et `scripts/lib/` restent lus jusqu'à la tranche 4**, et `template:check` ne les refuse pas encore : les 37 templates s'en servent, et la vérification des templates de la CI échouerait. Le skill et les instructions ne parlent plus que des paquets ; un site qui en a encore les garde.
+Decided along the way (technical choices, with no new question):
+- **Rolldown as WebAssembly.** The published app is signed with macOS's hardened runtime, which refuses to load a native library signed by someone else: rolldown's native binding, downloaded by pnpm, would not load. Rather than removing this protection (`disable-library-validation`), Vite is installed without its optional packages, with `@rolldown/binding-wasm32-wasi`, and the build host runs under Node's permissions, which refuse all native code. Measured: two to six times slower than native, but under a second (three.js in 0.3 to 0.5 s, Motion in 0.2 to 0.4 s), and cached. The same path holds on every system and in development.
+- **The address** is `/assets/packages/<name>@<version>[/<path>].js` rather than `/_spaka/packages/`: `/_spaka/` is the published websites' management route, where Cloudflare's Worker goes first.
+- **Vite's entry is the imported name itself**, resolved as a browser resolves it, with `preserveEntrySignatures: "strict"`: the module exports what the package exports, its default export included, with no entry file to write. A CommonJS package has only its default export.
+- **`scripts/libraries.json` and `scripts/lib/` are still read until slice 4**, and `template:check` does not refuse them yet: the 37 templates use them, and the CI's template check would fail. The skill and the instructions now speak only of packages; a website that still has them keeps them.
 
-Fait le 2026-11-27 :
-- **`main/packages/vite.ts`** : le pnpm de Spaka installe Vite 8.3.8 dans `tools/vite/` depuis `vite/package.json` et `vite/pnpm-lock.yaml` (faits avec les drapeaux de Spaka, donc sans version de moins de 7 jours), en lockfile figé et sans paquets optionnels (`pnpmFlags(…, { tools: true })`). L'installation se fait en place, car sous Windows les jonctions de pnpm gardent des chemins absolus qu'un dossier déplacé casserait ; une marque écrite après pnpm (`installed.txt`, le hachage du lockfile) dit qu'elle est allée au bout, et une installation interrompue est refaite. La copie du lockfile que pnpm garde dans `node_modules` ne peut pas servir : elle omet les paquets optionnels laissés de côté. Une seule installation sert tous les appels.
-- **`main/packages/build-host.mjs`**, lancé par le Node de Spaka avec `--permission --allow-fs-read=* --allow-wasi --allow-worker` : il lit, mais n'écrit rien, ne lance aucun programme et ne charge aucun code natif. Il reçoit la liste des modules sur stdin et rend leur code sur stdout, et une erreur de rolldown en une ligne, sans le dossier du projet.
-- **`main/packages/modules.ts`** : un module par nom ou chemin importé, fait par lots (un seul hôte pour tous ceux qui manquent).
-  - Le reste de l'import map lui est laissé en externe, sauf un paquet dont il amène une autre version : `three/addons/…` importe le `three` de la page.
-  - En tête, une notice par paquet empaqueté (trouvé par les fichiers que rolldown a lus) : nom, version, licence, et le texte du fichier de licence quand le paquet en livre un (embla-carousel et ogl n'en livrent pas).
-  - Gardé dans `package-modules/` pour tous les sites, sous un hachage de ce dont il est fait : le nom importé, la version du paquet et de tout ce qu'il amène (le lockfile), ce qu'il laisse en externe, et les outils de cette version de Spaka. Une erreur n'est jamais gardée.
-- **`runtime/scripts.ts`** : `packageImports` lit les imports de `scripts/**/*.js` (sauf `scripts/lib/`) et la version installée dans `node_modules`, d'où les entrées de l'import map (`SiteAssets.packages`). Un paquet importé mais pas installé, ou un nom qui n'en est pas un, est une note. L'import map passe dans la tête avant le script de démarrage, dans l'aperçu comme une fois exporté, et dans `site.json`.
-- **L'aperçu** sert les modules à leur adresse, fait le premier demandé avec tous ceux qui manquent, et un module que Spaka n'a pas pu faire lève une erreur que l'aperçu lit dans la console. Il ne sert plus `node_modules`, `package.json` ni le lockfile, comme un export. La page se recharge quand l'import map change. Les modules d'un site sont faits d'avance après chaque installation, et Vite s'installe avec le premier paquet.
-- **Les exports** reçoivent les modules de l'app (`BuildOptions.packageModules`), les écrivent dans `assets/packages/`, et avertissent pour un module manquant. `package.json`, le lockfile et `node_modules` n'y entrent jamais.
-- **L'agent** : une note dès qu'un script qu'il écrit importe un paquet pas installé ; la description de `add_package` dit comment l'importer ; le skill site-scripts et les instructions parlent des paquets et des imports.
-- **Les réglages** : le poids servi aux visiteurs, compressé, pour chaque paquet dont les modules sont faits.
-- **Vérifié** :
-  - les tests unitaires : les imports et l'import map, les modules faits avec le Vite du dépôt (la notice, l'export par défaut, le chemin qui partage son paquet, CommonJS, le cache, les erreurs), la route de l'aperçu, les exports, la note à l'agent ;
-  - `e2e/browser-packages.e2e.ts` (il remplace `libraries.e2e.ts`, et demande le réseau) : les cinq paquets du skill écrits dans `package.json`, installés par le vrai pnpm sous les règles, faits par le vrai Vite sous les permissions de Node, chacun à l'œuvre en mode visiteur sans erreur, le module d'exemple du skill compris ; puis l'export statique, servi avec toute autre adresse refusée, où ils marchent pareil. En 10 s, téléchargements compris.
-- **Limites** : la feuille de style d'un paquet n'est pas importée (l'agent copie ce qu'il faut dans `styles/`, le skill le dit) ; le module d'un paquet en contient tout, quoi qu'on en importe.
+Done on 2026-11-27:
+- **`main/packages/vite.ts`**: Spaka's pnpm installs Vite 8.3.8 in `tools/vite/` from `vite/package.json` and `vite/pnpm-lock.yaml` (made with Spaka's flags, so with no version under 7 days old), with a frozen lockfile and without optional packages (`pnpmFlags(…, { tools: true })`). The installation is done in place, because on Windows pnpm's junctions keep absolute paths that a moved folder would break; a mark written after pnpm (`installed.txt`, the lockfile's hash) says it went all the way through, and an interrupted installation is redone. The copy of the lockfile that pnpm keeps in `node_modules` cannot be used: it omits the optional packages left out. A single installation serves all calls.
+- **`main/packages/build-host.mjs`**, run by Spaka's Node with `--permission --allow-fs-read=* --allow-wasi --allow-worker`: it reads, but writes nothing, runs no program and loads no native code. It receives the list of modules on stdin and returns their code on stdout, and a rolldown error on one line, without the project's folder.
+- **`main/packages/modules.ts`**: one module per imported name or path, made in batches (a single host for all those missing).
+  - The rest of the import map is left external to it, except a package of which it brings in another version: `three/addons/…` imports the page's `three`.
+  - At the top, one notice per bundled package (found from the files rolldown read): name, version, license, and the text of the license file when the package ships one (embla-carousel and ogl do not).
+  - Kept in `package-modules/` for all websites, under a hash of what it is made of: the imported name, the version of the package and of everything it brings in (the lockfile), what it leaves external, and the tools of this version of Spaka. An error is never kept.
+- **`runtime/scripts.ts`**: `packageImports` reads the imports of `scripts/**/*.js` (except `scripts/lib/`) and the version installed in `node_modules`, hence the import map's entries (`SiteAssets.packages`). A package imported but not installed, or a name that is not one, is a note. The import map goes in the head before the startup script, in the preview as once exported, and in `site.json`.
+- **The preview** serves the modules at their address, makes the first one requested along with all those missing, and a module that Spaka could not make throws an error that the preview reads in the console. It no longer serves `node_modules`, `package.json` or the lockfile, like an export. The page reloads when the import map changes. A website's modules are made ahead of time after each installation, and Vite is installed with the first package.
+- **The exports** receive the app's modules (`BuildOptions.packageModules`), write them in `assets/packages/`, and warn about a missing module. `package.json`, the lockfile and `node_modules` never go into them.
+- **The agent**: a note as soon as a script it writes imports a package that is not installed; the description of `add_package` says how to import it; the site-scripts skill and the instructions speak of packages and imports.
+- **The settings**: the weight served to visitors, compressed, for each package whose modules are made.
+- **Checked**:
+  - the unit tests: the imports and the import map, the modules made with the repository's Vite (the notice, the default export, the path that shares its package, CommonJS, the cache, the errors), the preview's route, the exports, the note to the agent;
+  - `e2e/browser-packages.e2e.ts` (it replaces `libraries.e2e.ts`, and needs the network): the skill's five packages written in `package.json`, installed by the real pnpm under the rules, made by the real Vite under Node's permissions, each at work in visitor mode without errors, the skill's example module included; then the static export, served with every other address refused, where they work the same. In 10 s, downloads included.
+- **Limits**: a package's stylesheet is not imported (the agent copies what is needed into `styles/`, the skill says so); a package's module contains all of it, whatever is imported from it.
 
-Repris le 2026-11-28 (Q557) : sous Windows, aucun paquet n'avait de module. Vite donnait au Rolldown en WebAssembly des chemins `D:/…`, qu'il prend pour relatifs et ne lit jamais (« Cannot resolve entry module »), et le Rolldown natif, qui les lit, est bloqué par Smart App Control (rolldown/rolldown#10801).
-- **`build-host.mjs`** appelle Rolldown lui-même, sans Vite : `platform: "browser"`, les conditions et les champs que Vite prend pour un navigateur en production, `process.env.NODE_ENV` remplacé, `es2022`, minifié, les commentaires légaux gardés, et la feuille de style d'un paquet laissée de côté par un plugin.
-- **`wasi-drives.mjs`**, chargé avant lui dans chacun de ses threads (`--import`) : sous Windows, chaque lecteur est ouvert dans le WASI comme `/c`, `/d`…, et la cible d'un lien est rendue sous cette forme : celle d'une jonction (un chemin Windows absolu) comme celle d'un lien symbolique relatif, que le pnpm 12 de Spaka fait quand Windows le permet (avec des `\`) ; ailleurs il ne fait rien. La traduction ne vaut que pour Rolldown en WebAssembly : les tests unitaires prennent le Rolldown natif du dépôt, qui lit les chemins Windows.
-- **`main/packages/rolldown.ts`** (qui remplace `vite.ts`) : le pnpm de Spaka installe Rolldown 1.2.19 et son build WebAssembly dans `tools/rolldown/`, depuis `rolldown/package.json` et `rolldown/pnpm-lock.yaml` (mêmes paquets rolldown qu'avant, sans Vite ni ses dépendances).
-- **Vérifié** : les tests unitaires (le message d'un chemin non exporté vient maintenant de Rolldown), et `e2e/browser-packages.e2e.ts` sur macOS et Windows ; ce test s'arrête maintenant aux erreurs de la page et les montre.
+Taken up again on 2026-11-28 (Q557): on Windows, no package had a module. Vite gave Rolldown as WebAssembly `D:/…` paths, which it takes for relative and never reads ("Cannot resolve entry module"), and the native Rolldown, which reads them, is blocked by Smart App Control (rolldown/rolldown#10801).
+- **`build-host.mjs`** calls Rolldown itself, without Vite: `platform: "browser"`, the conditions and fields that Vite takes for a browser in production, `process.env.NODE_ENV` replaced, `es2022`, minified, legal comments kept, and a package's stylesheet left out by a plugin.
+- **`wasi-drives.mjs`**, loaded before it in each of its threads (`--import`): on Windows, each drive is opened in the WASI as `/c`, `/d`…, and a link's target is returned in that form: that of a junction (an absolute Windows path) as well as that of a relative symbolic link, which Spaka's pnpm 12 makes when Windows allows it (with `\`); elsewhere it does nothing. The translation applies only to Rolldown as WebAssembly: the unit tests take the repository's native Rolldown, which reads Windows paths.
+- **`main/packages/rolldown.ts`** (which replaces `vite.ts`): Spaka's pnpm installs Rolldown 1.2.19 and its WebAssembly build in `tools/rolldown/`, from `rolldown/package.json` and `rolldown/pnpm-lock.yaml` (the same rolldown packages as before, without Vite or its dependencies).
+- **Checked**: the unit tests (the message for a non-exported path now comes from Rolldown), and `e2e/browser-packages.e2e.ts` on macOS and Windows; this test now stops at the page's errors and shows them.
 
-### 4. Les 37 templates passent aux paquets
+### 4. The 37 templates move to packages
 
-- Repris de la tranche 3 : `scripts/libraries.json` et `scripts/lib/` ne sont plus lus (`runtime/scripts.ts`, `head.ts`, `START_JS`), et `template:check` les refuse.
-- **Le template montré en grand montre ses images, plus le site qui tourne (Q541, Q544)** : l'image pleine longueur de chaque page, celle de bureau, avec un choix Bureau / Téléphone pour celle du téléphone, et la liste des pages comme avant. Les cartes gardent leur couverture et leur survol. La vue d'un template (`templates/viewer.ts`) et sa `WebContentsView` disparaissent : un template n'a pas de `node_modules`, et ses paquets ne s'installent qu'une fois un site fait à partir de lui.
-- **Les images des pages entrent dans le .zip du template (Q545)**, téléchargé quand le template est montré en grand.
-- **`template:check` accepte tout paquet npm sous les règles de Spaka (Q542, Q546)** : aucune faille, aucune compilation native, pas de zone grise ; une version exacte, une licence ouverte, jamais GSAP ; un lockfile et pas de `node_modules`. Les imports sont des noms listés dans `package.json` ou des chemins relatifs, jamais une adresse. La vérification demande le réseau.
-- **Les templates à paquets déclarent `"app": "0.2.0"` (Q543)**, et l'app reste en 0.2.0 : aucune app Spaka n'a encore été publiée.
-- Un site fait à partir d'un template installe ses paquets avant que l'agent ne le regarde.
+- Carried over from slice 3: `scripts/libraries.json` and `scripts/lib/` are no longer read (`runtime/scripts.ts`, `head.ts`, `START_JS`), and `template:check` refuses them.
+- **The template shown large shows its pictures, rather than the running website (Q541, Q544)**: the full-length picture of each page, the desktop one, with a Desktop / Phone choice for the phone one, and the list of pages as before. The cards keep their cover and their hover. A template's view (`templates/viewer.ts`) and its `WebContentsView` go away: a template has no `node_modules`, and its packages are only installed once a website is made from it.
+- **The pages' pictures go into the template's .zip (Q545)**, downloaded when the template is shown large.
+- **`template:check` accepts any npm package under Spaka's rules (Q542, Q546)**: no vulnerability, no native compilation, no gray zone; an exact version, an open license, never GSAP; a lockfile and no `node_modules`. The imports are names listed in `package.json` or relative paths, never an address. The check needs the network.
+- **Templates with packages declare `"app": "0.2.0"` (Q543)**, and the app stays at 0.2.0: no Spaka app has been published yet.
+- A website made from a template installs its packages before the agent looks at it.
 
-- Dans get-spaka/templates : chaque template remplace `libraries.json` par des paquets (Motion, Lenis, Splitting, Embla, OGL) et ses modules par des imports, avec son lockfile.
-- `FORMAT.md` est mis à jour.
-- `template:shoot` et `templates-again.e2e.ts` vérifient que rien ne bouge (les images ne devraient pas changer).
-- Une release des templates, publiée avec une app qui connaît les paquets.
+- In get-spaka/templates: each template replaces `libraries.json` with packages (Motion, Lenis, Splitting, Embla, OGL) and its modules with imports, with its lockfile.
+- `FORMAT.md` is updated.
+- `template:shoot` and `templates-again.e2e.ts` check that nothing moves (the pictures should not change).
+- A release of the templates, published with an app that knows packages.
 
-Décidé en route (Q541 à Q546 dans `docs/v2.0-decisions.md`, et des choix techniques sans nouvelle question) :
-- **`scripts/lib/` devient un dossier comme un autre**, des fichiers du site que ses modules importent par un chemin relatif : aucun template ne s'en servait. Un site qui a encore `scripts/libraries.json` reçoit une note qui dit à l'agent comment passer aux paquets ; rien n'en est chargé.
-- **`pnpm template:install <dossier>`** installe les paquets d'un template avec le pnpm et les réglages de Spaka, et écrit le lockfile qu'il livre. Son `node_modules` ne sert qu'à l'auteur : `.gitignore` le laisse de côté, comme le `.ignore` que pnpm écrit.
-- **La vérification en ligne** est dans `templates/check-packages.ts`, appelée par `template:check` et par la release ; `checkTemplate` reste hors ligne (les versions exactes, le lockfile, les imports) pour les tests. Chaque version n'est jugée qu'une fois par passage, et `template:check` prend plusieurs dossiers d'un coup : les 37 templates partagent cinq paquets, et les comptes de téléchargement de npm répondent 429 au-delà de quelques questions par minute. Une réponse 429 est reposée après l'attente qu'elle demande, deux fois au plus, pour l'app aussi. `template:release --offline` saute cette vérification, pour les vérifications de Spaka seulement (`templates-download.e2e.ts`), jamais pour une release publiée.
-- **Les paquets d'un template s'installent avant que le site ne s'ouvre**, l'écran de départ restant sur son envoi en cours : ses pages se chargent avec eux, sans erreur d'import au premier chargement, et l'agent les trouve.
-- **La lecture des imports ne prend que les instructions `import` et `export`** : le `"lunch-from"` de Saucer passait pour un import.
-- **La migration** : les membres de `Motion` utilisés, importés par leur nom (`import { animate, inView } from "motion";`), sous un autre nom là où le module a déjà le sien (le `animate` de Covered devient `motionAnimate`) ; Lenis, Splitting et Embla par leur export par défaut ; OGL par `"ogl"` au lieu de son adresse jsDelivr. Les gardes sur les globales tombent (Chalk, Earshot, Taper, Transfer). Chaque template monte d'une version mineure.
+Decided along the way (Q541 to Q546 in `docs/v2.0-decisions.md`, and technical choices with no new question):
+- **`scripts/lib/` becomes a folder like any other**, files of the website that its modules import by a relative path: no template used it. A website that still has `scripts/libraries.json` receives a note that tells the agent how to move to packages; nothing is loaded from it.
+- **`pnpm template:install <folder>`** installs a template's packages with Spaka's pnpm and settings, and writes the lockfile it ships. Its `node_modules` only serves the author: `.gitignore` leaves it out, as does the `.ignore` that pnpm writes.
+- **The online check** is in `templates/check-packages.ts`, called by `template:check` and by the release; `checkTemplate` stays offline (exact versions, the lockfile, the imports) for the tests. Each version is judged only once per pass, and `template:check` takes several folders at once: the 37 templates share five packages, and npm's download counts answer 429 beyond a few questions per minute. A 429 answer is asked again after the wait it requests, twice at most, for the app too. `template:release --offline` skips this check, for Spaka's checks only (`templates-download.e2e.ts`), never for a published release.
+- **A template's packages are installed before the website opens**, the start screen staying on its sending in progress: its pages load with them, with no import error on the first load, and the agent finds them.
+- **Reading imports only takes `import` and `export` statements**: Saucer's `"lunch-from"` passed for an import.
+- **The migration**: the `Motion` members used, imported by their name (`import { animate, inView } from "motion";`), under another name where the module already has its own (Covered's `animate` becomes `motionAnimate`); Lenis, Splitting and Embla by their default export; OGL by `"ogl"` instead of its jsDelivr address. The guards on globals go away (Chalk, Earshot, Taper, Transfer). Each template goes up one minor version.
 
-Fait le 2026-11-27 :
-- **`runtime/scripts.ts`** : `moduleSpecifiers` lit les imports des instructions `import` et `export` (et `import()`), `specifierPackage` en tire le paquet et son chemin. Sans module, aucune balise ; sinon l'import map, puis le script de démarrage, qui ne charge plus de librairie.
-- **`templates/check.ts`** : la section des paquets. `package.json` n'a que `name`, `private`, `type` et `dependencies`, en versions exactes, sans GSAP ; le lockfile, au format 9, correspond à `package.json` (`lockfileOf`) ; les modules n'importent que ce qu'il liste, et jamais une adresse ; un template à paquets déclare `"app": "0.2.0"`.
-- **`templates/check-packages.ts`** : chaque paquet jugé comme `add_package` le juge (`readSignals`, `judge`), une question au créateur devenant une erreur ; une licence ouverte, seule ou parmi les choix d'une expression SPDX ; puis OSV pour ce que le lockfile amène, en nommant le paquet qui l'amène.
-- **`pnpm template:install <dossier>`** et **`template:check`** sur plusieurs dossiers (`templates/cli.ts`) ; la release (`release.ts`, `scripts/release.mjs` dans get-spaka/templates) vérifie en ligne et met `pictures/pages/` dans le .zip.
-- **L'écran de départ** : `templates/large.ts` donne les pages montrées et l'image de chacune (`templates:pages`, `templates:page-picture`), `StartPanel.tsx` les montre avec le choix Bureau / Téléphone ; `templates/viewer.ts` et ses canaux disparaissent.
-- **Dans get-spaka/templates** (branche `template/packages`, 6fa8752) : 36 templates passent aux paquets (Ruled n'a pas de script), mêmes versions qu'avant (motion 14.9.0, lenis 1.3.27, splitting 1.1.0, embla-carousel 8.6.0, ogl 1.0.11) ; `FORMAT.md`, le README, `.gitignore`.
-- **Vérifié** :
-  - `pnpm template:check apps/desktop/templates/*/ --finished` : 37 templates, aucune erreur, aucun avertissement, les paquets vérifiés en ligne en 17 s ; sur une copie avec `lodash 4.17.20` et `left-pad 1.3.0`, les quatre failles de lodash et l'abandon de left-pad ;
-  - une release à blanc avec le `release.mjs` refait : les 37 en 24 s, des .zip jusqu'à 21 Mo ;
-  - `templates-again.e2e.ts` : les 37 copiés passent la vérification d'après modification, avec leurs paquets installés ;
-  - `template:shoot` d'Ember (quatre paquets, OGL compris) et d'Overhead (Embla) : les 14 images des pages d'Overhead identiques au pixel près ; celles d'Ember ne diffèrent que par le parallaxe lié au défilement (jusqu'à 4 % des pixels) et une étiquette de formulaire sur deux lignes au lieu de trois. Les images en place sont gardées ;
-  - `start.e2e.ts`, `templates-download.e2e.ts`, `scripts.e2e.ts`, `browser-packages.e2e.ts` ;
-  - les tests unitaires : la vérification en ligne sur des réponses écrites, le 429 reposé, les règles de `package.json`, du lockfile et des imports, les images des pages dans le .zip, une release arrêtée par un paquet refusé, les pages montrées en grand.
-- **Pas encore** : la release des templates (v17), qui attend une app qui connaît les paquets.
+Done on 2026-11-27:
+- **`runtime/scripts.ts`**: `moduleSpecifiers` reads the imports of `import` and `export` statements (and `import()`), `specifierPackage` draws the package and its path from them. Without a module, no tag; otherwise the import map, then the startup script, which no longer loads a library.
+- **`templates/check.ts`**: the packages section. `package.json` has only `name`, `private`, `type` and `dependencies`, in exact versions, without GSAP; the lockfile, in format 9, matches `package.json` (`lockfileOf`); the modules import only what it lists, and never an address; a template with packages declares `"app": "0.2.0"`.
+- **`templates/check-packages.ts`**: each package judged as `add_package` judges it (`readSignals`, `judge`), a question to the maker becoming an error; an open license, alone or among the choices of an SPDX expression; then OSV for what the lockfile brings in, naming the package that brings it in.
+- **`pnpm template:install <folder>`** and **`template:check`** on several folders (`templates/cli.ts`); the release (`release.ts`, `scripts/release.mjs` in get-spaka/templates) checks online and puts `pictures/pages/` in the .zip.
+- **The start screen**: `templates/large.ts` gives the pages shown and the picture of each (`templates:pages`, `templates:page-picture`), `StartPanel.tsx` shows them with the Desktop / Phone choice; `templates/viewer.ts` and its channels go away.
+- **In get-spaka/templates** (branch `template/packages`, 6fa8752): 36 templates move to packages (Ruled has no script), same versions as before (motion 14.9.0, lenis 1.3.27, splitting 1.1.0, embla-carousel 8.6.0, ogl 1.0.11); `FORMAT.md`, the README, `.gitignore`.
+- **Checked**:
+  - `pnpm template:check apps/desktop/templates/*/ --finished`: 37 templates, no error, no warning, the packages checked online in 17 s; on a copy with `lodash 4.17.20` and `left-pad 1.3.0`, lodash's four vulnerabilities and left-pad's abandonment;
+  - a dry-run release with the redone `release.mjs`: the 37 in 24 s, .zip files up to 21 MB;
+  - `templates-again.e2e.ts`: the 37 copied pass the after-change check, with their packages installed;
+  - `template:shoot` of Ember (four packages, OGL included) and of Overhead (Embla): the 14 pictures of Overhead's pages identical to the pixel; Ember's differ only by the scroll-linked parallax (up to 4% of the pixels) and a form label on two lines instead of three. The pictures in place are kept;
+  - `start.e2e.ts`, `templates-download.e2e.ts`, `scripts.e2e.ts`, `browser-packages.e2e.ts`;
+  - the unit tests: the online check on written responses, the 429 asked again, the rules of `package.json`, of the lockfile and of the imports, the pages' pictures in the .zip, a release stopped by a refused package, the pages shown large.
+- **Not yet**: the templates' release (v17), which waits for an app that knows packages.
 
-### 5. Les modules serveur dans l'aperçu
+### 5. Server modules in the preview
 
-- Le process serveur (choix techniques ci-dessus), avec la balise `{% load %}`, `/_server/<nom>` pour `action` et `route`, et `export const cache`.
-- L'API `data`, le SQL sur la base du site (`node:sqlite` dans l'aperçu), et les migrations de `server/migrations/`, appliquées dans l'ordre et notées dans une table de Spaka.
-- Le dossier inscriptible hors du projet.
-- Un nouveau skill, `server-modules`, avec la règle TypeScript, les trois fonctions, les secrets, le SQL et le cache. Un mot dans les instructions des deux agents.
-- Vérification e2e : un `load` qui appelle une API, une `action` avec son champ piège, une `route`, une migration, et une erreur qui arrive à l'agent.
+- The server process (technical choices above), with the `{% load %}` tag, `/_server/<name>` for `action` and `route`, and `export const cache`.
+- The `data` API, SQL on the website's database (`node:sqlite` in the preview), and the migrations in `server/migrations/`, applied in order and recorded in a Spaka table.
+- The writable folder outside the project.
+- A new skill, `server-modules`, with the TypeScript rule, the three functions, secrets, SQL and the cache. A word in both agents' instructions.
+- E2e check: a `load` that calls an API, an `action` with its trap field, a `route`, a migration, and an error that reaches the agent.
 
-Décidé en route (des choix techniques, sans nouvelle question) :
-- **L'hôte est empaqueté avec les deux serveurs publiés** (`scripts/bundle-hosts.mjs` → `out/hosts/modules.mjs`, livré dans les ressources de l'app) : il est lisible sous `--permission` et dans le sandbox sans être écrit nulle part, et il réutilise le code du runtime (`moduleHost`, les migrations), que l'export Node reprendra.
-- **Le canal est celui d'IPC de Node** (`stdio: "ipc"`), qui marche sous `--permission` ; `console` est renvoyé par ce canal, et la sortie standard d'un module y est lue aussi.
-- **La base de l'aperçu** est `<userData>/server-db/<id>/data.sqlite`, à côté du dossier inscriptible `server-files/<id>/`. Elle a la table `records`, vide : dans l'aperçu, ce que les visiteurs envoient reste des fiches de test, que l'API `data` lit et que le SQL ne voit pas. Le skill le dit.
-- **Le process ne démarre qu'au premier `load`, `action` ou `route`** qui nomme un module existant : un site sans `server/` n'en lance jamais.
-- **Une erreur de `load` est une note de la page** (`load weather: … (server/weather.ts:12)`), comme une balise qui échoue ; une erreur d'`action` ou de `route`, ce que les modules affichent et une migration qui échoue sont des erreurs de la page dans `look_at_preview` (`server/book: …`, `server console: …`). Une migration qui échoue est redite à chaque regard jusqu'à ce qu'elle change.
-- **Un appel qui dure plus de 30 s** arrête le process (une boucle infinie le bloquerait tout entier), qui redémarre au suivant.
-- **L'aperçu ne limite pas le maker** : il ne passe pas d'adresse de visiteur, comme pour `/_data/`, et la limite par visiteur ne vaut qu'une fois publié.
-- **Le Node 26 du système n'a plus `--experimental-transform-types`** : les tests prennent l'Electron du dépôt (Node 24), comme l'app.
+Decided along the way (technical choices, with no new question):
+- **The host is bundled with the two published servers** (`scripts/bundle-hosts.mjs` → `out/hosts/modules.mjs`, shipped in the app's resources): it is readable under `--permission` and in the sandbox without being written anywhere, and it reuses the runtime's code (`moduleHost`, the migrations), which the Node export will take up.
+- **The channel is Node's IPC** (`stdio: "ipc"`), which works under `--permission`; `console` is sent back over this channel, and a module's standard output is read there too.
+- **The preview's database** is `<userData>/server-db/<id>/data.sqlite`, next to the writable folder `server-files/<id>/`. It has the `records` table, empty: in the preview, what visitors send stays test records, which the `data` API reads and SQL does not see. The skill says so.
+- **The process only starts at the first `load`, `action` or `route`** that names an existing module: a website without `server/` never runs one.
+- **A `load` error is a note of the page** (`load weather: … (server/weather.ts:12)`), like a tag that fails; an `action` or `route` error, what the modules print and a migration that fails are page errors in `look_at_preview` (`server/book: …`, `server console: …`). A migration that fails is repeated at each look until it changes.
+- **A call that lasts more than 30 s** stops the process (an infinite loop would block it entirely), which restarts on the next one.
+- **The preview does not limit the maker**: it passes no visitor address, as for `/_data/`, and the per-visitor limit only applies once published.
+- **The system's Node 26 no longer has `--experimental-transform-types`**: the tests take the repository's Electron (Node 24), like the app.
 
-Fait le 2026-11-28 :
-- **`runtime/server.ts`** : les types des modules, `moduleHost` (l'import paresseux, refait après un échec ; le cache par arguments, 500 entrées au plus ; les données rendues simples, une date en texte ISO), `durationMs` et `VisitorLimiter`.
-- **`runtime/runtime.ts`** : le rendu devient asynchrone, chaque rendu avec son état (fichier, notes, datasources lues) et son instance de Liquid (0,02 ms) ; la balise `{% load nom arg: valeur %}` ; `/_server/<nom>` (l'action par htmx, avec le champ piège et la limite par visiteur, son fragment `answer` ; la route sinon) ; l'API `data` (`list`, et `add` validé comme un formulaire). Tout ce qui rendait dans l'app, le builder et les tests attend maintenant le rendu.
-- **`runtime/hosts/modules.ts`** (les modules de `server/`, les migrations de `server/migrations/` dans la table `spaka_migrations`, une par transaction, arrêtées à la première qui échoue ; le SQL sur `node:sqlite`) et **`hosts/modules-main.ts`**, l'hôte, avec **`modules-protocol.ts`** pour les messages.
-- **`preview/server-process.ts`** : un process par site, lancé par `sandbox-exec` sur macOS avec un profil tiré de celui du shell Pi (`confinedProfile` dans `agent/pi/shell.ts` : lecture du projet, de l'hôte et du bundle de l'app, écriture dans les deux dossiers du site, aucun autre programme), sous `--permission` partout ; l'environnement ne tient que les secrets du site (vides jusqu'à la tranche 6) ; redémarré quand `server/`, `package.json` ou le lockfile changent.
-- **L'agent** : le skill `server-modules` (les trois fonctions, le contexte, la balise, le formulaire, la base et ses migrations, la règle TypeScript, les paquets, ce qu'un module ne peut pas faire) ; les instructions et le skill htmx-patterns en parlent.
-- **Vérifié** :
-  - les tests unitaires : 8 pour la balise, le cache, `/_server/` et l'API `data` ; 4 pour le process réel (TypeScript, migrations, permissions et sandbox, erreurs situées, `console`, redémarrage après un module bloqué) ;
-  - `e2e/server-modules.e2e.ts` : un `load` qui appelle une API locale, gardé en cache ; une réservation par `action` jusqu'à « complet », le robot ignoré ; un calendrier par `route` ; l'erreur d'écriture dans le projet et le `console.log` dans le regard de l'agent ; une migration qui échoue ; un module changé relancé.
+Done on 2026-11-28:
+- **`runtime/server.ts`**: the modules' types, `moduleHost` (the lazy import, redone after a failure; the cache by arguments, 500 entries at most; the data made plain, a date as ISO text), `durationMs` and `VisitorLimiter`.
+- **`runtime/runtime.ts`**: rendering becomes asynchronous, each render with its state (file, notes, datasources read) and its Liquid instance (0.02 ms); the `{% load nom arg: valeur %}` tag; `/_server/<name>` (the action through htmx, with the trap field and the per-visitor limit, its `answer` fragment; the route otherwise); the `data` API (`list`, and `add` validated like a form). Everything that rendered in the app, the builder and the tests now waits for the render.
+- **`runtime/hosts/modules.ts`** (the modules of `server/`, the migrations of `server/migrations/` in the `spaka_migrations` table, one per transaction, stopped at the first that fails; SQL on `node:sqlite`) and **`hosts/modules-main.ts`**, the host, with **`modules-protocol.ts`** for the messages.
+- **`preview/server-process.ts`**: one process per website, run by `sandbox-exec` on macOS with a profile drawn from the Pi shell's (`confinedProfile` in `agent/pi/shell.ts`: reading the project, the host and the app's bundle, writing in the website's two folders, no other program), under `--permission` everywhere; the environment holds only the website's secrets (empty until slice 6); restarted when `server/`, `package.json` or the lockfile change.
+- **The agent**: the `server-modules` skill (the three functions, the context, the tag, the form, the database and its migrations, the TypeScript rule, packages, what a module cannot do); the instructions and the htmx-patterns skill speak of it.
+- **Checked**:
+  - the unit tests: 8 for the tag, the cache, `/_server/` and the `data` API; 4 for the real process (TypeScript, migrations, permissions and sandbox, located errors, `console`, restart after a blocked module);
+  - `e2e/server-modules.e2e.ts`: a `load` that calls a local API, cached; a booking by `action` until "full", the robot ignored; a calendar by `route`; the error of writing in the project and the `console.log` in the agent's look; a migration that fails; a changed module rerun.
 
-### 6. Les secrets
+### 6. Secrets
 
-- Un magasin par site, chiffré par `safeStorage`, et une section Secrets dans les réglages du site.
-- `ask_secret` : une carte avec un champ masqué. L'agent apprend seulement « fourni » ou « refusé ».
-- Le process serveur reçoit les secrets du site, et rien d'autre, dans son environnement. Un secret manquant donne une erreur claire.
-- Vérification : la valeur n'apparaît jamais dans la conversation, les fichiers, les journaux ni l'historique.
+- One store per website, encrypted by `safeStorage`, and a Secrets section in the website's settings.
+- `ask_secret`: a card with a masked field. The agent only learns "provided" or "refused".
+- The server process receives the website's secrets, and nothing else, in its environment. A missing secret gives a clear error.
+- Check: the value never appears in the conversation, the files, the logs or the history.
 
-Décidé en route (Q558 et Q559, sur des propositions visuelles, et des choix techniques sans nouvelle question) :
-- **La section Secrets ne réaffiche jamais une valeur** (Q558) : un secret se remplace ou se retire ; ceux que les modules lisent sans valeur sont « Missing », avec leur champ en place. Spaka les trouve en lisant `server/` (`env.NOM`, `env["NOM"]`, et les noms tirés de `env` par déstructuration).
-- **La carte d'`ask_secret` est une carte de question avec un champ masqué** (Q559). La valeur part par son propre canal (`secrets:provide`) ; la conversation n'en garde que « donné ». Des mots tapés dans la zone de message pendant qu'elle attend y restent : ils pourraient être la clé.
-- **Un secret lu sans valeur lève une erreur claire** dans le module (un `Proxy` sur `env`), qui arrive à l'agent avec les notes de la page.
-- **Le process serveur redémarre** quand un secret change, avec les nouvelles valeurs.
-- **`ask_secret` est refusé en mode plan**, comme `add_package`. Un secret déjà donné n'est pas redemandé : l'agent apprend qu'il existe.
+Decided along the way (Q558 and Q559, on visual proposals, and technical choices with no new question):
+- **The Secrets section never shows a value again** (Q558): a secret is replaced or removed; those that the modules read without a value are "Missing", with their field in place. Spaka finds them by reading `server/` (`env.NOM`, `env["NOM"]`, and the names drawn from `env` by destructuring).
+- **`ask_secret`'s card is a question card with a masked field** (Q559). The value goes through its own channel (`secrets:provide`); the conversation keeps only "given". Words typed in the message box while it waits stay there: they could be the key.
+- **A secret read without a value throws a clear error** in the module (a `Proxy` on `env`), which reaches the agent with the page's notes.
+- **The server process restarts** when a secret changes, with the new values.
+- **`ask_secret` is refused in plan mode**, like `add_package`. A secret already given is not asked for again: the agent learns that it exists.
 
-Fait le 2026-11-28 :
-- **`main/secrets/site-secrets.ts`** : un fichier `site-secrets.bin` chiffré par le coffre (`safeStorage`, ou le faux coffre des vérifications), par site : valeur, à quoi il sert, où le trouver, date ; et les secrets lus par les modules.
-- **L'agent** : `ask_secret(name, purpose, where_to_find)` pour Claude et le harness Pi ; la carte de Spaka (`agent.askSecret`) ; la réponse dit « donné » ou « pas donné », jamais la valeur ; le skill `server-modules` a une section Secrets.
-- **L'interface** : `SecretCard.tsx` et la section Secrets de `SiteSettings.tsx`.
-- **Vérifié** : les tests unitaires (le magasin, les secrets lus par les modules, la carte dans la conversation, l'erreur d'un secret manquant dans le vrai process) ; `e2e/secrets.e2e.ts` sur un enregistrement rejoué (`fixtures/secrets-recording.ts`) dont `ask_secret` tourne pour de vrai : l'erreur avant, la carte, les mots gardés dans la zone, « donné » pour l'agent, le module qui lit la clé ; le refus ; la section (manquant donné en place, remplacé, retiré) ; et la valeur absente de tout le dossier de données de Spaka et du projet (hors `site-secrets.bin`), comme de la conversation affichée.
+Done on 2026-11-28:
+- **`main/secrets/site-secrets.ts`**: a `site-secrets.bin` file encrypted by the vault (`safeStorage`, or the checks' fake vault), per website: value, what it is for, where to find it, date; and the secrets read by the modules.
+- **The agent**: `ask_secret(name, purpose, where_to_find)` for Claude and the Pi harness; Spaka's card (`agent.askSecret`); the answer says "given" or "not given", never the value; the `server-modules` skill has a Secrets section.
+- **The interface**: `SecretCard.tsx` and the Secrets section of `SiteSettings.tsx`.
+- **Checked**: the unit tests (the store, the secrets read by the modules, the card in the conversation, the error of a missing secret in the real process); `e2e/secrets.e2e.ts` on a replayed recording (`fixtures/secrets-recording.ts`) whose `ask_secret` runs for real: the error before, the card, the words kept in the box, "given" for the agent, the module that reads the key; the refusal; the section (missing given in place, replaced, removed); and the value absent from all of Spaka's data folder and the project (except `site-secrets.bin`), as from the conversation shown.
 
-### 7. Les exports statique, Node et Cloudflare
+### 7. The static, Node and Cloudflare exports
 
-- **Statique** : chaque `load` tourne à l'export (par le process serveur). `action` et `route` sont refusées, avec le message de l'export.
-- **Node** : le Rolldown de Spaka (`platform: "node"`, comme pour le navigateur depuis Q557, plutôt que le build SSR de Vite) empaquette `server/` et ses paquets à côté de `server.mjs`. Le serveur applique les migrations à son démarrage, et le dossier inscriptible vit à côté de `data.sqlite`. L'export avertit pour un paquet qui ne s'empaquette pas.
-- **Cloudflare** : wrangler empaquette le Worker à l'export, avec les migrations D1 de `server/migrations/`, les secrets en `.env` pour `wrangler secret`, et l'avertissement pour le dossier inscriptible absent.
-  - Wrangler tourne avec un préchargement qui pose `process.defaultApp = true` : sans lui, yargs prend Electron lancé comme Node pour une app empaquetée et lit le chemin du script comme une commande.
-  - `WRANGLER_SEND_METRICS=false`, et `XDG_CONFIG_HOME` dans le dossier wrangler de Spaka, où vont ses journaux.
-- Vérification : les trois exports du site de la tranche 5, Node lancé et Cloudflare avec `wrangler dev`.
+- **Static**: each `load` runs at export (through the server process). `action` and `route` are refused, with the export's message.
+- **Node**: Spaka's Rolldown (`platform: "node"`, as for the browser since Q557, rather than Vite's SSR build) bundles `server/` and its packages next to `server.mjs`. The server applies the migrations at startup, and the writable folder lives next to `data.sqlite`. The export warns about a package that does not bundle.
+- **Cloudflare**: wrangler bundles the Worker at export, with the D1 migrations from `server/migrations/`, the secrets in `.env` for `wrangler secret`, and the warning about the missing writable folder.
+  - Wrangler runs with a preload that sets `process.defaultApp = true`: without it, yargs takes Electron run as Node for a packaged app and reads the script's path as a command.
+  - `WRANGLER_SEND_METRICS=false`, and `XDG_CONFIG_HOME` in Spaka's wrangler folder, where its logs go.
+- Check: the three exports of slice 5's website, Node run and Cloudflare with `wrangler dev`.
 
-Décidé en route (des choix techniques, sans nouvelle question) :
-- **Le Rolldown de Spaka empaquette `server/` pour Node comme pour Cloudflare**, dans l'hôte de build de la tranche 3 (un mode « serveur », toujours sous les permissions de Node, en WebAssembly). Il sort `modules.mjs`, qui importe chaque module à son premier appel, et leurs morceaux dans `server/`, paquets compris. Pour Cloudflare il résout les paquets comme workerd (`workerd`, `worker`, `browser`), laisse les modules de Node à la compatibilité Node.js du Worker, et wrangler emballe le tout au déploiement.
-- **Rolldown part du vrai chemin du projet** : le code empaqueté nomme chaque fichier `server/book.ts`, et rien des dossiers de la machine.
-- **Un empaquetage qui échoue arrête l'export**, avec la raison de Rolldown (un paquet au code natif, un fichier manquant) : un site publié sans ses modules casserait en silence. Ses avertissements arrivent avec ceux de l'export.
-- **Statique** : les `load` tournent par le process serveur de l'aperçu, avec ses données. Un module qui a une `action` ou une `route` ne bloque pas l'export : l'export dit qu'elle n'a pas de serveur là (Q503), comme il le dit d'un formulaire sans service. `server/` n'est jamais copié dans les fichiers publiés.
-- **`site.json` gagne `server`** : les noms des modules, ceux des secrets, et les migrations. Le serveur Node applique les migrations à son démarrage ; le Worker reçoit celles de `server/migrations/` à la suite de `0001_records.sql` (`0002_places.sql`…), que `wrangler d1 migrations apply` applique une fois chacune.
-- **Les secrets dans `.env`** : ceux que Spaka garde remplacent ceux d'un export précédent ; ceux que les modules lisent sans valeur y sont en commentaire, à donner là. Pour Cloudflare, ils sont aussi dans `.dev.vars` (pour `wrangler dev`) et dans `secrets.required`. Un secret vide compte comme absent.
-- **Le dossier de fichiers** : `data/files` sur Node (à côté de `data.sqlite`, dans le volume `/data` avec Docker). Pour Cloudflare, l'export avertit quand un module prend `files`.
-- **Un `load` coupé par un redémarrage du process de l'aperçu** (un module changé, un secret donné) est refait une fois sur le nouveau process ; une `action` ou une `route` jamais, elle a pu écrire.
-- **Reporté à la tranche 8** : le préchargement de wrangler et ses variables, qui ne servent qu'à faire tourner le wrangler de Spaka ; et le mot « table » au singulier de l'étape de la base dans le guide de Publish, qui change avec le déploiement depuis Spaka (proposition visuelle).
+Decided along the way (technical choices, with no new question):
+- **Spaka's Rolldown bundles `server/` for Node as for Cloudflare**, in slice 3's build host (a "server" mode, still under Node's permissions, as WebAssembly). It outputs `modules.mjs`, which imports each module on its first call, and their chunks in `server/`, packages included. For Cloudflare it resolves packages as workerd does (`workerd`, `worker`, `browser`), leaves Node's modules to the Worker's Node.js compatibility, and wrangler wraps it all at deployment.
+- **Rolldown starts from the project's real path**: the bundled code names each file `server/book.ts`, and nothing of the machine's folders.
+- **A bundling that fails stops the export**, with Rolldown's reason (a package with native code, a missing file): a website published without its modules would break silently. Its warnings arrive with the export's.
+- **Static**: the `load`s run through the preview's server process, with its data. A module that has an `action` or a `route` does not block the export: the export says it has no server there (Q503), as it says of a form without a service. `server/` is never copied into the published files.
+- **`site.json` gains `server`**: the modules' names, the secrets' names, and the migrations. The Node server applies the migrations at startup; the Worker receives those from `server/migrations/` after `0001_records.sql` (`0002_places.sql`…), which `wrangler d1 migrations apply` applies once each.
+- **The secrets in `.env`**: those Spaka keeps replace those of a previous export; those the modules read without a value are in it as comments, to be given there. For Cloudflare, they are also in `.dev.vars` (for `wrangler dev`) and in `secrets.required`. An empty secret counts as absent.
+- **The files folder**: `data/files` on Node (next to `data.sqlite`, in the `/data` volume with Docker). For Cloudflare, the export warns when a module takes `files`.
+- **A `load` cut off by a restart of the preview's process** (a changed module, a secret given) is redone once on the new process; an `action` or a `route` never, it may have written.
+- **Postponed to slice 8**: wrangler's preload and its variables, which only serve to run Spaka's wrangler; and the singular word "table" in the database step of the Publish guide, which changes with deploying from Spaka (visual proposal).
 
-Fait le 2026-11-28 :
-- **Le runtime** : `hosts/node.ts` (les migrations au démarrage, `data/files`, les secrets lus dans l'environnement) et `hosts/worker.ts` (SQL sur D1, les secrets des bindings) font tourner `modules.mjs` ; `secretsEnv` et `modulesAmong` sont partagés avec l'aperçu.
-- **Les constructeurs** : `BuildOptions.server` (le process de l'aperçu, l'empaquetage, les secrets) ; `writeServerModules` et les lignes de `.env` dans `shared.ts` ; les guides Node et Cloudflare en parlent ; le skill `server-modules` a une section « Once published ».
-- **L'app** : `PackageModules.server` et le mode serveur de `build-host.mjs` ; `export:run` leur passe le process de l'aperçu, l'empaquetage et les secrets.
-- **Vérifié** : les tests unitaires (le runtime publié sur Node et sur un faux D1 ; l'empaquetage réel pour Node, exécuté, et pour un Worker ; les trois constructeurs, `.env` stable d'un export à l'autre ; un `load` qui survit à un redémarrage) ; `e2e/server-exports.e2e.ts` : l'export statique avec la réponse du `load` dans la page et l'avertissement de l'`action` ; le serveur Node lancé (migrations, secret de `.env`, réservation, calendrier, `data/files`) ; le Worker sous `wrangler dev` sur un D1 local ; et `servers`, `export`, `server-modules`, `secrets` toujours verts.
+Done on 2026-11-28:
+- **The runtime**: `hosts/node.ts` (the migrations at startup, `data/files`, the secrets read from the environment) and `hosts/worker.ts` (SQL on D1, the secrets from the bindings) run `modules.mjs`; `secretsEnv` and `modulesAmong` are shared with the preview.
+- **The builders**: `BuildOptions.server` (the preview's process, the bundling, the secrets); `writeServerModules` and the `.env` lines in `shared.ts`; the Node and Cloudflare guides speak of them; the `server-modules` skill has a "Once published" section.
+- **The app**: `PackageModules.server` and the server mode of `build-host.mjs`; `export:run` passes them the preview's process, the bundling and the secrets.
+- **Checked**: the unit tests (the published runtime on Node and on a fake D1; the real bundling for Node, executed, and for a Worker; the three builders, `.env` stable from one export to the next; a `load` that survives a restart); `e2e/server-exports.e2e.ts`: the static export with the `load`'s answer in the page and the `action`'s warning; the Node server run (migrations, secret from `.env`, booking, calendar, `data/files`); the Worker under `wrangler dev` on a local D1; and `servers`, `export`, `server-modules`, `secrets` still green.
 
-### 8. Le déploiement sur Cloudflare depuis Spaka
+### 8. Deploying to Cloudflare from Spaka
 
-- Le compte Cloudflare se connecte par le navigateur, comme `wrangler login`, avec le dossier de wrangler propre à Spaka.
-- Publier pour Cloudflare : création de la D1, migrations, envoi des secrets, déploiement. L'adresse que donne wrangler devient celle du site publié.
-- Le dialogue de publication (Q392) propose le déploiement et garde l'export en dossier pour chaque builder.
-- Vérification : un vrai déploiement sur ton compte, puis un second déploiement du même site.
+- The Cloudflare account connects through the browser, like `wrangler login`, with Spaka's own wrangler folder.
+- Publishing to Cloudflare: creating the D1, migrations, sending the secrets, deployment. The address wrangler gives becomes the published site's.
+- The publish dialog (Q392) offers deployment and keeps the export to a folder for each builder.
+- Check: a real deployment on your account, then a second deployment of the same website.
 
-### 9. Le template de l'école de surf
+### 9. The surf school template
 
-- Avec le skill making-templates : un brief que tu approuves d'abord. Puis la houle et le vent d'Open-Meteo en `load` avec cache, la réservation d'un cours en `action` avec des places limitées en SQL, le calendrier des cours en `.ics` par une `route` (paquet ical-generator), et un paquet côté navigateur si le design le demande.
-- Son guide (`TEMPLATE.md`) dit ce que le template fait côté serveur ; il n'a besoin d'aucun secret.
-- **Fait (2026-11-29).** Swash, brief approuvé ([`docs/template-briefs/swash.md`](../template-briefs/swash.md)) :
-  - Fogline Surf School à Linda Mar, Pacifica, en écran partagé ; la ligne de houle (`swell.js`) suit la hauteur et la période du jour.
-  - Quatre modules :
-    - `conditions` : un `load` gardé 30 min, qui appelle les API marine et prévision d'Open-Meteo ;
-    - `schedule` : un `load`, la semaine moins les places prises en SQL ;
-    - `book` : une `action`, qui prend les places en une requête qui ne peut pas surbooker, puis ajoute la réservation à `bookings` ;
-    - `calendar` : une `route` avec `ical-generator`, à l'heure de la plage.
-  - Q562 : l'API gratuite d'Open-Meteo est non commerciale. La clé `OPEN_METEO_KEY` reste facultative, et le crédit CC BY est montré à côté des données.
-  - `template:check` rend les pages avec chaque `load` muet et vérifie `server/` (imports, fichiers, `"app": "0.2.0"`) ; `server` fait partie d'un template.
-  - La mesure des regards ne prend plus un lien vers `/_server/…` pour une page manquante.
-  - Essayés pour de vrai : Open-Meteo, une réservation refusée au-delà des places, un `.ics` à 16:30 UTC pour 8:30 à Pacifica. Le paquet navigateur est Motion, pour l'échelle des niveaux.
+- With the making-templates skill: a brief that you approve first. Then Open-Meteo's swell and wind as a cached `load`, booking a lesson as an `action` with places limited in SQL, the lessons' calendar as `.ics` through a `route` (package ical-generator), and a browser-side package if the design calls for it.
+- Its guide (`TEMPLATE.md`) says what the template does on the server side; it needs no secret.
+- **Done (2026-11-29).** Swash, brief approved ([`docs/template-briefs/swash.md`](../template-briefs/swash.md)):
+  - Fogline Surf School at Linda Mar, Pacifica, in a split screen; the swell line (`swell.js`) follows the day's height and period.
+  - Four modules:
+    - `conditions`: a `load` cached 30 min, which calls Open-Meteo's marine and forecast APIs;
+    - `schedule`: a `load`, the week minus the places taken in SQL;
+    - `book`: an `action`, which takes the places in a query that cannot overbook, then adds the booking to `bookings`;
+    - `calendar`: a `route` with `ical-generator`, in the beach's time zone.
+  - Q562: Open-Meteo's free API is non-commercial. The `OPEN_METEO_KEY` key stays optional, and the CC BY credit is shown next to the data.
+  - `template:check` renders the pages with each `load` silent and checks `server/` (imports, files, `"app": "0.2.0"`); `server` is part of a template.
+  - Measuring the looks no longer takes a link to `/_server/…` for a missing page.
+  - Tried for real: Open-Meteo, a booking refused beyond the places, an `.ics` at 16:30 UTC for 8:30 in Pacifica. The browser package is Motion, for the levels' scale.
 
-### 10. Registres privés et dépôts git
+### 10. Private registries and git repositories
 
-- Un registre privé ou un scope (`@acme/*`), avec son jeton dans les Comptes, donné à pnpm par le `npmrc` de Spaka.
-- Un dépôt git, à un commit fixé.
-- Ces paquets échappent aux règles du registre public et sont marqués comme tels dans la section Paquets.
+- A private registry or a scope (`@acme/*`), with its token in Accounts, given to pnpm through Spaka's `npmrc`.
+- A git repository, at a fixed commit.
+- These packages escape the public registry's rules and are marked as such in the Packages section.
 
-### 11. Vérifications avec les vrais agents
+### 11. Checks with the real agents
 
-- Claude et le harness Pi (GPT-6.2 Sol, Gemini sur Vertex) : ajouter un paquet côté navigateur, écrire un module serveur qui appelle une API ouverte, demander un secret, exporter.
-- Sous Windows, ton essai : pnpm, le process serveur sous `--permission` seul, le déploiement.
+- Claude and the Pi harness (GPT-6.2 Sol, Gemini on Vertex): add a browser-side package, write a server module that calls an open API, ask for a secret, export.
+- On Windows, your try: pnpm, the server process under `--permission` alone, the deployment.
 
-## À vérifier, ou risques
+## To check, or risks
 
-- **Le poids de wrangler** : environ 300 Mo au premier export pour Cloudflare, workerd compris (tranche 0).
-- **La signature** sur macOS : un binaire téléchargé par l'app n'est pas mis en quarantaine, mais il faut le vérifier dans une app empaquetée.
-- **Le store et le projet sur deux volumes différents** : pnpm copie au lieu de cloner (plus de disque).
-- **Le réseau ouvert** aux modules serveur, et l'environnement qui peut contenir des secrets (ADR 0014).
-- **Le SQL des modules peut modifier `records`** (Q518) : les vérifications de Spaka doivent tolérer une table changée à son insu.
+- **Wrangler's weight**: about 300 MB on the first export for Cloudflare, workerd included (slice 0).
+- **Signing** on macOS: a binary downloaded by the app is not quarantined, but this must be checked in a packaged app.
+- **The store and the project on two different volumes**: pnpm copies instead of cloning (more disk).
+- **The network open** to server modules, and the environment that may contain secrets (ADR 0014).
+- **The modules' SQL can modify `records`** (Q518): Spaka's checks must tolerate a table changed without their knowing.

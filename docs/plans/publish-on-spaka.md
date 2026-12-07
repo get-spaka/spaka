@@ -1,466 +1,466 @@
-# Spaka v2 : plan de construction de la publication sur spaka.app (Q571-Q580)
+# Spaka v2: build plan for publishing on spaka.app (Q571-Q580)
 
-## État (2026-12-01) : les tranches 1 à 6 et 8 faites ; rien n'est déployé, en attendant la tranche 0
+## Status (2026-12-01): slices 1 to 6 and 8 done; nothing is deployed, waiting for slice 0
 
-| Tranche | Fait | Commits |
+| Slice | Done | Commits |
 |---|---|---|
-| 0. Les prérequis de Matt : le dépôt, Workers for Platforms, la zone, l'e-mail | le dépôt, créé par l'agent avec l'accord de Matt (2026-11-30) ; Workers for Platforms acheté par Matt, le namespace `spaka-sites` et la base D1 `spaka-hosting` créés par l'agent à sa demande ; la zone, l'Email Service sur `mail.spaka.app` et les jetons faits par Matt, l'API et le Worker de répartition déployés par la CI (2026-12-01). Reste la Public Suffix List, que Matt remet au jour où le site public de Spaka sera en ligne | hosting b03d7d4, 16240f5, #1, #2, #4 |
-| 1. Le paquet : manifeste, besoins du site, progression | ✅ | #36 |
-| 2. Les services d'hébergement dans l'app, le dossier d'abord | ✅ | #37 |
-| 3. get-spaka/hosting : les noms, les déploiements, le Worker de répartition | ✅, non déployé | get-spaka/hosting#1 |
-| 4. Les comptes Spaka : le lien par e-mail | ✅, non déployé | get-spaka/hosting#2, #40 |
-| 5. Le service Spaka dans l'app | ✅, sans écran (la tranche 6) | #41 |
-| 6. Les écrans A et F : le dialogue, la mise en ligne, la réussite | ✅ (Q582, version A) | #42 |
-| 7. L'écran C : le bouton Publish qui dit l'état | ✅ (Q591, version A allégée) | #45 |
-| 8. Les autres façons de publier, lisibles par un débutant | ✅ (Q583, version A) | #43 |
-| 9. GitHub Pages par son API | conçue (Q584-Q589), étapes 0 à 5 faites (app `spaka-publish`, essai réussi, chemin de base, compte, service, écrans), étape 6 : essai réel réussi sur macOS, Windows à faire ; liste des sites dans les réglages (Q590) faite | |
-| 10. La vérification en vrai et la documentation | la skill `spaka-help` réécrite sur l'app telle qu'elle est (2026-12-03) ; essai réel de Swash réussi sur macOS (2026-12-04, `e2e/spaka-hosting-real.e2e.ts`) après les correctifs de `site.json` et des types de fichiers ; reste Windows, et le retour en arrière, pas encore construit | #70, hosting#11, hosting#12 |
+| 0. Matt's prerequisites: the repository, Workers for Platforms, the zone, the e-mail | the repository, created by the agent with Matt's agreement (2026-11-30); Workers for Platforms bought by Matt, the `spaka-sites` namespace and the `spaka-hosting` D1 database created by the agent at his request; the zone, the Email Service on `mail.spaka.app` and the tokens done by Matt, the API and the dispatch Worker deployed by CI (2026-12-01). Left: the Public Suffix List, which Matt puts off until Spaka's public site is online | hosting b03d7d4, 16240f5, #1, #2, #4 |
+| 1. The bundle: manifest, the website's needs, progress | ✅ | #36 |
+| 2. Hosting services in the app, the folder first | ✅ | #37 |
+| 3. get-spaka/hosting: names, deployments, the dispatch Worker | ✅, not deployed | get-spaka/hosting#1 |
+| 4. Spaka accounts: the link by e-mail | ✅, not deployed | get-spaka/hosting#2, #40 |
+| 5. The Spaka service in the app | ✅, without a screen (slice 6) | #41 |
+| 6. Screens A and F: the dialog, putting online, the success | ✅ (Q582, version A) | #42 |
+| 7. Screen C: the Publish button that tells the state | ✅ (Q591, lightened version A) | #45 |
+| 8. The other ways to publish, readable by a beginner | ✅ (Q583, version A) | #43 |
+| 9. GitHub Pages through its API | designed (Q584-Q589), steps 0 to 5 done (`spaka-publish` app, successful spike, base path, account, service, screens), step 6: real try successful on macOS, Windows to do; list of websites in the settings (Q590) done | |
+| 10. The real check and the documentation | the `spaka-help` skill rewritten on the app as it is (2026-12-03); real try of Swash successful on macOS (2026-12-04, `e2e/spaka-hosting-real.e2e.ts`) after the fixes to `site.json` and to file types; left: Windows, and rolling back, not yet built | #70, hosting#11, hosting#12 |
 
-## Contexte
+## Context
 
-La revue du 2026-11-29 (l'artefact « Publier avec Spaka ») a montré que publier un site demande sept à neuf étapes, dont la moitié hors de Spaka : un dossier, Netlify Drop, un compte chez eux, puis l'adresse à recopier dans les réglages. L'app ne sait pas si le site est en ligne, et une mise à jour oblige à tout refaire. Matt veut que l'hébergement de Spaka, sur `<nom>.spaka.page`, devienne la voie recommandée, et que les autres façons restent ouvertes aux makers techniques.
+The review of 2026-11-29 (the "Publier avec Spaka" artifact) showed that publishing a website takes seven to nine steps, half of them outside Spaka: a folder, Netlify Drop, an account with them, then the address to copy into the settings. The app doesn't know whether the website is online, and an update means doing everything again. Matt wants Spaka's hosting, at `<name>.spaka.page`, to become the recommended way, and the other ways to stay open to technical makers.
 
-Décisions, dans `docs/v2.0-decisions.md` (section « Publishing ») :
-- **Q571, les écrans** : A, la première publication s'ouvre sur l'adresse, avec un seul bouton et les autres hébergeurs en rangée de logos. C, ensuite le bouton Publish dit l'état du site et ouvre un popover qui publie les changements. F, entre le clic et le résultat, les vraies étapes, puis un écran de réussite avec un QR code.
-- **Q572** : un site est publié à un seul endroit.
-- **Q573** : Spaka ne vend pas de noms de domaine pour l'instant.
-- **Q574** : l'hébergement commence par les seuls sous-domaines.
-- **Q575** : un builder fabrique un paquet, un hosting service le met en ligne ([ADR 0018](../adr/0018-a-builder-makes-a-bundle-a-hosting-service-puts-it-online.md), qui remplace Q534).
-- **Q576, Q580** : le compte Spaka se connecte par un lien envoyé par e-mail, par le service d'e-mail de Cloudflare.
-- **Q577** : l'ordre. D'abord le paquet, puis spaka.app, puis les écrans.
-- **Q578** : Workers for Platforms.
-- **Q579** : le code de l'hébergement vit dans un dépôt privé, get-spaka/hosting.
+Decisions, in `docs/v2.0-decisions.md` (section "Publishing"):
+- **Q571, the screens**: A, the first publish opens on the address, with a single button and the other hosts as a row of logos. C, afterwards the Publish button tells the website's state and opens a popover that publishes the changes. F, between the click and the result, the real steps, then a success screen with a QR code.
+- **Q572**: a website is published at one place.
+- **Q573**: Spaka doesn't sell domain names for now.
+- **Q574**: hosting starts with subdomains only.
+- **Q575**: a builder makes a bundle, a hosting service puts it online ([ADR 0018](../adr/0018-a-builder-makes-a-bundle-a-hosting-service-puts-it-online.md), which replaces Q534).
+- **Q576, Q580**: the Spaka account signs in with a link sent by e-mail, through Cloudflare's e-mail service.
+- **Q577**: the order. First the bundle, then spaka.app, then the screens.
+- **Q578**: Workers for Platforms.
+- **Q579**: the hosting's code lives in a private repository, get-spaka/hosting.
 
-## Ce qui ne change pas
+## What doesn't change
 
-- Les trois builders gardent ce qu'ils produisent : les pages, les copies WebP, `worker.mjs` avec D1 et ses migrations, `server.mjs` avec compose et Caddy.
-- L'API de gestion `/_spaka/` et le token de gestion (Q177, Q183, Q191). Pour un site sur spaka.app, l'app envoie elle-même le token comme secret du Worker et connaît l'adresse : l'onglet Content marche sans réglage, et le runtime n'a rien à apprendre.
-- Les façons actuelles (Netlify Drop, Cloudflare et le serveur par dossier, avec leurs guides) restent derrière les logos du dialogue A.
-- Le déploiement sur le compte Cloudflare du maker (ADR 0015, l'ancienne tranche 8 des paquets) n'est pas dans ce plan. Il deviendra un service de plus.
-- Hors du plan : les domaines personnels sur spaka.app (Q574), la vente de domaines (Q573). GitHub Pages par son API y est entré le 2026-12-01 (Q584, tranche 9) ; Netlify a quitté le dialogue (Q585), et les autres services tiers restent dehors.
+- The three builders keep what they make: the pages, the WebP copies, `worker.mjs` with D1 and its migrations, `server.mjs` with compose and Caddy.
+- The `/_spaka/` management API and the management token (Q177, Q183, Q191). For a website on spaka.app, the app itself sends the token as the Worker's secret and knows the address: the Content tab works without a setting, and the runtime has nothing to learn.
+- The current ways (Netlify Drop, Cloudflare and the server through a folder, with their guides) stay behind the logos of dialog A.
+- Deploying to the maker's Cloudflare account (ADR 0015, the packages plan's former slice 8) is not in this plan. It will become one more service.
+- Outside the plan: custom domains on spaka.app (Q574), selling domains (Q573). GitHub Pages through its API joined it on 2026-12-01 (Q584, slice 9); Netlify left the dialog (Q585), and the other third-party services stay out.
 
-## Tranche 0. Les prérequis de Matt
+## Slice 0. Matt's prerequisites
 
-Matt les fait lui-même : l'agent ne touche à aucun compte ni à aucun jeton.
-1. Le dépôt privé `get-spaka/hosting`.
-2. Workers for Platforms sur le compte Cloudflare de Spaka (il demande le plan Workers payant), et un dispatch namespace, par exemple `spaka-sites`.
-3. Dans la zone `spaka.page` (Q732, 2026-12-04 ; d'abord `spaka.app`) : un enregistrement générique `*.spaka.page` vers le Worker de répartition, et une règle qui redirige `spaka.page` et `www.spaka.page` vers `https://spaka.app`. Les noms de Spaka (`api`, `mail`, `templates`, le site) restent sur `spaka.app`, hors de la route.
-4. L'Email Service de Cloudflare (en bêta publique au 2026-11-30, avec le plan Workers payant) : `mail.spaka.app` ajouté comme domaine d'envoi (Compute & AI › Email Service › Onboard Domain), avec les enregistrements DNS qu'il pose sous ce nom (le MX de rebond, SPF, DKIM) et une politique DMARC sur `_dmarc.mail.spaka.app`. Un sous-domaine à part (Q592) : sa réputation d'envoi ne se mêle pas au domaine des sites. L'API envoie de `hello@mail.spaka.app`. Vérifier qu'un e-mail de connexion arrive dans une vraie boîte, hors des spams.
-5. Le jeton de la CI de get-spaka/hosting, limité aux Workers, à D1 et au namespace, dans un environnement GitHub ouvert à `main` seule.
-6. La demande d'inscription de `spaka.app` dans la Public Suffix List, à faire tôt : la revue prend des semaines. Elle isole les cookies d'un site à l'autre, et un site d'un maker ne pourra pas poser de cookie pour tous les autres. **Revu le 2026-12-04** : les sites passent à `<nom>.spaka.page` (Q732), et c'est `spaka.page` qui ira sur la liste, pas `spaka.app`. La liste demande, avant toute demande, 2 000 à 3 000 créateurs ayant un site sous le domaine, plus de deux ans d'enregistrement, une adresse de rôle qui répond sous 30 jours, `abuse@` et `security@` qui marchent, une page pour signaler les abus et un `security.txt` (Q734, faits sur spaka.app). La demande attend donc les créateurs ; d'ici là, le Worker de répartition retire l'attribut `Domain` des cookies des sites (Q733).
+Matt does them himself: the agent touches no account and no token.
+1. The private repository `get-spaka/hosting`.
+2. Workers for Platforms on Spaka's Cloudflare account (it requires the paid Workers plan), and a dispatch namespace, for example `spaka-sites`.
+3. In the `spaka.page` zone (Q732, 2026-12-04; at first `spaka.app`): a wildcard record `*.spaka.page` to the dispatch Worker, and a rule that redirects `spaka.page` and `www.spaka.page` to `https://spaka.app`. Spaka's names (`api`, `mail`, `templates`, the site) stay on `spaka.app`, outside the route.
+4. Cloudflare's Email Service (in public beta as of 2026-11-30, with the paid Workers plan): `mail.spaka.app` added as a sending domain (Compute & AI › Email Service › Onboard Domain), with the DNS records it sets under that name (the bounce MX, SPF, DKIM) and a DMARC policy on `_dmarc.mail.spaka.app`. A separate subdomain (Q592): its sending reputation doesn't mix with the websites' domain. The API sends from `hello@mail.spaka.app`. Check that a sign-in e-mail lands in a real inbox, not in spam.
+5. The CI token of get-spaka/hosting, limited to Workers, D1 and the namespace, in a GitHub environment open to `main` only.
+6. The request to add `spaka.app` to the Public Suffix List, to make early: the review takes weeks. It isolates cookies from one website to another, and one maker's website won't be able to set a cookie for all the others. **Revised on 2026-12-04**: websites move to `<name>.spaka.page` (Q732), and it is `spaka.page` that will go on the list, not `spaka.app`. Before any request, the list asks for 2,000 to 3,000 makers with a website under the domain, more than two years of registration, a role address that answers within 30 days, working `abuse@` and `security@`, a page to report abuse and a `security.txt` (Q734, done on spaka.app). The request therefore waits for the makers; until then, the dispatch Worker strips the `Domain` attribute from the websites' cookies (Q733).
 
-## Tranche 1. Le paquet : manifeste, besoins du site, progression
+## Slice 1. The bundle: manifest, the website's needs, progress
 
-Dans `packages/builder` (ADR 0018). Le dialogue Publish ne change pas.
-- **`analyse(project): SiteNeeds`**, une fonction pure, à côté de `collectedUse`. Elle donne les pages qui montrent ce que les visiteurs envoient, les formulaires, les modules serveur qui ont une `action` ou une `route`, ceux qui écrivent des fichiers, les secrets et les paquets.
-- **`supports(needs)`** : chaque builder dit ce qu'il sait faire, avec ses raisons. `check` disparaît, et les avertissements de `staticServerWarnings` et de Cloudflare sur les fichiers deviennent des raisons connues avant l'export.
-- **`build` rend un `SiteBundle`** : `kind` (`static`, `worker`, `node`), `dir`, `manifest` (chemin → sha256, taille, type), `secrets` (les noms), `migrations`, `warnings`, `pages`. `Output` calcule le sha256 au moment où il écrit. Le build va dans `builds/<id du projet>/` des données de l'app. Le dossier précédent est remplacé.
-- **`BuildIO`** : `onProgress(step, done, total)` pour `pages`, `images`, `modules` et `bundle`, et `signal`, vérifié entre deux pages et entre deux images.
-- Les en-têtes et les redirections restent ce qu'ils sont aujourd'hui, écrits par chaque builder. Les écrire de façon neutre attendra un service qui en a besoin.
-- Tests : `builders.test.ts` et `index.test.ts` vérifient le manifeste (les empreintes, les fichiers), `supports` sur les fixtures (Swash refusé en statique, avec la raison) et l'arrêt par `signal`.
+In `packages/builder` (ADR 0018). The Publish dialog doesn't change.
+- **`analyse(project): SiteNeeds`**, a pure function, next to `collectedUse`. It gives the pages that show what visitors send, the forms, the server modules that have an `action` or a `route`, those that write files, the secrets and the packages.
+- **`supports(needs)`**: each builder says what it can do, with its reasons. `check` goes away, and the warnings of `staticServerWarnings` and of Cloudflare about files become reasons known before the export.
+- **`build` returns a `SiteBundle`**: `kind` (`static`, `worker`, `node`), `dir`, `manifest` (path → sha256, size, type), `secrets` (the names), `migrations`, `warnings`, `pages`. `Output` computes the sha256 as it writes. The build goes into `builds/<project id>/` in the app's data. The previous folder is replaced.
+- **`BuildIO`**: `onProgress(step, done, total)` for `pages`, `images`, `modules` and `bundle`, and `signal`, checked between two pages and between two images.
+- Headers and redirects stay as they are today, written by each builder. Writing them in a neutral way will wait for a service that needs it.
+- Tests: `builders.test.ts` and `index.test.ts` check the manifest (the fingerprints, the files), `supports` on the fixtures (Swash refused as static, with the reason) and stopping through `signal`.
 
-**Ce qui a été construit** (2026-11-30), et ce qui a bougé :
-- `packages/builder/src/builder.ts` : `SiteNeeds`, `Reason`, `Support`, `SiteBundle`, `ManifestEntry`, `BuildIO`, `BuildStep`, `BundleKind`. Le builder garde son `id` (`static`, `node`, `cloudflare`, la façon de publier telle que l'app la nomme : textes, statistiques, guides) et gagne `kind` (`static`, `node`, `worker`). `check` disparaît, remplacé par `supports(needs)`.
-- `supports` rend `{ refused, limits }`. Une raison refusée empêche le build : un site statique dont une page montre ce que les visiteurs envoient. Une limite est ce que le site fait dans l'aperçu et ne fera pas une fois publié, dit avant l'export, et le build continue, comme aujourd'hui : un module serveur qui répond aux formulaires sur un site statique, un module qui écrit des fichiers sur un Worker. Swash n'est donc pas refusé en statique : ses réservations sont une limite. En faire un refus serait une décision de produit.
-- `analyse(project, host?)` dans `shared.ts` rend les pages qui montrent ce que les visiteurs envoient, les formulaires, les modules qui répondent (d'après le serveur de l'aperçu) et ceux qui écrivent des fichiers. Les secrets et les paquets n'y sont pas : aucun builder n'en dépend, ils viendront avec le service qui en a besoin (tranche 5). `reasonLine` met chaque raison en mots, avec les phrases d'avant.
-- `SiteBundle` : `kind`, `dir`, `files`, `manifest` (sha256, taille, type par extension, `contentType`), `pages`, `fragments`, `warnings`, `name`. Les noms des secrets et des migrations attendent la tranche 5. `Output` tient le manifeste à mesure qu'il écrit.
-- `BuildIO` : les étapes `pages`, `images`, `modules` et `files` (les fichiers du projet copiés tels quels ; c'était `bundle` dans le plan), et `signal`, vérifié avant chaque page, chaque image, chaque fichier et le bundle des modules serveur.
-- `BuildOptions.earlier` (`env`, `wranglerConfig`) remplace `earlierEnv` : le builder Cloudflare ne lit plus `wrangler.jsonc` dans son dossier de sortie, l'app le lui donne. C'est ce qui permettra de construire ailleurs que dans le dossier du maker (tranche 2). `BuildOptions.needs` évite d'analyser deux fois.
-- Le build va toujours dans le dossier choisi par le maker : le dossier de travail de l'app vient avec le service « dossier », tranche 2.
-- `apps/desktop/src/main/export.ts` passe par `analyse` et `supports`, et lit `.env` et `wrangler.jsonc` avant de vider le dossier. Ce que voit le maker ne change pas.
-- Vérifié : `pnpm typecheck`, les tests unitaires (2321), et les e2e `export`, `servers`, `published` et `server-exports`. Deux tests d'`export` qui capturent l'aperçu ont expiré une fois, puis sont passés au second lancement.
+**What was built** (2026-11-30), and what moved:
+- `packages/builder/src/builder.ts`: `SiteNeeds`, `Reason`, `Support`, `SiteBundle`, `ManifestEntry`, `BuildIO`, `BuildStep`, `BundleKind`. The builder keeps its `id` (`static`, `node`, `cloudflare`, the way to publish as the app names it: texts, statistics, guides) and gains `kind` (`static`, `node`, `worker`). `check` goes away, replaced by `supports(needs)`.
+- `supports` returns `{ refused, limits }`. A refused reason prevents the build: a static website one of whose pages shows what visitors send. A limit is what the website does in the preview and won't do once published, said before the export, and the build goes on, as today: a server module that answers forms on a static website, a module that writes files on a Worker. So Swash isn't refused as static: its bookings are a limit. Making it a refusal would be a product decision.
+- `analyse(project, host?)` in `shared.ts` returns the pages that show what visitors send, the forms, the modules that answer (according to the preview's server) and those that write files. Secrets and packages aren't in it: no builder depends on them, they will come with the service that needs them (slice 5). `reasonLine` puts each reason into words, with the earlier sentences.
+- `SiteBundle`: `kind`, `dir`, `files`, `manifest` (sha256, size, type by extension, `contentType`), `pages`, `fragments`, `warnings`, `name`. The names of the secrets and the migrations wait for slice 5. `Output` keeps the manifest as it writes.
+- `BuildIO`: the steps `pages`, `images`, `modules` and `files` (the project's files copied as they are; it was `bundle` in the plan), and `signal`, checked before each page, each image, each file and the bundle of the server modules.
+- `BuildOptions.earlier` (`env`, `wranglerConfig`) replaces `earlierEnv`: the Cloudflare builder no longer reads `wrangler.jsonc` in its output folder, the app gives it to it. This is what will allow building somewhere other than in the maker's folder (slice 2). `BuildOptions.needs` avoids analyzing twice.
+- The build still goes into the folder the maker chose: the app's working folder comes with the "folder" service, slice 2.
+- `apps/desktop/src/main/export.ts` goes through `analyse` and `supports`, and reads `.env` and `wrangler.jsonc` before emptying the folder. What the maker sees doesn't change.
+- Checked: `pnpm typecheck`, the unit tests (2321), and the e2e `export`, `servers`, `published` and `server-exports`. Two `export` tests that capture the preview timed out once, then passed on the second run.
 
-## Tranche 2. Les services d'hébergement dans l'app, le dossier d'abord
+## Slice 2. Hosting services in the app, the folder first
 
-- `apps/desktop/src/main/publish/services/` : l'interface `HostingService` de l'ADR 0018, un fichier par service.
-- **`folder`** reprend ce que fait `exportProject` aujourd'hui : `exportFolder`, la marque `.spaka-export`, ce qu'un nouvel export garde (`data`, `node_modules`, `.wrangler`, `wrangler.jsonc`) et le `.env` fusionné (Q556). Il copie le paquet dans le dossier choisi.
-- `export.ts` devient `publish/publish.ts` : il construit, puis il remet le paquet au service. Les IPC `export:*` restent, pour que le dialogue actuel marche tel quel.
-- `export.json` (dans les données de l'app, par site) devient `publish.json` : le service, le dossier ou l'id du site chez le service, l'adresse, le dernier déploiement, l'empreinte de son manifeste et l'instantané d'historique publié. On lit l'ancien fichier pour reprendre son contenu.
-- `stats.ts` : `PUBLISH_WAYS` gagne `spaka`.
-- Tests : les e2e `export`, `servers`, `published` et `server-exports` passent sans changement, et les fichiers produits restent identiques.
+- `apps/desktop/src/main/publish/services/`: the `HostingService` interface of ADR 0018, one file per service.
+- **`folder`** takes over what `exportProject` does today: `exportFolder`, the `.spaka-export` mark, what a new export keeps (`data`, `node_modules`, `.wrangler`, `wrangler.jsonc`) and the merged `.env` (Q556). It copies the bundle into the chosen folder.
+- `export.ts` becomes `publish/publish.ts`: it builds, then hands the bundle to the service. The `export:*` IPC stay, so that the current dialog works as is.
+- `export.json` (in the app's data, per website) becomes `publish.json`: the service, the folder or the website's id at the service, the address, the last deployment, the fingerprint of its manifest and the published history snapshot. The old file is read to take over its content.
+- `stats.ts`: `PUBLISH_WAYS` gains `spaka`.
+- Tests: the e2e `export`, `servers`, `published` and `server-exports` pass without change, and the files made stay identical.
 
-**Ce qui a été construit** (2026-11-30), et ce qui a bougé :
-- `apps/desktop/src/main/publish/services/service.ts` : `HostingService` (`id`, `accepts`, `earlier`, `deploy`), `Place` (le service, l'id du site chez lui, l'adresse), `Earlier`, `Deployment`, `DeployIO` et `manifestPrint`, l'empreinte d'un manifeste entier. `names`, `deployments`, `domains` et `management` viendront avec le service Spaka (tranche 5) : aucun service ne s'en sert encore.
-- `publish/services/folder.ts` : le service « dossier », avec `exportFolder`, la marque, ce qu'un nouvel export garde et la copie du paquet fichier par fichier, avec sa progression et son arrêt. Le `.env` et `wrangler.jsonc` d'avant sont lus par `earlier`, avant que rien ne soit remplacé.
-- `export.ts` devient `publish/publish.ts` : `publishProject` construit dans `build/`, dans les données de l'app pour ce site (`projects.dataFor`), vide ce dossier avant le build et le supprime après, même en cas d'échec. Un service qui ne prend pas la sorte du builder est refusé avant le build.
-- `publish/state.ts` : `publish.json` (la façon, les dossiers, le dernier déploiement avec l'empreinte de son manifeste) remplace `export.json`, lu une fois puis supprimé. L'instantané d'historique publié attend la tranche 7, qui s'en sert.
-- Les IPC `export:*` et le dialogue ne changent pas. `PUBLISH_WAYS` gagnera `spaka` avec le service Spaka (tranche 5).
-- Vérifié : `pnpm typecheck`, les tests unitaires (2331, dont 13 nouveaux dans `publish/`), et les e2e `export`, `servers`, `published` et `server-exports` (21) : la page exportée ne diffère pas de l'aperçu.
+**What was built** (2026-11-30), and what moved:
+- `apps/desktop/src/main/publish/services/service.ts`: `HostingService` (`id`, `accepts`, `earlier`, `deploy`), `Place` (the service, the website's id there, the address), `Earlier`, `Deployment`, `DeployIO` and `manifestPrint`, the fingerprint of a whole manifest. `names`, `deployments`, `domains` and `management` will come with the Spaka service (slice 5): no service uses them yet.
+- `publish/services/folder.ts`: the "folder" service, with `exportFolder`, the mark, what a new export keeps and the copy of the bundle file by file, with its progress and its stopping. The earlier `.env` and `wrangler.jsonc` are read by `earlier`, before anything is replaced.
+- `export.ts` becomes `publish/publish.ts`: `publishProject` builds in `build/`, in the app's data for that website (`projects.dataFor`), empties that folder before the build and deletes it after, even on failure. A service that doesn't take the builder's kind is refused before the build.
+- `publish/state.ts`: `publish.json` (the way, the folders, the last deployment with the fingerprint of its manifest) replaces `export.json`, read once then deleted. The published history snapshot waits for slice 7, which uses it.
+- The `export:*` IPC and the dialog don't change. `PUBLISH_WAYS` will gain `spaka` with the Spaka service (slice 5).
+- Checked: `pnpm typecheck`, the unit tests (2331, 13 of them new in `publish/`), and the e2e `export`, `servers`, `published` and `server-exports` (21): the exported page doesn't differ from the preview.
 
-## Tranche 3. get-spaka/hosting : les noms, les déploiements, le Worker de répartition
+## Slice 3. get-spaka/hosting: names, deployments, the dispatch Worker
 
-Dans le dépôt privé (Q579), en TypeScript sur Workers, testé avec wrangler en local. L'API est décrite dans un fichier OpenAPI, que l'app reprend pour ses types et son faux serveur.
-- **Le Worker de répartition** sur `*.spaka.page` (d'abord `*.spaka.app`, Q732) : il lit le nom d'hôte, trouve le Worker du site dans le namespace et lui passe la requête. Un nom inconnu reçoit une page « Ce site n'existe pas » de Spaka.
-- **Les noms** : `GET /names/:name`, qui dit libre, pris, réservé ou invalide, avec des suggestions. Règles : de 3 à 63 caractères, `a-z`, `0-9` et `-`, sans tiret en tête ni en fin. Une liste de noms réservés : `www`, `api`, `app`, `templates`, `admin`, `mail`, `status`, `docs`, `help`, `login`, `sites`, ceux de Spaka et des marques connues.
-- **Les sites** : `PUT /sites/:name` réserve le nom pour le compte. Le site a sa base D1, créée au premier déploiement.
-- **Les déploiements**, par empreinte :
-  1. `POST /sites/:id/deployments` reçoit le manifeste et répond avec les empreintes manquantes ;
-  2. `PUT /uploads/:sha256` reçoit chaque fichier manquant ;
-  3. `POST /deployments/:id/finalize` applique les migrations D1, pose les secrets (le token de gestion compris) et remplace le Worker du site par le nouveau, avec ses assets.
+In the private repository (Q579), in TypeScript on Workers, tested with wrangler locally. The API is described in an OpenAPI file, which the app takes up for its types and its fake server.
+- **The dispatch Worker** on `*.spaka.page` (at first `*.spaka.app`, Q732): it reads the host name, finds the website's Worker in the namespace and passes it the request. An unknown name gets a Spaka page "This website doesn't exist".
+- **Names**: `GET /names/:name`, which says free, taken, reserved or invalid, with suggestions. Rules: from 3 to 63 characters, `a-z`, `0-9` and `-`, with no hyphen at the start or end. A list of reserved names: `www`, `api`, `app`, `templates`, `admin`, `mail`, `status`, `docs`, `help`, `login`, `sites`, Spaka's own and those of well-known brands.
+- **Websites**: `PUT /sites/:name` reserves the name for the account. The website has its D1 database, created at the first deployment.
+- **Deployments**, by fingerprint:
+  1. `POST /sites/:id/deployments` receives the manifest and answers with the missing fingerprints;
+  2. `PUT /uploads/:sha256` receives each missing file;
+  3. `POST /deployments/:id/finalize` applies the D1 migrations, sets the secrets (the management token included) and replaces the website's Worker with the new one, with its assets.
 
-  `GET /sites/:id/deployments` liste les déploiements et `POST /sites/:id/rollback` revient au précédent (l'API le permet ; aucun écran n'en a besoin pour l'instant).
-- Les limites de départ (taille d'un fichier, du site, nombre de déploiements par heure) sont des constantes du dépôt, en attendant l'offre.
-- La CI de get-spaka/hosting déploie l'API et le Worker de répartition à chaque push sur `main`.
+  `GET /sites/:id/deployments` lists the deployments and `POST /sites/:id/rollback` goes back to the previous one (the API allows it; no screen needs it for now).
+- The starting limits (size of a file, of the website, number of deployments per hour) are constants of the repository, until the offer.
+- The CI of get-spaka/hosting deploys the API and the dispatch Worker on each push to `main`.
 
-**Ce qui a été construit** (2026-11-30, get-spaka/hosting#1), et ce qui a bougé :
-- Le dépôt privé `get-spaka/hosting`, créé avec `gh` (Matt, 2026-11-30), cloné dans `~/dev/spaka-hosting`. Aucune dépendance d'exécution : Biome, TypeScript, Vitest et wrangler aux versions du monorepo. `README.md` dit ce qui reste à faire de la tranche 0.
-- **L'API** (`src/api.ts`, décrite dans `openapi.yaml`), avec sa base D1 `spaka-hosting` (`migrations/0001_hosting.sql` : comptes, sessions, sites, migrations appliquées, déploiements). Le déploiement suit ce que fait Cloudflare. La session d'envoi des assets reçoit le manifeste et rend elle-même les empreintes qui manquent (le sha256 tronqué à 16 octets, ce que Cloudflare demande). L'app envoie donc les fichiers par groupe, `POST /deployments/:id/uploads/:group`, et non un par un (`PUT /uploads/:sha256`). La finalisation reçoit les modules (`worker.mjs`, `modules.mjs`, `site.json`, `server/*.mjs`), les migrations et `deploy` (la date de compatibilité et `runWorkerFirst`, que l'app lit dans `wrangler.jsonc`, et les secrets, dont `SPAKA_TOKEN` exigé). `.env`, le README et `package.json` ne partent jamais.
-- La base D1 d'un site est créée à son premier déploiement, et chaque migration ne s'applique qu'une fois (`site_migrations`). Un refus de Cloudflare marque le déploiement comme échoué, et le déploiement en ligne reste.
-- **Le retour en arrière n'est pas construit.** Cloudflare garde les assets, mais l'API ne garde pas les modules d'un déploiement : revenir au précédent demande de les ranger (dans R2, par exemple). Aucun écran n'en a besoin pour l'instant.
-- **Le Worker de répartition** (`src/dispatch.ts`) : le premier label du nom d'hôte est le nom du site et celui de son Worker. Un nom inconnu, réservé ou invalide, ou un nom d'hôte plus profond, reçoit la page de Spaka. Un site qui plante reçoit une page 502, sans le détail de son erreur.
-- Cloudflare passe par une interface (`src/platform.ts`) : `src/cloudflare.ts` appelle son API, et les tests utilisent un faux.
-- Les sessions sont lues par le sha256 de leur token. Les tables sont prêtes pour la tranche 4.
-- La CI vérifie chaque PR (`pnpm check`). Elle déploie sur `main` une fois la variable `DEPLOY` mise à `true` dans l'environnement `production`, avec le jeton.
-- **À surveiller à la tranche 0** (jusqu'au passage à `spaka.page`, Q732) : la route `*.spaka.app/*` attrape aussi les sous-domaines de Spaka. `templates.spaka.app` (le bucket R2) a besoin d'une route sans Worker, sinon le catalogue ne serait plus servi (README, étape 3).
-- Vérifié : `pnpm check` (21 tests : l'API sur le SQLite de Node avec les mêmes migrations, le faux Cloudflare, les requêtes envoyées à l'API de Cloudflare). `wrangler deploy --dry-run` construit les deux Workers. `wrangler dev` de l'API, avec sa D1 locale, répond aux noms et refuse une réservation sans session. Rien n'est vérifié contre Cloudflare lui-même : aucun compte n'est prêt.
+**What was built** (2026-11-30, get-spaka/hosting#1), and what moved:
+- The private repository `get-spaka/hosting`, created with `gh` (Matt, 2026-11-30), cloned into `~/dev/spaka-hosting`. No runtime dependency: Biome, TypeScript, Vitest and wrangler at the monorepo's versions. `README.md` says what is left to do of slice 0.
+- **The API** (`src/api.ts`, described in `openapi.yaml`), with its D1 database `spaka-hosting` (`migrations/0001_hosting.sql`: accounts, sessions, websites, applied migrations, deployments). Deploying follows what Cloudflare does. The assets upload session receives the manifest and itself returns the missing fingerprints (the sha256 truncated to 16 bytes, which Cloudflare asks for). So the app sends the files by group, `POST /deployments/:id/uploads/:group`, and not one by one (`PUT /uploads/:sha256`). Finalizing receives the modules (`worker.mjs`, `modules.mjs`, `site.json`, `server/*.mjs`), the migrations and `deploy` (the compatibility date and `runWorkerFirst`, which the app reads in `wrangler.jsonc`, and the secrets, `SPAKA_TOKEN` required among them). `.env`, the README and `package.json` never leave.
+- A website's D1 database is created at its first deployment, and each migration applies only once (`site_migrations`). A refusal from Cloudflare marks the deployment as failed, and the online deployment stays.
+- **Rolling back isn't built.** Cloudflare keeps the assets, but the API doesn't keep a deployment's modules: going back to the previous one requires storing them (in R2, for example). No screen needs it for now.
+- **The dispatch Worker** (`src/dispatch.ts`): the first label of the host name is the website's name and its Worker's. An unknown, reserved or invalid name, or a deeper host name, gets Spaka's page. A website that crashes gets a 502 page, without the detail of its error.
+- Cloudflare is reached through an interface (`src/platform.ts`): `src/cloudflare.ts` calls its API, and the tests use a fake.
+- Sessions are read by the sha256 of their token. The tables are ready for slice 4.
+- CI checks each PR (`pnpm check`). It deploys on `main` once the `DEPLOY` variable is set to `true` in the `production` environment, with the token.
+- **To watch in slice 0** (until the move to `spaka.page`, Q732): the `*.spaka.app/*` route also catches Spaka's subdomains. `templates.spaka.app` (the R2 bucket) needs a route without a Worker, or the catalog would no longer be served (README, step 3).
+- Checked: `pnpm check` (21 tests: the API on Node's SQLite with the same migrations, the fake Cloudflare, the requests sent to Cloudflare's API). `wrangler deploy --dry-run` builds both Workers. `wrangler dev` of the API, with its local D1, answers names and refuses a reservation without a session. Nothing is checked against Cloudflare itself: no account is ready.
 
-## Tranche 4. Les comptes Spaka : le lien par e-mail
+## Slice 4. Spaka accounts: the link by e-mail
 
-- `POST /auth/start {email}` envoie le lien, par le service d'e-mail de Cloudflare (Q580), et rend un code d'attente. L'e-mail est en anglais, court, et donne le nom de l'appareil qui a demandé la connexion.
-- Le lien ouvre une page de spaka.app qui confirme la connexion. Le lien peut s'ouvrir sur un autre appareil, le téléphone par exemple : l'app ne reçoit donc pas de redirection locale, comme `wrangler login`. Elle interroge `POST /auth/poll {code}` toutes les deux secondes, pendant au plus 15 minutes, puis reçoit sa session.
-- La session va dans le Vault de l'app (comme les comptes des agents), jamais dans un projet. Réglages › Accounts gagne une ligne « Spaka », avec l'adresse e-mail et « Sign out ».
-- Côté hébergement : les comptes et les sessions dans une base D1 de get-spaka/hosting, une limite d'envois par adresse et par heure, et un lien valable 15 minutes et une seule fois.
+- `POST /auth/start {email}` sends the link, through Cloudflare's e-mail service (Q580), and returns a waiting code. The e-mail is in English, short, and gives the name of the device that asked to sign in.
+- The link opens a spaka.app page that confirms the sign-in. The link can open on another device, the phone for example: so the app doesn't get a local redirect, like `wrangler login`. It polls `POST /auth/poll {code}` every two seconds, for at most 15 minutes, then gets its session.
+- The session goes into the app's Vault (like the agents' accounts), never into a project. Settings › Accounts gains a "Spaka" row, with the e-mail address and "Sign out".
+- On the hosting side: accounts and sessions in a D1 database of get-spaka/hosting, a limit on sends per address and per hour, and a link valid for 15 minutes and only once.
 
-**Ce qui a été construit** (2026-11-30, get-spaka/hosting#2 et #40), et ce qui a bougé :
-- **L'hébergement** (`src/sign-in.ts`, `migrations/0002_sign_in.sql`). `POST /auth/start {email, device}` répond pareil, que l'adresse ait un compte ou non. Le compte naît à la confirmation de son premier lien.
-- **Le lien ouvre une page de l'API** (`api.spaka.app/auth/confirm/…`), et non de spaka.app. Cette page a un bouton « Sign in » : ouvrir le lien ne confirme rien. Sans ce bouton, les antivirus des messageries, qui ouvrent les liens des e-mails, connecteraient l'app à la place du maker.
-- La session dure 90 jours. Le code, le lien et la session ne sont gardés que par leur sha256.
-- Les limites : 5 e-mails par adresse et par heure, et 20 connexions par adresse IP. Une demande de plus d'un jour est effacée.
-- `POST /auth/sign-out` et `GET /account` (le compte et ses sites) complètent l'API.
-- L'e-mail passe par une interface (`src/mailer.ts`), branchée sur le binding `EMAIL` de l'Email Service, et remplacée par un faux dans les tests.
-- **Le client de l'app** (`apps/desktop/src/main/publish/spaka-account.ts`). `SpakaAccount` envoie la demande avec le nom de l'ordinateur, puis interroge `/auth/poll` à l'intervalle que donne l'hébergement. Une coupure d'internet passagère n'arrête pas la connexion.
-- L'attente s'arrête au bout de 15 minutes, sur une annulation, ou quand une nouvelle demande la remplace. Chaque refus garde son code (`bad-email`, `too-many-sign-ins`, `sign-in-over`, `unreachable`…), que l'écran formulera.
-- La session est chiffrée par le Vault, dans `spaka-account.bin` des données de l'app. Une session refusée par l'hébergement, ou périmée, déconnecte le maker.
-- L'adresse de l'API est `https://api.spaka.app`. Elle se change pour un `wrangler dev` local, en vue de la variable `SPAKA_HOSTING_API` à brancher avec l'écran.
-- **L'écran, choisi parmi quatre propositions (Q581, version C)** : le compte Spaka n'est pas une ligne de Réglages › Accounts. Il est le bouton rond en haut de la barre des Réglages, comme le compte Apple dans les Réglages de macOS. Déconnecté, le bouton dit « Sign in, with your Spaka account ». En attente, il dit « Check your e-mail ». Connecté, il porte l'initiale de l'adresse, en violet.
-- Sa page (`renderer/settings/SpakaPage.tsx`, la page `spaka` des Réglages) a trois états :
-  - déconnecté : l'adresse et « Send link », avec l'erreur de l'hébergement dite sous le champ ;
-  - en attente : « Check your e-mail », l'adresse, et « Cancel » ;
-  - connecté : l'adresse, les sites du compte sur spaka.app avec « Open », et « Sign out ».
-- Les comptes de l'agent restent dans la catégorie Accounts.
-- Le branchement : les canaux `spaka:*`, et l'événement `spaka:account` à chaque changement. `SPAKA_HOSTING_API` remplace l'adresse de l'API, pour un `wrangler dev` local ou pour le faux hébergement des vérifications.
-- Vérifié :
-  - `pnpm check` de get-spaka/hosting (30 tests, dont 9 de connexion) ;
-  - les tests de `spaka-account.test.ts` (8) ;
-  - `e2e/spaka-account.e2e.ts`, l'app en arrière-plan contre un faux hébergement local : l'adresse refusée, l'attente, la confirmation, les sites, la recherche, la déconnexion, l'annulation ;
-  - `wrangler deploy --dry-run`, qui voit le binding `EMAIL` ;
-  - le parcours entier avec `wrangler dev` et une D1 locale, où l'e-mail est écrit sur le disque au lieu de partir : `SpakaAccount` demande, le lien est confirmé, la session arrive, puis `/account` et la déconnexion.
-- Rien n'est vérifié contre le vrai Email Service : le domaine n'est pas encore ajouté.
+**What was built** (2026-11-30, get-spaka/hosting#2 and #40), and what moved:
+- **The hosting** (`src/sign-in.ts`, `migrations/0002_sign_in.sql`). `POST /auth/start {email, device}` answers the same whether the address has an account or not. The account is born when its first link is confirmed.
+- **The link opens a page of the API** (`api.spaka.app/auth/confirm/…`), not of spaka.app. That page has a "Sign in" button: opening the link confirms nothing. Without this button, mail services' antivirus, which open the links in e-mails, would sign the app in instead of the maker.
+- The session lasts 90 days. The code, the link and the session are kept only by their sha256.
+- The limits: 5 e-mails per address and per hour, and 20 sign-ins per IP address. A request older than a day is deleted.
+- `POST /auth/sign-out` and `GET /account` (the account and its websites) complete the API.
+- The e-mail goes through an interface (`src/mailer.ts`), plugged into the Email Service's `EMAIL` binding, and replaced by a fake in the tests.
+- **The app's client** (`apps/desktop/src/main/publish/spaka-account.ts`). `SpakaAccount` sends the request with the computer's name, then polls `/auth/poll` at the interval the hosting gives. A passing internet outage doesn't stop the sign-in.
+- Waiting stops after 15 minutes, on a cancel, or when a new request replaces it. Each refusal keeps its code (`bad-email`, `too-many-sign-ins`, `sign-in-over`, `unreachable`…), which the screen will put into words.
+- The session is encrypted by the Vault, in `spaka-account.bin` in the app's data. A session refused by the hosting, or expired, signs the maker out.
+- The API's address is `https://api.spaka.app`. It can be changed for a local `wrangler dev`, with a view to the `SPAKA_HOSTING_API` variable to be wired with the screen.
+- **The screen, chosen among four proposals (Q581, version C)**: the Spaka account isn't a row of Settings › Accounts. It is the round button at the top of the Settings bar, like the Apple account in macOS's Settings. Signed out, the button says "Sign in, with your Spaka account". Waiting, it says "Check your e-mail". Signed in, it carries the address's initial, in violet.
+- Its page (`renderer/settings/SpakaPage.tsx`, the Settings' `spaka` page) has three states:
+  - signed out: the address and "Send link", with the hosting's error told under the field;
+  - waiting: "Check your e-mail", the address, and "Cancel";
+  - signed in: the address, the account's websites on spaka.app with "Open", and "Sign out".
+- The agent's accounts stay in the Accounts category.
+- The wiring: the `spaka:*` channels, and the `spaka:account` event on each change. `SPAKA_HOSTING_API` replaces the API's address, for a local `wrangler dev` or for the checks' fake hosting.
+- Checked:
+  - `pnpm check` of get-spaka/hosting (30 tests, 9 of them for sign-in);
+  - the tests of `spaka-account.test.ts` (8);
+  - `e2e/spaka-account.e2e.ts`, the app in the background against a local fake hosting: the refused address, the waiting, the confirmation, the websites, the search, signing out, cancelling;
+  - `wrangler deploy --dry-run`, which sees the `EMAIL` binding;
+  - the whole journey with `wrangler dev` and a local D1, where the e-mail is written to disk instead of being sent: `SpakaAccount` asks, the link is confirmed, the session arrives, then `/account` and signing out.
+- Nothing is checked against the real Email Service: the domain isn't added yet.
 
-## Tranche 5. Le service Spaka dans l'app
+## Slice 5. The Spaka service in the app
 
-- `publish/services/spaka.ts` : `names`, `deploy` (le paquet `worker` de la tranche 1, envoyé par empreinte, avec la progression de l'envoi) et `management`.
-- L'adresse de l'API vient de `SPAKA_HOSTING_URL`, qui pointe sur `https://api.spaka.app` par défaut, comme `SPAKA_TEMPLATES_URL` pour les templates. Les tests la font pointer sur un faux serveur dans `e2e/`, écrit à partir du fichier OpenAPI.
-- Après un déploiement, l'app enregistre l'adresse du site (le `siteUrl` de Q183) : l'onglet Content lit les envois sans réglage.
-- Un site publié ailleurs avant (Netlify, un dossier) passe sur Spaka sans rien perdre de son projet. L'ancien endroit n'est plus suivi (Q572).
-- Tests : un e2e publie Swash sur le faux serveur, vérifie que seuls les fichiers changés partent la deuxième fois, et que l'onglet Content lit les réservations.
+- `publish/services/spaka.ts`: `names`, `deploy` (slice 1's `worker` bundle, sent by fingerprint, with the upload's progress) and `management`.
+- The API's address comes from `SPAKA_HOSTING_URL`, which points to `https://api.spaka.app` by default, like `SPAKA_TEMPLATES_URL` for the templates. The tests point it to a fake server in `e2e/`, written from the OpenAPI file.
+- After a deployment, the app records the website's address (the `siteUrl` of Q183): the Content tab reads what was sent without a setting.
+- A website published elsewhere before (Netlify, a folder) moves to Spaka without losing anything of its project. The old place is no longer followed (Q572).
+- Tests: an e2e publishes Swash on the fake server, checks that only the changed files go the second time, and that the Content tab reads the bookings.
 
-**Ce qui a été construit** (2026-11-30, #41), et ce qui a bougé :
-- `publish/services/spaka.ts` : le service `spaka` prend le paquet `worker` du builder Cloudflare.
-  - `checkName` demande `GET /names/:name` : libre, déjà au maker, pris (avec des noms libres), réservé ou invalide.
-  - `deploy` réserve le nom (`PUT /sites/:name`), envoie le manifeste, puis chaque groupe de fichiers manquants, avec la progression par fichier. Il finalise enfin avec `worker.mjs`, `modules.mjs`, `site.json`, les morceaux de `server/` faits par Rolldown et les migrations.
-  - Le README, `package.json`, `.env` et `wrangler.jsonc` ne partent jamais. La date de compatibilité et `run_worker_first` sont lus dans `wrangler.jsonc`, et les secrets (dont `SPAKA_TOKEN`) dans `.env` : c'est ce que `wrangler deploy --secrets-file .env` ferait.
-  - `earlier` ne rend rien : l'hébergement garde lui-même la base et les secrets.
-  - Les refus gardent leur code (`taken` avec ses suggestions, `signed-out`, `file-too-large`…). Un arrêt n'envoie plus rien.
-- L'adresse de l'API vient de `SPAKA_HOSTING_API`, et non de `SPAKA_HOSTING_URL` : c'est le nom pris à la tranche 4.
-- Dans `index.ts`, la publication est mise en commun (`publishOpen`) entre le dossier (`export:run`) et Spaka (`spaka:publish`). `spaka:check-name` vérifie un nom.
-  - Après une mise en ligne, le `siteUrl` du site devient `https://<nom>.spaka.page` : l'onglet Content lit les envois sans réglage. Le dossier choisi avant reste noté dans `publish.json`, et le déploiement dit son service (`place.service`).
-  - Les statistiques comptent `published` avec `way: "spaka"`.
-- Les pages d'un Worker sont dans `site.json`, et non dans `public/`. « Seuls les fichiers changés partent » vaut donc pour les styles et les images. Les pages repartent à chaque fois avec les modules, ce qui est peu de chose.
-- Vérifié :
-  - `spaka.test.ts` (4 tests) ;
-  - `e2e/spaka-hosting.e2e.ts`, contre `e2e/fake-hosting.ts` (un faux hébergement selon `openapi.yaml`, gardé pour la tranche 6). Le site d'une boulangerie, avec un module serveur, une migration et un secret, part une première fois, puis une seconde avec moins de fichiers, et son adresse est notée ;
-  - contre le vrai `wrangler dev` de get-spaka/hosting : la connexion et les noms. Le déploiement demande l'API de Cloudflare, donc la tranche 0.
-- **Pas vérifié** : la lecture des réservations dans l'onglet Content depuis un site en ligne. Elle demande un vrai déploiement, et passe à la tranche 10.
+**What was built** (2026-11-30, #41), and what moved:
+- `publish/services/spaka.ts`: the `spaka` service takes the Cloudflare builder's `worker` bundle.
+  - `checkName` asks `GET /names/:name`: free, already the maker's, taken (with free names), reserved or invalid.
+  - `deploy` reserves the name (`PUT /sites/:name`), sends the manifest, then each group of missing files, with the progress per file. It finally finalizes with `worker.mjs`, `modules.mjs`, `site.json`, the pieces of `server/` made by Rolldown and the migrations.
+  - The README, `package.json`, `.env` and `wrangler.jsonc` never leave. The compatibility date and `run_worker_first` are read in `wrangler.jsonc`, and the secrets (`SPAKA_TOKEN` among them) in `.env`: this is what `wrangler deploy --secrets-file .env` would do.
+  - `earlier` returns nothing: the hosting itself keeps the database and the secrets.
+  - Refusals keep their code (`taken` with its suggestions, `signed-out`, `file-too-large`…). A stop sends nothing more.
+- The API's address comes from `SPAKA_HOSTING_API`, not from `SPAKA_HOSTING_URL`: it is the name taken in slice 4.
+- In `index.ts`, publishing is shared (`publishOpen`) between the folder (`export:run`) and Spaka (`spaka:publish`). `spaka:check-name` checks a name.
+  - After putting online, the website's `siteUrl` becomes `https://<name>.spaka.page`: the Content tab reads what was sent without a setting. The folder chosen before stays noted in `publish.json`, and the deployment tells its service (`place.service`).
+  - The statistics count `published` with `way: "spaka"`.
+- A Worker's pages are in `site.json`, not in `public/`. "Only the changed files go" therefore holds for styles and images. The pages go again each time with the modules, which is little.
+- Checked:
+  - `spaka.test.ts` (4 tests);
+  - `e2e/spaka-hosting.e2e.ts`, against `e2e/fake-hosting.ts` (a fake hosting following `openapi.yaml`, kept for slice 6). A bakery's website, with a server module, a migration and a secret, goes a first time, then a second with fewer files, and its address is noted;
+  - against the real `wrangler dev` of get-spaka/hosting: the sign-in and the names. Deploying requires Cloudflare's API, so slice 0.
+- **Not checked**: reading the bookings in the Content tab from an online website. It requires a real deployment, and moves to slice 10.
 
-## Tranche 6. Les écrans A et F : le dialogue, la mise en ligne, la réussite
+## Slice 6. Screens A and F: the dialog, putting online, the success
 
-D'après les maquettes A et F de l'artefact, à reprendre dans `ExportDialog.tsx`, qui devient `PublishDialog.tsx`.
-- **A, la première fois** : l'adresse proposée d'après le nom du site (le `slug` des builders), modifiable, vérifiée pendant la saisie (`names`). Puis « Publish to <nom>.spaka.page ». Sans compte, le clic commence par la connexion de la tranche 4. Le dialogue reste ouvert pendant ce temps et dit « Check your e-mail ».
-- La rangée « or put it online elsewhere » : Netlify, Cloudflare, un serveur, un dossier, avec leurs logos (Simple Icons, CC0, copiés dans `renderer/assets/hosts/`). Un clic ouvre la façon actuelle de ce service, avec ses étapes. Ceux qui ne peuvent pas prendre le site sont marqués, avec la raison donnée par `supports`.
-- **A, une fois en ligne** : l'adresse (copier, ouvrir), les changements pas encore en ligne avec « Update the website », et les envois des visiteurs. Pas de ligne pour le domaine (Q574).
-- **F** : les étapes que donnent `onProgress` et l'envoi (pages, images, fichiers envoyés sur le total, bascule), avec « Cancel ». Puis la réussite : l'adresse, « Open the website », « Copy link », et un QR code (une petite bibliothèque, choisie dans la tranche).
-- Les textes dans le bloc `export` de `en.ts`, en anglais américain, avec les mots du glossaire.
-- Tests : l'e2e `export` gagne ces écrans sur le faux serveur. La feuille d'écrans (`e2e/screens-sheet.e2e.ts`) les montre en clair et en sombre.
+Following mockups A and F of the artifact, to be taken up in `ExportDialog.tsx`, which becomes `PublishDialog.tsx`.
+- **A, the first time**: the address proposed from the website's name (the builders' `slug`), editable, checked while typing (`names`). Then "Publish to <name>.spaka.page". Without an account, the click starts with slice 4's sign-in. The dialog stays open meanwhile and says "Check your e-mail".
+- The "or put it online elsewhere" row: Netlify, Cloudflare, a server, a folder, with their logos (Simple Icons, CC0, copied into `renderer/assets/hosts/`). A click opens that service's current way, with its steps. Those that can't take the website are marked, with the reason given by `supports`.
+- **A, once online**: the address (copy, open), the changes not yet online with "Update the website", and what visitors sent. No row for the domain (Q574).
+- **F**: the steps given by `onProgress` and the upload (pages, images, files sent out of the total, switch-over), with "Cancel". Then the success: the address, "Open the website", "Copy link", and a QR code (a small library, chosen in the slice).
+- The texts in the `export` block of `en.ts`, in American English, with the glossary's words.
+- Tests: the `export` e2e gains these screens on the fake server. The screens sheet (`e2e/screens-sheet.e2e.ts`) shows them light and dark.
 
-**Ce qui a été construit** (2026-11-30, #42), et ce qui a bougé :
-- Trois propositions détaillées ont été faites dans l'artefact « Publish Dialog Screens ». Matt a choisi la version A, un seul dialogue dont le contenu change (Q582).
-- `PublishDialog.tsx` remplace `ExportDialog.tsx`. Il s'ouvre sur l'écran A :
-  - la carte « On Spaka », avec le nom proposé d'après celui du site (le `slug` des builders, par `spaka:place`) ;
-  - le nom est vérifié 300 ms après la frappe : libre, déjà au maker, pris avec deux noms libres à cliquer, réservé ou invalide. Les caractères qu'un nom ne peut pas porter ne se tapent pas ;
-  - le bouton « Publish to <nom>.spaka.page ».
-- Sans compte, la carte demande l'e-mail, puis attend le lien (« Check your e-mail », « Cancel »). La mise en ligne part toute seule dès la connexion.
-- La rangée de logos (Netlify, Cloudflare, GitHub Pages, A server, A folder) vient de Simple Icons (CC0), dans `renderer/lib/host-logos.ts` et non `assets/hosts/` : ce sont des tracés, pas des fichiers.
-  - Un clic ouvre l'ancienne façon de publier, devenue `PublishElsewhere.tsx`, avec la façon du logo choisie : Netlify et GitHub Pages pour le statique, Cloudflare, et le serveur pour Node. Un lien « Spaka's hosting » ramène à l'écran A.
-  - Un point orange marque ceux qui ne gardent pas les envois, avec les pages en cause.
-- L'écran F montre les étapes : pages, images, modules, envoi (avec sa barre), bascule. Elles viennent de l'événement `spaka:progress`, nourri par le `onProgress` du build et de l'envoi.
-  - « Cancel » appelle `spaka:cancel-publish`, qui interrompt le build ou l'envoi. Le dialogue revient alors à l'écran A et dit que le site en ligne est celui d'avant.
-  - Pendant la mise en ligne, Échap et le clic à côté ne ferment pas le dialogue.
-- La réussite montre l'adresse, « Open the website », « Copy link », un QR code et « Done ». Le QR code est fait par `uqr` 0.1.3 (MIT, sans dépendance), en SVG, noir sur blanc dans les deux apparences (`QR_GROUND`).
-- Une fois en ligne (`publish.json` dit `place.service: "spaka"`), le dialogue montre :
-  - l'adresse, avec « Copy link » et « Open the website » ;
-  - « Update the website » ;
-  - « What visitors sent », qui ouvre l'onglet Content par `runCommand("tab-content")`, comme ⌘4 ;
-  - « Publish somewhere else ».
-  - Le nombre de changements en attente viendra avec la tranche 7.
-- Les vérifications ne parlent jamais au vrai hébergement : `e2e/app.ts` pointe `SPAKA_HOSTING_API` sur un port fermé, et une vérification qui en a besoin lance `e2e/fake-hosting.ts`. Celui-ci peut ralentir l'envoi (`slow`) pour qu'on voie les étapes.
-- Vérifié :
-  - `e2e/publish-dialog.e2e.ts`, 4 tests : le nom proposé et vérifié, la connexion dans la carte puis la mise en ligne, les étapes, la réussite avec le QR code, l'état en ligne et Content, Cancel ;
-  - les e2e `export`, `servers`, `start`, `preview`, `spaka-hosting` et `spaka-account`, adaptés au clic sur « A folder » ;
-  - la feuille d'écrans ajoute la réussite et l'état en ligne.
+**What was built** (2026-11-30, #42), and what moved:
+- Three detailed proposals were made in the "Publish Dialog Screens" artifact. Matt chose version A, a single dialog whose content changes (Q582).
+- `PublishDialog.tsx` replaces `ExportDialog.tsx`. It opens on screen A:
+  - the "On Spaka" card, with the name proposed from the website's (the builders' `slug`, through `spaka:place`);
+  - the name is checked 300 ms after typing: free, already the maker's, taken with two free names to click, reserved or invalid. Characters a name can't carry can't be typed;
+  - the "Publish to <name>.spaka.page" button.
+- Without an account, the card asks for the e-mail, then waits for the link ("Check your e-mail", "Cancel"). Putting online starts by itself as soon as the sign-in is done.
+- The row of logos (Netlify, Cloudflare, GitHub Pages, A server, A folder) comes from Simple Icons (CC0), in `renderer/lib/host-logos.ts` and not `assets/hosts/`: they are paths, not files.
+  - A click opens the old way to publish, now `PublishElsewhere.tsx`, with the logo's way chosen: Netlify and GitHub Pages for static, Cloudflare, and the server for Node. A "Spaka's hosting" link leads back to screen A.
+  - An orange dot marks those that don't keep what was sent, with the pages concerned.
+- Screen F shows the steps: pages, images, modules, upload (with its bar), switch-over. They come from the `spaka:progress` event, fed by the build's and the upload's `onProgress`.
+  - "Cancel" calls `spaka:cancel-publish`, which interrupts the build or the upload. The dialog then goes back to screen A and says that the online website is the earlier one.
+  - While putting online, Escape and a click outside don't close the dialog.
+- The success shows the address, "Open the website", "Copy link", a QR code and "Done". The QR code is made by `uqr` 0.1.3 (MIT, no dependency), as SVG, black on white in both appearances (`QR_GROUND`).
+- Once online (`publish.json` says `place.service: "spaka"`), the dialog shows:
+  - the address, with "Copy link" and "Open the website";
+  - "Update the website";
+  - "What visitors sent", which opens the Content tab through `runCommand("tab-content")`, like ⌘4;
+  - "Publish somewhere else".
+  - The number of pending changes will come with slice 7.
+- The checks never talk to the real hosting: `e2e/app.ts` points `SPAKA_HOSTING_API` to a closed port, and a check that needs it starts `e2e/fake-hosting.ts`. That one can slow down the upload (`slow`) so the steps can be seen.
+- Checked:
+  - `e2e/publish-dialog.e2e.ts`, 4 tests: the name proposed and checked, the sign-in in the card then putting online, the steps, the success with the QR code, the online state and Content, Cancel;
+  - the e2e `export`, `servers`, `start`, `preview`, `spaka-hosting` and `spaka-account`, adapted to the click on "A folder";
+  - the screens sheet adds the success and the online state.
 
-## Tranche 7. L'écran C : le bouton Publish qui dit l'état
+## Slice 7. Screen C: the Publish button that tells the state
 
-- Le bouton Publish de la barre de l'aperçu montre « Online » et le nombre de changements pas encore publiés. Ce nombre vient de l'historique : les fichiers publiés qui diffèrent entre l'instantané du dernier déploiement (`publish.json`) et maintenant, nommés par page. Il n'y a pas de build pour ça.
-- Un clic ouvre un popover ancré au bouton : l'adresse, les pages changées et « Publish N changes ». Ni liste ni « Add a place » (Q572). La toute première fois, le clic ouvre le dialogue A.
-- La vue native de la page couvrirait le popover : il passe par la vue de superposition des tooltips (d495b4c) ou par l'image de la page de Q392. On choisit dans la tranche, après un essai.
-- Le repli de la barre quand elle est étroite (`PreviewPane.tsx`, où Publish perd son libellé) tient compte de l'état : un point vert seul.
-- La publication lancée du popover passe par l'écran F, dans le popover lui-même ou dans le dialogue. Ce choix se fait en proposant les deux visuellement à Matt (AGENTS.md).
+- The Publish button in the preview's bar shows "Online" and the number of changes not yet published. That number comes from the history: the published files that differ between the last deployment's snapshot (`publish.json`) and now, named by page. There is no build for it.
+- A click opens a popover anchored to the button: the address, the changed pages and "Publish N changes". No list and no "Add a place" (Q572). The very first time, the click opens dialog A.
+- The page's native view would cover the popover: it goes through the tooltips' overlay view (d495b4c) or through Q392's picture of the page. The choice is made in the slice, after a try.
+- The bar's collapse when it is narrow (`PreviewPane.tsx`, where Publish loses its label) takes the state into account: a green dot alone.
+- Publishing started from the popover goes through screen F, in the popover itself or in the dialog. This choice is made by proposing both visually to Matt (AGENTS.md).
 
-### Faite le 2026-12-01 (Q591, version A allégée)
+### Done on 2026-12-01 (Q591, lightened version A)
 
-Choisie parmi trois propositions. Matt a pris A, en demandant de l'alléger : plus de ligne d'adresse, et Copy link et Open en boutons icônes.
-- **Les changements.** `publish.json` garde, avec le dernier déploiement, les fichiers d'où le bundle a été fait (`deployment.files` : chemin → empreinte, comme l'historique les garde, sans les enregistrements de test). `publish/changes.ts` compare ces fichiers à ceux d'aujourd'hui (`History.scan()`), sans build, et nomme chaque changement :
-  - une page par son adresse, nouvelle ou retirée quand elle l'est ;
-  - les pages des enregistrements d'une liste par le nom de la liste ;
-  - le contenu par sa source de données ;
-  - les images ensemble ;
-  - le reste (styles, parts, le thème) comme « Every page ».
-  Le nombre affiché est celui de ces lignes. Un site publié avant cette tranche n'a pas ces fichiers : le popover dit alors « Your changes since the last publishing go online. » et propose « Update the website ».
-- **`publish:status`** donne l'état là où le site est en ligne avec un seul bouton, spaka.app ou GitHub Pages. Ailleurs (un dossier, les guides), il donne null, et le bouton reste « Publish » et ouvre le dialogue. L'état est relu quand l'historique change, quand le popover ou le dialogue s'ouvre ou se ferme, et à la fin d'une publication.
-- **Le bouton** (`PublishState.tsx`) dit « Online », « Online · N changes », « Publishing… » (rempli au fil des étapes) ou « Not published » avec un point rouge. Replié en icône dans une barre étroite, il ne garde qu'un point : vert, orange s'il y a des changements, rouge en cas d'échec. Il a alors l'état pour nom accessible.
-- **Le popover** est un Popover de Radix ancré au bouton.
-  - Contenu : le nom du site et quand il a été publié, Copy link et Open en icônes dont les tooltips donnent l'adresse, les changements (six lignes au plus, puis « and N more ») et « Publish N changes ».
-  - Pied : « What visitors sent » (pour spaka.app seulement) et « More… », qui ouvre le dialogue.
-  - La publication s'y déroule : les vraies étapes (`StepList` en `compact`), puis « Everything is online. ».
-  - On peut le fermer pendant ce temps. En cas d'échec, il dit pourquoi, ajoute que le site en ligne est celui d'avant, et propose « Try again ».
-- **Au-dessus de la page.** Entre la vue de superposition des tooltips et l'image de la page (Q392), c'est l'image qui a été retenue, sans essai de la première : le popover est interactif, et l'image sert déjà sous le dialogue. Tant que le popover est ouvert, la page est donc une image.
-- **Vérifié :**
-  - `changes.test.ts`, 3 tests ;
-  - `e2e/publish-dialog.e2e.ts`, 6 tests. Ils couvrent un fichier changé à la main et compté dans le popover, le bouton replié puis déplié en vue « page seule », la publication depuis le popover fermé en route, l'échec et « Try again » (`failNext` du faux hébergement) ;
-  - `e2e/github-pages.e2e.ts`, en clair et en sombre ;
-  - la feuille d'écrans, qui ajoute l'état du popover.
-  Le faux hébergement n'enregistre plus une requête que l'app a annulée pendant son délai.
+Chosen among three proposals. Matt took A, asking to lighten it: no more address row, and Copy link and Open as icon buttons.
+- **The changes.** `publish.json` keeps, with the last deployment, the files the bundle was made from (`deployment.files`: path → fingerprint, as the history keeps them, without the test records). `publish/changes.ts` compares those files to today's (`History.scan()`), without a build, and names each change:
+  - a page by its address, new or removed when it is;
+  - the record pages of a list by the list's name;
+  - content by its datasource;
+  - images together;
+  - the rest (styles, parts, the theme) as "Every page".
+  The number shown is the number of these rows. A website published before this slice doesn't have these files: the popover then says "Your changes since the last publishing go online." and offers "Update the website".
+- **`publish:status`** gives the state where the website is online with a single button, spaka.app or GitHub Pages. Elsewhere (a folder, the guides), it gives null, and the button stays "Publish" and opens the dialog. The state is read again when the history changes, when the popover or the dialog opens or closes, and at the end of a publish.
+- **The button** (`PublishState.tsx`) says "Online", "Online · N changes", "Publishing…" (filled as the steps go) or "Not published" with a red dot. Collapsed into an icon in a narrow bar, it keeps only a dot: green, orange if there are changes, red on failure. It then has the state as its accessible name.
+- **The popover** is a Radix Popover anchored to the button.
+  - Content: the website's name and when it was published, Copy link and Open as icons whose tooltips give the address, the changes (six rows at most, then "and N more") and "Publish N changes".
+  - Footer: "What visitors sent" (for spaka.app only) and "More…", which opens the dialog.
+  - Publishing unfolds in it: the real steps (`StepList` in `compact`), then "Everything is online.".
+  - It can be closed meanwhile. On failure, it says why, adds that the online website is the earlier one, and offers "Try again".
+- **Above the page.** Between the tooltips' overlay view and the picture of the page (Q392), the picture was kept, without trying the former: the popover is interactive, and the picture already serves under the dialog. So while the popover is open, the page is a picture.
+- **Checked:**
+  - `changes.test.ts`, 3 tests;
+  - `e2e/publish-dialog.e2e.ts`, 6 tests. They cover a file changed by hand and counted in the popover, the button collapsed then expanded in "page only" view, publishing from the popover closed along the way, failure and "Try again" (`failNext` of the fake hosting);
+  - `e2e/github-pages.e2e.ts`, light and dark;
+  - the screens sheet, which adds the popover's state.
+  The fake hosting no longer records a request that the app cancelled during its delay.
 
-## Tranche 8. Les autres façons de publier, lisibles par un débutant
+## Slice 8. The other ways to publish, readable by a beginner
 
-Ajoutée le 2026-12-01 à la demande de Matt. En essayant la tranche 6, il a cliqué un autre logo que Spaka et il est tombé sur l'ancien écran (`PublishElsewhere.tsx`). Il le trouve « vraiment mauvais et pas clair pour des débutants ». Ce qui ne va pas, vu sur sa capture :
-- **Le logo cliqué est oublié.** Un clic sur Netlify ouvre « With a hosting service ». Le mot Netlify n'apparaît nulle part, et Netlify et GitHub Pages donnent le même écran.
-- **Deux « Recommended » se contredisent** : Spaka dans la carte de l'écran A, puis « With a hosting service » ici.
-- **L'introduction est abstraite** : « Spaka prepares your website; a hosting service puts it online. »
-- **« Other ways to publish (advanced) » s'ouvre tout seul** quand on a cliqué Cloudflare ou A server. Node.js, un terminal et Docker sont alors dans les premières lignes.
-- **Le parcours n'est pas annoncé.** L'étape 2 finit sur « Choose a folder… » sans dire ce qui vient après : glisser le dossier chez Netlify, puis recopier l'adresse.
-- **« ← Spaka's hosting » se lit comme un titre**, pas comme un retour.
+Added on 2026-12-01 at Matt's request. Trying slice 6, he clicked a logo other than Spaka and landed on the old screen (`PublishElsewhere.tsx`). He finds it "really bad and not clear for beginners". What's wrong, seen on his screenshot:
+- **The clicked logo is forgotten.** A click on Netlify opens "With a hosting service". The word Netlify appears nowhere, and Netlify and GitHub Pages give the same screen.
+- **Two "Recommended" contradict each other**: Spaka in screen A's card, then "With a hosting service" here.
+- **The introduction is abstract**: "Spaka prepares your website; a hosting service puts it online."
+- **"Other ways to publish (advanced)" opens by itself** when Cloudflare or A server was clicked. Node.js, a terminal and Docker are then in the first lines.
+- **The journey isn't announced.** Step 2 ends on "Choose a folder…" without saying what comes next: dragging the folder to Netlify, then copying the address.
+- **"← Spaka's hosting" reads as a title**, not as a way back.
 
-La direction, à confirmer par les propositions :
-- **Un écran par logo.** Son titre est le service, avec son logo (« Publish on Netlify »), et la façon de publier est celle du logo : plus de choix entre façons dans cet écran.
-- **Toutes les étapes sont visibles d'avance**, numérotées, en mots simples. Pour Netlify : enregistrer le site dans un dossier, ouvrir Netlify Drop, y glisser le dossier, recopier l'adresse. L'étape en cours est marquée.
-- **Ce que le service ne fait pas** est dit en une ligne, avec les pages en cause : par exemple, les envois des visiteurs ne sont pas gardés.
-- **Cloudflare et A server disent d'abord ce qu'il faut** (un compte, un terminal), avec un retour visible vers Spaka.
-- **L'écran qui suit l'export**, avec ses guides, est revu dans la même passe.
-- **D'abord des propositions visuelles** (AGENTS.md) : deux à quatre versions dans l'app, en clair et en sombre, la recommandée en premier. Seule la version choisie est construite.
-- **Tests** : les e2e `export`, `servers` et `start` suivent les nouveaux écrans, et la feuille d'écrans les montre.
+The direction, to be confirmed by the proposals:
+- **One screen per logo.** Its title is the service, with its logo ("Publish on Netlify"), and the way to publish is the logo's: no more choice between ways on this screen.
+- **All the steps are visible in advance**, numbered, in simple words. For Netlify: save the website in a folder, open Netlify Drop, drag the folder into it, copy the address. The current step is marked.
+- **What the service doesn't do** is said in one line, with the pages concerned: for example, what visitors send isn't kept.
+- **Cloudflare and A server first say what's needed** (an account, a terminal), with a visible way back to Spaka.
+- **The screen that follows the export**, with its guides, is reviewed in the same pass.
+- **Visual proposals first** (AGENTS.md): two to four versions in the app, light and dark, the recommended one first. Only the chosen version is built.
+- **Tests**: the e2e `export`, `servers` and `start` follow the new screens, and the screens sheet shows them.
 
-**Ce qui a été construit** (2026-12-01, #43) :
-- Les propositions sont dans l'artefact « Publish Elsewhere Screens ». Matt a choisi la version A (Q583).
-- Pour l'adresse, Matt a d'abord demandé si les hébergeurs permettent d'automatiser le déploiement et de récupérer l'URL :
-  - Netlify le permet (empreintes des fichiers puis envoi de ceux qui manquent, OAuth ou « deploy and claim ») ;
-  - GitHub Pages aussi (connexion par code, dépôt, Pages, tout par l'API) ;
-  - Cloudflare seulement avec un jeton collé par le maker.
+**What was built** (2026-12-01, #43):
+- The proposals are in the "Publish Elsewhere Screens" artifact. Matt chose version A (Q583).
+- For the address, Matt first asked whether the hosts allow automating the deployment and getting the URL back:
+  - Netlify allows it (file fingerprints then upload of the missing ones, OAuth or "deploy and claim");
+  - GitHub Pages too (sign-in by code, repository, Pages, all through the API);
+  - Cloudflare only with a token pasted by the maker.
   
-  D'où Q584 et la tranche 9. En attendant, aucune étape ne demande l'adresse : elle n'apparaît que si elle est dans les réglages du site.
-- `PublishElsewhere.tsx` est réécrit : un écran par service, avec le logo, un titre au nom du service et une ligne qui dit ce qu'il coûte.
-  - La liste numérotée commence par « Save your website in a folder », puis les étapes propres au service. Netlify : Drop, glisser, compte. GitHub Pages : dépôt, envoi des fichiers, Pages. Cloudflare et le serveur : les commandes du guide du builder, avec Copy.
-  - Avant l'enregistrement, les étapes sont grisées. Ensuite, l'étape en cours est en violet, et un clic sur son bouton la coche avec celles d'avant.
-- Le dossier proposé est `<dossier des projets>/Exports/<nom du site>` (`export:default-folder`). « Change… » en choisit un autre. Un dossier qui n'est pas vide reçoit un sous-dossier, comme avant.
-- Le dossier se glisse depuis le dialogue (`export:drag`, `webContents.startDrag` avec l'icône du dossier). « Show the folder » reste à côté. Pour GitHub, seul « Show the folder » est proposé : un dossier glissé ajouterait son nom aux adresses.
-- `publish.json` garde le dossier de chaque service (`hosts`). Rouvert, l'écran passe aux étapes de mise à jour, avec « Move to Spaka's hosting » pour les services non techniques et « See all the steps ».
-- Les autres cas :
-  - un service qui ne peut pas prendre le site dit pourquoi et propose « Publish on Spaka » ;
-  - un formulaire sur Netlify ou GitHub Pages demande son service de formulaires en tête ;
-  - le domaine personnel s'ouvre au pied de l'écran.
-- « Publish somewhere else », depuis l'état en ligne, ouvre la rangée de logos.
-- Le choix entre façons, les façons avancées et les anciens textes de l'export sont retirés.
-- **Netlify retiré** (Q585, le même jour) : en essayant l'écran, Matt a relevé qu'il demandait de glisser un dossier que Spaka connaît déjà. Netlify Drop ne prend qu'un dossier glissé à la main, et son API demanderait un compte connecté ou un jeton sur notre serveur. Le logo, ses étapes, ses liens et le glisser du dossier (`export:drag`) sont retirés.
-- **Vérifié** :
-  - les e2e `export` (GitHub Pages : la première fois, les étapes cochées, le domaine, puis la mise à jour) ;
-  - `servers` (le refus sur GitHub Pages, le serveur avec sa commande, les formulaires sur GitHub Pages) ;
-  - `start` et `publish-dialog` ;
-  - la feuille d'écrans.
+  Hence Q584 and slice 9. Meanwhile, no step asks for the address: it only appears if it is in the website's settings.
+- `PublishElsewhere.tsx` is rewritten: one screen per service, with the logo, a title in the service's name and a line that says what it costs.
+  - The numbered list starts with "Save your website in a folder", then the service's own steps. Netlify: Drop, drag, account. GitHub Pages: repository, upload of the files, Pages. Cloudflare and the server: the commands of the builder's guide, with Copy.
+  - Before saving, the steps are grayed out. Afterwards, the current step is in violet, and a click on its button checks it along with the earlier ones.
+- The proposed folder is `<projects folder>/Exports/<website name>` (`export:default-folder`). "Change…" chooses another one. A folder that isn't empty gets a subfolder, as before.
+- The folder can be dragged from the dialog (`export:drag`, `webContents.startDrag` with the folder's icon). "Show the folder" stays next to it. For GitHub, only "Show the folder" is offered: a dragged folder would add its name to the addresses.
+- `publish.json` keeps each service's folder (`hosts`). Reopened, the screen moves to the update steps, with "Move to Spaka's hosting" for the non-technical services and "See all the steps".
+- The other cases:
+  - a service that can't take the website says why and offers "Publish on Spaka";
+  - a form on Netlify or GitHub Pages asks for its form service at the top;
+  - the custom domain opens at the foot of the screen.
+- "Publish somewhere else", from the online state, opens the row of logos.
+- The choice between ways, the advanced ways and the old export texts are removed.
+- **Netlify removed** (Q585, the same day): trying the screen, Matt noted that it asked to drag a folder that Spaka already knows. Netlify Drop only takes a folder dragged by hand, and its API would require a connected account or a token on our server. The logo, its steps, its links and the folder drag (`export:drag`) are removed.
+- **Checked**:
+  - the e2e `export` (GitHub Pages: the first time, the checked steps, the domain, then the update);
+  - `servers` (the refusal on GitHub Pages, the server with its command, forms on GitHub Pages);
+  - `start` and `publish-dialog`;
+  - the screens sheet.
 
-## Tranche 9. GitHub Pages par son API
+## Slice 9. GitHub Pages through its API
 
-Décidée le 2026-12-01 (Q584), Netlify en est sorti avec Q585. Conçue le même jour (Q586-Q588, artefact « GitHub Pages Publishing », version A).
+Decided on 2026-12-01 (Q584), Netlify left it with Q585. Designed the same day (Q586-Q588, "GitHub Pages Publishing" artifact, version A).
 
-**Ce que GitHub permet et impose** (vérifié dans sa documentation le 2026-12-01) :
-- La connexion par code (« device flow ») marche sans secret dans l'app, une fois activée dans les réglages de l'app GitHub. Le code vit 15 minutes, et on interroge GitHub toutes les 5 secondes au moins.
-- Une app OAuth classique devrait demander le droit `repo` pour les points de l'API Pages, c'est-à-dire tous les dépôts du maker, privés compris. D'où la GitHub App à droits fins (Q587). Elle a d'office accès aux dépôts qu'elle crée.
-- Sur GitHub Free, Pages ne sert que des dépôts publics. Un site de projet est servi sous `https://<compte>.github.io/<dépôt>/`. D'où le chemin de base (Q586).
-- Une branche publiée passe par Jekyll, sauf avec un fichier `.nojekyll` à sa racine. `POST /repos/{o}/{r}/pages` prend `source: {branch, path: "/"}` et rend `html_url`. `GET /repos/{o}/{r}/pages/builds/latest` dit quand la construction est finie.
-- Les limites :
-  - 5000 requêtes par heure ;
-  - surtout 80 écritures par minute et 500 par heure (une requête qui écrit compte pour 5 points) ;
-  - 10 constructions de Pages par heure ;
-  - 1 Go par site, 100 Go de bande passante par mois.
+**What GitHub allows and imposes** (checked in its documentation on 2026-12-01):
+- Sign-in by code ("device flow") works with no secret in the app, once enabled in the GitHub app's settings. The code lives 15 minutes, and GitHub is polled every 5 seconds at least.
+- A classic OAuth app would have to ask for the `repo` scope for the Pages API endpoints, that is all the maker's repositories, private ones included. Hence the fine-grained GitHub App (Q587). It has access by default to the repositories it creates.
+- On GitHub Free, Pages only serves public repositories. A project site is served under `https://<account>.github.io/<repository>/`. Hence the base path (Q586).
+- A published branch goes through Jekyll, unless there is a `.nojekyll` file at its root. `POST /repos/{o}/{r}/pages` takes `source: {branch, path: "/"}` and returns `html_url`. `GET /repos/{o}/{r}/pages/builds/latest` says when the build is finished.
+- The limits:
+  - 5000 requests per hour;
+  - above all 80 writes per minute and 500 per hour (a request that writes counts for 5 points);
+  - 10 Pages builds per hour;
+  - 1 GB per site, 100 GB of bandwidth per month.
 
-  Il faut donc n'envoyer que les fichiers changés, et y aller au pas.
+  So only the changed files must be sent, and at a steady pace.
 
-**0. Les prérequis de Matt : enregistrer la GitHub App.** Pas à pas, d'après la documentation de GitHub (« Registering a GitHub App ») :
+**0. Matt's prerequisites: registering the GitHub App.** Step by step, following GitHub's documentation ("Registering a GitHub App"):
 
-1. Ouvrir le formulaire au nom de l'organisation get-spaka, pour que l'app s'affiche « by get-spaka » : github.com → photo de profil → Your organizations → Settings de get-spaka → Developer settings → GitHub Apps → **New GitHub App**.
-2. **GitHub App name** : `Spaka` (34 caractères au plus, unique sur tout GitHub ; s'il est pris, `Spaka Publish`). C'est le nom que le maker lit quand il donne son accord.
-3. **Description** : « Publishes the websites you make with Spaka on GitHub Pages. »
-4. **Homepage URL** : `https://spaka.app`.
-5. **Callback URL** : vide. La connexion par code n'en a pas besoin.
-6. **Expire user authorization tokens** : laisser coché. Le jeton dure 8 heures et se renouvelle pendant 6 mois.
-7. **Request user authorization (OAuth) during installation** : décoché. **Enable Device Flow** : **coché**. **Setup URL** et **Redirect on update** : vides.
-8. **Webhook** : décocher **Active**. Spaka n'écoute aucun événement.
-9. **Repository permissions** :
-   - **Administration** : Read and write. C'est la permission que demande la création d'un dépôt (`POST /user/repos`) ;
-   - **Contents** : Read and write (fichiers, arbres, commits, refs) ;
-   - **Pages** : Read and write ;
-   - **Metadata** : Read-only (imposée par GitHub).
+1. Open the form in the name of the get-spaka organization, so that the app shows "by get-spaka": github.com → profile picture → Your organizations → get-spaka's Settings → Developer settings → GitHub Apps → **New GitHub App**.
+2. **GitHub App name**: `Spaka` (34 characters at most, unique across GitHub; if it is taken, `Spaka Publish`). This is the name the maker reads when giving their agreement.
+3. **Description**: "Publishes the websites you make with Spaka on GitHub Pages."
+4. **Homepage URL**: `https://spaka.app`.
+5. **Callback URL**: empty. Sign-in by code doesn't need it.
+6. **Expire user authorization tokens**: leave checked. The token lasts 8 hours and renews for 6 months.
+7. **Request user authorization (OAuth) during installation**: unchecked. **Enable Device Flow**: **checked**. **Setup URL** and **Redirect on update**: empty.
+8. **Webhook**: uncheck **Active**. Spaka listens to no event.
+9. **Repository permissions**:
+   - **Administration**: Read and write. It is the permission that creating a repository (`POST /user/repos`) asks for;
+   - **Contents**: Read and write (files, trees, commits, refs);
+   - **Pages**: Read and write;
+   - **Metadata**: Read-only (imposed by GitHub).
 
-   Tout le reste à No access, Workflows compris. Aucune permission d'organisation ni de compte.
-10. **Where can this GitHub App be installed?** : **Any account**. Puis **Create GitHub App**.
-11. Sur la page de l'app créée, copier le **Client ID** (il commence par `Iv`) et le donner à l'agent. Il n'est pas secret et va dans l'app, comme `HOSTING_API`. Ne générer **ni client secret ni clé privée** : la connexion par code n'en demande pas, et aucun secret n'est dans l'app.
-12. Ne pas encore installer l'app sur un compte. L'essai (étape 1) dira si l'accord donné par la connexion par code suffit, ou si le maker doit aussi installer l'app sur son compte. Un jeton d'utilisateur de GitHub App ne touche en effet que ce que l'app et l'utilisateur peuvent tous deux atteindre.
+   Everything else at No access, Workflows included. No organization or account permission.
+10. **Where can this GitHub App be installed?**: **Any account**. Then **Create GitHub App**.
+11. On the created app's page, copy the **Client ID** (it starts with `Iv`) and give it to the agent. It isn't secret and goes into the app, like `HOSTING_API`. Generate **neither a client secret nor a private key**: sign-in by code doesn't ask for them, and no secret is in the app.
+12. Don't install the app on an account yet. The spike (step 1) will tell whether the agreement given by sign-in by code is enough, or whether the maker must also install the app on their account. A GitHub App user token indeed only reaches what the app and the user can both reach.
 
-**1. Un essai d'abord** (`docs/spikes/`). Avec un jeton obtenu par la connexion par code, il s'agit de :
-- créer un dépôt public (`POST /user/repos`, `auto_init`) ;
-- y écrire par l'API Git (blobs, arbre, commit, ref) ;
-- activer Pages, puis lire la fin de la construction.
+**1. A spike first** (`docs/spikes/`). With a token obtained by sign-in by code, the aim is to:
+- create a public repository (`POST /user/repos`, `auto_init`);
+- write to it through the Git API (blobs, tree, commit, ref);
+- enable Pages, then read the end of the build.
 
-**Fait le 2026-12-01** ([rapport](../spikes/github-pages.md)), avec l'app `spaka-publish` sur le compte de Matt :
-- La connexion par code et le renouvellement du jeton marchent avec le seul Client ID.
-- Le dépôt est créé, écrit par l'API Git, Pages activé, et le site est construit en 27 à 33 s.
-- **Mais l'accord donné par le code ne suffit pas** : sans installation de l'app sur son compte, GitHub refuse tout (403). Le maker doit aussi installer l'app. Une installation sur certains dépôts suffit, et les dépôts que l'app crée la rejoignent d'eux-mêmes.
-- La connexion de l'écran GitHub Pages gagne donc une étape, l'installation : deux étapes annoncées dès le départ, le code puis « Allow Spaka on your account » (Q589, version A de l'artefact « GitHub App Install Step »).
+**Done on 2026-12-01** ([report](../spikes/github-pages.md)), with the `spaka-publish` app on Matt's account:
+- Sign-in by code and renewing the token work with the Client ID alone.
+- The repository is created, written through the Git API, Pages enabled, and the website is built in 27 to 33 s.
+- **But the agreement given by the code isn't enough**: without installing the app on their account, GitHub refuses everything (403). The maker must also install the app. An installation on some repositories is enough, and the repositories the app creates join it by themselves.
+- So the GitHub Pages screen's sign-in gains a step, the installation: two steps announced from the start, the code then "Allow Spaka on your account" (Q589, version A of the "GitHub App Install Step" artifact).
 
-**2. Le chemin de base** (Q586) :
-- `BuildOptions.basePath` dans `@spaka/builder`. L'export statique réécrit toutes les adresses internes qu'il écrit : `href`, `src`, `srcset`, `url()` des styles, les attributs htmx, le sitemap, `robots.txt` et la page 404.
-- Le réglage « Base path » rejoint la section avancée des réglages du site, gardé dans `project.json`. Il sert à tous les exports.
-- GitHub Pages le remplit avec `/<dépôt>/` à la première publication dans un dépôt. Ensuite, il garde la valeur du maker.
-- Tests : unitaires dans le builder, et un export servi sous un sous-chemin, comparé à l'aperçu (e2e `export`).
+**2. The base path** (Q586):
+- `BuildOptions.basePath` in `@spaka/builder`. The static export rewrites every internal address it writes: `href`, `src`, `srcset`, `url()` of the styles, the htmx attributes, the sitemap, `robots.txt` and the 404 page.
+- The "Base path" setting joins the advanced section of the website's settings, kept in `project.json`. It serves all exports.
+- GitHub Pages fills it with `/<repository>/` at the first publish into a repository. Afterwards, it keeps the maker's value.
+- Tests: unit tests in the builder, and an export served under a subpath, compared to the preview (e2e `export`).
 
-**Fait le 2026-12-01**, tel que construit :
-- **La réécriture** : `packages/builder/src/base-path.ts` et `Output`, qui réécrit chaque `.html` et `.css` écrit. Elle couvre :
-  - les attributs `href`, `src`, `srcset`, `action`, `formaction`, `poster`, `hx-get` et les autres requêtes htmx ;
-  - le `data-modules` du script de démarrage et le `content` d'une meta qui est une adresse ;
-  - les `url()` et `@import` des styles en ligne, des blocs `<style>` et des feuilles ;
-  - l'import map.
-- **Ce qui reste tel quel** : le code des scripts du site, et les adresses qui ne partent pas de la racine.
-- **Pas de sitemap, de `robots.txt` ni de page 404** : l'export statique n'en écrit pas aujourd'hui, donc il n'y a rien à réécrire.
-- **Les exports avec un serveur** (Node, Cloudflare) sont servis à la racine de leur adresse. Avec un chemin de base, ils le disent dans un avertissement, sans rien réécrire.
-- **Le réglage** : `basePath` dans `project.json`, rendu normal (`/a/b/`, absent pour `/`), par `projects:set-base-path`. Il est dans la section « Advanced » des réglages du site.
-- **Les tests** : `base-path.test.ts`, `builders.test.ts`, `projects.test.ts`, et l'e2e `export` qui sert l'export sous `/margot/` (0,00 % de différence avec l'aperçu, tout ce qu'il charge sous le chemin de base).
-- Le remplissage par GitHub Pages viendra avec l'étape 4.
+**Done on 2026-12-01**, as built:
+- **The rewriting**: `packages/builder/src/base-path.ts` and `Output`, which rewrites each `.html` and `.css` written. It covers:
+  - the attributes `href`, `src`, `srcset`, `action`, `formaction`, `poster`, `hx-get` and the other htmx requests;
+  - the startup script's `data-modules` and the `content` of a meta that is an address;
+  - the `url()` and `@import` of inline styles, `<style>` blocks and stylesheets;
+  - the import map.
+- **What stays as is**: the code of the website's scripts, and addresses that don't start from the root.
+- **No sitemap, `robots.txt` or 404 page**: the static export doesn't write them today, so there is nothing to rewrite.
+- **Exports with a server** (Node, Cloudflare) are served at the root of their address. With a base path, they say so in a warning, without rewriting anything.
+- **The setting**: `basePath` in `project.json`, normalized (`/a/b/`, absent for `/`), through `projects:set-base-path`. It is in the "Advanced" section of the website's settings.
+- **The tests**: `base-path.test.ts`, `builders.test.ts`, `projects.test.ts`, and the `export` e2e that serves the export under `/margot/` (0.00% difference with the preview, everything it loads under the base path).
+- Filling it from GitHub Pages will come with step 4.
 
-**3. Le compte GitHub dans l'app** (Q587) :
-- `main/publish/github-account.ts`, sur le modèle de `spaka-account.ts` : la connexion par code (`login/device/code`, puis l'attente du jeton), le jeton et son renouvellement gardés par le Vault, le nom du compte (`GET /user`), l'installation de l'app lue par `GET /user/installations` (Q589), la déconnexion. Le jeton de renouvellement change à chaque renouvellement : le nouveau remplace l'ancien dans le Vault.
-- Les canaux IPC suivent ceux de Spaka.
-- La page du compte Spaka, dans les réglages, gagne « Connected for publishing » : GitHub, le compte, où l'app est installée avec « Manage on GitHub », les dépôts créés par Spaka, et « Disconnect ».
+**3. The GitHub account in the app** (Q587):
+- `main/publish/github-account.ts`, modeled on `spaka-account.ts`: sign-in by code (`login/device/code`, then waiting for the token), the token and its renewal kept by the Vault, the account's name (`GET /user`), the app's installation read through `GET /user/installations` (Q589), signing out. The refresh token changes at each renewal: the new one replaces the old one in the Vault.
+- The IPC channels follow Spaka's.
+- The Spaka account's page, in the settings, gains "Connected for publishing": GitHub, the account, where the app is installed with "Manage on GitHub", the repositories created by Spaka, and "Disconnect".
 
-**Fait le 2026-12-01**, tel que construit :
-- **`main/publish/github-account.ts`** :
-  - la connexion par code, puis l'installation cherchée toutes les 3 s jusqu'à ce qu'elle soit trouvée ; elle est cochée seule si l'app est déjà installée ;
-  - le jeton renouvelé 5 min avant sa fin, le nouveau jeton de renouvellement gardé ;
-  - un renouvellement refusé oublie le compte ;
-  - `request()` renvoie une fois un appel refusé en 401 avec un jeton renouvelé ;
-  - la déconnexion oublie le compte sur l'ordinateur. Sans secret, l'app ne peut pas révoquer le jeton chez GitHub : il finit en 8 heures, et l'installation se retire depuis « Manage on GitHub ».
-- **Les canaux** : `github:account` (et son événement), `github:connect`, `github:cancel`, `github:disconnect`, `github:check` et `github:open` (`code` copie le code puis ouvre la page, `install`, `manage`). `SPAKA_GITHUB` fait passer github.com et son API par un faux GitHub.
-- **La page du compte Spaka** gagne « Connected for publishing », affiché une fois GitHub connecté : le compte, où l'app est installée, « Manage on GitHub » ou « Install on GitHub », et « Disconnect ».
-- **Reste pour l'étape 4** : la liste des dépôts créés par Spaka, qui viendra de l'état de publication.
-- **Les tests** : `github-account.test.ts`, contre un faux GitHub qui répond comme dans l'essai 5. L'e2e de la page viendra avec le faux GitHub de l'étape 6.
+**Done on 2026-12-01**, as built:
+- **`main/publish/github-account.ts`**:
+  - sign-in by code, then the installation looked for every 3 s until it is found; it is checked by itself if the app is already installed;
+  - the token renewed 5 min before it ends, the new refresh token kept;
+  - a refused renewal forgets the account;
+  - `request()` resends once a call refused with 401 with a renewed token;
+  - disconnecting forgets the account on the computer. Without a secret, the app can't revoke the token at GitHub: it ends within 8 hours, and the installation is removed from "Manage on GitHub".
+- **The channels**: `github:account` (and its event), `github:connect`, `github:cancel`, `github:disconnect`, `github:check` and `github:open` (`code` copies the code then opens the page, `install`, `manage`). `SPAKA_GITHUB` routes github.com and its API through a fake GitHub.
+- **The Spaka account's page** gains "Connected for publishing", shown once GitHub is connected: the account, where the app is installed, "Manage on GitHub" or "Install on GitHub", and "Disconnect".
+- **Left for step 4**: the list of repositories created by Spaka, which will come from the publishing state.
+- **The tests**: `github-account.test.ts`, against a fake GitHub that answers as in spike 5. The page's e2e will come with step 6's fake GitHub.
 
-**4. Le service GitHub Pages** (ADR 0018) :
-- `main/publish/services/github.ts`, un `HostingService` dont la place est `{service: "github", id: "<compte>/<dépôt>", url}`.
-- **`checkName`** : le dépôt n'existe pas (libre), existe et vient de Spaka (à soi), ou existe déjà (pris, avec « -2 »).
-- **`deploy`** :
-  - le dépôt public est créé au besoin, avec `.nojekyll` ;
-  - les empreintes Git des fichiers du bundle sont calculées sur place et comparées à l'arbre en ligne ;
-  - seuls les fichiers changés deviennent des blobs, au pas des limites de GitHub ;
-  - puis l'arbre, le commit et la ref ;
-  - Pages est activé la première fois, et l'envoi attend la fin de la construction.
-- **Les étapes de l'écran F** : pages, images, envoi (n sur m fichiers), puis « GitHub builds the website ».
-- Après une publication, l'adresse du site (`siteUrl`) est gardée, comme pour Spaka.
+**4. The GitHub Pages service** (ADR 0018):
+- `main/publish/services/github.ts`, a `HostingService` whose place is `{service: "github", id: "<account>/<repository>", url}`.
+- **`checkName`**: the repository doesn't exist (free), exists and comes from Spaka (one's own), or already exists (taken, with "-2").
+- **`deploy`**:
+  - the public repository is created if needed, with `.nojekyll`;
+  - the Git fingerprints of the bundle's files are computed on the spot and compared to the online tree;
+  - only the changed files become blobs, at the pace of GitHub's limits;
+  - then the tree, the commit and the ref;
+  - Pages is enabled the first time, and the upload waits for the end of the build.
+- **Screen F's steps**: pages, images, upload (n of m files), then "GitHub builds the website".
+- After a publish, the website's address (`siteUrl`) is kept, as for Spaka.
 
-**Fait le 2026-12-01**, tel que construit :
+**Done on 2026-12-01**, as built:
 - **`main/publish/services/github.ts`** (`githubService`, `githubPlace`, `pagesAddress`, `gitBlobSha`).
-- **Les dépôts de Spaka** portent le topic `spaka-website`, qui distingue ceux que Spaka a créés. Un dépôt du maker sans ce topic n'est jamais écrit : `checkName` le dit « taken » et propose `-2` et `-3`. Le dépôt `<compte>.github.io` est servi à la racine.
-- **L'envoi** compare les empreintes Git avec l'arbre en ligne :
-  - les fichiers texte changés passent dans la requête de l'arbre ;
-  - les autres sont envoyés en blobs, à 800 ms d'écart ;
-  - un arbre complet retire ce qui a disparu, en gardant le `README.md` et un `CNAME` ;
-  - sans changement, il n'y a pas de commit.
-- **Un nom pris hors de portée** (un dépôt privé hors de l'installation) répond 422 à la création, et l'envoi s'arrête sur « taken ».
-- **Pages** est activé la première fois. L'étape « build » (`DeployIO.onStep`) attend que GitHub ait construit le commit publié, 10 min au plus.
-- **Les canaux** : `github:check-name`, `github:publish` (et `github:progress`), `github:cancel-publish`, `github:place`. Le chemin de base devient `/<dépôt>/` à la première publication dans un dépôt (Q586). La statistique `published` compte `github`.
-- **`e2e/fake-github.ts`** fait le faux GitHub de l'étape 6 : connexion par code, installation, dépôts, API Git, Pages et ses constructions, et le site servi sous `/<dépôt>/`. Les tests unitaires s'en servent déjà (`services/github.test.ts`).
-- **Reste** : la liste des dépôts de Spaka dans les réglages (`GET /user/installations/{id}/repositories`, filtrée par le topic), les mots des erreurs dans l'écran (étape 5), et le chemin de base rempli à la première publication, vérifié par l'e2e (étape 6).
+- **Spaka's repositories** carry the `spaka-website` topic, which tells apart those Spaka created. A maker's repository without that topic is never written: `checkName` calls it "taken" and offers `-2` and `-3`. The `<account>.github.io` repository is served at the root.
+- **The upload** compares the Git fingerprints with the online tree:
+  - the changed text files go in the tree's request;
+  - the others are sent as blobs, 800 ms apart;
+  - a full tree removes what has disappeared, keeping the `README.md` and a `CNAME`;
+  - with no change, there is no commit.
+- **A name taken out of reach** (a private repository outside the installation) answers 422 on creation, and the upload stops on "taken".
+- **Pages** is enabled the first time. The "build" step (`DeployIO.onStep`) waits for GitHub to have built the published commit, 10 min at most.
+- **The channels**: `github:check-name`, `github:publish` (and `github:progress`), `github:cancel-publish`, `github:place`. The base path becomes `/<repository>/` at the first publish into a repository (Q586). The `published` statistic counts `github`.
+- **`e2e/fake-github.ts`** makes step 6's fake GitHub: sign-in by code, installation, repositories, Git API, Pages and its builds, and the website served under `/<repository>/`. The unit tests already use it (`services/github.test.ts`).
+- **Left**: the list of Spaka's repositories in the settings (`GET /user/installations/{id}/repositories`, filtered by the topic), the words of the errors on the screen (step 5), and the base path filled at the first publish, checked by the e2e (step 6).
 
-**5. Les écrans** (Q588 et Q589, versions A), dans l'écran GitHub Pages du dialogue :
-- pas encore connecté : une carte « Connect your GitHub account » qui annonce les deux étapes, « 1. Enter a code on GitHub » et « 2. Allow Spaka on your account », avec la phrase sur les droits ;
-- étape 1 : le code, « Copy and open GitHub », l'attente et « Cancel » ;
-- étape 2, une fois le code accepté : le conseil sur le choix de GitHub, « Open GitHub » vers la page d'installation, l'attente ; cochée seule si l'app est déjà installée ;
-- connecté : « Connected as … · Change », le nom proposé d'après le site et vérifié, puis « Publish to <compte>.github.io/<nom> » ;
-- ensuite, les écrans de Spaka : les étapes, la réussite avec le QR code, puis l'état en ligne avec « Update the website » et « The repository on GitHub » ;
-- un site qui garde ce que les visiteurs envoient reste refusé, comme en tranche 8 ;
-- les étapes à la main de la tranche 8 disparaissent pour GitHub Pages.
+**5. The screens** (Q588 and Q589, versions A), in the dialog's GitHub Pages screen:
+- not yet connected: a "Connect your GitHub account" card that announces the two steps, "1. Enter a code on GitHub" and "2. Allow Spaka on your account", with the sentence about the permissions;
+- step 1: the code, "Copy and open GitHub", the waiting and "Cancel";
+- step 2, once the code is accepted: the advice on GitHub's choice, "Open GitHub" to the installation page, the waiting; checked by itself if the app is already installed;
+- connected: "Connected as … · Change", the name proposed from the website and checked, then "Publish to <account>.github.io/<name>";
+- then, Spaka's screens: the steps, the success with the QR code, then the online state with "Update the website" and "The repository on GitHub";
+- a website that keeps what visitors send stays refused, as in slice 8;
+- slice 8's steps by hand go away for GitHub Pages.
 
-**Fait le 2026-12-01**, tel que construit :
-- **`renderer/components/PublishGitHub.tsx`** fait tout l'écran GitHub Pages du dialogue :
-  - pas connecté : la carte qui annonce les deux étapes et la phrase sur les droits ;
-  - étape 1 : le code, « Copy and open GitHub », l'attente et Cancel ;
-  - étape 2 : le conseil, « Open GitHub », l'attente ;
-  - connecté : « Connected as … · Change », le nom proposé et vérifié, et le bouton ;
-  - puis les étapes (« GitHub builds the website », about a minute), la réussite avec QR code, et l'état en ligne avec « Update the website », « The repository on GitHub » et « Publish somewhere else ».
-- **`PublishElsewhere`** lui laisse l'écran de GitHub une fois le refus passé. Il y ajoute la case des services de formulaire et l'aide pour un domaine à soi.
-- **Ce qui a été retiré** : les étapes à la main de GitHub (chaînes, `github-new` et `github-home`, « Show the folder », « Move to Spaka's hosting »).
-- **Le dialogue** s'ouvre sur l'état GitHub Pages quand le site y a été publié en dernier. Il ne se ferme pas pendant la publication.
-- **`PublishParts.tsx`** porte ce que Spaka et GitHub partagent : la liste des étapes, la réussite, le lien copié, « 2 hours ago ».
-- **Les e2e** :
-  - `e2e/github-pages.e2e.ts` passe tout le chemin contre le faux GitHub, avec des captures claires et sombres (`github-*.png`). Il vérifie la connexion, l'installation, le nom pris, la publication, le chemin de base rempli et le site servi sous `/<dépôt>/`, l'état en ligne, une mise à jour qui n'écrit rien, et les réglages.
-  - `export.e2e` vérifie les étapes à la main sur Cloudflare ; la feuille d'écrans montre la connexion GitHub.
+**Done on 2026-12-01**, as built:
+- **`renderer/components/PublishGitHub.tsx`** makes the dialog's whole GitHub Pages screen:
+  - not connected: the card that announces the two steps and the sentence about the permissions;
+  - step 1: the code, "Copy and open GitHub", the waiting and Cancel;
+  - step 2: the advice, "Open GitHub", the waiting;
+  - connected: "Connected as … · Change", the name proposed and checked, and the button;
+  - then the steps ("GitHub builds the website", about a minute), the success with QR code, and the online state with "Update the website", "The repository on GitHub" and "Publish somewhere else".
+- **`PublishElsewhere`** leaves GitHub's screen to it once the refusal is past. It adds to it the form services' box and the help for a domain of one's own.
+- **What was removed**: GitHub's steps by hand (strings, `github-new` and `github-home`, "Show the folder", "Move to Spaka's hosting").
+- **The dialog** opens on the GitHub Pages state when the website was last published there. It doesn't close while publishing.
+- **`PublishParts.tsx`** carries what Spaka and GitHub share: the list of steps, the success, the copied link, "2 hours ago".
+- **The e2e**:
+  - `e2e/github-pages.e2e.ts` goes through the whole path against the fake GitHub, with light and dark captures (`github-*.png`). It checks the sign-in, the installation, the taken name, publishing, the base path filled and the website served under `/<repository>/`, the online state, an update that writes nothing, and the settings.
+  - `export.e2e` checks the steps by hand on Cloudflare; the screens sheet shows the GitHub sign-in.
 
-**6. Les vérifications** :
-- un faux GitHub (`e2e/fake-github.ts` : la connexion par code, l'installation, les dépôts, l'API Git, Pages et ses constructions) pour les e2e : connexion, nom pris, première publication, mise à jour qui n'envoie que ce qui change, Cancel ;
-- le chemin de base servi ;
-- la feuille d'écrans ;
-- un vrai essai par Matt avec la GitHub App, sur macOS puis sur Windows.
+**6. The checks**:
+- a fake GitHub (`e2e/fake-github.ts`: sign-in by code, installation, repositories, Git API, Pages and its builds) for the e2e: sign-in, taken name, first publish, update that only sends what changes, Cancel;
+- the base path served;
+- the screens sheet;
+- a real try by Matt with the GitHub App, on macOS then on Windows.
 
-**Essai réel sur macOS, réussi le 2026-12-01** : Matt a connecté son compte `mattallty` par l'app de dev (code, puis l'installation déjà faite, cochée seule) et publié un site sur `mattallty.github.io/<dépôt>/`. Le message « Spaka's hosting does not answer » est venu de `api.spaka.app`, pas encore déployée (tranche 0) : GitHub Pages se prend dans la rangée des autres hébergeurs. **Reste** : le même essai sur Windows.
+**Real try on macOS, successful on 2026-12-01**: Matt connected his `mattallty` account through the dev app (code, then the installation already done, checked by itself) and published a website at `mattallty.github.io/<repository>/`. The message "Spaka's hosting does not answer" came from `api.spaka.app`, not yet deployed (slice 0): GitHub Pages is reached from the row of other hosts. **Left**: the same try on Windows.
 
-**La liste des sites sur GitHub Pages (Q590, version A2), faite le 2026-12-01** :
-- `services/github.ts` gagne `sites()` : les dépôts de l'installation (`GET /user/installations/{id}/repositories`, 10 pages de 100 au plus), gardés s'ils portent le topic `spaka-website`, le dernier mis à jour d'abord ; le compte donne `installId()`.
-- `github:sites` y ajoute le nom du site de cet ordinateur publié en dernier dans chaque dépôt ; null quand GitHub ne répond pas.
-- `SpakaPage.tsx` : la ligne du compte garde sa phrase sur toute la largeur, Manage on GitHub et Disconnect passent dans un menu ··· ; les sites suivent en retrait, avec l'adresse, le nom du site ou du dépôt, « updated … », l'icône du dépôt et Open ; les états lecture, aucun site, et GitHub qui ne répond pas avec Try again.
-- Vérifié par `services/github.test.ts` et `e2e/github-pages.e2e.ts` (captures `github-settings-*` et `github-settings-menu-*`).
+**The list of websites on GitHub Pages (Q590, version A2), done on 2026-12-01**:
+- `services/github.ts` gains `sites()`: the installation's repositories (`GET /user/installations/{id}/repositories`, 10 pages of 100 at most), kept if they carry the `spaka-website` topic, the last updated first; the account gives `installId()`.
+- `github:sites` adds to it the name of this computer's website last published in each repository; null when GitHub doesn't answer.
+- `SpakaPage.tsx`: the account's row keeps its sentence across the full width, Manage on GitHub and Disconnect move into a ··· menu; the websites follow indented, with the address, the name of the website or the repository, "updated …", the repository's icon and Open; the states loading, no website, and GitHub not answering with Try again.
+- Checked by `services/github.test.ts` and `e2e/github-pages.e2e.ts` (captures `github-settings-*` and `github-settings-menu-*`).
 
-## Tranche 10. La vérification en vrai et la documentation
+## Slice 10. The real check and the documentation
 
-- Swash publié pour de vrai sur `swash-surf.spaka.page` : les réservations gardées dans D1 et lues par l'onglet Content, une mise à jour qui n'envoie que ce qui change, un retour en arrière par l'API. À faire sur macOS et sur Windows.
-**Essai réel sur macOS, 2026-12-04.** `e2e/spaka-hosting-real.e2e.ts` le refait à la main : `SPAKA_REAL_HOSTING_EMAIL=spaka-team@proton.me`, puis on confirme le lien reçu par e-mail.
-- La première publication a échoué à la dernière étape, avec « 10162 module site.json has unsupported Content-Type application/json ». L'API de Cloudflare ne prend pas de module JSON, ce que les faux des tests ne savaient pas. Depuis get-spaka/hosting#11, l'API envoie `site.json` comme un module JavaScript qui l'exporte.
-- Une fois en ligne, les scripts du site ne se chargeaient pas : tous ses fichiers étaient servis sans `Content-Type`. L'API les envoyait à Cloudflare en base64, sans type, et Cloudflare sert un fichier avec le type reçu à l'envoi. Depuis get-spaka/hosting#12 :
-  - chaque fichier part avec le type de mime-db (le paquet `mime`, celui de wrangler) ;
-  - l'extension entre dans l'empreinte du fichier, si bien que les fichiers déjà envoyés sans type repartent avec le leur (65 pour Swash).
+- Swash published for real at `swash-surf.spaka.page`: the bookings kept in D1 and read by the Content tab, an update that only sends what changes, a rollback through the API. To do on macOS and on Windows.
+**Real try on macOS, 2026-12-04.** `e2e/spaka-hosting-real.e2e.ts` redoes it by hand: `SPAKA_REAL_HOSTING_EMAIL=spaka-team@proton.me`, then the link received by e-mail is confirmed.
+- The first publish failed at the last step, with "10162 module site.json has unsupported Content-Type application/json". Cloudflare's API doesn't take a JSON module, which the tests' fakes didn't know. Since get-spaka/hosting#11, the API sends `site.json` as a JavaScript module that exports it.
+- Once online, the website's scripts didn't load: all its files were served without `Content-Type`. The API sent them to Cloudflare in base64, without a type, and Cloudflare serves a file with the type received at upload. Since get-spaka/hosting#12:
+  - each file goes with the type from mime-db (the `mime` package, wrangler's);
+  - the extension enters the file's fingerprint, so that the files already sent without a type go again with theirs (65 for Swash).
   
-  La console de `/lessons` est maintenant propre.
-- Après ces correctifs, l'essai passe en entier :
-  - Swash est en ligne sur `swash-surf.spaka.page`, avec le garde des cookies (Q738) en tête de ses pages ;
-  - un cours réservé sur le site en ligne est relu par l'onglet Content depuis la base D1 du site ;
-  - une page ajoutée part avec le `site.json` du Worker, sans fichier téléversé à nouveau, et elle est en ligne.
-- **Reste :**
-  - l'essai sur Windows ;
-  - le retour en arrière, que l'API n'a pas encore ;
-  - les enregistrements DNS d'un plugin e-mail, que Swash n'utilise pas. Ils sont à essayer avec un site qui envoie des e-mails, ce qui dira aussi si le jeton de l'API a le droit d'écrire dans la zone `spaka.page`.
+  The console of `/lessons` is now clean.
+- After these fixes, the try passes in full:
+  - Swash is online at `swash-surf.spaka.page`, with the cookie guard (Q738) at the top of its pages;
+  - a lesson booked on the online website is read back by the Content tab from the website's D1 database;
+  - an added page goes with the Worker's `site.json`, with no file uploaded again, and it is online.
+- **Left:**
+  - the try on Windows;
+  - rolling back, which the API doesn't have yet;
+  - the DNS records of an e-mail plugin, which Swash doesn't use. They are to be tried with a website that sends e-mails, which will also tell whether the API's token has the right to write in the `spaka.page` zone.
 
-- La skill `spaka-help`, le README, `GLOSSARY.md` (Bundle, Builder, Hosting service sont déjà réécrits) et la ligne de ce plan dans `docs/plans/README.md`.
+- The `spaka-help` skill, the README, `GLOSSARY.md` (Bundle, Builder, Hosting service are already rewritten) and this plan's row in `docs/plans/README.md`.
 
-## À trancher avant l'ouverture à tous
+## To settle before opening to everyone
 
-Ce sont des questions pour Matt, hors de la construction :
-- L'offre : est-ce gratuit avec des limites ? Avec une mention « Made with Spaka » ? Quels quotas ?
-- Les conditions d'utilisation et la procédure contre l'hameçonnage et les abus (signalement, suspension d'un site).
-- Une page d'état de l'hébergement.
+These are questions for Matt, outside the building:
+- The offer: is it free with limits? With a "Made with Spaka" mention? What quotas?
+- The terms of use and the procedure against phishing and abuse (reporting, suspending a website).
+- A status page for the hosting.

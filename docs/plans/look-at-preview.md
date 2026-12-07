@@ -1,200 +1,200 @@
-# Spaka v2 : plan de construction du regard de l'agent sur une page
+# Spaka v2: build plan for the agent's look at a page
 
-## État (2026-11-22) : terminé
+## Status (2026-11-22): complete
 
-La conception (Q314-Q324) est dans [`docs/design/look-at-preview.md`](../design/look-at-preview.md) (af3edf1).
+The design (Q314-Q324) is in [`docs/design/look-at-preview.md`](../design/look-at-preview.md) (af3edf1).
 
-| Tranche | Fait | Commits |
+| Slice | Done | Commits |
 |---|---|---|
-| 0. Sonde | ✅ | 4c2f80e (résultats dans `docs/spikes/`) |
-| 1. La vue de l'agent | ✅ | b72b247 |
-| 2. Les étapes et la réponse | ✅ | ca3ebf0 |
-| 3. Les mesures | ✅ | 36ad94d |
-| 4. L'outil et les deux agents | ✅ | 36ad94d |
-| 5. Vérifications | ✅ | da1223e ; templates v6 (Beacon, Folio, Marquee 1.1.1) |
+| 0. Probe | ✅ | 4c2f80e (results in `docs/spikes/`) |
+| 1. The agent's view | ✅ | b72b247 |
+| 2. The steps and the answer | ✅ | ca3ebf0 |
+| 3. The measurements | ✅ | 36ad94d |
+| 4. The tool and the two agents | ✅ | 36ad94d |
+| 5. Checks | ✅ | da1223e; templates v6 (Beacon, Folio, Marquee 1.1.1) |
 
-## Contexte
+## Context
 
-Tu as arbitré la conception le 2026-11-15, de Q314 à Q324. Elle est consignée dans `docs/design/look-at-preview.md` et dans la section « The agent looks at a page » de `docs/v2.0-decisions.md` (commit `af3edf1`).
+You settled the design on 2026-11-15, from Q314 to Q324. It is recorded in `docs/design/look-at-preview.md` and in the section "The agent looks at a page" of `docs/v2.0-decisions.md` (commit `af3edf1`).
 
-**Le problème.** Aujourd'hui, `look_at_preview` déplace ton aperçu et n'en photographie que le premier écran, à la largeur de ta colonne.
+**The problem.** Today, `look_at_preview` moves your preview and only photographs its first screen, at the width of your column.
 
-**Le but.** L'agent regarde dans une vue à lui, cachée, et il peut :
-- choisir l'écran (desktop 1440×900, tablette, téléphone) ;
-- descendre jusqu'à une partie de la page ;
-- enchaîner des actions dont l'état est gardé jusqu'à la fin du tour : survol, clic, défilement, touches, saisie, sans jamais envoyer de formulaire, en suivant les liens du site ;
-- recevoir, avec l'image, les problèmes mesurés sur l'écran regardé, chacun avec le fichier et la ligne de l'élément.
+**The goal.** The agent looks in a view of its own, hidden, and it can:
+- choose the screen (desktop 1440×900, tablet, phone);
+- go down to a part of the page;
+- chain actions whose state is kept until the end of the turn: hover, click, scroll, keys, typing, without ever sending a form, following the website's links;
+- receive, with the image, the problems measured on the screen looked at, each with the element's file and line.
 
-## Ce qui existe
+## What exists
 
-**L'aperçu.** `main/preview/preview.ts` contient la classe `Preview`.
-- Sa `WebContentsView` utilise le preload `preload/preview.cjs` et la partition `preview`.
-- Les rendus lui arrivent par des messages `render`, fondus dans la page (morph, ADR 0009). Quand les scripts du site changent, la page est rechargée.
-- `look()` et `lookNow()` naviguent dans la vue du client, puis appellent `capture()`, c'est-à-dire `Page.captureScreenshot` sans option : seul l'écran visible est pris.
-- Les erreurs viennent de `console-message`, et les notes de `renderRoute`, `dataNotes` et `pageNotes`.
-- `emulate()` émule déjà un appareil par `Emulation.setDeviceMetricsOverride`, avec `mobile: true`.
-- La vue peut être « garée » hors de la fenêtre et rester dessinée (Q142).
+**The preview.** `main/preview/preview.ts` holds the `Preview` class.
+- Its `WebContentsView` uses the preload `preload/preview.cjs` and the partition `preview`.
+- Renders reach it through `render` messages, merged into the page (morph, ADR 0009). When the website's scripts change, the page is reloaded.
+- `look()` and `lookNow()` navigate in the maker's view, then call `capture()`, that is `Page.captureScreenshot` with no option: only the visible screen is taken.
+- The errors come from `console-message`, and the notes from `renderRoute`, `dataNotes` and `pageNotes`.
+- `emulate()` already emulates a device through `Emulation.setDeviceMetricsOverride`, with `mobile: true`.
+- The view can be "parked" outside the window and stay drawn (Q142).
 
-**La grille « All pages »** (`main/preview/grid.ts`) a deux mécanismes réutilisables :
-- une vue vivante, autre `WebContentsView` avec le même preload, fondue à chaque rendu ;
-- une fenêtre hors écran (`offscreen: true`) pour les images. `capturePage` n'y marche pas : les images viennent de l'événement `paint`.
+**The "All pages" grid** (`main/preview/grid.ts`) has two reusable mechanisms:
+- a live view, another `WebContentsView` with the same preload, merged at each render;
+- an offscreen window (`offscreen: true`) for the images. `capturePage` does not work there: the images come from the `paint` event.
 
-**L'outil.**
-- `main/agent/spaka-tools.ts` définit `look_at_preview`, avec un seul champ, `route`.
-- Il est branché dans `main/index.ts:372` par `look: (route) => preview.look(route)`. Le même outil sert à Claude (MCP) et à Pi.
-- `activity.ts` affiche « Looking at the preview », sans détail.
+**The tool.**
+- `main/agent/spaka-tools.ts` defines `look_at_preview`, with a single field, `route`.
+- It is wired in `main/index.ts:372` by `look: (route) => preview.look(route)`. The same tool serves Claude (MCP) and Pi.
+- `activity.ts` shows "Looking at the preview", with no detail.
 
-**Chaque élément rendu** porte `data-spaka-src="fichier:ligne:offset"`, ajouté par `injectTrace` dans `packages/runtime/src/template.ts`.
+**Each rendered element** carries `data-spaka-src="fichier:ligne:offset"`, added by `injectTrace` in `packages/runtime/src/template.ts`.
 
-**Les tests et les consignes.**
-- `e2e/preview.e2e.ts:107` vérifie qu'un coup d'œil avec une adresse déplace l'aperçu. C'est à réécrire.
-- Les consignes nomment l'outil dans `templates/adapt.ts` (adaptation) et dans `skills/site-scripts/SKILL.md` (erreurs de modules).
-- Dans les vrais tests, l'agent a regardé 0 à 6 fois par site.
+**The tests and the instructions.**
+- `e2e/preview.e2e.ts:107` checks that a look with an address moves the preview. It has to be rewritten.
+- The instructions name the tool in `templates/adapt.ts` (adaptation) and in `skills/site-scripts/SKILL.md` (module errors).
+- In the real tests, the agent looked 0 to 6 times per website.
 
-## Règles de travail (inchangées)
+## Working rules (unchanged)
 
-- Toute ouverture de l'app se fait hors écran (`SPAKA_BACKGROUND=1`), sans prendre le focus.
-- Un commit par tranche sur `main`, sans attribution, poussé. `git add` avec des chemins explicites, après un contrôle des clés.
-- `pnpm lint` reste propre. Les e2e tournent en arrière-plan.
-- Toute nouvelle question de conception passe par AskUserQuestion, à partir de Q325.
-- Les vérifications avec l'agent réel se font dans l'app empaquetée pour Claude, et avec Pi (Gemini).
+- Every opening of the app happens offscreen (`SPAKA_BACKGROUND=1`), without taking the focus.
+- One commit per slice on `main`, without attribution, pushed. `git add` with explicit paths, after a key check.
+- `pnpm lint` stays clean. The e2e run in the background.
+- Every new design question goes through AskUserQuestion, from Q325 on.
+- The checks with the real agent are done in the packaged app for Claude, and with Pi (Gemini).
 
-## Choix techniques retenus (sans nouvelle décision de produit)
+## Technical choices made (with no new product decision)
 
-**La vue de l'agent** : `main/preview/agent-view.ts`, classe `AgentView`, détenue par `Preview`.
-- C'est une fenêtre hors écran (`BrowserWindow`, `offscreen: true`, jamais montrée, 60 images/s), avec le même preload et la même partition, en mode visiteur, sans outils d'édition. La sonde (`spikes/looks/REPORT.md`) l'a préférée à une vue garée : une vue garée tombe à 4–6 images/s dès que ta fenêtre est cachée ou réduite (18 à 104 s par coup d'œil), la fenêtre hors écran garde 60 images/s dans tous les cas.
-- Les images viennent de `Page.captureScreenshot` (`capturePage` ne marche pas hors écran).
-- Une partie est atteinte en sautant à un écran au-dessus, puis en faisant le dernier écran à la molette (1,7 à 2,8 s par coup d'œil).
-- Elle reçoit ses rendus par le même chemin que l'aperçu et que la vue vivante de la grille. `pushNow` lui envoie le rendu de sa propre route, fondu en place, ce qui garde l'état (Q324). Quand les scripts du site changent, elle recharge la page, comme l'aperçu.
-- Elle ne prend jamais le clavier à l'interface : aucun `focus()`. `Emulation.setFocusEmulationEnabled` fait croire à la page qu'elle a le focus, pour Tab et `:focus-visible`.
-- Navigation :
-  - les liens vers le site sont suivis (Q323) et la route est mise à jour ;
-  - tout autre lien, et `window.open`, sont refusés sans rien ouvrir.
-- Aucun formulaire n'est envoyé (Q322). Toute requête autre que GET venant de cette vue est refusée au niveau du réseau (`session.webRequest.onBeforeRequest`, filtrée par `webContentsId`). La réponse de l'outil le signale : « a form would be sent here; nothing was sent ».
-- Ses propres erreurs de console sont gardées à part de celles de ton aperçu.
-- Les écrans :
-  - desktop : 1440×900, à l'échelle 1 ;
-  - tablette : 820×1180 à l'échelle 1, `mobile: true` (l'échelle 2 donnait une image de 3,9 Mpx, réduite par Claude et 5 à 10 fois plus lente à prendre) ;
-  - téléphone : 393×852 à l'échelle 2, `mobile: true`, comme Q110.
-  - Une image fait environ 1 500 tokens chez Claude.
-- Cycle de vie :
-  - ouverte au premier coup d'œil ;
-  - marquée « à repartir de zéro » à la fin de chaque tour (Q324) ;
-  - fermée après 5 minutes sans usage, ou à la fermeture du site ;
-  - 230 à 320 Mo tant qu'elle est ouverte (mesuré par la sonde sur Pocket, Reel et Ember).
-- Ton aperçu n'est plus déplacé par l'agent (Q314). Ce que l'adaptation entend de la page que tu regardes (Q303) n'est donc plus brouillé.
+**The agent's view**: `main/preview/agent-view.ts`, class `AgentView`, owned by `Preview`.
+- It is an offscreen window (`BrowserWindow`, `offscreen: true`, never shown, 60 frames/s), with the same preload and the same partition, in visitor mode, without editing tools. The probe (`spikes/looks/REPORT.md`) preferred it to a parked view: a parked view drops to 4–6 frames/s as soon as your window is hidden or minimized (18 to 104 s per look), the offscreen window keeps 60 frames/s in every case.
+- The images come from `Page.captureScreenshot` (`capturePage` does not work offscreen).
+- A part is reached by jumping to one screen above it, then doing the last screen with the wheel (1.7 to 2.8 s per look).
+- It receives its renders by the same path as the preview and as the grid's live view. `pushNow` sends it the render of its own route, merged in place, which keeps the state (Q324). When the website's scripts change, it reloads the page, like the preview.
+- It never takes the keyboard from the interface: no `focus()`. `Emulation.setFocusEmulationEnabled` makes the page believe it has the focus, for Tab and `:focus-visible`.
+- Navigation:
+  - links to the website are followed (Q323) and the route is updated;
+  - any other link, and `window.open`, are refused without opening anything.
+- No form is sent (Q322). Any request other than GET coming from this view is refused at the network level (`session.webRequest.onBeforeRequest`, filtered by `webContentsId`). The tool's answer says so: "a form would be sent here; nothing was sent".
+- Its own console errors are kept apart from those of your preview.
+- The screens:
+  - desktop: 1440×900, at scale 1;
+  - tablet: 820×1180 at scale 1, `mobile: true` (scale 2 gave a 3.9 Mpx image, scaled down by Claude and 5 to 10 times slower to take);
+  - phone: 393×852 at scale 2, `mobile: true`, like Q110.
+  - An image is about 1,500 tokens with Claude.
+- Life cycle:
+  - opened at the first look;
+  - marked "to start again from scratch" at the end of each turn (Q324);
+  - closed after 5 minutes without use, or when the website closes;
+  - 230 to 320 MB while it is open (measured by the probe on Pocket, Reel and Ember).
+- Your preview is no longer moved by the agent (Q314). What the adaptation hears of the page you are looking at (Q303) is therefore no longer muddled.
 
-**Les étapes**, exécutées par le protocole DevTools (`webContents.debugger`).
-- **Désigner un élément (Q321)** :
-  - `parts/x.liquid` donne le premier élément dont `data-spaka-src` commence par ce fichier ;
-  - `parts/x.liquid:14` donne le premier élément de cette ligne ;
-  - sinon, c'est un sélecteur CSS.
-- **Avant d'agir sur un élément**, il est amené à l'écran, puis contrôlé : il existe, il est visible, il n'est pas désactivé, et il n'est pas couvert (`elementFromPoint` au centre). Si un contrôle échoue, la suite s'arrête et la réponse dit pourquoi.
-- **Les actions** :
-  - `hover` : `Input.dispatchMouseEvent mouseMoved` ;
-  - `click` : `mousePressed` et `mouseReleased` ;
-  - `scroll` : `mouseWheel`, jusqu'à la partie (que Lenis et les sections épinglées suivent), ou d'un écran vers le haut ou le bas ;
-  - `press` : `Input.dispatchKeyEvent`, pour Tab, Shift+Tab, Escape, Enter et les flèches ;
-  - `type` : un clic dans le champ, puis `Input.insertText`.
-- **Attendre que la page se pose**, après chaque étape et avant l'image : deux frames, puis le défilement stable pendant 200 ms, plus aucune animation finie en cours (`document.getAnimations`, hors animations liées au défilement) et aucun attribut `style` ou `class` changé depuis 150 ms (les animations JavaScript de Motion), avec un maximum de 2 s. Les animations sans fin (la lueur de Pocket, la lumière d'Ember) ne bloquent pas : la sonde l'a vérifié.
+**The steps**, run through the DevTools protocol (`webContents.debugger`).
+- **Pointing at an element (Q321)**:
+  - `parts/x.liquid` gives the first element whose `data-spaka-src` starts with that file;
+  - `parts/x.liquid:14` gives the first element of that line;
+  - otherwise, it is a CSS selector.
+- **Before acting on an element**, it is brought on screen, then checked: it exists, it is visible, it is not disabled, and it is not covered (`elementFromPoint` at the center). If a check fails, the sequence stops and the answer says why.
+- **The actions**:
+  - `hover`: `Input.dispatchMouseEvent mouseMoved`;
+  - `click`: `mousePressed` and `mouseReleased`;
+  - `scroll`: `mouseWheel`, down to the part (which Lenis and pinned sections follow), or one screen up or down;
+  - `press`: `Input.dispatchKeyEvent`, for Tab, Shift+Tab, Escape, Enter and the arrows;
+  - `type`: a click in the field, then `Input.insertText`.
+- **Waiting for the page to settle**, after each step and before the image: two frames, then scrolling stable for 200 ms, no finite animation still running (`document.getAnimations`, apart from scroll-linked animations) and no `style` or `class` attribute changed for 150 ms (Motion's JavaScript animations), with a maximum of 2 s. Endless animations (Pocket's glow, Ember's light) do not block: the probe checked it.
 
-**La réponse**, en plus de l'image :
-- la page, l'écran, « screen n of m » ;
-- les parties présentes à l'écran (fichiers de `data-spaka-src` des sections visibles) ;
-- les étapes faites ;
-- les erreurs de la page, les notes de rendu, les problèmes mesurés.
+**The answer**, besides the image:
+- the page, the screen, "screen n of m";
+- the parts present on screen (files of `data-spaka-src` of the visible sections);
+- the steps done;
+- the page's errors, the render notes, the problems measured.
 
-**Les mesures (Q318)**, sur l'écran regardé seulement. Un script lancé dans la page une fois qu'elle s'est posée cherche :
-- **un débordement latéral** : `scrollWidth > innerWidth`, et l'élément le plus large qui dépasse ;
-- **un texte coupé** : une boîte en `overflow: hidden` ou `clip` dont le contenu dépasse. Les `line-clamp` et `text-overflow: ellipsis` voulus sont exclus ;
-- **des éléments visibles à l'écran mais restés cachés** : opacité nulle ou `visibility: hidden` héritée, alors qu'ils ont du texte ou une image. Sont exclus `<details>` fermés, `[hidden]`, `aria-hidden`, et ce qui ne s'affiche qu'au survol ;
-- **des images non chargées** ;
-- **des liens vers une adresse sans page**, vérifiés par `runtime.resolve` côté main.
+**The measurements (Q318)**, on the screen looked at only. A script run in the page once it has settled looks for:
+- **a sideways overflow**: `scrollWidth > innerWidth`, and the widest element that sticks out;
+- **a cut-off text**: a box in `overflow: hidden` or `clip` whose content sticks out. Intended `line-clamp` and `text-overflow: ellipsis` are excluded;
+- **elements visible on screen but still hidden**: zero opacity or inherited `visibility: hidden`, while they have text or an image. Excluded are closed `<details>`, `[hidden]`, `aria-hidden`, and what only shows on hover;
+- **images not loaded**;
+- **links to an address with no page**, checked by `runtime.resolve` on the main side.
 
-Chaque problème vient avec son fichier et sa ligne (le `data-spaka-src` le plus proche). Le bruit se règle sur les huit templates (tranche 3).
+Each problem comes with its file and its line (the nearest `data-spaka-src`). The noise is tuned on the eight templates (slice 3).
 
-**L'outil** `look_at_preview` garde son nom. Ses entrées :
-- `route` ;
-- `screen` (`desktop` par défaut) ;
-- `steps` : une liste de `{ hover | click | scroll | press | type }` ;
-- `at` : une partie ou un sélecteur où finir, raccourci d'un `scroll` final ;
+**The tool** `look_at_preview` keeps its name. Its inputs:
+- `route`;
+- `screen` (`desktop` by default);
+- `steps`: a list of `{ hover | click | scroll | press | type }`;
+- `at`: a part or a selector where to end, shorthand for a final `scroll`;
 - `fresh`.
 
-Un seul appel exécute les étapes dans l'ordre et répond par une seule image. L'outil reste en lecture seule, y compris en mode plan : il n'écrit ni fichier ni enregistrement.
+A single call runs the steps in order and answers with a single image. The tool stays read-only, plan mode included: it writes neither file nor record.
 
-## Tranches
+## Slices
 
-### 0. Sonde (`spikes/looks/`, avec un `REPORT.md`)
-- **Deux vues comparées** : une `WebContentsView` garée et une fenêtre `offscreen`. Pour chacune, on vérifie :
-  - que Motion, Lenis et les timelines de défilement tournent ;
-  - que `Page.captureScreenshot` rend la bonne image ;
-  - que la molette simulée fait avancer l'histoire épinglée de Pocket et le reel de Reel ;
-  - que `setFocusEmulationEnabled` donne Tab et `:focus-visible` sans prendre le focus à la fenêtre.
-- **Les temps** : chargement, défilement, attente, image, aux trois écrans.
-- **Mémoire** : ce que coûte la vue.
-- **Le choix de la vue** est noté dans le rapport. S'il faut trancher une question de produit, je te la pose (Q325).
+### 0. Probe (`spikes/looks/`, with a `REPORT.md`)
+- **Two views compared**: a parked `WebContentsView` and an `offscreen` window. For each, we check:
+  - that Motion, Lenis and the scroll timelines run;
+  - that `Page.captureScreenshot` renders the right image;
+  - that the simulated wheel moves Pocket's pinned story and Reel's reel forward;
+  - that `setFocusEmulationEnabled` gives Tab and `:focus-visible` without taking the focus from the window.
+- **The times**: loading, scrolling, waiting, image, at the three screens.
+- **Memory**: what the view costs.
+- **The choice of the view** is noted in the report. If a product question has to be settled, I ask you (Q325).
 
-### 1. La vue de l'agent
-- **`agent-view.ts`** :
-  - les écrans ;
-  - les rendus fondus en place ;
-  - les liens du site suivis, les autres refusés ;
-  - les requêtes autres que GET refusées ;
-  - les erreurs à part ;
-  - le focus jamais pris ;
-  - la remise à zéro en fin de tour et la fermeture sans usage.
-- **`Preview.look`** passe par elle. Ton aperçu ne bouge plus.
-- **`index.ts`** branche la fin de tour.
-- **e2e `preview.e2e.ts`**, réécrit : un coup d'œil sur `/menu` laisse ton aperçu où il était ; un coup d'œil sur téléphone donne une image de 786 px de large.
+### 1. The agent's view
+- **`agent-view.ts`**:
+  - the screens;
+  - the renders merged in place;
+  - the website's links followed, the others refused;
+  - the requests other than GET refused;
+  - the errors kept apart;
+  - the focus never taken;
+  - the reset at the end of the turn and the closing without use.
+- **`Preview.look`** goes through it. Your preview no longer moves.
+- **`index.ts`** wires the end of the turn.
+- **e2e `preview.e2e.ts`**, rewritten: a look at `/menu` leaves your preview where it was; a look on a phone gives an image 786 px wide.
 
-### 2. Les étapes et la réponse
-- **L'exécution** : la désignation (partie, ligne ou sélecteur), les contrôles, les cinq actions, l'attente et `at`.
-- **L'état gardé** : il dure jusqu'à la fin du tour et survit à un fichier écrit, qui est fondu en place. Une autre route ou `fresh` repart d'une page neuve.
-- **La réponse** : « screen n of m », les parties à l'écran, les étapes faites, l'arrêt sur une étape impossible.
-- **Tests unitaires** : la désignation, la lecture des étapes, le texte de la réponse.
+### 2. The steps and the answer
+- **The running**: the pointing (part, line or selector), the checks, the five actions, the wait and `at`.
+- **The kept state**: it lasts until the end of the turn and survives a file written, which is merged in place. Another route or `fresh` starts again from a new page.
+- **The answer**: "screen n of m", the parts on screen, the steps done, the stop on an impossible step.
+- **Unit tests**: the pointing, the reading of the steps, the answer's text.
 
-### 3. Les mesures
-- **Le script de mesure et ses exclusions**, et les liens vérifiés côté main.
-- **Une page de fixtures** avec un problème de chaque sorte.
-- **Les huit templates**, chaque page à chacun des trois écrans, doivent donner zéro problème mesuré. Un vrai défaut se corrige dans le template, puis une release v6 à ton OK. Un faux positif se corrige dans le script.
+### 3. The measurements
+- **The measuring script and its exclusions**, and the links checked on the main side.
+- **A fixtures page** with one problem of each kind.
+- **The eight templates**, each page at each of the three screens, must give zero measured problems. A real defect is fixed in the template, then a v6 release on your OK. A false positive is fixed in the script.
 
-### 4. L'outil et les deux agents
-- **`look_at_preview`** : le nouveau schéma et sa description pour l'agent, qui décrit les écrans, les étapes, `at` et les mesures. Rien ne dit quand regarder le téléphone (Q319).
-- **Pi** : le même outil, et sa liste d'outils dans `pi/tools.test.ts`.
-- **La ligne d'activité (Q320)** : « Looking at Menu on a phone », « … after opening the menu ». Le nom de la page vient du titre de la page, et l'action du dernier `click` ou `hover`. Les libellés vont dans `en.ts`.
-- **Les consignes** :
-  - `adapt.ts` dit de regarder chaque page jusqu'en bas avec `at`, au lieu du seul premier écran ;
-  - `site-scripts/SKILL.md` décrit les erreurs et les étapes pour les animations.
-- **Les rejeux** (Claude et Pi) exécutent l'outil pour de vrai. Un enregistrement inventé couvre un coup d'œil avec étapes.
+### 4. The tool and the two agents
+- **`look_at_preview`**: the new schema and its description for the agent, which describes the screens, the steps, `at` and the measurements. Nothing says when to look on the phone (Q319).
+- **Pi**: the same tool, and its list of tools in `pi/tools.test.ts`.
+- **The activity line (Q320)**: "Looking at Menu on a phone", "… after opening the menu". The page's name comes from the page's title, and the action from the last `click` or `hover`. The labels go in `en.ts`.
+- **The instructions**:
+  - `adapt.ts` says to look at each page down to the bottom with `at`, instead of the first screen alone;
+  - `site-scripts/SKILL.md` describes the errors and the steps for animations.
+- **The replays** (Claude and Pi) run the tool for real. A made-up recording covers a look with steps.
 
-### 5. Vérifications
-- **Un e2e `looks.e2e.ts`** sur un site de fixtures. On y vérifie :
-  - le menu burger ouvert sur téléphone ;
-  - un `<details>` ouvert ;
-  - un lien suivi ;
-  - un formulaire rempli mais pas envoyé (aucun enregistrement de test) ;
-  - un élément resté caché et un débordement, mesurés avec fichier:ligne ;
-  - l'état gardé à travers un fichier écrit ;
-  - la remise à zéro en fin de tour ;
-  - ton aperçu immobile, et aucun focus pris.
-- **Tests, lint, tous les e2e, réempaquetage.**
-- **La vérification avec l'agent réel** (Claude empaqueté, et Pi Gemini) :
-  - le site de fixtures a un header qui déborde sur téléphone et un menu qui ne s'ouvre pas ;
-  - le message est « Check the website on a phone and fix what is wrong » ;
-  - on vérifie que l'agent regarde sur téléphone, ouvre le menu, trouve les deux problèmes par leur fichier et ligne, les corrige, puis regarde à nouveau ;
-  - on mesure le temps de chaque coup d'œil.
-- **Puis je te propose de l'essayer** dans la fenêtre de dev.
+### 5. Checks
+- **An e2e `looks.e2e.ts`** on a fixtures website. It checks:
+  - the burger menu opened on a phone;
+  - a `<details>` opened;
+  - a link followed;
+  - a form filled in but not sent (no test record);
+  - an element still hidden and an overflow, measured with file:line;
+  - the state kept across a file written;
+  - the reset at the end of the turn;
+  - your preview still, and no focus taken.
+- **Tests, lint, all the e2e, repackaging.**
+- **The check with the real agent** (packaged Claude, and Pi Gemini):
+  - the fixtures website has a header that overflows on a phone and a menu that does not open;
+  - the message is "Check the website on a phone and fix what is wrong";
+  - we check that the agent looks on a phone, opens the menu, finds both problems by their file and line, fixes them, then looks again;
+  - we measure the time of each look.
+- **Then I suggest you try it** in the dev window.
 
-## Fichiers principaux
-- `apps/desktop/src/main/preview/agent-view.ts` (nouveau), `preview.ts`, `server.ts` si besoin.
+## Main files
+- `apps/desktop/src/main/preview/agent-view.ts` (new), `preview.ts`, `server.ts` if needed.
 - `apps/desktop/src/main/agent/spaka-tools.ts`, `activity.ts`, `pi/tools.ts`, `index.ts`.
 - `apps/desktop/src/shared/strings/en.ts`.
 - `apps/desktop/src/main/templates/adapt.ts`, `apps/desktop/skills/site-scripts/SKILL.md`.
-- `e2e/preview.e2e.ts`, `e2e/looks.e2e.ts` (nouveau), `e2e/fixtures/looks/` (nouveau).
-- `spikes/looks/` (nouveau).
+- `e2e/preview.e2e.ts`, `e2e/looks.e2e.ts` (new), `e2e/fixtures/looks/` (new).
+- `spikes/looks/` (new).
 
-## Vérification d'ensemble
-- **Tests unitaires** : désignation, étapes, réponse, ligne d'activité.
-- **e2e en arrière-plan** : `preview.e2e.ts` et `looks.e2e.ts` ; les huit templates à zéro problème aux trois écrans.
-- **L'agent réel**, avec Claude et Pi, sur le cas du header cassé sur téléphone.
-- **Les temps** : un coup d'œil après le premier chargement visé sous 3 s. C'est mesuré à la tranche 0, et revu avec toi si on en est loin.
+## Overall check
+- **Unit tests**: pointing, steps, answer, activity line.
+- **e2e in the background**: `preview.e2e.ts` and `looks.e2e.ts`; the eight templates at zero problems at the three screens.
+- **The real agent**, with Claude and Pi, on the case of the header broken on a phone.
+- **The times**: a look after the first load aimed under 3 s. It is measured at slice 0, and reviewed with you if we are far from it.
