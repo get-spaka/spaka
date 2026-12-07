@@ -74,6 +74,10 @@ export function ThemeTab({
       setStates(got.states);
     });
     void spaka.invoke("palettes:list").then(setLibrary);
+    // Another website open now: the note of a palette deleted in the last one goes (Q780).
+    void spaka
+      .invoke("projects:current")
+      .then((project) => setDeleted((d) => (d && d.project !== project?.id ? undefined : d)));
   };
   // biome-ignore lint/correctness/useExhaustiveDependencies: read again when the theme or the mode changes.
   useEffect(() => {
@@ -124,13 +128,15 @@ export function ThemeTab({
     const timer = setTimeout(() => setDeleted(undefined), 8000);
     return () => clearTimeout(timer);
   }, [deleted, working]);
-  // The agent starting ends a rename, the name as it was; the field greyed would hear no blur.
+  // The agent starting ends a rename, the name as it was.
   useEffect(() => {
     if (working) setRenaming(undefined);
   }, [working]);
   // After a rename the focus goes back to the palette's ⋮, after a delete to the note's Undo (Q780): each
   // takes it as it is shown again.
   const [refocus, setRefocus] = useState<string>();
+  const workingNow = useRef(working);
+  workingNow.current = working;
   useEffect(() => {
     if (refocus) setRefocus(undefined);
   }, [refocus]);
@@ -258,9 +264,12 @@ export function ThemeTab({
               label={t.theme.paletteName}
               testid="palette-rename"
               className="h-5 px-1 text-[11px]"
-              onDone={(name) => {
+              onDone={(name, byKey) => {
                 setRenaming(undefined);
-                setRefocus(id);
+                // Back to the ⋮ after Enter or Escape only: a click elsewhere keeps the focus where it went.
+                if (byKey) setRefocus(id);
+                // The agent starting greys the field, which may lose its focus then: the name stays as it was.
+                if (workingNow.current) return;
                 if (name?.trim() && name.trim() !== p.name) renamePalette(id, name);
               }}
             />
@@ -391,6 +400,7 @@ export function ThemeTab({
         {grid(ready)}
         {deleted && (
           <div
+            key={`${deleted.project}/${deleted.palette.id}`}
             data-testid="palette-deleted"
             className="flex items-center gap-2 rounded-md bg-foreground py-1 pr-1 pl-2.5 text-xs text-background"
           >

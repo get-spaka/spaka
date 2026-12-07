@@ -15,17 +15,18 @@ export function RenameField({
   name: string;
   /** What the field is named for a screen reader: a website's name by default. */
   label?: string;
-  onDone: (name?: string) => void;
+  /** `byKey`: left with Enter or Escape, not by a click elsewhere. */
+  onDone: (name?: string, byKey?: boolean) => void;
   className?: string;
   testid?: string;
 }) {
   const [value, setValue] = useState(name);
   const field = useRef<HTMLInputElement>(null);
   const done = useRef(false);
-  const finish = (to?: string) => {
+  const finish = (to?: string, byKey = false) => {
     if (done.current) return;
     done.current = true;
-    onDone(to);
+    onDone(to, byKey);
   };
   useEffect(() => {
     field.current?.focus();
@@ -42,11 +43,11 @@ export function RenameField({
       onKeyDown={(event) => {
         if (event.key === "Enter") {
           event.preventDefault();
-          finish(value);
+          finish(value, true);
         } else if (event.key === "Escape") {
           event.preventDefault();
           event.stopPropagation();
-          finish();
+          finish(undefined, true);
         }
       }}
       onBlur={() => finish(value)}

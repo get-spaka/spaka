@@ -148,10 +148,10 @@ export type GalleryBlock = {
 export type ThemeValues = Record<string, string>;
 /** The mode the Theme tab sets on a site with Light & dark (ADR 0017). */
 export type ThemeMode = "light" | "dark";
-/** One of this website's palettes (Q566): made by the agent for it, kept in Spaka's data for that website. */
 /** A palette of a website just deleted, with its place in the list and its website, for Undo (Q780). */
 export type DeletedPalette = { palette: SavedPalette; at: number; project: string };
 
+/** One of this website's palettes (Q566): made by the agent for it, kept in Spaka's data for that website. */
 export type SavedPalette = {
   id: string;
   name: string;

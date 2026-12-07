@@ -230,6 +230,16 @@ describe("the palettes", () => {
     await field.press("Escape");
     await until(async () => (await group.getByTestId("palette-saved-margot-dark").textContent()) === "Margot by night");
 
+    // A click elsewhere keeps the name, and the focus where it went.
+    await group.getByTestId("palette-saved-margot-dark").hover();
+    await w.getByTestId("palette-more-margot-dark").click();
+    await w.getByTestId("palette-rename-item").click();
+    await field.waitFor();
+    const hex = w.locator('[data-name="--theme-color-secondary"] input:not([type])');
+    await hex.click();
+    await until(async () => (await field.count()) === 0);
+    expect(await hex.evaluate((el) => el === document.activeElement)).toBe(true);
+
     // Deleted at once; the note's Undo puts it back at its place.
     await group.getByTestId("palette-saved-margot-dark").hover();
     await w.getByTestId("palette-more-margot-dark").click();
