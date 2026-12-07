@@ -6,6 +6,7 @@ import { realpathSync } from "node:fs";
 import { isAbsolute, relative } from "node:path";
 import type { ConversationEvent, Grounded } from "../../shared/conversation";
 import { en } from "../../shared/strings/en";
+import { log } from "../log";
 import { CARD_TOOLS } from "./questions";
 import {
   ADD_PACKAGE_TOOL,
@@ -29,6 +30,8 @@ type Known = { name: string; label: string; detail?: string; grounded?: Grounded
 /** Turns the agent's tool events into the conversation's activity lines. */
 export class Activities {
   private readonly known = new Map<string, Known>();
+  /** When each tool was called, for the app's log (Q778). */
+  private readonly called = new Map<string, number>();
 
   constructor(
     private readonly projectDir: () => string,
@@ -37,9 +40,11 @@ export class Activities {
 
   clear() {
     this.known.clear();
+    this.called.clear();
   }
 
   handle(e: AgentEvent) {
+    this.log(e);
     // Questions and plans are cards of their own, not steps (Q284, Q290).
     if ("name" in e && typeof e.name === "string" && CARD_TOOLS.has(e.name)) return;
     switch (e.kind) {
@@ -64,6 +69,31 @@ export class Activities {
       case "permission-denied":
         return this.activity(e.id, e.name, undefined, "refused", e.message);
     }
+  }
+
+  /**
+   * A tool's call and its end, in the app's log (Q778): its name, the file it
+   * works on, how long it took and its error, never its input or what it read.
+   * A call with no end is one that never answered.
+   */
+  private log(e: AgentEvent) {
+    // A card's answer holds the maker's words (a plan's changes): not logged.
+    if ("name" in e && typeof e.name === "string" && CARD_TOOLS.has(e.name)) return;
+    if (e.kind === "tool-input-end") {
+      this.called.set(e.id, Date.now());
+      const file = typeof e.input.file_path === "string" ? shortPath(e.input.file_path, this.projectDir()) : undefined;
+      log("agent", "tool called", { tool: e.name, id: e.id, ...(file ? { file } : {}) });
+    } else if (e.kind === "tool-result") {
+      const at = this.called.get(e.id);
+      this.called.delete(e.id);
+      log("agent", e.isError ? "tool failed" : "tool answered", {
+        tool: e.name,
+        id: e.id,
+        ...(at ? { ms: Date.now() - at } : {}),
+        // Its first line alone: what follows may quote the website's text or what a command printed.
+        ...(e.isError ? { error: firstLine(e.text) } : {}),
+      });
+    } else if (e.kind === "permission-denied") log("agent", "tool refused", { tool: e.name, id: e.id });
   }
 
   private activity(
@@ -291,4 +321,9 @@ function realPath(path: string) {
   } catch {
     return path;
   }
+}
+
+/** An error's first line, short: enough to tell what failed, without what it quotes. */
+function firstLine(text: string): string {
+  return clip(text.trim().split(/\r?\n/)[0] ?? "", 160);
 }

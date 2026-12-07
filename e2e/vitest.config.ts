@@ -31,5 +31,7 @@ export default defineConfig({
     sequence: { sequencer: DurationSequencer },
     // The run's temporary files, the app's among them, go in a folder of its own, removed at its end (Q563).
     globalSetup: ["../scripts/test-temp.ts"],
+    // A check that fails keeps the logs of the apps it launched (Q778).
+    setupFiles: ["./keep-logs.ts"],
   },
 });

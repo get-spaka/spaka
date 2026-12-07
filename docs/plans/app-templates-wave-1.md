@@ -32,7 +32,7 @@ Decided with Matt on 2026-12-03 (Q624-Q644, recorded in `docs/v2.0-decisions.md`
 | 16.1 Visual proposals: three directions per app, in Basecoat (Q709) | ✅ | chosen (Matt, 2026-12-04): Bunting A, Corkboard B, Calends C (Q719) |
 | 16.2 The three briefs rewritten on the chosen direction, and their inventory rows | ✅ | approved (Matt, 2026-12-04) |
 | 16.3 The three apps built, each on its own branch of get-spaka/templates | ✅ | templates f15db8f (Bunting, #18), cd73cc1 (Corkboard, #19), bdccab5 (Calends, #20); the checks script redone for app blocks, db88e6d (#21) |
-| 16.4 Shots, looks, tests in the three places, adaptation by the real agent, the author's review | 🚧 | shots, looks and tests in the three places passed; review approved (Matt, 2026-12-04); published at 1.0.0. Left: the adaptation by the real agent, and the engine's problem alert, still in daisyUI classes on a Basecoat site |
+| 16.4 Shots, looks, tests in the three places, adaptation by the real agent, the author's review | ✅ | shots, looks and tests in the three places passed; review approved (Matt, 2026-12-04); published at 1.0.0. Adapted by the real agent (Claude), each case passed (2026-12-07: Bunting 276 s, Corkboard 324 s, Calends 263 s, `e2e/agent-template.e2e.ts`); the engine's form alerts are Basecoat's in an app (Q777). A first Bunting run waited 27 minutes on a database reset: the server process's start is now bounded and the app keeps a log (Q778). PRs #164 and #165 |
 
 Slices 1 to 5 do not depend on one another. Slice 6 comes before 7. Slice 8 assumes 3, 4, 5 and 7. The batches wait for slices 1 to 9 (Q643: plugins and e-mail first). Slice 14 assumes 12 and 13, 15 comes out of 14, and batch 2 (16) waits for 15.
 
