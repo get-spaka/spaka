@@ -4,6 +4,7 @@
 // (node:sqlite on Node, D1 on Cloudflare).
 import { type Definition, type Field, type FormMessages, type StoredRecord, titleOf } from "./data.ts";
 import { escapeHtml } from "./escape.ts";
+import type { Kit } from "./site-package.ts";
 
 export type { StoredRecord };
 
@@ -192,16 +193,39 @@ export async function fingerprint(address: string, secret: string): Promise<stri
   return [...hash.slice(0, 12)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-/** The built-in alert listing what is wrong (Q173), in the site's theme. */
-export function problemsAlert(problems: string[]): string {
+// Lucide's circle-alert and circle-check, for an app's alerts.
+const ICON = `xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"`;
+const PROBLEM_ICON = `<svg ${ICON}><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>`;
+const SENT_ICON = `<svg ${ICON} style="color: var(--color-success)"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>`;
+
+/**
+ * The built-in alert listing what is wrong (Q173), in the site's theme: in an
+ * app, Basecoat's destructive alert with its icon (Q777).
+ */
+export function problemsAlert(problems: string[], kit: Kit = "daisyui"): string {
   const items = problems.map((p) => `<li>${escapeHtml(p)}</li>`).join("");
+  if (kit === "basecoat")
+    return `<div role="alert" class="alert" data-variant="destructive" data-spaka-problems>${PROBLEM_ICON}<section><ul>${items}</ul></section></div>`;
   return `<div role="alert" class="alert alert-error alert-soft" data-spaka-problems><ul class="list-disc ps-4">${items}</ul></div>`;
 }
 
-/** What a valid submission is answered with when the definition names no fragment. */
-export function sentAlert(text: string): string {
+/**
+ * What a valid submission is answered with when the definition names no
+ * fragment: in an app, Basecoat's alert with a check in the success color (Q777).
+ */
+export function sentAlert(text: string, kit: Kit = "daisyui"): string {
+  if (kit === "basecoat")
+    return `<div role="status" class="alert" data-spaka-sent>${SENT_ICON}<p data-title>${escapeHtml(text)}</p></div>`;
   return `<div role="status" class="alert alert-success alert-soft" data-spaka-sent>${escapeHtml(text)}</div>`;
 }
+
+/** Every class the built-in alerts use, for the stylesheet of an export, which holds only the classes found. */
+export const ALERT_CLASSES = [
+  problemsAlert([]),
+  sentAlert(""),
+  problemsAlert([], "basecoat"),
+  sentAlert("", "basecoat"),
+].join("\n");
 
 /**
  * Adds the hidden trap field to every form that posts to /_data/<name>

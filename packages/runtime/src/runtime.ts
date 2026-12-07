@@ -59,6 +59,7 @@ import {
   type ServerHost,
   VisitorLimiter,
 } from "./server.ts";
+import { type Kit, kitOf } from "./site-package.ts";
 import type { ProjectSource } from "./source.ts";
 import { injectTrace, repairTemplate } from "./template.ts";
 import { repairCss, themeStyle } from "./theme.ts";
@@ -152,6 +153,11 @@ export class Runtime {
       standIns: options.standIns ?? false,
       ...(options.testRecords ? { testRecords: options.testRecords } : {}),
     });
+  }
+
+  /** The site's kit, read again each time: the preview's package.json changes as the agent writes it. */
+  private kit(): Kit {
+    return kitOf(this.source);
   }
 
   /** A Liquid for one render, its reads and notes that render's. */
@@ -441,7 +447,7 @@ export class Runtime {
     const html = (body: string, status = 200) =>
       new Response(body, { status, headers: { "content-type": "text/html; charset=utf-8" } });
     const definition = /^[a-z0-9][\w-]*$/i.test(name) ? this.data.definition(name).definition : undefined;
-    if (!definition?.collected) return html(problemsAlert([`There is no form named ${name}.`]), 404);
+    if (!definition?.collected) return html(problemsAlert([`There is no form named ${name}.`], this.kit()), 404);
     const values = await formValues(request);
     const read = readSubmission(definition, values);
     const trapped = (values.get(TRAP_FIELD) ?? []).some((v) => v.trim());
@@ -455,22 +461,24 @@ export class Runtime {
     // What a robot filled in is answered as if it were kept, and dropped (Q180).
     if (trapped)
       return html(
-        "fields" in read ? await this.answer(name, definition, record) : sentAlert(message(definition, "sent")),
+        "fields" in read
+          ? await this.answer(name, definition, record)
+          : sentAlert(message(definition, "sent"), this.kit()),
       );
-    if ("problems" in read) return html(problemsAlert(read.problems), 422);
+    if ("problems" in read) return html(problemsAlert(read.problems, this.kit()), 422);
     const store = this.options.collected;
-    if (!store) return html(problemsAlert(["This site cannot keep what visitors send."]), 503);
+    if (!store) return html(problemsAlert(["This site cannot keep what visitors send."], this.kit()), 503);
     try {
       let visitor: string | undefined;
       if (info.visitor) {
         visitor = await fingerprint(info.visitor, this.options.managementToken ?? "");
         const since = new Date(now.getTime() - VISITOR_WINDOW_MS).toISOString();
         if ((await store.sentSince(name, visitor, since)) >= VISITOR_LIMIT)
-          return html(problemsAlert([message(definition, "too_many")]), 429);
+          return html(problemsAlert([message(definition, "too_many")], this.kit()), 429);
       }
       await store.add(name, record, visitor);
     } catch (error) {
-      return html(problemsAlert([error instanceof Error ? error.message : String(error)]), 503);
+      return html(problemsAlert([error instanceof Error ? error.message : String(error)], this.kit()), 503);
     }
     return html(await this.answer(name, definition, record));
   }
@@ -482,7 +490,7 @@ export class Runtime {
       const result = await this.renderFragment(definition.answer, { record: shown, params: {} });
       if (result.status === 200) return result.html;
     }
-    return sentAlert(message(definition, "sent"));
+    return sentAlert(message(definition, "sent"), this.kit());
   }
 
   /**
@@ -521,7 +529,7 @@ export class Runtime {
     const values = await formValues(request.clone());
     const sent = (values.get(TRAP_FIELD) ?? []).some((v) => v.trim());
     // What a robot filled in is answered as if it were done, and dropped (Q180).
-    if (sent) return html(sentAlert(DEFAULT_SENT));
+    if (sent) return html(sentAlert(DEFAULT_SENT, this.kit()));
     const now = this.options.now?.() ?? new Date();
     let limit: ActionLimit;
     try {
@@ -529,26 +537,28 @@ export class Runtime {
     } catch (error) {
       // An unreadable limit is the module's error, which the agent reads (Q633).
       failed("action", error);
-      return html(problemsAlert([SOMETHING_WRONG]), 500);
+      return html(problemsAlert([SOMETHING_WRONG], this.kit()), 500);
     }
     if (info.visitor) {
       const visitor = await fingerprint(info.visitor, this.options.managementToken ?? "");
       if (!this.actions.take(`${name}\u0000${visitor}`, now.getTime(), limit))
-        return html(problemsAlert([TOO_MANY]), 429);
+        return html(problemsAlert([TOO_MANY], this.kit()), 429);
     }
     const fields: Record<string, string | string[]> = {};
     for (const [field, value] of values) fields[field] = value.length === 1 ? value[0]! : value;
     try {
       const answer = await server.action(name, fields, request);
-      if ("problems" in answer) return html(problemsAlert(answer.problems), 422);
+      if ("problems" in answer) return html(problemsAlert(answer.problems, this.kit()), 422);
       if (answer.answer) {
         const result = await this.renderFragment(answer.answer, { answer: answer.value, params: {} });
         if (result.status === 200) return html(result.html);
       }
-      return html(sentAlert(typeof answer.value === "string" && answer.value.trim() ? answer.value : DEFAULT_SENT));
+      return html(
+        sentAlert(typeof answer.value === "string" && answer.value.trim() ? answer.value : DEFAULT_SENT, this.kit()),
+      );
     } catch (error) {
       failed("action", error);
-      return html(problemsAlert([SOMETHING_WRONG]), 500);
+      return html(problemsAlert([SOMETHING_WRONG], this.kit()), 500);
     }
   }
 
