@@ -125,6 +125,7 @@ import {
 import { generateIntoMedia } from "./images/into-media";
 import { createIpc } from "./ipc";
 import { FileTap } from "./live/tap";
+import { errorText, log, openLog } from "./log";
 import { addFoundImages, libraryFiles, mediaKind, usesLabel, usesOf, usingFiles } from "./media/library";
 import { FixtureImages, type ImageFinder, ImageSearch, imagesAnswer } from "./media/search";
 import { buildMenu } from "./menu";
@@ -213,6 +214,7 @@ if (env.background) {
 // a click, which a background run never gets.
 process.on("uncaughtException", (error) => {
   console.error("[spaka] uncaught exception", error);
+  log("app", "uncaught exception", { error: errorText(error), stack: error?.stack?.slice(0, 2000) });
   if (env.background || !app.isReady()) app.exit(1);
 });
 
@@ -223,6 +225,9 @@ async function main() {
   // Windows names the app's notifications by this id (the installer's shortcut carries it too).
   if (process.platform === "win32") app.setAppUserModelId("app.spaka.desktop");
   await app.whenReady();
+  // The app's log (Q778), in its data folder: what a check or a maker sends back when something hung.
+  openLog(join(app.getPath("userData"), "logs"));
+  log("app", "started", { version: app.getVersion(), platform: process.platform, background: !!env.background });
   // A packaged app has its icon in its bundle; a development run shows it in the Dock all the same.
   if (!app.isPackaged && !env.background) app.dock?.setIcon(join(here, "../../build/icon.png"));
 

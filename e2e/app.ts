@@ -141,6 +141,8 @@ export async function launchApp({
   const logs: string[] = [];
   app.process().stdout?.on("data", (d) => logs.push(String(d)));
   app.process().stderr?.on("data", (d) => logs.push(String(d)));
+  const kept = { dataDir, logs };
+  open.add(kept);
   const window = await interfacePage(app);
   // An action that waits (a click, a waitFor) gives up in 20 seconds on CI, where a check stuck costs runner time;
   // 30 on a maker's computer, where the checks with a real agent wait for it.
@@ -162,12 +164,33 @@ export async function launchApp({
       return file;
     },
     async close() {
+      open.delete(kept);
       await app.close();
       keepPnpm(dataDir);
       // What the app started (a template's packages installing) may still write there a moment: tried again.
       rmSync(scratch, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     },
   };
+}
+
+/** The apps launched and not closed yet, whose logs a failed check keeps. */
+const open = new Set<{ dataDir: string; logs: string[] }>();
+
+/**
+ * Keeps, for a check that failed, the logs of the apps still open (Q778) in
+ * e2e/.runs/: the app's own log (logs/main.log in its data folder), and what
+ * it printed. Its last lines say what it was doing when it stopped answering.
+ */
+export function keepLogs(name: string) {
+  let n = 0;
+  for (const { dataDir, logs } of open) {
+    const file = join(runsDir, `${name}${open.size > 1 ? `-${++n}` : ""}`);
+    mkdirSync(runsDir, { recursive: true });
+    writeFileSync(`${file}.output.log`, logs.join(""));
+    const log = join(dataDir, "logs", "main.log");
+    if (existsSync(log)) cpSync(log, `${file}.main.log`);
+    console.warn(`the app's logs are in ${file}.main.log and ${file}.output.log`);
+  }
 }
 
 /**

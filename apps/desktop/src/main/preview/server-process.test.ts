@@ -44,7 +44,10 @@ afterAll(() => {
 });
 
 /** A site with these files, and its server process run by this Node. */
-function site(files: Record<string, string>, options: { secrets?: Record<string, string>; timeoutMs?: number } = {}) {
+function site(
+  files: Record<string, string>,
+  options: { secrets?: Record<string, string>; timeoutMs?: number; startTimeoutMs?: number } = {},
+) {
   const mails: unknown[] = [];
   const root = mkdtempSync(join(scratch, "site-"));
   for (const [path, text] of Object.entries(files)) {
@@ -75,6 +78,7 @@ function site(files: Record<string, string>, options: { secrets?: Record<string,
     onSaid: (s) => said.push(s),
     onMail: (mail) => mails.push(mail),
     ...(options.timeoutMs ? { timeoutMs: options.timeoutMs } : {}),
+    ...(options.startTimeoutMs ? { startTimeoutMs: options.startTimeoutMs } : {}),
     ...(confine ? { confine } : {}),
   });
   processes.push(server);
@@ -273,6 +277,31 @@ describe("the preview's server process (ADR 0014)", () => {
     writeFileSync(join(root, "server/migrations/0001-places.sql"), files["server/migrations/0001-places.sql"]);
     server.restart();
     expect(await server.load("places", {})).toEqual(["sup:5", "surf:3"]);
+  }, 30_000);
+
+  test("a process that never says it is ready is stopped, and the reset waiting for it told why", async () => {
+    const files = {
+      "server/migrations/0001-places.sql": "CREATE TABLE places (lesson TEXT PRIMARY KEY);",
+      "server/places.js":
+        'export async function load(args, { sql }) { return (await sql.all("SELECT * FROM places")).length; }',
+    };
+    const { server, root } = site(files, { startTimeoutMs: 1500 });
+    expect(await server.load("places", {})).toBe(0);
+    // A seed that never ends: the database it plays on is never ready.
+    mkdirSync(join(root, "server/seeds"), { recursive: true });
+    writeFileSync(
+      join(root, "server/seeds/0001-forever.sql"),
+      "WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n) SELECT count(*) FROM n;",
+    );
+    expect(await server.resetDatabase()).toEqual([
+      expect.stringMatching(/^the server process did not start in 1\.5 s/),
+    ]);
+    // The next page starts a process on the database made, its examples not played.
+    expect(await server.load("places", {})).toBe(0);
+    // The seed fixed, the next reset starts it.
+    writeFileSync(join(root, "server/seeds/0001-forever.sql"), "INSERT INTO places VALUES ('surf');");
+    expect(await server.resetDatabase()).toEqual([]);
+    expect(await server.load("places", {})).toBe(1);
   }, 30_000);
 
   test("runs a module's task now, says its schedule, and kept running reads them at once (Q637, Q653, Q654)", async () => {

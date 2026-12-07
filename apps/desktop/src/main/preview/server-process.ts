@@ -10,7 +10,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { mkdirSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { rm } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import type { ActionAnswer, ActionLimit, DataApi, ModuleKind, ServerHost, TaskSchedule } from "@spaka/runtime";
 import {
   type DataAnswer,
@@ -23,6 +23,7 @@ import {
 } from "@spaka/runtime/node";
 import { confinedProfile, sandboxAvailable } from "../agent/pi/shell";
 import type { Confine } from "../agent/windows-sandbox";
+import { log } from "../log";
 
 /** Something the process said: an error, or what a module printed. */
 export type ServerSaid = { kind: "error" | "console"; source: string; message: string; at: number };
@@ -58,6 +59,8 @@ export type ServerProcessOptions = {
   platform?: NodeJS.Platform;
   /** How long a call may take before the process is stopped and started again. */
   timeoutMs?: number;
+  /** How long a process may take to start (its migrations and seeds), 60 s unless said. */
+  startTimeoutMs?: number;
 };
 
 type Waiting = { resolve: (message: HostMessage) => void; reject: (error: Error) => void; timer: NodeJS.Timeout };
@@ -95,6 +98,9 @@ export function serverFiles(root: string): string {
     .join("\n");
 }
 
+/** How long a process has to apply its migrations, play its seeds and say it is ready. */
+const START_TIMEOUT_MS = 60_000;
+
 /**
  * The few variables Windows needs for a program's network and files, besides the secrets.
  * Node's libuv adds a few more there, from Spaka's own (PATH, USERPROFILE and the like):
@@ -121,6 +127,19 @@ export class ServerProcess implements ServerHost {
   private startedWith: string | undefined;
 
   constructor(private readonly o: ServerProcessOptions) {}
+
+  /** The secrets' values given to the process, kept out of the app's log. */
+  private secretValues: string[] = [];
+
+  /** A line of the app's log (Q778), naming the site by its folder; what the process printed has its secrets hidden. */
+  private log(message: string, details?: Record<string, unknown>) {
+    const hide = (v: unknown) =>
+      typeof v === "string" ? this.secretValues.reduce((text, secret) => text.split(secret).join("•••"), v) : v;
+    log("server", message, {
+      site: basename(this.o.root),
+      ...Object.fromEntries(Object.entries(details ?? {}).map(([k, v]) => [k, hide(v)])),
+    });
+  }
 
   /** The site's modules by name, as they are on the disk now. */
   modules(): Record<string, string> {
@@ -204,6 +223,7 @@ export class ServerProcess implements ServerHost {
    */
   filesChanged(): boolean {
     if (this.started && this.startedWith === serverFiles(this.o.root)) return false;
+    this.log("files changed, process stopped");
     this.restart();
     return true;
   }
@@ -218,6 +238,7 @@ export class ServerProcess implements ServerHost {
     const child = this.child;
     this.child = undefined;
     this.started = undefined;
+    if (child) this.log("process killed", { pid: child.pid, why: why.message });
     child?.kill();
     this.fail(why);
   }
@@ -230,6 +251,8 @@ export class ServerProcess implements ServerHost {
   async resetDatabase(): Promise<string[]> {
     if (this.stopped) throw new Error("the site is closed");
     const child = this.child;
+    const began = Date.now();
+    this.log("reset: begun", { running: !!child });
     this.restart();
     const restarts = this.restarts;
     const said: string[] = [];
@@ -239,20 +262,25 @@ export class ServerProcess implements ServerHost {
     // a process that would open the old database again.
     const removed = (async () => {
       // Windows does not remove a file a process still holds open.
-      if (child && child.exitCode === null && child.signalCode === null)
-        await new Promise<void>((resolve) => {
-          const timer = setTimeout(resolve, 5000);
+      if (child && child.exitCode === null && child.signalCode === null) {
+        const ended = await new Promise<boolean>((resolve) => {
+          const timer = setTimeout(() => resolve(false), 5000);
           child.once("exit", () => {
             clearTimeout(timer);
-            resolve();
+            resolve(true);
           });
         });
+        this.log(ended ? "reset: old process ended" : "reset: old process still running after 5 s", {
+          ms: Date.now() - began,
+        });
+      }
       // Under Spaka's sandbox on Windows, the process that ends is the launcher:
       // the node it started, which holds the database, is ended by its job a
       // moment later, so the removal is tried again while Windows says EPERM or
       // EBUSY, without holding the app's main process up meanwhile.
       for (const end of ["", "-wal", "-shm", "-journal"])
         await rm(`${this.o.dbFile}${end}`, { force: true, maxRetries: 25, retryDelay: 200 });
+      this.log("reset: database removed", { ms: Date.now() - began });
     })();
     // A file of server/ changed meanwhile starts the process again, and a page
     // then starts another: it waits for the removal too (#127).
@@ -284,6 +312,7 @@ export class ServerProcess implements ServerHost {
     } finally {
       this.listening = undefined;
     }
+    this.log("reset: done", { ms: Date.now() - began, errors: said.length });
     return said;
   }
 
@@ -320,6 +349,7 @@ export class ServerProcess implements ServerHost {
     return new Promise<HostMessage>((resolve, reject) => {
       const timer = setTimeout(() => {
         this.waiting.delete(id);
+        this.log("call timed out", { op: call.op, ...("name" in call ? { module: call.name } : {}), ms: timeoutMs });
         reject(
           new Error(
             `server/${"name" in call ? call.name : call.op} did not answer within ${timeoutMs / 1000} s, and was stopped`,
@@ -396,6 +426,7 @@ export class ServerProcess implements ServerHost {
             })
           : [executable, node];
     const secrets = this.o.secrets?.() ?? {};
+    this.secretValues = Object.values(secrets).filter((v) => v.length >= 4);
     const env: NodeJS.ProcessEnv = {
       ...(platform === "win32"
         ? Object.fromEntries(WINDOWS_BASICS.filter((k) => process.env[k]).map((k) => [k, process.env[k]]))
@@ -407,6 +438,8 @@ export class ServerProcess implements ServerHost {
       ...(this.o.taskMinuteMs ? { SPAKA_TASK_MINUTE_MS: String(this.o.taskMinuteMs) } : {}),
     };
     this.stderr = "";
+    const startMs = this.o.startTimeoutMs ?? START_TIMEOUT_MS;
+    const spawnedAt = Date.now();
     const child = spawn(file, args, {
       cwd: root,
       env,
@@ -414,14 +447,29 @@ export class ServerProcess implements ServerHost {
       windowsHide: true,
     });
     this.child = child;
+    this.log("process started", { pid: child.pid, restarts });
     child.stdout?.on("data", (chunk: Buffer) => this.say("console", "server", chunk.toString("utf8").trimEnd()));
     child.stderr?.on("data", (chunk: Buffer) => {
       this.stderr = (this.stderr + chunk.toString("utf8")).slice(-4000);
     });
     return new Promise<ChildProcess>((resolve, reject) => {
+      // A process that never says it is ready (its migrations or seeds stuck,
+      // or the host itself) is stopped: a page or a reset waiting for it is
+      // told why, rather than waiting for ever.
+      const startTimer = setTimeout(() => {
+        const lines = this.stderr.trim().split(/\r?\n/).filter(Boolean).slice(-3).join(" ");
+        this.log("process not ready in time", { pid: child.pid, ms: startMs, stderr: lines });
+        reject(new Error(`the server process did not start in ${startMs / 1000} s${lines ? `: ${lines}` : ""}`));
+        if (this.child === child) this.kill(new Error("the server process did not start"));
+        else child.kill();
+      }, startMs);
+      child.once("exit", () => clearTimeout(startTimer));
       child.on("message", (message: HostMessage) => {
-        if (message.type === "ready") resolve(child);
-        else this.received(message);
+        if (message.type === "ready") {
+          clearTimeout(startTimer);
+          this.log("process ready", { pid: child.pid, ms: Date.now() - spawnedAt });
+          resolve(child);
+        } else this.received(message);
       });
       child.on("error", (error) => {
         reject(error);
@@ -433,6 +481,7 @@ export class ServerProcess implements ServerHost {
         const error = lines.find((l) => /^\w*Error\b.*:/.test(l.trim()));
         const why = error?.trim() ?? lines.slice(-3).join(" ");
         const message = `the server process stopped (${code ?? signal})${why ? `: ${why}` : ""}`;
+        this.log("process exited", { pid: child.pid, code, signal, ms: Date.now() - spawnedAt, why });
         reject(new Error(message));
         this.exited(child, message);
       });

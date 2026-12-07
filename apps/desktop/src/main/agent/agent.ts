@@ -30,6 +30,7 @@ import {
   type SignInMethod,
 } from "../../shared/ipc";
 import { en } from "../../shared/strings/en";
+import { errorText, log } from "../log";
 import { replaceFile } from "../replace-file";
 import { AccountTroubles, type CheckUrls, checkKey, type TurnOutcome, troubleOf } from "./account-trouble";
 import type { AgentAuth, AuthState } from "./auth";
@@ -548,6 +549,14 @@ export class Agent {
 
   private record(projectId: string, event: ConversationEvent) {
     if (event.type === "turn-end") this.endCards(projectId);
+    // The app's log (Q778): a turn's start and end, never the maker's words.
+    if (event.type === "turn-start") log("agent", "turn started", { project: projectId });
+    if (event.type === "turn-end")
+      log("agent", "turn ended", {
+        project: projectId,
+        status: event.status,
+        ...(event.error ? { error: errorText(event.error).slice(0, 500) } : {}),
+      });
     const items = applyEvent(this.conversation(projectId), event);
     this.logs.set(projectId, items);
     const seq = (this.seqs.get(projectId) ?? 0) + 1;
