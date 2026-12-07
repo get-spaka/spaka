@@ -20,7 +20,7 @@ import { type GitServer, gitServer } from "./test-git-server";
 const system = findGit();
 const spaka: Identity = { name: "Spaka", email: "noreply@spaka.app" };
 const maker: Identity = { name: "Camille Roux", email: "camille@example.com" };
-const vault: Vault = { encrypt: (t) => Buffer.from(t), decrypt: (d) => d.toString() };
+const vault: Vault = { encrypt: async (t) => Buffer.from(t), decrypt: async (d) => d.toString() };
 
 let root: string;
 let server: GitServer;

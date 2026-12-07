@@ -1,11 +1,3 @@
-// The maker's connectors in Spaka's own harness (Q277, ADR 0010): Spaka
-// connects them itself, through pi-mcp, as Claude's kit does for Claude. A
-// local one is a program launched outside the sandbox, in the project's
-// folder; a remote one is reached over Streamable HTTP, and its OAuth sign-in
-// goes through the maker's browser and back to Spaka on this computer. The
-// tokens are encrypted by the system's keychain (the Vault), as connectors'
-// secrets are, never written in a project's files.
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import type { AgentToolResult } from "@earendil-works/pi-agent-core";
 import {
   type CallToolResult,
@@ -32,8 +24,8 @@ import {
   waitForLoopbackSignIn,
 } from "@earendil-works/pi-mcp/oauth";
 import { en } from "../../../shared/strings/en";
-import type { McpConfig, Vault } from "../../connectors/connectors";
-import { replaceFile } from "../../replace-file";
+import type { McpConfig } from "../../connectors/connectors";
+import { Sealed, type Vault } from "../../sealed";
 import type { HarnessTool } from "./tools";
 
 /** As the interface shows a connector (ConnectorInfo.status). */
@@ -47,11 +39,21 @@ const CLIENT = { name: "Spaka", version: "2" };
 /** The sign-ins of remote connectors, encrypted in one file; one store per server. */
 export class VaultSignIns {
   private locks = new Map<string, Promise<unknown>>();
+  private readonly sealed: Sealed<Record<string, McpOAuthState>>;
 
-  constructor(
-    private readonly file: string,
-    private readonly vault: Vault,
-  ) {}
+  constructor(file: string, vault: Vault) {
+    this.sealed = new Sealed(file, vault);
+  }
+
+  /** Reads the sign-ins: once, before anything else. */
+  load(): Promise<void> {
+    return this.sealed.load();
+  }
+
+  /** Resolves once the sign-ins changed are written. */
+  saved(): Promise<void> {
+    return this.sealed.saved();
+  }
 
   /** The store of one connector, known by its name and address. */
   store(name: string, url: string): McpOAuthServerStore {
@@ -71,18 +73,11 @@ export class VaultSignIns {
   }
 
   private all(): Record<string, McpOAuthState> {
-    try {
-      if (!existsSync(this.file)) return {};
-      return JSON.parse(this.vault.decrypt(readFileSync(this.file)));
-    } catch {
-      return {};
-    }
+    return this.sealed.get() ?? {};
   }
 
   private write(all: Record<string, McpOAuthState>) {
-    const tmp = `${this.file}.tmp`;
-    writeFileSync(tmp, this.vault.encrypt(JSON.stringify(all)));
-    replaceFile(tmp, this.file);
+    this.sealed.set(all);
   }
 }
 

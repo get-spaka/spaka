@@ -31,8 +31,8 @@ const system = findGit();
 const spaka: Identity = { name: "Spaka", email: "spaka@example.com" };
 const maker: Identity = { name: "Camille Roux", email: "camille@example.com" };
 const vault: Vault = {
-  encrypt: (text) => Buffer.from(`sealed:${text}`),
-  decrypt: (data) => data.toString().replace(/^sealed:/, ""),
+  encrypt: async (text) => Buffer.from(`sealed:${text}`),
+  decrypt: async (data) => data.toString().replace(/^sealed:/, ""),
 };
 
 let root: string;

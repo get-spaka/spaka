@@ -3,21 +3,20 @@
 // and keeps what it gets in the agent's configuration folder. The one secret
 // Spaka keeps is an API key the maker types in, encrypted by the system.
 import { type ChildProcess, execFile, spawn } from "node:child_process";
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import type { SignInMethod } from "../../shared/ipc";
+import { Sealed, type Vault } from "../sealed";
 
 /** What the binary says about its sign-in (`auth status --json`). */
 export type AuthState = { loggedIn: boolean; method: string };
 
-/** Encrypts and decrypts with a key the operating system keeps (Electron's safeStorage). */
-export type Vault = { encrypt: (text: string) => Buffer; decrypt: (data: Buffer) => string };
+export type { Vault };
 
 export class AgentAuth {
   private login: ChildProcess | undefined;
   /** The page to open when the browser did not open by itself. */
   signInUrl: string | undefined;
   signInFailed = false;
-  private cachedKey: string | null | undefined;
+  private readonly key: Sealed<string>;
 
   constructor(
     private readonly deps: {
@@ -28,7 +27,20 @@ export class AgentAuth {
       vault: Vault;
       onChange: () => void;
     },
-  ) {}
+  ) {
+    // The key is kept as its text alone.
+    this.key = new Sealed(deps.keyFile, deps.vault, { parse: (t) => t, format: (t) => t });
+  }
+
+  /** Reads the API key: once, before anything else. */
+  load(): Promise<void> {
+    return this.key.load();
+  }
+
+  /** Resolves once the key changed is written. */
+  saved(): Promise<void> {
+    return this.key.saved();
+  }
 
   get signingIn() {
     return !!this.login;
@@ -98,29 +110,12 @@ export class AgentAuth {
   }
 
   setApiKey(key: string | null) {
-    const value = key?.trim();
-    if (value) {
-      writeFileSync(this.deps.keyFile, this.deps.vault.encrypt(value), { mode: 0o600 });
-      this.cachedKey = value;
-    } else {
-      rmSync(this.deps.keyFile, { force: true });
-      this.cachedKey = null;
-    }
+    this.key.set(key?.trim() || undefined);
     this.deps.onChange();
   }
 
   private apiKey(): string | undefined {
-    if (this.cachedKey === undefined) {
-      // The system's key store is touched only when there is a key to read.
-      try {
-        this.cachedKey = existsSync(this.deps.keyFile)
-          ? this.deps.vault.decrypt(readFileSync(this.deps.keyFile))
-          : null;
-      } catch {
-        this.cachedKey = null;
-      }
-    }
-    return this.cachedKey ?? undefined;
+    return this.key.get() || undefined;
   }
 }
 

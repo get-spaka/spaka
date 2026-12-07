@@ -6,10 +6,9 @@
 // everything (spike 5). The token lasts 8 hours and is renewed for 6 months,
 // a new refresh token each time; both are kept encrypted by the system
 // keychain on this machine, as the Spaka account's session is.
-import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { GitHubAccountError, GitHubAccountState } from "../../shared/ipc";
-import type { Vault } from "../connectors/connectors";
+import { Sealed, type Vault } from "../sealed";
 
 /** The Spaka Publish GitHub App, registered under get-spaka (slice 9, step 0). */
 export const GITHUB_APP = { clientId: "Iv23li1hPXUxVGfByEho", slug: "spaka-publish" };
@@ -81,7 +80,7 @@ const INSTALL_POLL = 3_000;
 const RENEW_BEFORE = 5 * 60_000;
 
 export class GitHubAccount {
-  private readonly file: string;
+  private readonly sealed: Sealed<Kept>;
   private readonly web: string;
   private readonly api: string;
   private readonly app: { clientId: string; slug: string };
@@ -91,10 +90,20 @@ export class GitHubAccount {
   private renewing: Promise<Kept> | undefined;
 
   constructor(private readonly deps: GitHubDeps) {
-    this.file = join(deps.userData, "github-account.bin");
+    this.sealed = new Sealed(join(deps.userData, "github-account.bin"), deps.vault);
     this.web = (deps.web ?? GITHUB_WEB).replace(/\/$/, "");
     this.api = (deps.api ?? GITHUB_API).replace(/\/$/, "");
     this.app = deps.app ?? GITHUB_APP;
+  }
+
+  /** Reads what is kept: once, before anything else. */
+  load(): Promise<void> {
+    return this.sealed.load();
+  }
+
+  /** Resolves once what changed is written. */
+  saved(): Promise<void> {
+    return this.sealed.saved();
   }
 
   private now() {
@@ -255,7 +264,7 @@ export class GitHubAccount {
     this.connecting.stop.abort();
     this.connecting = undefined;
     this.lastError = undefined;
-    if (!this.read()?.install) rmSync(this.file, { force: true });
+    if (!this.read()?.install) this.sealed.set(undefined);
     this.changed();
   }
 
@@ -267,7 +276,7 @@ export class GitHubAccount {
   disconnect() {
     this.connecting?.stop.abort();
     this.connecting = undefined;
-    rmSync(this.file, { force: true });
+    this.sealed.set(undefined);
     this.lastError = undefined;
     this.changed();
   }
@@ -339,7 +348,7 @@ export class GitHubAccount {
 
   /** GitHub refused to renew the token: the account is forgotten, and the maker connects again. */
   private forgotten(): never {
-    rmSync(this.file, { force: true });
+    this.sealed.set(undefined);
     this.lastError = "signed-out";
     this.changed();
     throw new GitHubError("signed-out", "GitHub no longer lets Spaka publish: connect your GitHub account again.");
@@ -398,18 +407,12 @@ export class GitHubAccount {
   }
 
   private read(): Kept | undefined {
-    if (!existsSync(this.file)) return undefined;
-    try {
-      const kept = JSON.parse(this.deps.vault.decrypt(readFileSync(this.file))) as Kept;
-      return kept.token && kept.login ? kept : undefined;
-    } catch {
-      return undefined;
-    }
+    const kept = this.sealed.get();
+    return kept?.token && kept.login ? kept : undefined;
   }
 
   private write(kept: Kept) {
-    writeFileSync(`${this.file}.tmp`, this.deps.vault.encrypt(JSON.stringify(kept)));
-    renameSync(`${this.file}.tmp`, this.file);
+    this.sealed.set(kept);
   }
 }
 

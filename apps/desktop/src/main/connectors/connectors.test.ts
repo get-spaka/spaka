@@ -6,20 +6,21 @@ import { Connectors, commandLine, launchedBy, PROJECT_CONNECTORS, splitCommand }
 
 // A stand-in for the keychain: reversible, and visibly not plain text.
 const vault = {
-  encrypt: (text: string) => Buffer.from(Buffer.from(text).toString("base64")),
-  decrypt: (data: Buffer) => Buffer.from(data.toString(), "base64").toString(),
+  encrypt: async (text: string) => Buffer.from(Buffer.from(text).toString("base64")),
+  decrypt: async (data: Buffer) => Buffer.from(data.toString(), "base64").toString(),
 };
 
 let data: string;
 let project: { id: string; path: string };
 let connectors: Connectors;
-beforeEach(() => {
+beforeEach(async () => {
   data = mkdtempSync(join(tmpdir(), "connectors-data-"));
   project = { id: "p1", path: mkdtempSync(join(tmpdir(), "connectors-project-")) };
   connectors = new Connectors(data, vault);
+  await connectors.load();
 });
 
-test("a remote connector for all websites: its token is kept encrypted, out of the definitions", () => {
+test("a remote connector for all websites: its token is kept encrypted, out of the definitions", async () => {
   connectors.add("app", {
     name: "Docs",
     kind: "remote",
@@ -27,6 +28,7 @@ test("a remote connector for all websites: its token is kept encrypted, out of t
     secrets: [{ name: "Authorization", value: "Bearer s3cret" }],
   });
   expect(readFileSync(join(data, "connectors.json"), "utf8")).not.toContain("s3cret");
+  await connectors.saved();
   expect(readFileSync(join(data, "connector-secrets.bin"), "utf8")).not.toContain("s3cret");
   expect(connectors.list(project)).toEqual([
     {

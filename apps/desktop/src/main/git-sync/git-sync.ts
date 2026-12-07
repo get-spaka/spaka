@@ -9,8 +9,8 @@ import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { GitSyncCheck, GitSyncOutcome, GitSyncRequest } from "../../shared/ipc";
-import type { Vault } from "../connectors/connectors";
 import { readProjectFile } from "../projects";
+import type { Vault } from "../sealed";
 import { blobId, checkBranch, type GitEngine, GitSyncError, type Identity, type Probe } from "./engine";
 import type { HttpAuth } from "./iso-git";
 import { openEngine } from "./open";
@@ -145,7 +145,10 @@ export class GitSync {
   private async auth(id: string, settings: GitSyncSettings): Promise<HttpAuth | undefined> {
     if (settings.signIn === "github") return this.githubAuth();
     if (settings.signIn === "token" && existsSync(this.tokenFile(id)))
-      return { username: tokenUser(settings.url), password: this.deps.vault.decrypt(readFileSync(this.tokenFile(id))) };
+      return {
+        username: tokenUser(settings.url),
+        password: await this.deps.vault.decrypt(readFileSync(this.tokenFile(id))),
+      };
     return undefined;
   }
 
@@ -205,7 +208,9 @@ export class GitSync {
       const found = { outcome, engine: engine.kind, ...(git ? { git: git.version } : {}), ...(maker ? { maker } : {}) };
       if (dry) return found;
       if (signIn === "token")
-        writeFileSync(this.tokenFile(project.id), this.deps.vault.encrypt(request.token as string));
+        writeFileSync(this.tokenFile(project.id), await this.deps.vault.encrypt(request.token as string), {
+          mode: 0o600,
+        });
       const now = this.now();
       this.save(project.id, {
         url,

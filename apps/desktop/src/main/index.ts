@@ -98,7 +98,7 @@ import {
   windowsSandbox,
 } from "./agent/windows-sandbox";
 import { AppSettingsStore, zoomFor } from "./app-settings";
-import { Connectors, type Vault } from "./connectors/connectors";
+import { Connectors } from "./connectors/connectors";
 import { Comments, commentsMessage } from "./editing/comments";
 import { NAVIGATION, pageKey } from "./editing/data-drop";
 import { Editor } from "./editing/editor";
@@ -159,6 +159,7 @@ import type { DeployIO, HostingService, Place } from "./publish/services/service
 import { spakaPlace, spakaService } from "./publish/services/spaka";
 import { deviceName, SpakaAccount } from "./publish/spaka-account";
 import { type PublishState, readPublishState, writePublishState } from "./publish/state";
+import { allSealed, type Vault } from "./sealed";
 import { SECRET_NAME, SiteSecrets } from "./secrets/site-secrets";
 import { Skills } from "./skills/skills";
 import { APTABASE_KEY, errorType, type PUBLISH_WAYS, Stats } from "./stats";
@@ -596,12 +597,13 @@ async function main() {
   // check: it never touches the keychain, which could show a dialog.
   const vault: Vault = env.background
     ? {
-        encrypt: (text) => Buffer.from(`check:${Buffer.from(text).toString("base64")}`),
-        decrypt: (data) => Buffer.from(data.toString().replace(/^check:/, ""), "base64").toString(),
+        encrypt: async (text) => Buffer.from(`check:${Buffer.from(text).toString("base64")}`),
+        decrypt: async (data) => Buffer.from(data.toString().replace(/^check:/, ""), "base64").toString(),
       }
     : {
-        encrypt: (text) => safeStorage.encryptString(text),
-        decrypt: (data) => safeStorage.decryptString(data),
+        encrypt: (text) => safeStorage.encryptStringAsync(text),
+        // Data encrypted by the synchronous API of earlier versions is read too.
+        decrypt: async (data) => (await safeStorage.decryptStringAsync(data)).result,
       };
   const connectors = new Connectors(userData, vault);
   // Each website's management token, for its published site (Q183).
@@ -901,7 +903,6 @@ async function main() {
       if (url.startsWith("https://") && !env.background) void shell.openExternal(url);
     },
   });
-  void piAccounts.load().then(() => agent && ipc.emit("agent:status", agent.status()));
   const auth = new AgentAuth({
     binary,
     env: agentEnv,
@@ -909,6 +910,18 @@ async function main() {
     vault,
     onChange: () => void agent.signInChanged(),
   });
+  const signIns = new VaultSignIns(join(userData, "connector-sign-ins.bin"), vault);
+  // What the vault keeps is read once, before anything asks for it.
+  await Promise.all([
+    connectors.load(),
+    tokens.load(),
+    spakaAccount.load(),
+    github.load(),
+    siteSecrets.load(),
+    piAccounts.load(),
+    auth.load(),
+    signIns.load(),
+  ]);
   /** Which of Spaka's tools a website's agent is given: changed, its session starts again with them. */
   const toolsKey = (project: { id: string; model?: string }) =>
     [imageModelOf(project) && "images", gitSync.settings(project.id) && "git"].filter(Boolean).join(",");
@@ -944,7 +957,7 @@ async function main() {
         skills,
         // The maker's connectors, which Spaka connects itself for these models (Q277).
         connectorServers: connectors,
-        signIns: new VaultSignIns(join(userData, "connector-sign-ins.bin"), vault),
+        signIns,
         recorder: env.piRecord ? new PiRecorder(env.piRecord) : undefined,
         onConnectorsChange: () => {
           clearTimeout(connectorStateTimer);
@@ -2834,9 +2847,15 @@ async function main() {
   await (devUrl ? win.loadURL(devUrl) : win.loadFile(join(here, "../renderer/index.html")));
 
   app.on("window-all-closed", () => app.quit());
-  app.on("before-quit", () => {
+  let sealing = false;
+  app.on("before-quit", (event) => {
+    if (sealing) return;
+    sealing = true;
     agent.close();
     thumbnails.close();
+    // A key or a sign-in just changed is written before the app ends.
+    event.preventDefault();
+    void allSealed().finally(() => app.quit());
   });
 }
 
