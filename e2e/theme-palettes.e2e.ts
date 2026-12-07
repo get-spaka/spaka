@@ -218,6 +218,10 @@ describe("the palettes", () => {
     await field.press("Enter");
     await until(async () => (await group.getByTestId("palette-saved-margot-dark").textContent()) === "Margot by night");
     await until(async () => kept().includes('"Margot by night"'));
+    // The focus goes back to its ⋮, for the keyboard.
+    await until(async () =>
+      w.evaluate(() => document.activeElement?.getAttribute("data-testid") === "palette-more-margot-dark"),
+    );
     // Escape leaves the name as it was.
     await group.getByTestId("palette-saved-margot-dark").hover();
     await w.getByTestId("palette-more-margot-dark").click();
@@ -233,6 +237,16 @@ describe("the palettes", () => {
     await until(async () => (await group.getByTestId("palette-saved-margot-dark").count()) === 0);
     expect(await w.getByTestId("palette-deleted").textContent()).toContain("“Margot by night” was deleted");
     await until(async () => !kept().includes("margot-dark"));
+    await until(async () =>
+      w.evaluate(() => document.activeElement?.getAttribute("data-testid") === "palette-deleted-undo"),
+    );
+    // An Undo meant for another website puts nothing in this one.
+    const deleted = {
+      palette: { id: "x", name: "X", dark: false, colors: { "--theme-color-primary": "#010203" } },
+      at: 0,
+    };
+    expect(await invoke("palettes:restore", { ...deleted, project: "another-website" })).toBeUndefined();
+    expect(kept()).not.toContain("#010203");
     await w.getByTestId("palette-deleted-undo").click();
     await group.getByTestId("palette-saved-margot-dark").waitFor();
     expect(await w.getByTestId("palette-deleted").count()).toBe(0);

@@ -7,7 +7,7 @@
 // both modes' (Q567).
 import { AlertTriangle, BookmarkPlus, EllipsisVertical, Moon, Sun, SunMoon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import type { FontChoice, SavedPalette, ThemeMode, ThemeValues } from "../../shared/ipc";
+import type { DeletedPalette, FontChoice, SavedPalette, ThemeMode, ThemeValues } from "../../shared/ipc";
 import { contrast, PALETTES, type PaletteColors, parseColor, READ_TOGETHER } from "../../shared/palettes";
 import { spaka } from "../lib/bridge";
 import { messageOf } from "../lib/errors";
@@ -117,12 +117,20 @@ export function ThemeTab({
   }, [replaced]);
   // A palette of the website being renamed, and the one just deleted, which Undo puts back for 8 s (Q780).
   const [renaming, setRenaming] = useState<string>();
-  const [deleted, setDeleted] = useState<{ palette: SavedPalette; at: number }>();
+  const [deleted, setDeleted] = useState<DeletedPalette>();
+  // While the agent works the tab is greyed, Undo too: the note waits, and its 8 s start again after.
   useEffect(() => {
-    if (!deleted) return;
+    if (!deleted || working) return;
     const timer = setTimeout(() => setDeleted(undefined), 8000);
     return () => clearTimeout(timer);
-  }, [deleted]);
+  }, [deleted, working]);
+  // The agent starting ends a rename, the name as it was; the field greyed would hear no blur.
+  useEffect(() => {
+    if (working) setRenaming(undefined);
+  }, [working]);
+  // After a rename the focus goes back to the palette's ⋮, after a delete to the note's Undo (Q780).
+  const focusLater = (testid: string) =>
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-testid="${testid}"]`)?.focus());
   const renamePalette = (id: string, name: string) =>
     void spaka
       .invoke("palettes:rename", id, name)
@@ -134,14 +142,15 @@ export function ThemeTab({
       .invoke("palettes:delete", id)
       .then((gone) => {
         setDeleted(gone);
+        if (gone) focusLater("palette-deleted-undo");
         return spaka.invoke("palettes:list");
       })
       .then(setLibrary)
       .catch((e) => setError(messageOf(e)));
-  const restorePalette = (gone: { palette: SavedPalette; at: number }) => {
+  const restorePalette = (gone: DeletedPalette) => {
     setDeleted(undefined);
     void spaka
-      .invoke("palettes:restore", gone.palette, gone.at)
+      .invoke("palettes:restore", gone)
       .then(() => spaka.invoke("palettes:list"))
       .then(setLibrary)
       .catch((e) => setError(messageOf(e)));
@@ -249,6 +258,7 @@ export function ThemeTab({
               className="h-5 px-1 text-[11px]"
               onDone={(name) => {
                 setRenaming(undefined);
+                focusLater(`palette-more-${id}`);
                 if (name?.trim() && name.trim() !== p.name) renamePalette(id, name);
               }}
             />
@@ -283,7 +293,15 @@ export function ThemeTab({
           </button>
         </Tip>
         {/* The website's own palettes: a "⋮" at the end of the name, on hover, to rename or delete (Q780). */}
-        {p.saved && <PaletteMenu id={p.saved} current={current} onRename={setRenaming} onDelete={deletePalette} />}
+        {p.saved && (
+          <PaletteMenu
+            id={p.saved}
+            current={current}
+            working={working}
+            onRename={setRenaming}
+            onDelete={deletePalette}
+          />
+        )}
       </div>
     );
   };
@@ -673,11 +691,14 @@ function colorsOf(values: ThemeValues): ThemeValues {
 function PaletteMenu({
   id,
   current,
+  working,
   onRename,
   onDelete,
 }: {
   id: string;
   current: boolean;
+  /** While the agent works: a menu opened just before does nothing either (its items are not the fieldset's). */
+  working: boolean;
   onRename: (id: string) => void;
   onDelete: (id: string) => void;
 }) {
@@ -696,10 +717,10 @@ function PaletteMenu({
       </DropdownMenuTrigger>
       {/* The field takes the focus once Rename is chosen: the menu does not give it back to its button. */}
       <DropdownMenuContent align="end" onCloseAutoFocus={(event) => event.preventDefault()}>
-        <DropdownMenuItem data-testid="palette-rename-item" onClick={() => onRename(id)}>
+        <DropdownMenuItem data-testid="palette-rename-item" disabled={working} onClick={() => onRename(id)}>
           {t.theme.renamePalette}
         </DropdownMenuItem>
-        <DropdownMenuItem data-testid="palette-delete-item" disabled={current} onClick={() => onDelete(id)}>
+        <DropdownMenuItem data-testid="palette-delete-item" disabled={current || working} onClick={() => onDelete(id)}>
           <span className="flex flex-col">
             {t.theme.deletePalette}
             {current && <span className="text-[11px] text-muted-foreground">{t.theme.paletteInUse}</span>}
