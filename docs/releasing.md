@@ -31,9 +31,9 @@ A version is tried as candidates before it is published, in Changesets' pre-rele
 3. A next candidate needs a new changeset that releases the app: the changesets already brought stay in `.changeset/pre/` and do not bump it again. Try the update from one candidate to the next on macOS and Windows.
 4. `pnpm changeset pre exit`, in a pull request: the next "chore: release" makes `X.Y.Z`, tagged `vX.Y.Z`.
 
-## The repository's secrets, once
+## The release's secrets, once
 
-Settings → Secrets and variables → Actions → New repository secret. Nobody but the maintainer handles their values. They come from the Apple Developer team Nendo (RJPFVXJ8M9, Q767); they were set on 2026-12-07.
+Settings → Environments → `release` → Add environment secret: the secrets of the `release` environment, which only the tags `v*` reach, never the repository's secrets, which every branch reaches. Nobody but the maintainer handles their values. They come from the Apple Developer team Nendo (RJPFVXJ8M9, Q767); they were set on 2026-12-07.
 
 | Secret | What it is |
 |---|---|

@@ -17,7 +17,23 @@ on:
 permissions:
   contents: write
 jobs:
+  # The draft release, made once before the builds: electron-builder then adds
+  # each build's files to it. Left to the builds, each upload that found no
+  # release made its own draft at the same moment, and v0.2.1-rc.0's Windows
+  # installer and latest.yml landed in a second draft that was never published.
+  draft:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create the draft release
+        shell: bash
+        run: |
+          if ! gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "${GITHUB_REF_NAME#v}"
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
   build:
+    needs: draft
     strategy:
       fail-fast: true
       matrix:
@@ -88,6 +104,11 @@ jobs:
           args=(--draft=false --title "Spaka $version")
           [ -f "$notes" ] && args+=(--notes-file "$notes")
           if [[ "$version" == *-* ]]; then args+=(--prerelease); else args+=(--latest); fi
+          # Every file in the one release before it goes out: a missing one would leave the app without its update.
+          version_files=$(gh release view "$GITHUB_REF_NAME" --json assets --jq '[.assets[].name] | join(" ")')
+          for file in latest-mac.yml latest.yml "Spaka-$version-arm64.dmg" "Spaka-$version-arm64.zip" "Spaka-Setup-$version-x64.exe"; do
+            [[ " $version_files " == *" $file "* ]] || { echo "Missing from the release: $file"; exit 1; }
+          done
           gh release edit "$GITHUB_REF_NAME" "${args[@]}"
         env:
           GH_TOKEN: ${{ github.token }}
