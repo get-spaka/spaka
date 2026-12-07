@@ -34,6 +34,6 @@ The app is free and MIT licensed, and you need no account to build with it. Its 
 
 ## Where things stand
 
-The first public version is 0.2.0, free to [download](/download/). On Windows it's a beta: the app isn't signed there yet, so SmartScreen warns of an unknown publisher at the first launch, and the agent of one website or app can reach your others, where a Mac keeps it to its own.
+The first public version is 0.2.1, free to [download](/download/). On Windows it's a beta: the app isn't signed there yet, so SmartScreen warns of an unknown publisher at the first launch, and the agent of one website or app can reach your others, where a Mac keeps it to its own.
 
 Two more posts go further: [How we made 38 templates](/blog/38-templates/), on websites that all look alike, and [An agent on your computer, with your AI](/blog/your-computer-your-ai/), on an agent that runs commands without asking you.

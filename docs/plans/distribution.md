@@ -1,6 +1,6 @@
-# Spaka v2: plan for the distribution (0.2.0, macOS and Windows beta)
+# Spaka v2: plan for the distribution (0.2.1, macOS and Windows beta)
 
-## Status (2026-11-26): slices 0 to 5 done, slice 6 follows the move to get-spaka
+## Status (2026-12-07): slices 0 to 5 done, slice 6 in progress (secrets set, candidates as pre-releases)
 
 | Slice | Done | Commits |
 |---|---|---|
@@ -9,12 +9,12 @@
 | 2. Automatic updates (Q367, Q378) | ✅ | 11a687b |
 | 3. macOS signed and notarized (Q369, Q379) | ✅ in configuration | 3de4898. No app has been signed or notarized with the real secrets yet: that is checked in slice 6 |
 | 4. Windows (Q361, Q365, Q372, Q375) | ✅ | 884a0fd; then, gated Git Bash for the Pi harness (Q381-Q382, 1078df6) |
-| 5. CI and the release | ✅ | c13b17d, 9f7af89, b968702; CI green on macOS and Windows since 4de9819. `release.yml`, `docs/releasing.md` and `docs/releases/0.2.0.md` are written |
-| 6. The candidates and 0.2.0 | ⏸ set aside on 2026-11-21 | The project changes its name (Matt, 2026-11-25): the release follows its move to get-spaka/spaka |
+| 5. CI and the release | ✅ | c13b17d, 9f7af89, b968702; CI green on macOS and Windows since 4de9819. `release.yml`, `docs/releasing.md` and the notes (`docs/releases/0.2.0.md`, become `0.2.1.md` by Q766) are written |
+| 6. The candidates and 0.2.1 (Q766) | 🔄 | Set aside on 2026-11-21 for the change of name. On 2026-12-07: the five signing secrets set by Matt, from the Apple team Nendo (Q767); the first public version becomes 0.2.1, its candidates made by Changesets' pre-release mode (Q766, this PR). Left: `v0.2.1-rc.0`, an `rc.1` to try the update, Matt's try on Windows, then `0.2.1` |
 
 On 2026-11-25, Matt asks for the release, then answers that the name will change and that the repository stays private: nothing is tagged. That day, gitleaks finds nothing in the 335 commits of main, and the repository has no signing secret yet. The same day, the project takes the name Spaka and the repository becomes get-spaka/spaka, public (Q479-Q481): releases are published there, and automatic updates as well as the download page read the latest one there.
 
-Left for slice 6: Matt creates the signing secrets; then `v0.2.0-rc.1`, `v0.2.0-rc.2` (update from rc.1) and `v0.2.0`, with Matt's try on Windows. The name, the identifier (`app.spaka.desktop`), the repositories and the notes (37 templates) are done by the move to get-spaka.
+Left for slice 6 (updated on 2026-12-07, Q766): `v0.2.1-rc.0`, `v0.2.1-rc.1` (update from rc.0) and `v0.2.1`. Before that, the old plan had: Matt creates the signing secrets (done on 2026-12-07); then `v0.2.0-rc.1`, `v0.2.0-rc.2` (update from rc.1) and `v0.2.0`, with Matt's try on Windows. The name, the identifier (`app.spaka.desktop`), the repositories and the notes (37 templates) are done by the move to get-spaka.
 
 ## Context
 

@@ -8,7 +8,7 @@ A tag `vX.Y.Z` on `main` builds and publishes a release (`.github/workflows/rele
 
 Releases are published on [get-spaka/spaka](https://github.com/get-spaka/spaka/releases), which is public: the app updates itself from there, and the README's download link points there.
 
-The two builds attach their files to a draft release; once both are there the release is published, with `docs/releases/X.Y.Z.md` as its notes. A tag with a dash (`v0.2.0-rc.1`) is a pre-release: the app does not offer it as an update to a stable version.
+The two builds attach their files to a draft release; once both are there the release is published, with `docs/releases/X.Y.Z.md` as its notes. A tag with a dash (`v0.2.1-rc.0`) is a pre-release: the app does not offer it as an update to a stable version.
 
 ## Each release
 
@@ -17,14 +17,23 @@ The two builds attach their files to a draft release; once both are there the re
 3. Commit, push, then tag and push the tag:
 
    ```bash
-   git tag v0.2.0 && git push origin v0.2.0
+   git tag v0.2.1 && git push origin v0.2.1
    ```
 
 4. Check the release page: the `.dmg`, the `.zip`, the `.exe`, `latest-mac.yml`, `latest.yml`.
 
+## Release candidates (Q766)
+
+A version is tried as candidates before it is published, in Changesets' pre-release mode:
+
+1. `pnpm changeset pre enter rc` writes `.changeset/pre.json`, in a pull request of its own. From then on, the pull request "chore: release" makes `X.Y.Z-rc.0`, then `-rc.1`, and so on.
+2. Merge "chore: release", then tag `vX.Y.Z-rc.N`. The release is marked as a pre-release, with `docs/releases/X.Y.Z.md` as its notes, written by hand in this mode. The site's download buttons keep pointing to the latest stable version, since GitHub's latest release leaves pre-releases out.
+3. A next candidate needs a new changeset that releases the app: the changesets already brought stay in `.changeset/pre/` and do not bump it again. Try the update from one candidate to the next on macOS and Windows.
+4. `pnpm changeset pre exit`, in a pull request: the next "chore: release" makes `X.Y.Z`, tagged `vX.Y.Z`.
+
 ## The repository's secrets, once
 
-Settings → Secrets and variables → Actions → New repository secret. Nobody but the maintainer handles their values.
+Settings → Secrets and variables → Actions → New repository secret. Nobody but the maintainer handles their values. They come from the Apple Developer team Nendo (RJPFVXJ8M9, Q767); they were set on 2026-12-07.
 
 | Secret | What it is |
 |---|---|

@@ -34,6 +34,6 @@ L'app est gratuite et sous licence MIT, et aucun compte n'est nécessaire pour c
 
 ## Où en est Spaka
 
-La première version publique est la 0.2.0, à [télécharger](/fr/download/) gratuitement. Sous Windows, c'est une bêta: l'app n'y est pas encore signée, donc SmartScreen avertit d'un éditeur inconnu au premier lancement, et l'agent d'un site ou d'une app peut atteindre tous les autres, alors que sur Mac il reste dans le sien.
+La première version publique est la 0.2.1, à [télécharger](/fr/download/) gratuitement. Sous Windows, c'est une bêta: l'app n'y est pas encore signée, donc SmartScreen avertit d'un éditeur inconnu au premier lancement, et l'agent d'un site ou d'une app peut atteindre tous les autres, alors que sur Mac il reste dans le sien.
 
 Deux autres billets vont plus loin: [Comment nous avons fait 38 templates](/fr/blog/38-templates/), sur les sites qui se ressemblent tous, et [Un agent sur votre ordinateur, avec votre IA](/fr/blog/your-computer-your-ai/), sur un agent qui lance des commandes sans vous demander la permission.
