@@ -11,6 +11,7 @@ Each spike was throwaway code, run apart from the app, that ended with a report 
 - [pnpm, Vite, wrangler and Node under permissions](packages.md), the probe of 2026-11-27 for packages and server modules
 - [Spike 5: GitHub Pages through the Spaka Publish GitHub App](github-pages.md), step 1 of slice 9 of the publish-on-spaka plan
 - [A sandbox on Windows without administrator rights](windows-sandbox.md), the spike of 2026-12-02 before ADR 0019, the code kept on a branch of its own
+- [apply_patch for GPT](apply-patch.md), the trial of 2026-12-07 against Write and Edit, the code kept on a branch of its own
 
 ## Spike 1: live generation
 
