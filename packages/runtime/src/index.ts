@@ -1,4 +1,5 @@
 export {
+  ALERT_CLASSES,
   addTrapFields,
   type CollectedStore,
   DATA_ROUTE,

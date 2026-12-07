@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { CollectedStore, StoredRecord } from "./collected.ts";
+import { siteRuntime } from "./hosts/site.ts";
 import { Runtime } from "./runtime.ts";
 import {
   DEFAULT_ACTION_LIMIT,
@@ -231,6 +232,36 @@ describe("/_server/<name> (Q497, Q532)", () => {
     expect((await runtime.fetch(post("/_server/nowhere", ""))).status).toBe(404);
     // A module with an action alone answers nothing else.
     expect((await runtime.fetch(new Request("http://site/_server/book"))).status).toBe(405);
+  });
+
+  test("in an app, the built-in alerts are Basecoat's; a website keeps daisyUI's (Q777)", async () => {
+    const app = new Runtime(memorySource({ ...files, "package.json": '{"spaka":{"kit":"basecoat"}}' }), {
+      repair: false,
+      trace: false,
+      server: host(modules),
+    });
+    const problems = await (await app.fetch(post("/_server/book", "name="))).text();
+    expect(problems).toContain('class="alert" data-variant="destructive"');
+    expect(problems).toContain("<section><ul><li>Your name is needed.</li></ul></section>");
+    expect(problems).not.toContain("alert-error");
+    const sent = await (await app.fetch(post("/_server/thanks", ""))).text();
+    expect(sent).toContain('<div role="status" class="alert" data-spaka-sent>');
+    expect(sent).toContain("<p data-title>See you soon.</p>");
+    expect(sent).toContain("var(--color-success)");
+
+    const site = new Runtime(memorySource(files), { repair: false, trace: false, server: host(modules) });
+    expect(await (await site.fetch(post("/_server/book", "name="))).text()).toContain("alert alert-error alert-soft");
+    expect(await (await site.fetch(post("/_server/thanks", ""))).text()).toContain("alert alert-success alert-soft");
+  });
+
+  test("a published app, whose files have no package.json, answers with Basecoat's alerts too (Q777)", async () => {
+    const published = (kit?: "basecoat") =>
+      siteRuntime({ files, images: {}, ...(kit ? { kit } : {}) }, {} as CollectedStore, undefined, host(modules));
+    const app = await (await published("basecoat").fetch(post("/_server/book", "name="))).text();
+    expect(app).toContain('class="alert" data-variant="destructive"');
+    expect(app).not.toContain("alert-error");
+    const site = await (await published().fetch(post("/_server/book", "name="))).text();
+    expect(site).toContain("alert alert-error alert-soft");
   });
 
   test("a robot's form is answered as if done, and dropped; a visitor sends at most five in ten minutes", async () => {

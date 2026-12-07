@@ -7,6 +7,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, extname, join } from "node:path";
 import {
+  ALERT_CLASSES,
   ASSETS,
   BASECOAT_JS,
   bridgeCss,
@@ -406,7 +407,8 @@ export async function writeAssets(
   }
   const styles = assets.styles.map((p) => project.source.read(p) ?? "").join("\n");
   const kit = kitOf(project.source);
-  const stylesheet = await siteStylesheet(candidates(texts.join("\n")), styles, kit);
+  // The runtime's own alerts answer forms in every site: their classes are compiled too.
+  const stylesheet = await siteStylesheet(candidates([...texts, ALERT_CLASSES].join("\n")), styles, kit);
   const fonts = await siteFonts(project);
   out.write(
     `${ASSETS}/site.css`,

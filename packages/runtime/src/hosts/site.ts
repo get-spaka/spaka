@@ -42,6 +42,8 @@ export function siteRuntime(
   return new Runtime(memorySource(site.files), {
     repair: false,
     trace: false,
+    // A published site's files have no package.json: its kit is the export's (Q777).
+    ...(site.kit ? { kit: site.kit } : {}),
     head: (page) =>
       exportHead(theme, site.assets, site.kit, {
         page,

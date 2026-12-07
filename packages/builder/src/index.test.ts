@@ -86,6 +86,16 @@ test("a site's fonts get fallbacks of the same measures, named after them, the f
   expect(home).toContain('--theme-font-body: "Inter", "Inter fallback", system-ui, sans-serif;');
 });
 
+test("the runtime's own alerts have their classes in the stylesheet, though no page names them (Q777)", async () => {
+  const source = memorySource({
+    "pages/index.liquid": `<!doctype html><html lang="en"><head><title>Home</title></head><body><form hx-post="/_data/contact"></form></body></html>`,
+  });
+  await buildStatic({ source, outDir: out });
+  const css = readFileSync(join(out, "assets/site.css"), "utf8");
+  expect(css).toContain(".alert-error");
+  expect(css).toContain(".alert-soft");
+});
+
 test("a daisyUI class behind a breakpoint leaves that breakpoint's utilities in the utilities layer", async () => {
   const source = memorySource({
     "pages/index.liquid": `<!doctype html><html lang="en"><head><title>Home</title></head><body><div class="flex flex-col sm:flex-row"><a class="btn btn-sm sm:btn-md w-full sm:w-auto">Write</a></div></body></html>`,
