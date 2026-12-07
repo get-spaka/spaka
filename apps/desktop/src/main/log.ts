@@ -14,11 +14,16 @@ let file: string | undefined;
 let size = 0;
 
 /** Starts writing the log in this folder. Until then, and in the unit tests, lines go nowhere. */
-export function openLog(dir: string): string {
-  mkdirSync(dir, { recursive: true });
-  file = join(dir, "main.log");
-  size = existsSync(file) ? statSync(file).size : 0;
-  if (size > MAX_BYTES) rotate();
+export function openLog(dir: string): string | undefined {
+  try {
+    mkdirSync(dir, { recursive: true });
+    file = join(dir, "main.log");
+    size = existsSync(file) ? statSync(file).size : 0;
+    if (size > MAX_BYTES) rotate();
+  } catch {
+    // A log that cannot be written never stops the app.
+    file = undefined;
+  }
   return file;
 }
 

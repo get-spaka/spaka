@@ -455,7 +455,7 @@ export class ServerProcess implements ServerHost {
     return new Promise<ChildProcess>((resolve, reject) => {
       // A process that never says it is ready (its migrations or seeds stuck,
       // or the host itself) is stopped: a page or a reset waiting for it is
-      // told why, rather than waiting for ever.
+      // told why, rather than waiting forever.
       const startTimer = setTimeout(() => {
         const lines = this.stderr.trim().split(/\r?\n/).filter(Boolean).slice(-3).join(" ");
         this.log("process not ready in time", { pid: child.pid, ms: startMs, stderr: lines });
@@ -472,6 +472,7 @@ export class ServerProcess implements ServerHost {
         } else this.received(message);
       });
       child.on("error", (error) => {
+        clearTimeout(startTimer);
         reject(error);
         this.exited(child, error.message);
       });

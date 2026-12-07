@@ -11,7 +11,7 @@ afterEach(() => {
 
 test("a line names the part of the app, what happened and its details; past 5 MB the log starts again (Q778)", () => {
   dir = mkdtempSync(join(tmpdir(), "log-"));
-  const file = openLog(dir);
+  const file = openLog(dir)!;
   log("server", "process ready", { site: "bunting", ms: 412 });
   expect(readFileSync(file, "utf8")).toMatch(/^\S+Z \[server\] process ready \{"site":"bunting","ms":412\}\n$/);
   const long = "x".repeat(1900);

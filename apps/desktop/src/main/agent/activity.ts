@@ -6,7 +6,7 @@ import { realpathSync } from "node:fs";
 import { isAbsolute, relative } from "node:path";
 import type { ConversationEvent, Grounded } from "../../shared/conversation";
 import { en } from "../../shared/strings/en";
-import { errorText, log } from "../log";
+import { log } from "../log";
 import { CARD_TOOLS } from "./questions";
 import {
   ADD_PACKAGE_TOOL,
@@ -77,6 +77,8 @@ export class Activities {
    * A call with no end is one that never answered.
    */
   private log(e: AgentEvent) {
+    // A card's answer holds the maker's words (a plan's changes): not logged.
+    if ("name" in e && typeof e.name === "string" && CARD_TOOLS.has(e.name)) return;
     if (e.kind === "tool-input-end") {
       this.called.set(e.id, Date.now());
       const file = typeof e.input.file_path === "string" ? shortPath(e.input.file_path, this.projectDir()) : undefined;
@@ -88,7 +90,8 @@ export class Activities {
         tool: e.name,
         id: e.id,
         ...(at ? { ms: Date.now() - at } : {}),
-        ...(e.isError ? { error: errorText(e.text).slice(0, 500) } : {}),
+        // Its first line alone: what follows may quote the website's text or what a command printed.
+        ...(e.isError ? { error: firstLine(e.text) } : {}),
       });
     } else if (e.kind === "permission-denied") log("agent", "tool refused", { tool: e.name, id: e.id });
   }
@@ -318,4 +321,9 @@ function realPath(path: string) {
   } catch {
     return path;
   }
+}
+
+/** An error's first line, short: enough to tell what failed, without what it quotes. */
+function firstLine(text: string): string {
+  return clip(text.trim().split(/\r?\n/)[0] ?? "", 160);
 }

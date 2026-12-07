@@ -18,6 +18,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { _electron, type ElectronApplication, type Page } from "playwright";
+import { expect } from "vitest";
 import { checkouts } from "../apps/desktop/src/main/dev-keys.ts";
 import { backgroundElectron, backgroundPackagedApp } from "../scripts/background-electron.ts";
 
@@ -141,13 +142,23 @@ export async function launchApp({
   const logs: string[] = [];
   app.process().stdout?.on("data", (d) => logs.push(String(d)));
   app.process().stderr?.on("data", (d) => logs.push(String(d)));
-  const kept = { dataDir, logs };
+  // A check may give the app a data folder of its own.
+  const kept: Kept = { dataDir: env.SPAKA_DATA_DIR ?? dataDir, logs };
   open.add(kept);
-  const window = await interfacePage(app);
-  // An action that waits (a click, a waitFor) gives up in 20 seconds on CI, where a check stuck costs runner time;
-  // 30 on a maker's computer, where the checks with a real agent wait for it.
-  window.setDefaultTimeout(process.env.CI ? 20_000 : 30_000);
-  await window.waitForLoadState("domcontentloaded");
+  let window: Page;
+  try {
+    window = await interfacePage(app);
+    // An action that waits (a click, a waitFor) gives up in 20 seconds on CI, where a check stuck costs runner time;
+    // 30 on a maker's computer, where the checks with a real agent wait for it.
+    window.setDefaultTimeout(process.env.CI ? 20_000 : 30_000);
+    await window.waitForLoadState("domcontentloaded");
+  } catch (error) {
+    // An app that never showed its window: its logs kept, and it is closed.
+    keep(kept, `${checkName()}-launch`);
+    open.delete(kept);
+    await app.close().catch(() => {});
+    throw error;
+  }
   return {
     app,
     window,
@@ -164,6 +175,8 @@ export async function launchApp({
       return file;
     },
     async close() {
+      // Closed by a check that failed (in the check, or after it): its logs are kept first.
+      if (current?.failed()) keep(kept, current.name);
       open.delete(kept);
       await app.close();
       keepPnpm(dataDir);
@@ -173,8 +186,22 @@ export async function launchApp({
   };
 }
 
+type Kept = { dataDir: string; logs: string[]; keptAs?: string };
+
 /** The apps launched and not closed yet, whose logs a failed check keeps. */
-const open = new Set<{ dataDir: string; logs: string[] }>();
+const open = new Set<Kept>();
+
+/** The check under way (e2e/keep-logs.ts): its name, and whether it failed. */
+let current: { name: string; failed(): boolean } | undefined;
+
+export function checkStarted(check: typeof current) {
+  current = check;
+}
+
+/** The check's name, or its file's while none runs (a beforeAll). */
+function checkName(): string {
+  return current?.name ?? (expect.getState().testPath ?? "check").replace(/^.*[\\/]/, "").replace(/\.e2e\.ts$/, "");
+}
 
 /**
  * Keeps, for a check that failed, the logs of the apps still open (Q778) in
@@ -183,14 +210,20 @@ const open = new Set<{ dataDir: string; logs: string[] }>();
  */
 export function keepLogs(name: string) {
   let n = 0;
-  for (const { dataDir, logs } of open) {
-    const file = join(runsDir, `${name}${open.size > 1 ? `-${++n}` : ""}`);
-    mkdirSync(runsDir, { recursive: true });
-    writeFileSync(`${file}.output.log`, logs.join(""));
-    const log = join(dataDir, "logs", "main.log");
-    if (existsSync(log)) cpSync(log, `${file}.main.log`);
-    console.warn(`the app's logs are in ${file}.main.log and ${file}.output.log`);
-  }
+  for (const app of open) keep(app, open.size > 1 ? `${name}-${++n}` : name);
+}
+
+function keep(app: Kept, name: string) {
+  // Once per check: an app closed after its check failed was kept when it failed.
+  if (app.keptAs === name || app.keptAs?.startsWith(`${name}-`)) return;
+  app.keptAs = name;
+  const file = join(runsDir, name);
+  mkdirSync(runsDir, { recursive: true });
+  writeFileSync(`${file}.output.log`, app.logs.join(""));
+  const log = join(app.dataDir, "logs", "main.log");
+  const kept = existsSync(log);
+  if (kept) cpSync(log, `${file}.main.log`);
+  console.warn(`the app's logs are in ${kept ? `${file}.main.log and ` : ""}${file}.output.log`);
 }
 
 /**

@@ -44,10 +44,7 @@ afterAll(() => {
 });
 
 /** A site with these files, and its server process run by this Node. */
-function site(
-  files: Record<string, string>,
-  options: { secrets?: Record<string, string>; timeoutMs?: number; startTimeoutMs?: number } = {},
-) {
+function site(files: Record<string, string>, options: { secrets?: Record<string, string>; timeoutMs?: number } = {}) {
   const mails: unknown[] = [];
   const root = mkdtempSync(join(scratch, "site-"));
   for (const [path, text] of Object.entries(files)) {
@@ -78,7 +75,6 @@ function site(
     onSaid: (s) => said.push(s),
     onMail: (mail) => mails.push(mail),
     ...(options.timeoutMs ? { timeoutMs: options.timeoutMs } : {}),
-    ...(options.startTimeoutMs ? { startTimeoutMs: options.startTimeoutMs } : {}),
     ...(confine ? { confine } : {}),
   });
   processes.push(server);
@@ -285,8 +281,11 @@ describe("the preview's server process (ADR 0014)", () => {
       "server/places.js":
         'export async function load(args, { sql }) { return (await sql.all("SELECT * FROM places")).length; }',
     };
-    const { server, root } = site(files, { startTimeoutMs: 1500 });
+    const { server, root } = site(files);
     expect(await server.load("places", {})).toBe(0);
+    // A short bound for the stuck start alone: a slow runner's ordinary start may take longer.
+    const options = (server as unknown as { o: { startTimeoutMs?: number } }).o;
+    options.startTimeoutMs = 1500;
     // A seed that never ends: the database it plays on is never ready.
     mkdirSync(join(root, "server/seeds"), { recursive: true });
     writeFileSync(
@@ -296,6 +295,7 @@ describe("the preview's server process (ADR 0014)", () => {
     expect(await server.resetDatabase()).toEqual([
       expect.stringMatching(/^the server process did not start in 1\.5 s/),
     ]);
+    options.startTimeoutMs = undefined;
     // The next page starts a process on the database made, its examples not played.
     expect(await server.load("places", {})).toBe(0);
     // The seed fixed, the next reset starts it.
