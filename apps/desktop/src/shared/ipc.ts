@@ -683,6 +683,8 @@ export type AppSettings = {
   notifyDone: boolean;
   /** The tour has been seen, to its end or skipped (Q328, Q340): it no longer opens by itself. */
   tourSeen: boolean;
+  /** The welcome screen has been passed, or an account connected (Q771): it no longer shows. */
+  welcomeSeen: boolean;
   /** The order of the sidebar's projects (Q394). */
   projectOrder: ProjectOrder;
   /** The model that names a new website (Q407): "auto", the small model of the website's account, or a model's id. */
@@ -700,6 +702,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   outputStyle: "discreet",
   notifyDone: true,
   tourSeen: false,
+  welcomeSeen: false,
   projectOrder: "updated",
   namingModel: "auto",
   imageModel: "auto",
@@ -991,6 +994,8 @@ export type Invokes = {
   /** The tour was seen to its end or skipped: it no longer opens by itself (Q328). */
   /** The tour ended: through its last step, or skipped. */
   "tour:seen": (how: "finished" | "skipped") => void;
+  /** The welcome screen was passed, or an account connected from it or elsewhere: it no longer shows (Q771). */
+  "welcome:seen": () => void;
   /** One page or every page (Q128). */
   /** `route`: the page opened, for the zoom from its thumbnail (Q133). */
   "preview:set-view": (view: PreviewView, route?: string) => void;
@@ -1393,6 +1398,7 @@ export const channels = {
     "preview:set-mode",
     "tour:page",
     "tour:seen",
+    "welcome:seen",
     "preview:set-view",
     "preview:open-page",
     "preview:page-menu",

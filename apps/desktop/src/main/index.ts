@@ -371,6 +371,8 @@ async function main() {
   const projects = new Projects(app.getPath("userData"), env.projectsDir);
   // The first start with the tour: a maker who already has websites never sees it open by itself (Q340).
   settings.settleTour(projects.list().length > 0);
+  // And with the welcome screen: one who has websites has connected an account before (Q771).
+  settings.settleWelcome(projects.list().length > 0);
   /** The tour opens by itself once, when the maker's first website is built (Q328, Q336). */
   const maybeTour = (projectId: string, moment: Omit<TourMoment, "seen" | "shown" | "hasPage">) => {
     const shown = projectId === current?.id;
@@ -1310,6 +1312,9 @@ async function main() {
   ipc.handle("tour:seen", (how) => {
     stats.track(how === "finished" ? "tour_finished" : "tour_skipped");
     ipc.emit("settings:changed", settings.set({ tourSeen: true }));
+  });
+  ipc.handle("welcome:seen", () => {
+    if (!settings.get().welcomeSeen) ipc.emit("settings:changed", settings.set({ welcomeSeen: true }));
   });
   ipc.handle("settings:reveal-projects", () => {
     mkdirSync(env.projectsDir, { recursive: true });

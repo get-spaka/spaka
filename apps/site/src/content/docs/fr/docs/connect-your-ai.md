@@ -19,16 +19,16 @@ Vous pouvez en connecter plusieurs, et chaque site ou app garde son propre modè
 
 ## Connecter un compte au premier lancement
 
-Tant qu'aucun compte n'est connecté, l'écran de démarrage affiche **Connect an account** au-dessus de la zone de message:
+La première fois que vous ouvrez Spaka, l'écran **Welcome to Spaka** liste les comptes sous **Connect your AI**. Cliquez sur le bouton de la ligne de celui que vous avez:
 
-1. Cliquez sur **Sign in with Claude** pour utiliser votre abonnement Claude, sur **Sign in with ChatGPT** pour utiliser votre abonnement ChatGPT, ou sur **Sign in with the Claude Console** pour utiliser un compte Claude Console.
-2. La page de connexion du fournisseur s'ouvre dans votre navigateur. Connectez-vous-y, puis revenez dans Spaka. Pendant ce temps, Spaka affiche **Finish signing in in your browser…** et **Cancel**; pour Claude, aussi **Open the sign-in page**, au cas où vous l'auriez fermée.
+- **Claude**: **Sign in…**, puis **Sign in with your Claude plan**, **Sign in with the Claude Console** ou **Use an API key**.
+- **ChatGPT**: **Sign in…**.
+- **OpenAI** et **Gemini**: **Use a key…**, puis collez la clé. **Get a key** ouvre la page où en créer une.
+- **Vertex AI**: **Connect…**, puis collez une clé du mode express, ou saisissez l'identifiant de votre projet Google Cloud (voir [les paramètres](#connecter-ou-changer-de-compte-dans-les-paramètres) pour gcloud).
 
-Pour utiliser plutôt une clé d'API:
+Une connexion ouvre la page du fournisseur dans votre navigateur. Connectez-vous-y, puis revenez dans Spaka, qui affiche **Cancel** pendant ce temps; pour Claude, aussi **Open the sign-in page**, au cas où vous l'auriez fermée. Une clé s'enregistre avec **Save**, conservée chiffrée sur cet ordinateur.
 
-1. Cliquez sur **Use an API key**.
-2. Collez la clé. Spaka reconnaît son compte (Claude, OpenAI ou Gemini) à la façon dont la clé commence; changez-le dans la liste si besoin.
-3. Cliquez sur **Save**. La clé est conservée chiffrée sur cet ordinateur.
+L'écran d'accueil reste affiché jusqu'à ce qu'un compte soit connecté, puisque l'agent ne peut rien construire sans. Ensuite, il ne revient plus.
 
 Spaka ne voit jamais votre mot de passe. Si vous utilisez déjà Claude ailleurs sur cet ordinateur, vous vous connectez quand même une fois dans Spaka: l'agent garde sa propre connexion et ses propres conversations, et démarre sans aucun de vos réglages, compétences ou connecteurs Claude.
 

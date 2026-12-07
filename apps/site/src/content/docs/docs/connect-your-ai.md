@@ -19,16 +19,16 @@ You can connect several, and each website or app keeps its own model.
 
 ## Connect an account at first launch
 
-While no account is connected, the start screen shows **Connect an account** above the message box:
+The first time you open Spaka, the **Welcome to Spaka** screen lists the accounts under **Connect your AI**. Click the button on the row of the one you have:
 
-1. Click **Sign in with Claude** to use your Claude plan, **Sign in with ChatGPT** to use your ChatGPT plan, or **Sign in with the Claude Console** to use a Claude Console account.
-2. The provider's own sign-in page opens in your browser. Sign in there, then come back to Spaka. Meanwhile Spaka shows **Finish signing in in your browser…** and **Cancel**; for Claude, also **Open the sign-in page**, in case you closed it.
+- **Claude**: **Sign in…**, then **Sign in with your Claude plan**, **Sign in with the Claude Console**, or **Use an API key**.
+- **ChatGPT**: **Sign in…**.
+- **OpenAI** and **Gemini**: **Use a key…**, then paste the key. **Get a key** opens the page where you make one.
+- **Vertex AI**: **Connect…**, then paste an express mode key, or enter your Google Cloud project's ID (see [the settings](#connect-or-change-accounts-in-the-settings) for gcloud).
 
-To use an API key instead:
+A sign-in opens the provider's own page in your browser. Sign in there, then come back to Spaka, which shows **Cancel** meanwhile; for Claude, also **Open the sign-in page**, in case you closed it. A key is saved with **Save**, kept encrypted on this computer.
 
-1. Click **Use an API key**.
-2. Paste the key. Spaka picks its account (Claude, OpenAI or Gemini) from how the key starts; change it in the list if needed.
-3. Click **Save**. The key is kept encrypted on this computer.
+The welcome screen stays until an account is connected, since the agent can't build anything without one. After that, it doesn't come back.
 
 Spaka never sees your password. If you already use Claude elsewhere on this computer, you still sign in once inside Spaka: the agent keeps its own sign-in and conversations, and starts with none of your own Claude settings, skills or connectors.
 

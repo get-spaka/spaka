@@ -1,6 +1,6 @@
 // The app's own settings, for every website (Q117, Q125): the model and effort a
 // new website starts with, the anonymous statistics switch, the appearance (Q330), the text size, the
-// agent's reply style, the conversation's output style, the notification, whether the tour was seen, the order of the sidebar's projects and the model that names a new website. Kept as a JSON file
+// agent's reply style, the conversation's output style, the notification, whether the tour and the welcome screen were seen, the order of the sidebar's projects and the model that names a new website. Kept as a JSON file
 // in the app's data on this computer, which holds only the settings the maker
 // chose: a value missing or unreadable is its default, the default of the
 // version running.
@@ -50,6 +50,7 @@ export function chosenFrom(data: unknown): Partial<AppSettings> {
   if (outputStyle) chosen.outputStyle = outputStyle;
   if (typeof d.notifyDone === "boolean") chosen.notifyDone = d.notifyDone;
   if (typeof d.tourSeen === "boolean") chosen.tourSeen = d.tourSeen;
+  if (typeof d.welcomeSeen === "boolean") chosen.welcomeSeen = d.welcomeSeen;
   const projectOrder = oneOf(PROJECT_ORDERS, d.projectOrder);
   if (projectOrder) chosen.projectOrder = projectOrder;
   if (typeof d.namingModel === "string" && d.namingModel.trim())
@@ -91,6 +92,14 @@ export class AppSettingsStore {
    */
   settleTour(hasWebsites: boolean) {
     if (this.read().tourSeen === undefined) this.set({ tourSeen: hasWebsites });
+  }
+
+  /**
+   * The first start of the version with the welcome screen (Q771): a maker who
+   * already has a website has connected an account before, and never sees it.
+   */
+  settleWelcome(hasWebsites: boolean) {
+    if (this.read().welcomeSeen === undefined) this.set({ welcomeSeen: hasWebsites });
   }
 
   /** A setting the maker chose, written with the others they chose; those they never chose are not. */

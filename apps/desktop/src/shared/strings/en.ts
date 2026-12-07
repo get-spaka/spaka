@@ -438,6 +438,43 @@ export const en = {
     saveTip: "Keep this key, encrypted on this computer",
     failed: "Signing in did not finish. Try again.",
   },
+  /** The welcome screen at first launch (Q769-Q772). */
+  welcome: {
+    title: "Welcome to Spaka",
+    intro: "Spaka's agent works with your own AI account. Connect one to start.",
+    steps: [
+      { title: "Connect your AI", text: "The agent works with your plan or your key." },
+      { title: "Describe it, or pick a template", text: "The agent writes it while you watch the page." },
+      { title: "Publish", text: "At your-name.spaka.page, or wherever you host it." },
+    ],
+    connectTitle: "Connect your AI",
+    connectText: "Connect one to start. You can add others later in Settings › Accounts.",
+    needs: {
+      claude: "Your Claude Pro or Max plan, or a key from the Claude Console",
+      chatgpt: "Your ChatGPT Plus or Pro plan",
+      openai: "An API key from the OpenAI platform",
+      gemini: "A key from Google AI Studio",
+      vertex: "An express mode key, or a Google Cloud project",
+    },
+    signIn: "Sign in…",
+    useKey: "Use a key…",
+    connect: "Connect…",
+    openTip: (name: string) => `Connect ${name}`,
+    claudePlan: "Sign in with your Claude plan",
+    claudePlanTip: "Use your Claude Pro or Max plan: the sign-in opens in your browser",
+    claudeConsole: "Sign in with the Claude Console",
+    claudeConsoleTip: "Use your Claude Console account: the sign-in opens in your browser",
+    claudeKey: "Use an API key",
+    claudeKeyTip: "Paste a key from the Claude Console instead of signing in",
+    getKey: "Get a key",
+    getKeyTip: "Open the page where you make a key, in your browser",
+    keyLinks: {
+      openai: "https://platform.openai.com/api-keys",
+      gemini: "https://aistudio.google.com/apikey",
+    },
+    vertexKey: "Express mode key",
+    vertexProject: "Or a Google Cloud project, signed in with gcloud auth application-default login",
+  },
   /** The accounts an agent runs on, as the maker knows them (Q275). */
   accounts: {
     names: { claude: "Claude", chatgpt: "ChatGPT", openai: "OpenAI", gemini: "Gemini", vertex: "Vertex AI" },
