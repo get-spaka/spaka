@@ -231,6 +231,18 @@ test("a failure ends the turn and says so; a refused key asks to sign in again",
     error: expect.stringMatching(/could not reach its account/),
   });
   expect(asked).toBe(true);
+  // OpenRouter's 403 for a flagged message: the turn fails, the key is not called refused.
+  f.setResponses([
+    fauxAssistantMessage([], {
+      stopReason: "error",
+      errorMessage: '403 {"error":{"message":"openai/gpt-6.2-sol requires moderation. Your input was flagged."}}',
+    }),
+  ]);
+  const outcomes: string[] = [];
+  const flagged = session(models, {}, undefined, () => outcomes.push("sign-in"));
+  await flagged.turn("Bonjour");
+  expect(flagged.events.at(-1)).toMatchObject({ type: "turn-end", status: "failed" });
+  expect(outcomes).toEqual([]);
 });
 
 test("Gemini gets Append and the long-file instructions; a file written in parts reaches the preview part by part", async () => {

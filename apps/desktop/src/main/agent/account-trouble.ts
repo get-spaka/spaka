@@ -51,6 +51,9 @@ const SIGN_IN =
 
 const NOT_THE_KEY = /flagged|moderation|key limit/i;
 
+/** A refusal that says nothing of the key: OpenRouter's 403 for a flagged message or a key past its limit. */
+export const notTheKey = (error: string) => NOT_THE_KEY.test(error);
+
 /** How a turn ended for its account: it worked, the provider refused it, or did not answer. */
 export type TurnOutcome = "ok" | "denied" | "no-answer";
 
