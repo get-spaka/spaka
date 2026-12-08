@@ -12,10 +12,14 @@ interface Props {
   alt: string;
 }
 
+// The picture is in the first screen on a computer (Q787): a screen at 1x gets it at the
+// width it is drawn, 640 px, so that it shows within the budget on a slow 4G.
 const preview = await getImage({
   src: page,
   width: 1200,
   height: 1600,
+  widths: [640, 1200],
+  sizes: "(min-width: 1280px) 640px, 90vw",
   fit: "cover",
   position: "top",
   format: "webp",
@@ -117,9 +121,12 @@ const check = "m5 12 5 5 9-10";
         <div class="sw-reveal absolute inset-0">
           <img
             src={preview.src}
+            srcset={preview.srcSet.attribute}
+            sizes={preview.attributes.sizes}
             width={preview.attributes.width}
             height={preview.attributes.height}
             alt={Astro.props.alt}
+            fetchpriority="high"
             decoding="async"
           />
         </div>

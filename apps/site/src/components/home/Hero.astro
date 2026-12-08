@@ -2,7 +2,8 @@
 // The first screen (Q605, the plan's slice 2): the faded grid, the violet
 // beam and the AIs' tiles, with their marks, lighting up in turn; the promise (Q597), the
 // download button and the code; Spaka's window with its beam of light, the
-// Publish popover and one of the agent's questions in relief.
+// Publish popover and one of the agent's questions in relief. The title is set so that each
+// sentence holds on one line on a computer, between the AIs' tiles (Q787).
 import claude from "../../assets/ai/claude.svg";
 import gemini from "../../assets/ai/gemini.svg";
 import openai from "../../assets/ai/openai.svg";
@@ -80,7 +81,7 @@ const tiles = [
 ];
 ---
 
-<section class="relative overflow-x-clip px-4 pt-10 pb-24 sm:px-8 sm:pt-14">
+<section class="relative overflow-x-clip px-4 pt-7 pb-24 sm:px-8 sm:pt-14">
   <div class="sp-grid pointer-events-none absolute inset-x-0 -top-24 h-[1100px]" aria-hidden="true"></div>
   <div class="sp-beam pointer-events-none absolute -top-32 left-1/2 -ml-[700px] h-[900px] w-[1400px]" aria-hidden="true"></div>
 
@@ -97,7 +98,7 @@ const tiles = [
     ))
   }
 
-  <div class="relative z-[2] mx-auto flex max-w-[920px] flex-col items-center gap-6 text-center">
+  <div class="relative z-[2] mx-auto flex max-w-[1140px] flex-col items-center gap-6 text-center">
     <a
       href={pathIn(lang, "/changelog/")}
       class="sp-rise inline-flex items-center gap-2 rounded-full border border-edge bg-violet/10 px-3 py-1.5 text-[13px] text-glow-soft hover:text-snow"
@@ -106,12 +107,12 @@ const tiles = [
       {release ? fill(w["hero.pillOut"], { version: release.version }) : w["hero.pillSoon"]}
       <span class="text-dusk">· {release ? w["hero.pillOutLink"] : w["hero.pillSoonLink"]} →</span>
     </a>
-    <h1 class="text-[clamp(40px,6vw,84px)] leading-[1.02] font-semibold tracking-[-0.035em] text-balance">
+    <h1 class="text-[clamp(32px,6vw,44px)] lg:text-[clamp(40px,4vw,62px)] leading-[1.04] font-semibold tracking-[-0.035em] text-balance">
       <span class="sp-rise block" style="--i: 1">{w["hero.title1"]}</span>
       <span class="sp-rise block" style="--i: 2">{w["hero.title2"]}</span>
       <span class="sp-rise sp-lit-text block" style="--i: 3">{w["hero.title3"]}</span>
     </h1>
-    <p class="sp-rise max-w-[600px] text-lg leading-relaxed text-mist sm:text-[19px]" style="--i: 4">{w["hero.lead"]}</p>
+    <p class="sp-rise max-w-[600px] text-base leading-relaxed text-mist sm:text-[19px]" style="--i: 4">{w["hero.lead"]}</p>
     <div class="sp-rise mt-1 flex flex-wrap items-start justify-center gap-3" style="--i: 5">
       <DownloadButton lang={lang} soonNote={false} />
       <Button href={REPOSITORY} variant="quiet">
