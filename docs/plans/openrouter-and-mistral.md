@@ -6,7 +6,7 @@ Issue [#151](https://github.com/get-spaka/spaka/issues/151). Decisions Q761-Q765
 
 | Slice | Done | Commits |
 |---|---|---|
-| 0. The probe: each listed model tried with real keys | 2026-12-08 | (this slice's commit) |
+| 0. The probe: each listed model tried with real keys | 2026-12-08 | d8cb1356 |
 | 1. The two accounts and their models, on the app's side | | |
 | 2. The instructions follow the model | | |
 | 3. A model with no effort and no images (Devstral 2) | | |
