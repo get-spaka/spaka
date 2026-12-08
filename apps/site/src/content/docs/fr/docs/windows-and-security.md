@@ -62,5 +62,5 @@ Un connecteur donne à l'agent des outils d'un autre service ou programme (Setti
 ## Ce qu'envoie Spaka
 
 - Les messages de l'agent vont au fournisseur d'IA du compte que vous avez connecté.
-- Une image que l'agent génère est demandée à un compte connecté qui fait des images (Gemini, Vertex AI ou OpenAI), qui peut être un autre fournisseur que celui du modèle d'IA de votre site ou de votre app. Les recherches d'images vont à Openverse et à Wikimedia Commons.
+- Une image que l'agent génère est demandée à un compte connecté qui fait des images (Gemini, Vertex AI, OpenAI ou OpenRouter), qui peut être un autre fournisseur que celui du modèle d'IA de votre site ou de votre app. Les recherches d'images vont à Openverse et à Wikimedia Commons.
 - Spaka envoie des statistiques d'utilisation anonymes à Aptabase, un service de statistiques hébergé dans l'Union européenne, sans aucun identifiant: la version de Spaka, le système, et des événements comme « la création d'un site ou d'une app » ou « l'ajout d'un bloc ». Jamais un message, le contenu d'un site ou d'une app, un nom de fichier ni une adresse. Désactivez-les dans Settings › **Privacy**, avec **Share anonymous usage statistics**.

@@ -83,6 +83,8 @@ export const en = {
   "home.ai.openai": "API key",
   "home.ai.gemini": "API key",
   "home.ai.vertex": "Google Cloud project",
+  "home.ai.openrouter": "API key",
+  "home.ai.mistral": "API key",
   "home.ai.switch": "Switch models any time",
   "home.ai.effort": "Set how hard it thinks",
   "home.ai.asks": "It asks before it guesses",
@@ -201,7 +203,7 @@ export const en = {
     "The agent's commands run inside Spaka's own sandbox: they write only in the folder of your websites and apps and a temporary folder, and read nothing else in your user folder. Unlike on a Mac, the agent of one website or app can reach your others.",
   "downloadPage.needTitle": "What you need",
   "downloadPage.need":
-    "An AI: a Claude subscription or API key, a ChatGPT plan, or an OpenAI, Gemini or Vertex AI key.",
+    "An AI: a Claude subscription or API key, a ChatGPT plan, or an OpenAI, Gemini, Vertex AI, OpenRouter or Mistral AI key.",
   "downloadPage.stepsTitle": "Three steps",
   "downloadPage.step1": "Download",
   "downloadPage.step1Text": "The .dmg for macOS, the installer for Windows.",
