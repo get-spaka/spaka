@@ -65,7 +65,7 @@ export const en = {
     "Pages, content, images and theme in a folder. Open it in any editor: what you change there comes back into Spaka as a version.",
   "home.computer.secrets": "Keys encrypted",
   "home.computer.secretsText":
-    "When your website or app needs a key for a payment or e-mail service, you paste it in the card the agent shows you. It stays encrypted on your computer, outside the folder; the agent only knows it's there.",
+    "A payment or e-mail service's key goes in the card the agent shows you. It stays encrypted on your computer, outside the folder; the agent only knows it's there.",
   "home.computer.private": "Private until you publish",
   "home.computer.privateText": "The preview runs on your computer. Nothing is online before you click **Publish**.",
   "home.ai.eyebrow": "Bring your own AI",
@@ -122,7 +122,7 @@ export const en = {
     "Each version is a commit, on GitHub, GitLab, Bitbucket, Gitea or your own server. Use SSH with your git and keys, or HTTPS with no git installed. When you and a developer change the same lines, there are no conflict markers: your version goes to the branch spaka-sync for them to merge. Files Spaka doesn't sync, like your .github folder, stay as they are.",
   "home.templates.title": "Start from one of {count} templates, from a florist's website to a booking app.",
   "home.templates.lead":
-    "Each one is a whole website or app, written for a real kind of business. The agent keeps its look and rewrites its words and pictures for yours.",
+    "Each one is a whole website or app, written for a real kind of business. The agent keeps its look and changes its words and pictures for your business.",
   "home.templates.link": "Browse the templates",
   "home.publish.eyebrow": "Hosting",
   "home.publish.title": "One click, and your website or app is online.",
@@ -160,7 +160,7 @@ export const en = {
   "home.open.button": "View on GitHub",
   "home.final.title1": "Your next website or app",
   "home.final.title2": "starts with a sentence.",
-  "home.final.note": "Free · no account needed · Mac and Windows",
+  "home.final.note": "Free · no Spaka account needed · Mac and Windows",
 
   "downloadPage.meta": "Download Spaka for macOS and Windows",
   "downloadPage.title": "Download Spaka",

@@ -8,7 +8,7 @@ test("both languages have the same words, none of them empty (Q596)", () => {
   for (const words of [en, fr]) for (const [key, text] of Object.entries(words)) expect(text.trim(), key).not.toBe("");
 });
 
-test("the app's labels are bold and the rest of the text is escaped (Q782)", () => {
+test("the app's labels are bold and the rest of the text is escaped (Q785)", () => {
   expect(labels("Click **Go back to this version**, then **Publish**.")).toBe(
     'Click <strong class="font-semibold text-snow">Go back to this version</strong>, then <strong class="font-semibold text-snow">Publish</strong>.',
   );
@@ -17,7 +17,7 @@ test("the app's labels are bold and the rest of the text is escaped (Q782)", () 
   );
 });
 
-test("only the texts the home page draws through labels() mark labels with ** (Q782)", () => {
+test("only the texts the home page draws through labels() mark labels with ** (Q785)", () => {
   const drawn = [
     "home.computer.lead",
     "home.computer.privateText",

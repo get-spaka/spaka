@@ -6,7 +6,7 @@ import type { Words } from "./en";
 export const fr: Words = {
   "meta.title": "Spaka · Votre site ou votre app, avec l'IA que vous payez déjà",
   "meta.description":
-    "Spaka est une app gratuite pour Mac et Windows. Décrivez votre site ou votre app: son agent le construit avec votre abonnement Claude ou ChatGPT.",
+    "Spaka, app gratuite pour Mac et Windows: décrivez votre site ou votre app, son agent le construit avec votre abonnement Claude ou ChatGPT. Publiez en un clic.",
   "lang.name": "Français",
   skip: "Aller au contenu",
   "nav.label": "Principale",
@@ -67,7 +67,7 @@ export const fr: Words = {
     "Pages, contenus, images et thème dans un dossier. Ouvrez-le dans n'importe quel éditeur: ce que vous y changez revient dans Spaka comme une version.",
   "home.computer.secrets": "Les clés chiffrées",
   "home.computer.secretsText":
-    "Quand votre site ou votre app a besoin de la clé d'un service de paiement ou d'e-mail, vous la collez dans la carte que l'agent vous montre. Elle reste chiffrée sur votre ordinateur, hors du dossier; l'agent sait seulement qu'elle existe.",
+    "La clé d'un service de paiement ou d'e-mail se colle dans la carte que l'agent vous montre. Elle reste chiffrée sur votre ordinateur, hors du dossier; l'agent sait seulement qu'elle existe.",
   "home.computer.private": "Privé jusqu'à la publication",
   "home.computer.privateText":
     "L'aperçu tourne sur votre ordinateur. Rien n'est en ligne avant que vous cliquiez sur **Publish**.",
@@ -125,7 +125,7 @@ export const fr: Words = {
     "Chaque version est un commit, sur GitHub, GitLab, Bitbucket, Gitea ou votre serveur. Passez par SSH avec votre git et vos clés, ou par HTTPS sans git installé. Quand vous et un développeur changez les mêmes lignes, il n'y a pas de marqueurs de conflit: votre version part sur la branche spaka-sync, qu'il fusionnera. Les fichiers que Spaka ne synchronise pas, comme votre dossier .github, restent tels quels.",
   "home.templates.title": "Partez de l'un des {count} templates, du site d'une fleuriste à une app de réservation.",
   "home.templates.lead":
-    "Chacun est un site ou une app au complet, écrit pour un vrai métier. L'agent garde son allure et réécrit ses textes et ses images pour les vôtres.",
+    "Chacun est un site ou une app au complet, écrit pour un vrai métier. L'agent garde son allure, réécrit ses textes et change ses images pour votre métier.",
   "home.templates.link": "Voir les templates",
   "home.publish.eyebrow": "Hébergement",
   "home.publish.title": "Un clic, et votre site ou votre app est en ligne.",
@@ -165,7 +165,7 @@ export const fr: Words = {
   "home.open.button": "Voir sur GitHub",
   "home.final.title1": "Votre prochain site ou votre prochaine app",
   "home.final.title2": "commence par une phrase.",
-  "home.final.note": "Gratuit · sans compte · Mac et Windows",
+  "home.final.note": "Gratuit · sans compte Spaka · Mac et Windows",
 
   "downloadPage.meta": "Télécharger Spaka pour macOS et Windows",
   "downloadPage.title": "Télécharger Spaka",
