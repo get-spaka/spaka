@@ -46,7 +46,7 @@ import {
 } from "electron";
 import electronUpdater from "electron-updater";
 import { isPlan } from "../shared/conversation";
-import { type ImageAccount, imageModelFor } from "../shared/image-models";
+import { type ImageAccount, imageModelFor, imageModelForRequest } from "../shared/image-models";
 import {
   accountOf,
   type ConnectorInfo,
@@ -742,8 +742,9 @@ async function main() {
       if (used >= GENERATIONS_A_TURN)
         return `${GENERATIONS_A_TURN} images were generated in this turn already: ask the maker before generating more.`;
       generatedThisTurn.set(project.id, used + 1);
-      const { account, model: id } = splitImageModel(model);
-      return generateIntoMedia(project.path, model, input, async (request): Promise<GeneratedImage> => {
+      const made = imageModelForRequest(model, input.references?.length ?? 0);
+      const { account, model: id } = splitImageModel(made);
+      return generateIntoMedia(project.path, made, input, async (request): Promise<GeneratedImage> => {
         if (env.imagesGenerated) return plainImage(request.aspect);
         const credentials = imageCredentials(account);
         if (!credentials) throw new Error("The account for images is no longer connected.");

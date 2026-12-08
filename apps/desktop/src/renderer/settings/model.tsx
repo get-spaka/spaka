@@ -124,7 +124,6 @@ export function ImageModelRow({
 }) {
   const offered = IMAGE_MODELS.filter((m) => accounts[m.account]);
   const shown = value !== "auto" && offered.some((m) => m.id === value) ? value : "auto";
-  const accountName = { gemini: "Gemini", vertex: "Vertex AI", openai: "OpenAI" } as const;
   return (
     <Row id="image-model" label={t.settings.agent.images} detail={t.settings.agent.imagesHelp} htmlFor="image-model">
       <NativeSelect
@@ -142,7 +141,7 @@ export function ImageModelRow({
             <option value="auto">{t.settings.agent.namingAuto}</option>
             {offered.map((m) => (
               <option key={m.id} value={m.id}>
-                {m.name} ({accountName[m.account]})
+                {m.name} ({t.accounts.names[m.account]})
               </option>
             ))}
           </>

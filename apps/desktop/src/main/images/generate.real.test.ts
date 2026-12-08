@@ -9,13 +9,15 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, expect, test } from "vitest";
+import { imageModelForRequest } from "../../shared/image-models";
 import { devKey } from "../dev-keys";
-import { generateImage, type ImageCredentials } from "./generate";
+import { generateImage, type ImageCredentials, splitImageModel } from "./generate";
 import { generateIntoMedia } from "./into-media";
 
 const real = process.env.SPAKA_REAL_IMAGES === "1";
 const gemini = real ? devKey("GEMINI_API_KEY") : undefined;
 const openai = real ? devKey("OPENAI_API_KEY") : undefined;
+const openrouter = real ? devKey("OPENROUTER_API_KEY") : undefined;
 const vertexProject = real ? process.env.SPAKA_REAL_IMAGES_VERTEX_PROJECT?.trim() : undefined;
 
 let root: string;
@@ -28,7 +30,13 @@ afterAll(() => rmSync(root, { recursive: true, force: true }));
 /** Generates an image, then a second one from it, and checks both landed in media/ at about 2K. */
 async function generatesAndRetouches(credentials: ImageCredentials, model: string, id: string) {
   const sharp = (await import("sharp")).default;
-  const generate = (request: Parameters<typeof generateImage>[2]) => generateImage(credentials, id, request);
+  // The model that makes each image, as the app chooses it (Q781).
+  const generate = (request: Parameters<typeof generateImage>[2]) =>
+    generateImage(
+      credentials,
+      request.references.length ? splitImageModel(imageModelForRequest(model, 1)).model : id,
+      request,
+    );
   const first = await generateIntoMedia(
     root,
     model,
@@ -51,7 +59,7 @@ async function generatesAndRetouches(credentials: ImageCredentials, model: strin
 
   const second = await generateIntoMedia(
     root,
-    model,
+    imageModelForRequest(model, 1),
     {
       prompt: "The same cup and table, the same light, with a croissant on a plate beside the cup",
       aspect: "4:3",
@@ -98,3 +106,16 @@ test.skipIf(!vertexProject)(
   },
   180_000,
 );
+
+for (const [name, id] of [
+  ["Nano Banana 2.1", "google/gemini-nano-banana-2.1"],
+  ["GPT Image 2", "openai/gpt-image-2"],
+] as const)
+  test.skipIf(!openrouter)(
+    `an OpenRouter key generates an image with ${name}, then another from it (Q764)`,
+    async () => {
+      // GPT Image 2 cannot start from an image on OpenRouter: Nano Banana 2.1 retouches there (Q781).
+      await generatesAndRetouches({ account: "openrouter", key: openrouter! }, `openrouter/${id}`, id);
+    },
+    240_000,
+  );
