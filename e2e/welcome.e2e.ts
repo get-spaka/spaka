@@ -40,11 +40,22 @@ describe("the welcome screen", () => {
   });
 
   test(
-    "with no account it lists the five providers, and cannot be skipped (Q771)",
+    "with no account it lists the seven providers in two lists, and cannot be skipped (Q771, Q782)",
     async () => {
       const w = await fresh();
-      for (const id of ["claude", "chatgpt", "openai", "gemini", "vertex"])
-        expect(await w.getByTestId(`welcome-${id}`).count()).toBe(1);
+      const listed = (group: string) =>
+        w
+          .getByTestId(`welcome-group-${group}`)
+          .locator(":scope > div > [data-testid]")
+          .evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")));
+      expect(await listed("plan")).toEqual(["welcome-claude", "welcome-chatgpt"]);
+      expect(await listed("key")).toEqual([
+        "welcome-openai",
+        "welcome-gemini",
+        "welcome-vertex",
+        "welcome-openrouter",
+        "welcome-mistral",
+      ]);
       expect(await w.getByTestId("welcome").textContent()).toContain("Connect your AI");
       // Claude's three ways in are under its row (Q772).
       await w.getByTestId("welcome-claude-open").click();

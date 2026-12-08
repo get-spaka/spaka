@@ -12,7 +12,7 @@ Issue [#151](https://github.com/get-spaka/spaka/issues/151). Decisions Q761-Q765
 | 3. A model with no effort and no images (Devstral 2) | 2026-12-08 | 33377333 |
 | 4. Each provider's web search | 2026-12-08 | 846e4a71 |
 | 5. `generate_image` on OpenRouter | 2026-12-08 | b2a054a0 |
-| 6. The visual proposals | | |
+| 6. The visual proposals | 2026-12-08 | the canvas https://claude.ai/artifact/CVwQmG7tKjhQW3tnD36ZKs; Q782-Q784 |
 | 7. The screens | | |
 | 8. The help, the site, privacy | | |
 | 9. The real checks and the release | | |
@@ -98,6 +98,8 @@ Matt picks one per screen; his choices take the next numbers.
 ### 7. The screens
 
 The chosen version, built; the texts in `shared/strings/en.ts`, in the voice of `VOICE.md`; the settings e2e saves and removes each key.
+
+As built (Q782-Q784): the welcome's `AccountList` in two lists, also on the start screen with no working account; OpenRouter's and Mistral AI's logos from Lobe Icons, as the others; Settings › Accounts' API keys with four rows and Get a key; the account's name is now "Mistral AI". `accounts.e2e.ts` saves and removes both keys in the settings; `welcome.e2e.ts` checks the two lists.
 
 ### 8. The help, the site, privacy
 
