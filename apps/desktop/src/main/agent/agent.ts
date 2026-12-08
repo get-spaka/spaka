@@ -6,7 +6,6 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ModelInfo } from "@anthropic-ai/claude-agent-sdk";
-import { clampThinkingLevel } from "@earendil-works/pi-ai";
 import {
   type AgentQuestion,
   applyEvent,
@@ -32,13 +31,21 @@ import {
 import { en } from "../../shared/strings/en";
 import { errorText, log } from "../log";
 import { replaceFile } from "../replace-file";
-import { AccountTroubles, type CheckUrls, checkKey, type TurnOutcome, troubleOf } from "./account-trouble";
+import {
+  AccountTroubles,
+  CHECKED_ACCOUNTS,
+  type CheckedAccount,
+  type CheckUrls,
+  checkKey,
+  type TurnOutcome,
+  troubleOf,
+} from "./account-trouble";
 import type { AgentAuth, AuthState } from "./auth";
 import { CLAUDE_MODELS, claudeChoices } from "./claude-models";
 import { handoverNote } from "./handover";
 import { NAMING_INSTRUCTIONS, nameFromReply } from "./naming";
 import type { PiAccounts } from "./pi/accounts";
-import { PI_MODELS, parseModelId, piEfforts, piModel, piModelId } from "./pi/models";
+import { lightestThinking, PI_MODELS, parseModelId, piEfforts, piModel, piModelId } from "./pi/models";
 import type { PiReplay } from "./pi/replay";
 import { type PiDeps, PiSession } from "./pi/session";
 import { Waits } from "./questions";
@@ -183,7 +190,7 @@ export class Agent {
       const pi = this.o.pi;
       const piM = piModel(account, id);
       if (!pi || !piM) return undefined;
-      const level = clampThinkingLevel(piM, "minimal");
+      const level = lightestThinking(piM);
       const reply = await pi.accounts.models.completeSimple(
         piM,
         {
@@ -386,6 +393,8 @@ export class Agent {
         openai: connected.includes("openai"),
         gemini: connected.includes("gemini"),
         vertex: connected.includes("vertex"),
+        openrouter: connected.includes("openrouter"),
+        mistral: connected.includes("mistral"),
       },
       ...(vertexGcloud ? { vertexGcloud: { project: vertexGcloud.project, signedIn: vertexGcloud.signedIn } } : {}),
       chatgpt: { signingIn: !!chatgpt?.signingIn, ...(chatgpt?.failed ? { failed: chatgpt.failed } : {}) },
@@ -398,7 +407,7 @@ export class Agent {
 
   /**
    * Checks the accounts again (Q776): the troubles of no answer are forgotten,
-   * the OpenAI and Gemini keys tried, and Claude's sign-in asked for unless
+   * the OpenAI, Gemini, OpenRouter and Mistral keys tried, and Claude's sign-in asked for unless
    * the agent is played back.
    */
   async checkAccounts({ signIn = true } = {}) {
@@ -406,11 +415,11 @@ export class Agent {
     // gcloud's sign-in, made again in a terminal, is tried by the next message.
     if (this.troubles.get("vertex") === "ended" && this.o.pi?.accounts.vertexGcloud()?.signedIn)
       this.troubles.set("vertex", undefined);
-    await Promise.all([signIn && this.checkSignIn(), this.checkKey("openai"), this.checkKey("gemini")]);
+    await Promise.all([signIn && this.checkSignIn(), ...CHECKED_ACCOUNTS.map((a) => this.checkKey(a))]);
     return this.status();
   }
 
-  private async checkKey(account: "openai" | "gemini") {
+  private async checkKey(account: CheckedAccount) {
     const key = this.o.pi?.accounts.apiKey(account);
     if (!key || this.o.checkUrls === false) return;
     const trouble = await checkKey(account, key, this.o.checkUrls);
@@ -430,11 +439,11 @@ export class Agent {
     const onKey =
       account === "claude"
         ? this.o.auth.hasApiKey
-        : account === "openai" || account === "gemini" || !!this.o.pi?.accounts.hasVertexKey();
+        : account !== "chatgpt" && (account !== "vertex" || !!this.o.pi?.accounts.hasVertexKey());
     this.troubles.set(account, troubleOf(outcome, onKey));
   }
 
-  /** An OpenAI, Gemini or Vertex AI key for Spaka's own harness; null removes it. A new key is tried at once (Q776). */
+  /** A key for Spaka's own harness (OpenAI, Gemini, Vertex AI, OpenRouter, Mistral); null removes it. A new key is tried at once (Q776). */
   setKey(account: KeyAccount, key: string | null) {
     this.o.pi?.accounts.setKey(account, key);
     this.troubles.set(account, undefined);

@@ -22,7 +22,7 @@ import { en } from "../../../shared/strings/en";
 import type { McpConfig } from "../../connectors/connectors";
 import { replaceFile } from "../../replace-file";
 import { type AssembledSkills, readSkill } from "../../skills/skills";
-import { outcomeOf } from "../account-trouble";
+import { notTheKey, outcomeOf } from "../account-trouble";
 import { Activities } from "../activity";
 import type { InstructionsFamily, SkillListing } from "../instructions";
 import { NAMING_DEFAULTS } from "../naming";
@@ -54,7 +54,7 @@ import {
   withoutSeenPictures,
   withSummary,
 } from "./context";
-import { familyOf, type PiAccount, parseModelId, piModel, thinkingFor } from "./models";
+import { familyOf, lightestThinking, type PiAccount, parseModelId, piModel, thinkingFor } from "./models";
 import type { PiRecorder } from "./replay";
 import { sandboxAvailable, type WindowsShell } from "./shell";
 import {
@@ -543,7 +543,7 @@ export class PiSession implements AgentRunner {
       return this.endTurn("done");
     }
     this.problems.push(`pi ${reason ?? "failure"}: ${error ?? ""}`);
-    if (error && SIGN_IN.test(error)) {
+    if (error && SIGN_IN.test(error) && !notTheKey(error)) {
       this.handlers.onSignInNeeded?.();
       this.handlers.onAccount?.(this.account, "denied");
       return this.endTurn("failed", this.deps.signInHelp?.(this.account) ?? en.errors.accountNeeded);
@@ -602,7 +602,7 @@ export class PiSession implements AgentRunner {
    */
   private async summarize(page: FetchedPage, prompt: string, signal?: AbortSignal): Promise<string | undefined> {
     const small = piModel(this.account, parseModelId(NAMING_DEFAULTS[this.account]).model) ?? this.model();
-    const level = clampThinkingLevel(small, "minimal");
+    const level = lightestThinking(small);
     try {
       const reply = await this.deps.models.completeSimple(
         small,

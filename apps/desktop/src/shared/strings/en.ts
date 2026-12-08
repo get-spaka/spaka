@@ -473,7 +473,15 @@ export const en = {
       missing: (model: string) => `This uses ${model}, whose account isn't connected.`,
       orOther: "Or pick another model below.",
     },
-    providers: { claude: "Anthropic", chatgpt: "OpenAI", openai: "OpenAI", gemini: "Google", vertex: "Google Cloud" },
+    providers: {
+      claude: "Anthropic",
+      chatgpt: "OpenAI",
+      openai: "OpenAI",
+      gemini: "Google",
+      vertex: "Google Cloud",
+      openrouter: "OpenRouter",
+      mistral: "Mistral AI",
+    },
     connect: "Connect…",
     connectTip: "Open Settings › Accounts",
     replaceKeyBarTip: "Open Settings › Accounts to replace the key",
@@ -519,7 +527,15 @@ export const en = {
   },
   /** The accounts an agent runs on, as the maker knows them (Q275). */
   accounts: {
-    names: { claude: "Claude", chatgpt: "ChatGPT", openai: "OpenAI", gemini: "Gemini", vertex: "Vertex AI" },
+    names: {
+      claude: "Claude",
+      chatgpt: "ChatGPT",
+      openai: "OpenAI",
+      gemini: "Gemini",
+      vertex: "Vertex AI",
+      openrouter: "OpenRouter",
+      mistral: "Mistral",
+    },
     connectAnother: "Connect another account…",
   },
   preview: {

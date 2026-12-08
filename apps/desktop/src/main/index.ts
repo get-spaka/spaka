@@ -59,6 +59,7 @@ import {
   type GitSyncRequest,
   type GitSyncState,
   type HistoryEntry,
+  KEY_ACCOUNTS,
   type MediaFound,
   type MediaItem,
   type PageComment,
@@ -78,7 +79,7 @@ import { AgentAuth } from "./agent/auth";
 import { claudeModelName, claudeReplacement } from "./agent/claude-models";
 import { agentBinary, appBundle, cleanEnv, nodeLauncher, withPathFirst } from "./agent/confinement";
 import { instructionsFor } from "./agent/instructions";
-import { namingModelFor } from "./agent/naming";
+import { namingModelFor, namingOffered } from "./agent/naming";
 import { PiAccounts } from "./agent/pi/accounts";
 import { VaultSignIns } from "./agent/pi/connectors";
 import { PiRecorder, piReplay } from "./agent/pi/replay";
@@ -1390,7 +1391,7 @@ async function main() {
    * meanwhile (Q408). Its folder keeps its name.
    */
   const nameLater = async (project: ProjectInfo, description: string) => {
-    const offered = agent.status().models.map((m) => m.id);
+    const offered = namingOffered(agent.status().models);
     const model = namingModelFor(settings.get().namingModel, project.model, offered);
     if (!model) return;
     const name = await agent.nameWebsite(model, description);
@@ -2793,7 +2794,7 @@ async function main() {
     return agent.status();
   });
   ipc.handle("agent:set-key", (account, key) => {
-    if (account !== "openai" && account !== "gemini" && account !== "vertex") throw new Error("Unknown account.");
+    if (!KEY_ACCOUNTS.includes(account)) throw new Error("Unknown account.");
     agent.setKey(account, key);
     return agent.status();
   });

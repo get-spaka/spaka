@@ -67,7 +67,14 @@ describe("the accounts", () => {
     await w.getByTestId("accounts-gemini-input").press("Enter");
     await until(async () => (await w.getByTestId("accounts-panel").count()) === 0);
     const status = await invoke("agent:status");
-    expect(status.accounts).toEqual({ chatgpt: false, openai: false, gemini: true, vertex: false });
+    expect(status.accounts).toEqual({
+      chatgpt: false,
+      openai: false,
+      gemini: true,
+      vertex: false,
+      openrouter: false,
+      mistral: false,
+    });
     expect(await groups()).toEqual(["Gemini: Gemini 4 Hydrogen, Gemini 4 Carbon, Gemini 4 Neon, Gemini 3.8 Flash"]);
     expect(await w.getByTestId("model-select").inputValue()).toBe("gemini/gemini-4-neon");
     expect(await w.getByTestId("account-bar").count()).toBe(0);
