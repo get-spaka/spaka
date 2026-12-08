@@ -2,14 +2,14 @@
 
 Issue [#151](https://github.com/get-spaka/spaka/issues/151). Decisions Q761-Q765 (`docs/v2.0-decisions.md`, section "Other models, in Spaka's own harness").
 
-## Status (2026-12-08): slices 0-2 done
+## Status (2026-12-08): slices 0-3 done
 
 | Slice | Done | Commits |
 |---|---|---|
 | 0. The probe: each listed model tried with real keys | 2026-12-08 | d8cb1356 |
 | 1. The two accounts and their models, on the app's side | 2026-12-08 | 43c2fe47 |
 | 2. The instructions follow the model | 2026-12-08 | 2db81a31 |
-| 3. A model with no effort and no images (Devstral 2) | | |
+| 3. A model with no effort and no images (Devstral 2) | 2026-12-08 | 33377333 |
 | 4. Each provider's web search | | |
 | 5. `generate_image` on OpenRouter | | |
 | 6. The visual proposals | | |
@@ -69,6 +69,8 @@ Devstral 2 is the first model offered without reasoning or reading images.
 - The effort menu: today an empty list falls back to every effort (`model.tsx`, `Conversation.tsx`); it must show none.
 - The look at the page (Q314): send no image to a model that reads none; the tool gives it what it can without the image, or is not offered. The choice is made on what the probe showed.
 - The images the maker attaches in the conversation, same rule.
+
+As built: pi-ai already replaces a picture with a line for a model that reads none, in a tool's result ("tool image omitted") as in the maker's message; Devstral 2 looked twice in the probe and answered from the look's text. So the look stays offered. `ModelChoice.images` is false for such a model, for the screens of slice 7; the effort menu is left out for a model with no effort until slice 6 chooses its look.
 
 ### 4. Web search
 
