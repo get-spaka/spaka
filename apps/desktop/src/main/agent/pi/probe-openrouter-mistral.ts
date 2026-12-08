@@ -26,7 +26,6 @@ import { openrouterProvider } from "@earendil-works/pi-ai/providers/openrouter";
 import { OPENROUTER_IMAGE_MODELS, OPENROUTER_MODELS } from "@earendil-works/pi-ai/providers/openrouter.models";
 import { devKey } from "../../dev-keys";
 import { instructionsFor } from "../instructions";
-import { NAMING_INSTRUCTIONS } from "../naming";
 import { type HarnessTool, piAskTool, piFileTools } from "./tools";
 
 const OUT = process.env.SPAKA_PROBE_OUT ?? mkdtempSync(join(tmpdir(), "spaka-probe-"));
