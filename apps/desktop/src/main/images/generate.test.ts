@@ -132,6 +132,29 @@ test("OpenRouter: Gemini's image models through its chat completions, GPT Image 
       nothing,
     ),
   ).rejects.toThrow(/No image came back: I cannot draw that/);
+  const upstream = (async () =>
+    new Response(JSON.stringify({ choices: [{ error: { message: "Provider returned error" } }] }), {
+      status: 200,
+    })) as unknown as typeof fetch;
+  await expect(
+    generateImage(
+      { account: "openrouter", key: "k" },
+      "google/gemini-nano-banana-2.1",
+      { prompt: "x", aspect: "1:1", references: [] },
+      undefined,
+      upstream,
+    ),
+  ).rejects.toThrow(/failed: Provider returned error/);
+  // No edit for GPT Image 2 there: said plainly, not as a 404 (Q781).
+  await expect(
+    generateImage(
+      { account: "openrouter", key: "k" },
+      "openai/gpt-image-2",
+      { prompt: "x", aspect: "1:1", references: [reference] },
+      undefined,
+      get,
+    ),
+  ).rejects.toThrow(/cannot make an image from others/);
 });
 
 test("OpenAI: a generation from the prompt at about 2K, an edit when there are references", async () => {

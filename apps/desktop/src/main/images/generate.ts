@@ -30,10 +30,14 @@ export async function generateImage(
   get: typeof fetch = fetch,
 ): Promise<GeneratedImage> {
   if (credentials.account === "openai") return openaiImage(credentials.key, model, request, signal, get);
-  if (credentials.account === "openrouter")
+  if (credentials.account === "openrouter") {
+    // OpenRouter has no edit for GPT Image 2: imageModelForRequest() sends such a request to Nano Banana (Q781).
+    if (model.startsWith("openai/") && request.references.length)
+      throw new Error(`OpenRouter cannot make an image from others with ${model}: use another image model.`);
     return model.startsWith("openai/")
       ? openaiImage(credentials.key, model, request, signal, get, OPENROUTER_IMAGES)
       : openrouterImage(credentials.key, model, request, signal, get);
+  }
   return geminiImage(credentials, model, request, signal);
 }
 
@@ -178,10 +182,16 @@ async function openrouterImage(
     signal,
   });
   const body = (await response.json().catch(() => ({}))) as {
-    choices?: { message?: { content?: string; images?: { image_url?: { url?: string } | string }[] } }[];
+    choices?: {
+      message?: { content?: string; images?: { image_url?: { url?: string } | string }[] };
+      error?: { message?: string };
+    }[];
     error?: { message?: string };
   };
   if (!response.ok) throw new Error(`OpenRouter answered ${response.status}: ${body.error?.message ?? "no image"}.`);
+  // The model's provider may fail behind a 200: its reason comes in the answer.
+  const failed = body.error?.message ?? body.choices?.[0]?.error?.message;
+  if (failed) throw new Error(`OpenRouter's image model failed: ${failed}`);
   const message = body.choices?.[0]?.message;
   for (const image of message?.images ?? []) {
     const url = typeof image.image_url === "string" ? image.image_url : image.image_url?.url;
