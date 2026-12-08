@@ -2,7 +2,7 @@
 
 Issue [#151](https://github.com/get-spaka/spaka/issues/151). Decisions Q761-Q765 (`docs/v2.0-decisions.md`, section "Other models, in Spaka's own harness").
 
-## Status (2026-12-08): slices 0-4 done
+## Status (2026-12-08): slices 0-5 done
 
 | Slice | Done | Commits |
 |---|---|---|
@@ -11,7 +11,7 @@ Issue [#151](https://github.com/get-spaka/spaka/issues/151). Decisions Q761-Q765
 | 2. The instructions follow the model | 2026-12-08 | 2db81a31 |
 | 3. A model with no effort and no images (Devstral 2) | 2026-12-08 | 33377333 |
 | 4. Each provider's web search | 2026-12-08 | 846e4a71 |
-| 5. `generate_image` on OpenRouter | | |
+| 5. `generate_image` on OpenRouter | 2026-12-08 | b2a054a0 |
 | 6. The visual proposals | | |
 | 7. The screens | | |
 | 8. The help, the site, privacy | | |
@@ -83,6 +83,8 @@ As built: Mistral's search is a request of Spaka's own to `/v1/conversations`, w
 
 - `openrouter` in `IMAGE_ACCOUNTS`, `IMAGE_MODELS` with Nano Banana 2.1 by default and GPT Image 2; `images/generate.ts` goes through OpenRouter's image API.
 - Tests: `imageModelFor()`, and generation on a recorded answer.
+
+As built: Nano Banana 2.1 through OpenRouter's chat completions with `image_config`, GPT Image 2 through its `/api/v1/images/generations`; OpenRouter gives GPT Image 2 no edit, so an image made from others is Nano Banana 2.1's there (Q781). Checked with the real key on 2026-12-08 (`generate.real.test.ts`): each model generates, then retouches.
 
 ### 6. The visual proposals
 
