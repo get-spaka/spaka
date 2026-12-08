@@ -737,7 +737,10 @@ function ModelControls({
   const choice = models.find((m) => m.id === model);
   const efforts = effortsOf(models, model);
 
-  const change = (next: { model?: string; effort?: Effort; mode?: AgentMode }) => {
+  const change = (asked: { model?: string; effort?: Effort; mode?: AgentMode }) => {
+    // A model that lacks the effort chosen gets the one shown for it, as the settings do.
+    const kept = asked.model && !asked.effort ? effortFor(effortsOf(models, asked.model), effort) : undefined;
+    const next = kept ? { ...asked, effort: kept } : asked;
     if (!project) return onNewSettings({ model, effort, mode, ...next });
     setSent({ projectId: project.id, ...next });
     const done = () => setSent({});

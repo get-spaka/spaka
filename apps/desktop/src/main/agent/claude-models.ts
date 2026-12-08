@@ -31,7 +31,14 @@ export function claudeChoices(infos: ModelInfo[]): ModelChoice[] {
   return CLAUDE_MODELS.flatMap((model) => {
     const info = infos.find((i) => i.value !== "default" && (i.resolvedModel ?? i.value) === model.id);
     if (!info) return [];
-    return [{ id: model.id, name: model.name, efforts: info.supportedEffortLevels ?? [], account: "claude" as const }];
+    return [
+      {
+        id: model.id,
+        name: model.name,
+        efforts: info.supportedEffortLevels ?? ["low", "medium", "high"],
+        account: "claude" as const,
+      },
+    ];
   });
 }
 
