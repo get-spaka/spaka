@@ -401,7 +401,8 @@ test("OpenRouter's and Mistral's models, after the other accounts', with their d
     "mistral/mistral-large-4",
   ]);
   expect(choices.find((c) => c.id === "mistral/mistral-medium-3.5")?.efforts).toEqual(["high"]);
-  expect(choices.find((c) => c.id === "mistral/devstral-2512")?.efforts).toEqual([]);
+  expect(choices.find((c) => c.id === "mistral/devstral-2512")).toMatchObject({ efforts: [], images: false });
+  expect(choices.find((c) => c.id === "mistral/mistral-large-4")?.images).toBeUndefined();
 });
 
 test("an OpenRouter id is cut at its first slash: the account, then the provider's own id", async () => {

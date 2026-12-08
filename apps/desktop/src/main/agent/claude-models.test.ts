@@ -32,6 +32,13 @@ describe("the Claude models offered (Q398)", () => {
     ]);
   });
 
+  test("a model whose efforts the binary does not give keeps the menu, low to high", () => {
+    const { supportedEffortLevels: _, ...unknown } = info("claude-opus-5-5");
+    expect(claudeChoices([unknown])[0]?.efforts).toEqual(["low", "medium", "high"]);
+    // One the binary says takes no effort has none.
+    expect(claudeChoices([{ ...unknown, supportsEffort: false }])[0]?.efforts).toEqual([]);
+  });
+
   test("names, from the list or the identifier", () => {
     expect(claudeModelName("claude-fable-5-2")).toBe("Fable 5.2");
     expect(claudeModelName("claude-opus-4-8")).toBe("Opus 4.8");
