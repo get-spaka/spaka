@@ -363,7 +363,8 @@ export class PiSession implements AgentRunner {
 
   async setEffort(effort: Effort) {
     this.project = { ...this.project, effort };
-    if (this.loop) this.loop.state.thinkingLevel = thinkingFor(this.model(), effort);
+    // The running model's level: a model of another shape chosen meanwhile waits for the next message.
+    if (this.loop) this.loop.state.thinkingLevel = thinkingFor(this.loop.state.model, effort);
   }
 
   /** Shows the agent's plan and waits for Build or the maker's changes (Q290). */
