@@ -192,7 +192,7 @@ export class PiSession implements AgentRunner {
   /**
    * What the agent's instructions and tools depend on: the model's family, and
    * whether its provider searches. Changing models within one account can change
-   * either (GPT then Gemini on OpenRouter; Devstral 2, which has no search).
+   * either (GPT then Gemini on OpenRouter).
    */
   private shape() {
     let search = false;

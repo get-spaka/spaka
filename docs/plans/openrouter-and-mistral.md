@@ -77,7 +77,7 @@ As built: pi-ai already replaces a picture with a line for a model that reads no
 - `canSearch()` recognizes OpenRouter and Mistral; `withSearch()` adds the web plugin to OpenRouter's request and the `web_search` tool to Mistral's; `sourcesIn()` reads their citations.
 - Tests on recorded streams, like Google's and OpenAI's.
 
-As built: Mistral's search is a request of Spaka's own to `/v1/conversations`, which pi-ai does not call; Devstral 2 gets no WebSearch. Checked with the real keys (`SPAKA_REAL_PI=1`, `web-search.test.ts`) on 2026-12-08: OpenRouter with GPT-6.2 Sol 6.5 s and 2 sources for $0.05; Mistral Medium 3.5 4.6 s, 2 sources; Mistral Large 4 30 s, 23 sources from its searches' results, its tokens $0.003 (Mistral gives no price for the search itself).
+As built: Mistral's search is a request of Spaka's own to `/v1/conversations`, which pi-ai does not call; Devstral 2, refused there, searches with Mistral Medium 3.5 on the same key. Checked with the real keys (`SPAKA_REAL_PI=1`, `web-search.test.ts`) on 2026-12-08: OpenRouter with GPT-6.2 Sol 6.5 s and 2 sources for $0.05; Mistral Medium 3.5 4.6 s, 2 sources; Mistral Large 4 30 s, 23 sources from its searches' results, its tokens $0.003 (Mistral gives no price for the search itself).
 
 ### 5. `generate_image` on OpenRouter
 

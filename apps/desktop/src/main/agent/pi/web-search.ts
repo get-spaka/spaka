@@ -8,7 +8,7 @@
 // Conversations API, which pi-ai does not call: Spaka asks it itself.
 import type { Api, AssistantMessage, ClientIdentity, Model, Models } from "@earendil-works/pi-ai";
 import { getSupportedThinkingLevels } from "@earendil-works/pi-ai";
-import { lightestThinking } from "./models";
+import { lightestThinking, piModel } from "./models";
 
 export type Source = { title: string; url: string };
 export type SearchAnswer = { text: string; sources: Source[]; cost: number; suggestions?: string };
@@ -22,8 +22,13 @@ const GOOGLE_APIS = new Set(["google-generative-ai", "google-vertex"]);
 const OPENAI_APIS = new Set(["openai-responses", "openai-codex-responses", "azure-openai-responses"]);
 /** OpenRouter's requests are chat completions, as other providers' are: its search is told by the provider. */
 export const OPENROUTER = "openrouter";
-/** Mistral answers "not in use" to Devstral 2 on its Conversations API (docs/spikes/openrouter-mistral.md). */
+/**
+ * Mistral answers "not in use" to Devstral 2 on its Conversations API
+ * (docs/spikes/openrouter-mistral.md): a search of its website's is made by
+ * Mistral Medium 3.5, on the same key, as Q763 gives search to the account.
+ */
 const MISTRAL_NO_SEARCH = /^(devstral|codestral)/;
+const MISTRAL_SEARCHER = "mistral-medium-3.5";
 
 /** How a model's search is asked for: its API, or OpenRouter's plugin. */
 export const searchApi = (model: Pick<Model<Api>, "api" | "provider">): string =>
@@ -33,7 +38,7 @@ export const searchApi = (model: Pick<Model<Api>, "api" | "provider">): string =
 export function canSearch(model: Model<Api>): boolean {
   // OpenRouter's plugin rides on its chat completions, not on the Anthropic shape it also serves.
   if (model.provider === OPENROUTER) return model.api === "openai-completions";
-  if (model.provider === "mistral") return !MISTRAL_NO_SEARCH.test(model.id);
+  if (model.provider === "mistral") return true;
   return GOOGLE_APIS.has(model.api) || OPENAI_APIS.has(model.api);
 }
 
@@ -119,7 +124,10 @@ export async function providerSearch(o: {
 }): Promise<SearchAnswer> {
   const { model } = o;
   if (!canSearch(model)) throw new Error("This model's provider has no web search.");
-  if (model.provider === "mistral") return mistralSearch({ ...o, get: o.fetch ?? fetch });
+  if (model.provider === "mistral") {
+    const searcher = MISTRAL_NO_SEARCH.test(model.id) ? (piModel("mistral", MISTRAL_SEARCHER) ?? model) : model;
+    return mistralSearch({ ...o, model: searcher, get: o.fetch ?? fetch });
+  }
   const api = searchApi(model);
   const found = new Map<string, Source>();
   let suggestions: string | undefined;

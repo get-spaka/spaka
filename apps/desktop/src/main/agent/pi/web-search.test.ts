@@ -211,9 +211,15 @@ test("Google's Search Suggestions are kept for the maker, the last of the stream
   expect(searchResult(found)).toBe("Ouvert.");
 });
 
-test("OpenRouter and Mistral search, Devstral 2 does not (Q763)", () => {
-  expect([sol, neon, large, medium].map(canSearch)).toEqual([true, true, true, true]);
-  expect(canSearch(devstral)).toBe(false);
+test("OpenRouter and Mistral search, Devstral 2 by Mistral Medium 3.5 (Q763)", async () => {
+  expect([sol, neon, large, medium, devstral].map(canSearch)).toEqual([true, true, true, true, true]);
+  let asked: unknown;
+  const get = (async (_url: string, init: RequestInit) => {
+    asked = JSON.parse(init.body as string).model;
+    return new Response(JSON.stringify(MEDIUM_ANSWER), { status: 200 });
+  }) as typeof fetch;
+  await providerSearch({ models: {} as Models, model: devstral, apiKey: "k", query: "x", fetch: get });
+  expect(asked).toBe("mistral-medium-3.5");
   // OpenRouter's Claude models come in Anthropic's shape, where its web plugin is not read this way.
   expect(canSearch({ ...sol, api: "anthropic-messages" })).toBe(false);
 });
