@@ -1,7 +1,8 @@
 ---
-// The home page (the plan's slice 2), in Q605's order: the first screen, your
-// computer, your AI, editing by hand, the versions and Git sync (Q760), the
-// templates, hosting, open source, the final call.
+// The home page (the plan's slice 2). Its order since Q785 shows the result
+// before it reassures: the first screen, editing (the agent and by hand), your
+// AI, the templates, safety on your computer, the versions and Git sync (Q760),
+// hosting, open source, the final call.
 import "../styles/home.css";
 import type { Lang } from "../i18n";
 import ByHand from "./home/ByHand.astro";
@@ -22,11 +23,11 @@ const { lang } = Astro.props;
 ---
 
 <Hero lang={lang} />
-<YourComputer lang={lang} />
-<YourAI lang={lang} />
 <ByHand lang={lang} />
-<Versions lang={lang} />
+<YourAI lang={lang} />
 <TemplatesBand lang={lang} />
+<YourComputer lang={lang} />
+<Versions lang={lang} />
 <Publish lang={lang} />
 <OpenSource lang={lang} />
 <FinalCall lang={lang} />

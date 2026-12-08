@@ -7,7 +7,7 @@ author: Matt
 
 Making a website or an app with AI still means going from one tool to the next. A builder in the browser keeps your work on its servers and charges for AI on top of the subscription you may already pay. A coding agent writes the files and leaves you the rest: running them, hosting them, giving them an address. For someone at ease with a computer but not with code, each of those handoffs is where things stop.
 
-Spaka is a desktop app that takes you the whole way, from your first sentence to your website or app online. The first screen of this site sums it up in three sentences Matt wrote: "Your computer. Your favorite model. Free and open source."
+Spaka is a desktop app that takes you the whole way, from your first sentence to your website or app online. The first screen of this site sums it up: "Your website or app, built by the AI you already pay for. Free and open source."
 
 ## From a sentence to a page
 

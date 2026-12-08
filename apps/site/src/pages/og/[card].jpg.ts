@@ -161,7 +161,10 @@ async function draw(card: ShareCard): Promise<Buffer> {
   const picture = card.template ? await homePicture(card.template) : undefined;
   const home = card.path === "/" || card.path === "/fr/";
   const lines = card.title.split("\n");
-  const titleSize = home ? 72 : picture ? 64 : card.title.length > 48 ? 60 : 72;
+  // The home's promise keeps each of its lines on one line: at 72 px a line holds
+  // about 30 characters, so a longer one draws the whole promise smaller (Q785).
+  const longest = Math.max(...lines.map((line) => line.length));
+  const titleSize = home ? (longest > 28 ? 60 : 72) : picture ? 64 : card.title.length > 48 ? 60 : 72;
   const text = h(
     "div",
     { display: "flex", flexDirection: "column", width: picture ? 560 : 980, gap: 22 },
