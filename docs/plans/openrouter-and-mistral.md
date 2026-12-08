@@ -2,7 +2,7 @@
 
 Issue [#151](https://github.com/get-spaka/spaka/issues/151). Decisions Q761-Q765 (`docs/v2.0-decisions.md`, section "Other models, in Spaka's own harness").
 
-## Status (2026-12-08): slices 0-8 done
+## Status (2026-12-08): all slices done
 
 | Slice | Done | Commits |
 |---|---|---|
@@ -14,8 +14,8 @@ Issue [#151](https://github.com/get-spaka/spaka/issues/151). Decisions Q761-Q765
 | 5. `generate_image` on OpenRouter | 2026-12-08 | b2a054a0 |
 | 6. The visual proposals | 2026-12-08 | the canvas https://claude.ai/artifact/CVwQmG7tKjhQW3tnD36ZKs; Q782-Q784 |
 | 7. The screens | 2026-12-08 | b7c0ea4a, 0cc234a6, 37b9f35b |
-| 8. The help, the site, privacy | 2026-12-08 | the home grid: https://claude.ai/artifact/SccMhiNWVGJgArsuqiJ5NL, Q786; this slice's commit |
-| 9. The real checks and the release | | |
+| 8. The help, the site, privacy | 2026-12-08 | the home grid: https://claude.ai/artifact/SccMhiNWVGJgArsuqiJ5NL, Q786; e6bf9e49, 33f55e02 |
+| 9. The real checks and the release | 2026-12-08 | 3078bba8 and this record |
 
 ## What Matt chose (2026-12-06)
 
@@ -113,6 +113,11 @@ As built (Q782-Q784): the welcome's `AccountList` in two lists, also on the star
 - `e2e/agent-pi.e2e.ts` on each key, with `SPAKA_REAL_PI_OPENROUTER` and `SPAKA_REAL_PI_MISTRAL` like `SPAKA_REAL_PI_OPENAI` today: a complete website, a search, an image on OpenRouter.
 - The measurements noted in the decisions' "Not verified yet" section, then removed once done.
 - A changeset for each PR that touches the app, with a `Notes:` paragraph for the maker.
+
+As built: `e2e/agent-pi.e2e.ts` runs on each key with `SPAKA_REAL_PI_OPENROUTER=1` or `SPAKA_REAL_PI_MISTRAL=1`, and on OpenRouter adds a generated image. Both passed on 2026-12-08:
+
+- GPT-6.2 Sol through OpenRouter: the site in 91 s (28 calls), 2 searches with the web plugin, the maker's hand edit kept, one image by Nano Banana 2.1 into `media/`. 6 checks passed.
+- Mistral Large 4: the site in 250 s (71 calls), 2 searches with Mistral's own, the hand edit kept. 5 checks passed (Google's suggestions and the image are not this account's).
 
 ## Risks
 
