@@ -2,12 +2,12 @@
 
 Issue [#151](https://github.com/get-spaka/spaka/issues/151). Decisions Q761-Q765 (`docs/v2.0-decisions.md`, section "Other models, in Spaka's own harness").
 
-## Status (2026-12-08): slice 0 done
+## Status (2026-12-08): slices 0-1 done
 
 | Slice | Done | Commits |
 |---|---|---|
 | 0. The probe: each listed model tried with real keys | 2026-12-08 | d8cb1356 |
-| 1. The two accounts and their models, on the app's side | | |
+| 1. The two accounts and their models, on the app's side | 2026-12-08 | 43c2fe47 |
 | 2. The instructions follow the model | | |
 | 3. A model with no effort and no images (Devstral 2) | | |
 | 4. Each provider's web search | | |
