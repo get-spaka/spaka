@@ -2,11 +2,11 @@
 
 Issue [#151](https://github.com/get-spaka/spaka/issues/151). Decisions Q761-Q765 (`docs/v2.0-decisions.md`, section "Other models, in Spaka's own harness").
 
-## Status (2026-12-06): designed, nothing built
+## Status (2026-12-08): slice 0 done
 
 | Slice | Done | Commits |
 |---|---|---|
-| 0. The probe: each listed model tried with real keys | | |
+| 0. The probe: each listed model tried with real keys | 2026-12-08 | d8cb1356 |
 | 1. The two accounts and their models, on the app's side | | |
 | 2. The instructions follow the model | | |
 | 3. A model with no effort and no images (Devstral 2) | | |
@@ -46,6 +46,8 @@ A script outside the app, with Matt's keys in `.env` (`OPENROUTER_API_KEY`, `MIS
 - an image through OpenRouter's image API, in the format asked for.
 
 The report goes into `docs/spikes/openrouter-mistral.md`. A model that fails is reported to Matt before slice 1.
+
+**What it found (2026-12-08)**, for the slices below: none of the nine fails. GPT-6.2 Sol, GPT-6.1 Terra and Qwen3.8 Max (`qwen/qwen3.8-max-0902`) stream a call's arguments; the two Gemini, Kimi K3.1 Pro and the three Mistral models send each call whole, so they take Gemini's family (slice 2). Devstral 2 cannot search on Mistral's Conversations API (slice 4: Mistral Medium 3.5 searches for it, on the same key). Mistral Large 4 cites its sources only in its searches' results. GPT Image 2 goes through OpenRouter's `/api/v1/images/generations`, not pi-ai (slice 5). OpenRouter refuses a request beyond the credit held for those in flight (402, `in_flight_budget_exhausted`), which must not read as a refused key (slice 1). Mistral Small 4 and Medium 3.5 have only `off` and `high`: the naming asks for no effort there (slice 1).
 
 ### 1. The two accounts and their models
 
