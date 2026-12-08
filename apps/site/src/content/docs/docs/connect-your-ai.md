@@ -40,7 +40,7 @@ Open the settings (the **Settings** button at the foot of the sidebar, or ⌘, o
 
 - **Claude**: **Sign in…** for your Claude plan, or **Claude API key** with **Use a key…**.
 - **ChatGPT**: **Sign in…**, then **Sign out** to disconnect it.
-- **API keys**: **OpenAI API key**, **Gemini API key**, **OpenRouter API key** and **Mistral AI API key**, each with **Use a key…**, and **Get a key** to open the page where you make one. **Remove** forgets a key.
+- **API keys**: **OpenAI API key**, **Gemini API key**, **OpenRouter API key** and **Mistral AI API key**, each with **Use a key…** and **Get a key**, which opens the page where you make one. Once a key is kept, its row has **Remove**, which forgets it.
 - **Google Vertex AI**, in one of two ways:
   - **Express mode key**: **Use a key…**, then paste a key of Vertex AI's express mode, which Google gives to Gmail accounts.
   - **Google Cloud with gcloud**, for an organization that refuses keys: in a terminal, run `gcloud auth application-default login`. Then click **Use a project…**, enter your Google Cloud project's ID, and save.

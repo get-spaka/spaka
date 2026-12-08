@@ -40,7 +40,7 @@ Ouvrez les paramètres (le bouton **Settings** au pied de la barre latérale, ou
 
 - **Claude**: **Sign in…** pour votre abonnement Claude, ou **Claude API key** avec **Use a key…**.
 - **ChatGPT**: **Sign in…**, puis **Sign out** pour le déconnecter.
-- **API keys**: **OpenAI API key**, **Gemini API key**, **OpenRouter API key** et **Mistral AI API key**, chacune avec **Use a key…**, et **Get a key** pour ouvrir la page où en créer une. **Remove** oublie une clé.
+- **API keys**: **OpenAI API key**, **Gemini API key**, **OpenRouter API key** et **Mistral AI API key**, chacune avec **Use a key…** et **Get a key**, qui ouvre la page où en créer une. Une fois une clé enregistrée, sa ligne a **Remove**, qui l'oublie.
 - **Google Vertex AI**, de deux façons au choix:
   - **Express mode key**: **Use a key…**, puis collez une clé du mode express de Vertex AI, que Google donne aux comptes Gmail.
   - **Google Cloud with gcloud**, pour une organisation qui refuse les clés: dans un terminal, lancez `gcloud auth application-default login`. Puis cliquez sur **Use a project…**, saisissez l'identifiant de votre projet Google Cloud, et enregistrez.

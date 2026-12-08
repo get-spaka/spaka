@@ -22,7 +22,7 @@ Chaque site est un dossier de fichiers sur votre ordinateur. L'app n'en envoie r
 
 ### Votre IA
 
-Ce que vous écrivez à l'agent, les fichiers qu'il lit pour vous répondre et ses recherches sur le web vont au fournisseur d'IA que vous avez connecté: Anthropic pour Claude, OpenAI pour ChatGPT et ses modèles, Google pour Gemini et Vertex AI, Mistral AI pour ses modèles. Par OpenRouter, ils vont à OpenRouter, qui les transmet à l'éditeur du modèle que vous avez choisi. Ils passent par votre propre compte chez ce fournisseur, dont les conditions et la politique de confidentialité s'appliquent. Spaka n'a aucun serveur entre vous et votre IA.
+Ce que vous écrivez à l'agent, les fichiers qu'il lit pour vous répondre et ses recherches sur le web vont au fournisseur d'IA que vous avez connecté: Anthropic pour Claude, OpenAI pour ChatGPT et ses modèles, Google pour Gemini et Vertex AI, Mistral AI pour ses modèles. Par OpenRouter, ils vont à OpenRouter, qui les transmet à un fournisseur qui fait tourner le modèle que vous avez choisi. Ils passent par votre propre compte chez ce fournisseur, dont les conditions et la politique de confidentialité s'appliquent. Spaka n'a aucun serveur entre vous et votre IA.
 
 Vos clés et vos connexions restent sur votre ordinateur, chiffrées par votre système: le trousseau sur macOS, votre compte Windows sur Windows.
 

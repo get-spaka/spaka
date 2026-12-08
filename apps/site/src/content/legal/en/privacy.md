@@ -22,7 +22,7 @@ Each website is a folder of files on your computer. The app sends none of it any
 
 ### Your AI
 
-What you write to the agent, the files it reads to answer you, and its web searches go to the AI provider you connected: Anthropic for Claude, OpenAI for ChatGPT and its models, Google for Gemini and Vertex AI, Mistral AI for its models. Through OpenRouter, they go to OpenRouter, which passes them on to the maker of the model you chose. They go under your own account with that provider, and its terms and privacy policy apply. Spaka has no server between you and your AI.
+What you write to the agent, the files it reads to answer you, and its web searches go to the AI provider you connected: Anthropic for Claude, OpenAI for ChatGPT and its models, Google for Gemini and Vertex AI, Mistral AI for its models. Through OpenRouter, they go to OpenRouter, which passes them on to a provider that runs the model you chose. They go under your own account with that provider, and its terms and privacy policy apply. Spaka has no server between you and your AI.
 
 Your keys and your sign-ins stay on your computer, encrypted by your system: the Keychain on macOS, your Windows account on Windows.
 
