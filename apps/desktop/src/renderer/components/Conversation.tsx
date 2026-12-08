@@ -744,8 +744,9 @@ function ModelControls({
     if (!project) return onNewSettings({ model, effort, mode, ...next });
     setSent({ projectId: project.id, ...next });
     const done = () => setSent({});
-    if (next.model) void spaka.invoke("agent:set-model", next.model).finally(done);
+    // The effort first: a model change may start a new agent, which takes the project's effort then.
     if (next.effort) void spaka.invoke("agent:set-effort", next.effort).finally(done);
+    if (next.model) void spaka.invoke("agent:set-model", next.model).finally(done);
     if (next.mode) void spaka.invoke("agent:set-mode", next.mode).finally(done);
   };
 

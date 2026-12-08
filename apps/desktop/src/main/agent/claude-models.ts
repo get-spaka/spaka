@@ -35,7 +35,7 @@ export function claudeChoices(infos: ModelInfo[]): ModelChoice[] {
       {
         id: model.id,
         name: model.name,
-        efforts: info.supportedEffortLevels ?? ["low", "medium", "high"],
+        efforts: info.supportsEffort === false ? [] : (info.supportedEffortLevels ?? ["low", "medium", "high"]),
         account: "claude" as const,
       },
     ];
