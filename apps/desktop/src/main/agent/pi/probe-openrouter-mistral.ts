@@ -322,7 +322,7 @@ async function mistralSearch(id: string) {
 // --- Images -----------------------------------------------------------------
 
 async function image(id: string, aspect: string) {
-  const model = (OPENROUTER_IMAGE_MODELS as Record<string, never>)[id];
+  const model = (OPENROUTER_IMAGE_MODELS as unknown as Record<string, never>)[id];
   if (!model) throw new Error(`No image model ${id}`);
   const t0 = Date.now();
   const out = await models.generateImages(
