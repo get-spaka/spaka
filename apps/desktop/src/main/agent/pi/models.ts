@@ -24,7 +24,15 @@ export type PiFamily = "openai" | "gemini";
  * declared `like` one it has: that one's API, address and thinking levels,
  * with the prices models.dev lists for it.
  */
-type Configured = { id: string; name: string; like?: string; cost?: Model<Api>["cost"]; default?: boolean };
+type Configured = {
+  id: string;
+  name: string;
+  like?: string;
+  cost?: Model<Api>["cost"];
+  default?: boolean;
+  /** How its calls arrive, as measured (Q765): whole, so it writes long files in parts, or streamed. */
+  family?: PiFamily;
+};
 type Offered = Configured & { account: PiAccount };
 
 /**
@@ -49,11 +57,19 @@ export function parseModelId(id: string): { account: "claude"; model: string } |
 }
 
 /**
- * Gemini on a Gemini API key writes long files in parts; on Vertex AI its
- * call's arguments stream to the preview as OpenAI's do, so it gets OpenAI's
- * instructions and tools (Q280).
+ * The instructions and tools a model gets follow the model, not the account
+ * (Q765): a model whose calls arrive whole writes long files in parts, as
+ * Gemini on a Gemini API key does (Q273); one whose calls stream gets OpenAI's.
+ * models.json says it for each model on OpenRouter and Mistral, as the probe
+ * measured (docs/spikes/openrouter-mistral.md). Gemini on Vertex AI streams
+ * like OpenAI (Q280). A model there that models.json does not list writes in
+ * parts, which shows a file in the preview with any provider.
  */
-export const familyOf = (account: PiAccount): PiFamily => (account === "gemini" ? "gemini" : "openai");
+export function familyOf(account: PiAccount, id: string): PiFamily {
+  const listed = PI_MODELS.find((m) => m.account === account && m.id === id)?.family;
+  if (listed) return listed;
+  return account === "gemini" || account === "openrouter" || account === "mistral" ? "gemini" : "openai";
+}
 
 const CATALOGS: Record<PiAccount, Record<string, Model<Api>>> = {
   chatgpt: OPENAI_MODELS as Record<string, Model<Api>>,

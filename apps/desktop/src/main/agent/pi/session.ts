@@ -182,6 +182,24 @@ export class PiSession implements AgentRunner {
     return parsed.account;
   }
 
+  /** Which instructions and tools the model gets (Q765): its own family, not its account's. */
+  private family() {
+    return familyOf(this.account, parseModelId(this.project.model).model);
+  }
+
+  /**
+   * What the agent's instructions and tools depend on: the model's family, and
+   * whether its provider searches. Changing models within one account can change
+   * either (GPT then Gemini on OpenRouter; Devstral 2, which has no search).
+   */
+  private shape() {
+    let search = false;
+    try {
+      search = canSearch(this.model());
+    } catch {}
+    return `${this.family()}:${search}`;
+  }
+
   private model(): Model<Api> {
     const { model } = parseModelId(this.project.model);
     const found = piModel(this.account, model);
@@ -192,7 +210,7 @@ export class PiSession implements AgentRunner {
   start() {
     if (this.loop) return;
     const model = this.model();
-    const family = familyOf(this.account);
+    const family = this.family();
     const kit = this.deps.kit(this.project);
     this.toolsKey = this.deps.toolsKey?.(this.project);
     const skills = this.assembleSkills();
@@ -321,11 +339,10 @@ export class PiSession implements AgentRunner {
   }
 
   async setModel(model: string) {
-    const before = familyOf(this.account);
+    const before = this.shape();
     this.project = { ...this.project, model };
     if (!this.loop) return;
-    const now = familyOf(this.account);
-    if (now !== before) {
+    if (this.shape() !== before) {
       // Other tools and instructions: the agent starts again with them, now or after this turn.
       if (this.working) this.rebuild = true;
       else {
