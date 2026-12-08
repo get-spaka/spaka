@@ -132,6 +132,7 @@ describe("the accounts", () => {
     ] as const;
     for (const c of cases) {
       await invoke("settings:open", "agent");
+      await w.getByTestId(`${c.account}-key-use`).waitFor();
       expect(await w.getByTestId(`${c.account}-key-get`).count()).toBe(1);
       await w.getByTestId(`${c.account}-key-use`).click();
       await w.getByTestId(`${c.account}-key-input`).fill(c.key);
@@ -144,7 +145,7 @@ describe("the accounts", () => {
       await invoke("settings:open", "agent");
       await w.getByTestId(`${c.account}-key-remove`).click();
       await until(async () => (await invoke("agent:status")).accounts[c.account] === false);
-      expect(await w.getByTestId(`${c.account}-key-use`).count()).toBe(1);
+      await w.getByTestId(`${c.account}-key-use`).waitFor();
       await w.getByTestId("settings-close").click();
     }
   });

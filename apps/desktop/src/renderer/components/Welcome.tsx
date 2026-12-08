@@ -130,7 +130,7 @@ export function AccountList({
   return (
     <div className={cn("space-y-4", className)}>
       {groups.map((group) => (
-        <section key={group.id} data-testid={`${prefix}-group-${group.id}`} className="space-y-2">
+        <section key={group.id} data-group={group.id} className="space-y-2">
           <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
             {t.welcome.groups[group.id]}
           </h3>

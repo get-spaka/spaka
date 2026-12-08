@@ -45,7 +45,8 @@ describe("the welcome screen", () => {
       const w = await fresh();
       const listed = (group: string) =>
         w
-          .getByTestId(`welcome-group-${group}`)
+          .getByTestId("welcome")
+          .locator(`[data-group="${group}"]`)
           .locator(":scope > div > [data-testid]")
           .evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")));
       expect(await listed("plan")).toEqual(["welcome-claude", "welcome-chatgpt"]);
