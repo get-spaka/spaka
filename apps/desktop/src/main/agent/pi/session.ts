@@ -132,8 +132,10 @@ export class PiSession implements AgentRunner {
   private connectors: { set: PiConnectors; fingerprint: string } | undefined;
   /** The tools the agent starts with, before its connectors'. */
   private baseTools: HarnessTool[] = [];
-  /** The model changed to one of another family while the agent worked: it gets its tools at the next message. */
+  /** The model changed to one of another shape while the agent worked: it gets its tools at the next message. */
   private rebuild = false;
+  /** The shape the running agent was started with: its family's instructions and tools, and search. */
+  private builtShape = "";
   private turnStart = 0;
   /** What this turn's web searches cost, made as requests of their own (web-search.ts). */
   private searchCost = 0;
@@ -272,11 +274,12 @@ export class PiSession implements AgentRunner {
     this.unsubscribe = loop.subscribe((e) => this.onLoopEvent(e));
     this.loop = loop;
     this.rebuild = false;
+    this.builtShape = this.shape();
   }
 
   send(text: string, forAgent = text) {
     if (this.working) throw new Error("The agent is already working.");
-    // Skills changed, or a model of the other family: the agent starts again with them, its memory kept.
+    // Skills changed, or a model of another shape: the agent starts again with them, its memory kept.
     if (this.loop && (this.rebuild || this.skillsChanged() || this.connectorsChanged() || this.toolsChanged()))
       this.close();
     this.start();
@@ -339,10 +342,12 @@ export class PiSession implements AgentRunner {
   }
 
   async setModel(model: string) {
-    const before = this.shape();
     this.project = { ...this.project, model };
     if (!this.loop) return;
-    if (this.shape() !== before) {
+    // Against the shape the agent was started with, not the last model chosen: a second change in
+    // one turn must not put a model of another family in a loop built for the first.
+    this.rebuild = false;
+    if (this.shape() !== this.builtShape) {
       // Other tools and instructions: the agent starts again with them, now or after this turn.
       if (this.working) this.rebuild = true;
       else {

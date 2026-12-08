@@ -312,6 +312,43 @@ test("the instructions and tools follow the model, not the account: GPT then Gem
   expect(seen[1]?.tools).toContain("Append");
 });
 
+test("two model changes in one turn keep the running agent's family until the next message (Q765)", async () => {
+  project = { ...project, model: "openrouter/openai/gpt-6.2-sol" };
+  const { f, models } = faux("openrouter", [
+    { id: "openai/gpt-6.2-sol", reasoning: true },
+    { id: "google/gemini-4-neon", reasoning: true },
+    { id: "google/gemini-4-hydrogen", reasoning: true },
+  ]);
+  const seen: string[][] = [];
+  f.setResponses([
+    fauxAssistantMessage([fauxToolCall("AskUserQuestion", asked as never)], { stopReason: "toolUse" }),
+    fauxAssistantMessage([fauxText("Voilà.")]),
+    (context: Context) => {
+      const first = context.messages[0] as { toolsAdded?: { name: string }[] };
+      seen.push(first.toolsAdded?.map((t) => t.name) ?? []);
+      return fauxAssistantMessage([fauxText("Encore.")]);
+    },
+  ]);
+  const { s, turn, items } = session(models);
+  const ended = turn("Un site");
+  await until(() => {
+    const last = items().at(-1);
+    return last?.kind === "agent" && last.parts.some((p) => p.kind === "question" && p.card.state === "waiting");
+  });
+  await s.setModel("openrouter/google/gemini-4-neon");
+  await s.setModel("openrouter/google/gemini-4-hydrogen");
+  // The turn goes on with the model its tools and instructions were made for.
+  const loop = (s as unknown as { loop: { state: { model: { id: string } } } }).loop;
+  expect(loop.state.model.id).toBe("openai/gpt-6.2-sol");
+  const card = (items().at(-1) as { parts: { kind: string; card?: { id: string } }[] }).parts.find(
+    (p) => p.kind === "question",
+  )!.card!;
+  s.answer(card.id, { kind: "choices", answers: { "Quelle ambiance pour la boutique ?": "Douce (Recommended)" } });
+  await ended;
+  await turn("Encore");
+  expect(seen[0]).toContain("Append");
+});
+
 test("each model of OpenRouter and Mistral has the family the probe measured", async () => {
   const { familyOf } = await import("./models");
   expect(familyOf("openrouter", "openai/gpt-6.2-sol")).toBe("openai");
