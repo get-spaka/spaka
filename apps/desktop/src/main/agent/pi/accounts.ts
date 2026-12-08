@@ -1,7 +1,8 @@
 // The accounts of Spaka's own harness (Q269, Q275, Q280): ChatGPT Plus or
 // Pro through Sign in with ChatGPT, under Spaka's own name, the maker's
-// OpenAI and Gemini keys, and Vertex AI on a key of its express mode or on the
-// Google Cloud sign-in the maker made with gcloud, with a project. What they
+// OpenAI, Gemini, OpenRouter and Mistral keys (Q761-Q762), and Vertex AI on a
+// key of its express mode or on the Google Cloud sign-in the maker made with
+// gcloud, with a project. What they
 // give Spaka is encrypted by the system's keychain (the Vault) and kept in
 // the app's data; the environment is never read for keys, so a key of the
 // maker's shell never reaches the harness unasked. Claude's sign-in stays the
@@ -19,12 +20,15 @@ import {
   type MutableModels,
 } from "@earendil-works/pi-ai";
 import { googleProvider } from "@earendil-works/pi-ai/providers/google";
+import { mistralProvider } from "@earendil-works/pi-ai/providers/mistral";
 import { openaiProvider } from "@earendil-works/pi-ai/providers/openai";
+import { openrouterProvider } from "@earendil-works/pi-ai/providers/openrouter";
+import type { KeyAccount } from "../../../shared/ipc";
 import { Sealed, type Vault } from "../../sealed";
 import { PI_MODELS, type PiAccount, piModel } from "./models";
 import { GCLOUD_SIGN_IN, type VertexConfig, vertexProvider } from "./vertex";
 
-export type KeyAccount = Extract<PiAccount, "openai" | "gemini" | "vertex">;
+export type { KeyAccount };
 
 /** Vertex AI on gcloud's sign-in: the project, and the region, global unless said. */
 export type VertexGcloud = { project: string; location: string };
@@ -131,6 +135,8 @@ export class PiAccounts {
     });
     this.models.setProvider(openaiProvider());
     this.models.setProvider(googleProvider());
+    this.models.setProvider(openrouterProvider());
+    this.models.setProvider(mistralProvider());
     this.models.setProvider(
       vertexProvider(
         () => this.vertexConfig(),
@@ -153,6 +159,8 @@ export class PiAccounts {
       ...(keys.openai ? (["openai"] as const) : []),
       ...(keys.gemini ? (["gemini"] as const) : []),
       ...(this.vertexConfig() ? (["vertex"] as const) : []),
+      ...(keys.openrouter ? (["openrouter"] as const) : []),
+      ...(keys.mistral ? (["mistral"] as const) : []),
     ];
   }
 

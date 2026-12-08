@@ -421,16 +421,22 @@ export type GridCell = {
 };
 
 /**
- * The accounts an agent runs on (Q269, Q275, Q280): Claude through the official
- * binary, and in Spaka's own harness ChatGPT Plus or Pro, an OpenAI key, a
- * Gemini key, and Vertex AI on a key of its express mode or gcloud's sign-in.
+ * The accounts an agent runs on (Q269, Q275, Q280, Q761-Q762): Claude through
+ * the official binary, and in Spaka's own harness ChatGPT Plus or Pro, an
+ * OpenAI key, a Gemini key, Vertex AI on a key of its express mode or gcloud's
+ * sign-in, an OpenRouter key and a Mistral key.
  */
-export const AGENT_ACCOUNTS = ["claude", "chatgpt", "openai", "gemini", "vertex"] as const;
+export const AGENT_ACCOUNTS = ["claude", "chatgpt", "openai", "gemini", "vertex", "openrouter", "mistral"] as const;
 export type AgentAccount = (typeof AGENT_ACCOUNTS)[number];
 /** The accounts of Spaka's own harness that the maker gives a key for. */
-export type KeyAccount = "openai" | "gemini" | "vertex";
+export type KeyAccount = "openai" | "gemini" | "vertex" | "openrouter" | "mistral";
+export const KEY_ACCOUNTS: readonly KeyAccount[] = ["openai", "gemini", "vertex", "openrouter", "mistral"];
 
-/** The account of a project's model: "gemini/gemini-4-hydrogen" is the Gemini key's; an id without one, Claude's. */
+/**
+ * The account of a project's model: "gemini/gemini-4-hydrogen" is the Gemini
+ * key's, "openrouter/openai/gpt-6.2-sol" OpenRouter's (cut at the first slash);
+ * an id without one, Claude's.
+ */
 export function accountOf(model: string): AgentAccount {
   const prefix = model.includes("/") ? model.slice(0, model.indexOf("/")) : "";
   return (AGENT_ACCOUNTS as readonly string[]).includes(prefix) && prefix !== "claude"
@@ -446,6 +452,8 @@ export type ModelChoice = {
   account: AgentAccount;
   /** The account's default for a new website when the model asked for is on an account not connected (Q413-Q414). */
   default?: boolean;
+  /** False for a model that reads no image (Devstral 2): the look's pictures and the maker's images reach it as a line saying so. */
+  images?: false;
 };
 
 export type SignInMethod = "claudeai" | "console";
@@ -460,7 +468,7 @@ export type AgentStatus = {
   signInUrl?: string;
   signInFailed?: boolean;
   /** The accounts of Spaka's own harness that are connected. */
-  accounts: { chatgpt: boolean; openai: boolean; gemini: boolean; vertex: boolean };
+  accounts: Record<Exclude<AgentAccount, "claude">, boolean>;
   /** Vertex AI on gcloud's sign-in: its project, and whether gcloud's sign-in is on this computer. */
   vertexGcloud?: { project: string; signedIn: boolean };
   /** Sign in with ChatGPT under way, or how it failed. */

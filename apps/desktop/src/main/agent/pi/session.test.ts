@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  type Context,
   createModels,
   fauxAssistantMessage,
   fauxProvider,
@@ -231,6 +232,18 @@ test("a failure ends the turn and says so; a refused key asks to sign in again",
     error: expect.stringMatching(/could not reach its account/),
   });
   expect(asked).toBe(true);
+  // OpenRouter's 403 for a flagged message: the turn fails, the key is not called refused.
+  f.setResponses([
+    fauxAssistantMessage([], {
+      stopReason: "error",
+      errorMessage: '403 {"error":{"message":"openai/gpt-6.2-sol requires moderation. Your input was flagged."}}',
+    }),
+  ]);
+  const outcomes: string[] = [];
+  const flagged = session(models, {}, undefined, () => outcomes.push("sign-in"));
+  await flagged.turn("Bonjour");
+  expect(flagged.events.at(-1)).toMatchObject({ type: "turn-end", status: "failed" });
+  expect(outcomes).toEqual([]);
 });
 
 test("Gemini gets Append and the long-file instructions; a file written in parts reaches the preview part by part", async () => {
@@ -276,6 +289,79 @@ test("Gemini gets Append and the long-file instructions; a file written in parts
   expect(seen).toContain(parts[0]);
 });
 
+test("the instructions and tools follow the model, not the account: GPT then Gemini on one OpenRouter key (Q765)", async () => {
+  project = { ...project, model: "openrouter/openai/gpt-6.2-sol" };
+  const { f, models } = faux("openrouter", [
+    { id: "openai/gpt-6.2-sol", reasoning: true },
+    { id: "google/gemini-4-neon", reasoning: true },
+  ]);
+  const seen: { tools: string[]; prompt: string }[] = [];
+  const look = (context: Context) => {
+    const first = context.messages[0] as { toolsAdded?: { name: string }[] };
+    seen.push({ tools: first.toolsAdded?.map((t) => t.name) ?? [], prompt: JSON.stringify(first) });
+    return fauxAssistantMessage([fauxText("Voilà.")]);
+  };
+  f.setResponses([look, look]);
+  const { s, turn } = session(models, { instructions: (family) => `for ${family}` });
+  await turn("Un site");
+  await s.setModel("openrouter/google/gemini-4-neon");
+  await turn("Encore");
+  expect(seen[0]?.prompt).toContain("for openai");
+  expect(seen[0]?.tools).not.toContain("Append");
+  expect(seen[1]?.prompt).toContain("for gemini");
+  expect(seen[1]?.tools).toContain("Append");
+});
+
+test("two model changes in one turn keep the running agent's family until the next message (Q765)", async () => {
+  project = { ...project, model: "openrouter/openai/gpt-6.2-sol" };
+  const { f, models } = faux("openrouter", [
+    { id: "openai/gpt-6.2-sol", reasoning: true },
+    { id: "google/gemini-4-neon", reasoning: true },
+    { id: "google/gemini-4-hydrogen", reasoning: true },
+  ]);
+  const seen: string[][] = [];
+  f.setResponses([
+    fauxAssistantMessage([fauxToolCall("AskUserQuestion", asked as never)], { stopReason: "toolUse" }),
+    fauxAssistantMessage([fauxText("Voilà.")]),
+    (context: Context) => {
+      const first = context.messages[0] as { toolsAdded?: { name: string }[] };
+      seen.push(first.toolsAdded?.map((t) => t.name) ?? []);
+      return fauxAssistantMessage([fauxText("Encore.")]);
+    },
+  ]);
+  const { s, turn, items } = session(models);
+  const ended = turn("Un site");
+  await until(() => {
+    const last = items().at(-1);
+    return last?.kind === "agent" && last.parts.some((p) => p.kind === "question" && p.card.state === "waiting");
+  });
+  await s.setModel("openrouter/google/gemini-4-neon");
+  await s.setModel("openrouter/google/gemini-4-hydrogen");
+  // The turn goes on with the model its tools and instructions were made for.
+  const loop = (s as unknown as { loop: { state: { model: { id: string } } } }).loop;
+  expect(loop.state.model.id).toBe("openai/gpt-6.2-sol");
+  const card = (items().at(-1) as { parts: { kind: string; card?: { id: string } }[] }).parts.find(
+    (p) => p.kind === "question",
+  )!.card!;
+  s.answer(card.id, { kind: "choices", answers: { "Quelle ambiance pour la boutique ?": "Douce (Recommended)" } });
+  await ended;
+  await turn("Encore");
+  expect(seen[0]).toContain("Append");
+});
+
+test("each model of OpenRouter and Mistral has the family the probe measured", async () => {
+  const { familyOf } = await import("./models");
+  expect(familyOf("openrouter", "openai/gpt-6.2-sol")).toBe("openai");
+  expect(familyOf("openrouter", "qwen/qwen3.8-max-0902")).toBe("openai");
+  expect(familyOf("openrouter", "google/gemini-4-hydrogen")).toBe("gemini");
+  expect(familyOf("openrouter", "moonshotai/kimi-k3.1-pro")).toBe("gemini");
+  expect(familyOf("mistral", "mistral-large-4")).toBe("gemini");
+  // One not listed there writes in parts, which works whatever its calls do.
+  expect(familyOf("openrouter", "deepseek/deepseek-v4")).toBe("gemini");
+  expect(familyOf("vertex", "gemini-4-neon")).toBe("openai");
+  expect(familyOf("gemini", "gemini-4-neon")).toBe("gemini");
+});
+
 test("the harness's models for the accounts connected, with the efforts each accepts", async () => {
   const { piChoices } = await import("../agent");
   const choices = piChoices(["gemini", "chatgpt"]);
@@ -293,6 +379,48 @@ test("the harness's models for the accounts connected, with the efforts each acc
   // From Pi's own catalog since 1.6.0: Hydrogen also thinks at xhigh, Carbon does not.
   expect(choices.find((c) => c.id === "gemini/gemini-4-hydrogen")?.efforts).toEqual(["low", "medium", "high", "xhigh"]);
   expect(choices.find((c) => c.id === "gemini/gemini-4-carbon")?.efforts).toEqual(["low", "medium", "high"]);
+});
+
+test("OpenRouter's and Mistral's models, after the other accounts', with their defaults (Q761-Q762)", async () => {
+  const { piChoices } = await import("../agent");
+  const choices = piChoices(["mistral", "openrouter", "vertex"]);
+  const accounts = [...new Set(choices.map((c) => c.account))];
+  // In the order of PI_ACCOUNTS, which a new website's fallback follows (Q413-Q414).
+  expect(accounts).toEqual(["vertex", "openrouter", "mistral"]);
+  expect(choices.filter((c) => c.account === "openrouter").map((c) => c.name)).toEqual([
+    "GPT-6.2 Sol",
+    "GPT-6.1 Terra",
+    "Gemini 4 Neon",
+    "Gemini 4 Hydrogen",
+    "Kimi K3.1 Pro",
+    "Qwen3.8 Max",
+  ]);
+  expect(choices.filter((c) => c.default).map((c) => c.id)).toEqual([
+    "vertex/gemini-4-neon",
+    "openrouter/openai/gpt-6.2-sol",
+    "mistral/mistral-large-4",
+  ]);
+  expect(choices.find((c) => c.id === "mistral/mistral-medium-3.5")?.efforts).toEqual(["high"]);
+  expect(choices.find((c) => c.id === "mistral/devstral-2512")).toMatchObject({ efforts: [], images: false });
+  expect(choices.find((c) => c.id === "mistral/mistral-large-4")?.images).toBeUndefined();
+});
+
+test("an OpenRouter id is cut at its first slash: the account, then the provider's own id", async () => {
+  const { parseModelId, piModel } = await import("./models");
+  expect(parseModelId("openrouter/openai/gpt-6.2-sol")).toEqual({ account: "openrouter", model: "openai/gpt-6.2-sol" });
+  expect(parseModelId("mistral/mistral-large-4")).toEqual({ account: "mistral", model: "mistral-large-4" });
+  expect(piModel("openrouter", "openai/gpt-6.2-sol")).toMatchObject({
+    provider: "openrouter",
+    api: "openai-completions",
+  });
+  expect(piModel("mistral", "mistral-large-4")).toMatchObject({ provider: "mistral", api: "mistral-conversations" });
+});
+
+test("a quick request thinks as little as the model allows: none rather than high on Mistral Small 4", async () => {
+  const { lightestThinking, piModel } = await import("./models");
+  expect(lightestThinking(piModel("mistral", "mistral-small-2603")!)).toBe("off");
+  expect(lightestThinking(piModel("openrouter", "openai/gpt-6.1-terra")!)).toBe("low");
+  expect(lightestThinking(piModel("gemini", "gemini-4-neon")!)).toBe("low");
 });
 
 test("every model of models.json is one pi-ai can call: its own, or declared like one of its own", async () => {

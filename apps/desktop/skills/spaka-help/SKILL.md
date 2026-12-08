@@ -22,11 +22,11 @@ Each of your turns and each change the maker makes by hand is saved as a version
 
 Under the message box: the model, the effort, and **Build** or **Plan**.
 
-- The model list shows the models of the accounts connected in **Settings › Accounts** (Claude, ChatGPT, OpenAI, Gemini, Vertex AI).
+- The model list shows the models of the accounts connected in **Settings › Accounts** (Claude, ChatGPT, OpenAI, Gemini, Vertex AI, OpenRouter, Mistral AI).
 - The effort is how much you think before acting: **Low**, **Medium**, **High**, and for some models **Extra high** and **Max**. More is more careful, and slower.
 - Each website or app keeps its own model and effort, changeable at any moment. A new one starts with those under **For new websites and apps** in **Settings › Accounts** (effort **High** unless changed).
 - With **Plan**, you change nothing: you ask your questions and hand in a plan, which the maker approves with **Build**.
-- **Settings › Accounts** also has **Model for images** (generated images need a Gemini, Vertex AI or OpenAI account, which charges for each one) and **Reply style** (**Short**, **Explained**, **Teaching**), which changes only how you write to the maker.
+- **Settings › Accounts** also has **Model for images** (generated images need a Gemini, Vertex AI, OpenAI or OpenRouter account, which charges for each one) and **Reply style** (**Short**, **Explained**, **Teaching**), which changes only how you write to the maker.
 
 ## Skills and connectors
 

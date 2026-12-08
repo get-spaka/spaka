@@ -19,6 +19,7 @@ import {
   isWorking,
   waitingFor,
 } from "../../shared/conversation";
+import { effortFor, effortsOf } from "../../shared/efforts";
 import {
   type AgentMode,
   type AgentStatus,
@@ -734,14 +735,18 @@ function ModelControls({
   const mode = pending.mode ?? (project ? (project.mode ?? "build") : newSettings.mode);
   const models = status.models;
   const choice = models.find((m) => m.id === model);
-  const efforts: Effort[] = choice?.efforts.length ? choice.efforts : ["low", "medium", "high"];
+  const efforts = effortsOf(models, model);
 
-  const change = (next: { model?: string; effort?: Effort; mode?: AgentMode }) => {
+  const change = (asked: { model?: string; effort?: Effort; mode?: AgentMode }) => {
+    // A model that lacks the effort chosen gets the one shown for it, as the settings do.
+    const kept = asked.model && !asked.effort ? effortFor(effortsOf(models, asked.model), effort) : undefined;
+    const next = kept ? { ...asked, effort: kept } : asked;
     if (!project) return onNewSettings({ model, effort, mode, ...next });
     setSent({ projectId: project.id, ...next });
     const done = () => setSent({});
-    if (next.model) void spaka.invoke("agent:set-model", next.model).finally(done);
+    // The effort first: a model change may start a new agent, which takes the project's effort then.
     if (next.effort) void spaka.invoke("agent:set-effort", next.effort).finally(done);
+    if (next.model) void spaka.invoke("agent:set-model", next.model).finally(done);
     if (next.mode) void spaka.invoke("agent:set-mode", next.mode).finally(done);
   };
 
@@ -766,22 +771,24 @@ function ModelControls({
         <ModelOptions models={models} />
         <option value={CONNECT}>{t.accounts.connectAnother}</option>
       </NativeSelect>
-      <NativeSelect
-        aria-label={t.conversation.effort}
-        data-testid="effort-select"
-        size="xs"
-        variant="ghost"
-        className="text-muted-foreground"
-        wrapperClassName="shrink-0"
-        value={effort}
-        onChange={(event) => change({ effort: event.target.value as Effort })}
-      >
-        {efforts.map((level) => (
-          <option key={level} value={level}>
-            {t.conversation.efforts[level]}
-          </option>
-        ))}
-      </NativeSelect>
+      {efforts.length > 0 && (
+        <NativeSelect
+          aria-label={t.conversation.effort}
+          data-testid="effort-select"
+          size="xs"
+          variant="ghost"
+          className="text-muted-foreground"
+          wrapperClassName="shrink-0"
+          value={efforts.includes(effort) ? effort : (effortFor(efforts, effort) ?? effort)}
+          onChange={(event) => change({ effort: event.target.value as Effort })}
+        >
+          {efforts.map((level) => (
+            <option key={level} value={level}>
+              {t.conversation.efforts[level]}
+            </option>
+          ))}
+        </NativeSelect>
+      )}
       {!noPlan && (
         <NativeSelect
           aria-label={t.conversation.mode}

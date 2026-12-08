@@ -417,7 +417,6 @@ export const en = {
   },
   signIn: {
     title: "Connect an account",
-    text: "Spaka's agent works with your Claude or ChatGPT plan, or with an API key from Anthropic, OpenAI or Google.",
     otherModel: (model: string) =>
       `This website or app uses ${model}, which needs its account. Connect it, or choose another model below.`,
     subscription: "Sign in with Claude",
@@ -432,9 +431,14 @@ export const en = {
     cancel: "Cancel",
     cancelTip: "Stop waiting for the sign-in",
     apiKey: "Use an API key",
-    apiKeyTip: "Paste a key from Anthropic, OpenAI or Google instead",
     keyFor: "The key's account",
-    keyPlaceholders: { claude: "sk-ant-…", openai: "sk-…", gemini: "AIza…" },
+    keyPlaceholders: {
+      claude: "sk-ant-…",
+      openai: "sk-…",
+      gemini: "AIza…",
+      openrouter: "sk-or-…",
+      mistral: "Mistral AI key",
+    },
     save: "Save",
     saveTip: "Keep this key, encrypted on this computer",
     failed: "Signing in did not finish. Try again.",
@@ -473,7 +477,15 @@ export const en = {
       missing: (model: string) => `This uses ${model}, whose account isn't connected.`,
       orOther: "Or pick another model below.",
     },
-    providers: { claude: "Anthropic", chatgpt: "OpenAI", openai: "OpenAI", gemini: "Google", vertex: "Google Cloud" },
+    providers: {
+      claude: "Anthropic",
+      chatgpt: "OpenAI",
+      openai: "OpenAI",
+      gemini: "Google",
+      vertex: "Google Cloud",
+      openrouter: "OpenRouter",
+      mistral: "Mistral AI",
+    },
     connect: "Connect…",
     connectTip: "Open Settings › Accounts",
     replaceKeyBarTip: "Open Settings › Accounts to replace the key",
@@ -497,7 +509,11 @@ export const en = {
       openai: "An API key from the OpenAI platform",
       gemini: "A key from Google AI Studio",
       vertex: "An express mode key, or a Google Cloud project",
+      openrouter: "A key from OpenRouter: GPT, Gemini, Kimi and Qwen on one account",
+      mistral: "A key from Mistral AI's console",
     },
+    /** The two lists of accounts (Q782). */
+    groups: { plan: "With your plan", key: "With an API key" },
     signIn: "Sign in…",
     useKey: "Use a key…",
     connect: "Connect…",
@@ -513,13 +529,23 @@ export const en = {
     keyLinks: {
       openai: "https://platform.openai.com/api-keys",
       gemini: "https://aistudio.google.com/apikey",
+      openrouter: "https://openrouter.ai/keys",
+      mistral: "https://console.mistral.ai/api-keys",
     },
     vertexKey: "Express mode key",
     vertexProject: "Or a Google Cloud project, signed in with gcloud auth application-default login",
   },
   /** The accounts an agent runs on, as the maker knows them (Q275). */
   accounts: {
-    names: { claude: "Claude", chatgpt: "ChatGPT", openai: "OpenAI", gemini: "Gemini", vertex: "Vertex AI" },
+    names: {
+      claude: "Claude",
+      chatgpt: "ChatGPT",
+      openai: "OpenAI",
+      gemini: "Gemini",
+      vertex: "Vertex AI",
+      openrouter: "OpenRouter",
+      mistral: "Mistral AI",
+    },
     connectAnother: "Connect another account…",
   },
   preview: {
@@ -1180,7 +1206,7 @@ export const en = {
     },
     agent: {
       intro:
-        "Spaka's agent works with Claude, ChatGPT, OpenAI, Gemini or Vertex AI: connect the accounts you have. It works only on your websites and apps, apart from anything else installed on this computer.",
+        "Spaka's agent works with Claude, ChatGPT, OpenAI, Gemini, Vertex AI, OpenRouter or Mistral AI: connect the accounts you have. It works only on your websites and apps, apart from anything else installed on this computer.",
       account: "Accounts",
       claude: "Claude",
       signedInAs: (how: string) => `Signed in with ${how === "API key" ? "an API key" : `your ${how}`}`,
@@ -1208,6 +1234,12 @@ export const en = {
       geminiKey: "Gemini API key",
       geminiKept: "A key from Google AI Studio is kept, encrypted by the system.",
       geminiNone: "Use Gemini models with a key from Google AI Studio.",
+      openrouterKey: "OpenRouter API key",
+      openrouterKept: "A key from OpenRouter is kept, encrypted by the system.",
+      openrouterNone: "Use GPT, Gemini, Kimi and Qwen with one key from OpenRouter.",
+      mistralKey: "Mistral AI API key",
+      mistralKept: "A key from Mistral AI's console is kept, encrypted by the system.",
+      mistralNone: "Use Mistral AI's models with a key from its console.",
       vertex: "Google Vertex AI",
       vertexHelp:
         "On Vertex AI, Gemini's page appears in the preview as it is written. Use a key of Vertex AI's express mode, or the Google Cloud sign-in made on this computer with gcloud.",

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import sharp from "sharp";
 import { afterEach, beforeEach, expect, test } from "vitest";
-import { IMAGE_MODELS, imageModelFor } from "../../shared/image-models";
+import { IMAGE_MODELS, imageModelFor, imageModelForRequest } from "../../shared/image-models";
 import { generateImage, OPENAI_SIZES, splitImageModel } from "./generate";
 import { generateIntoMedia, readReferences } from "./into-media";
 
@@ -35,7 +35,147 @@ test("the model for images: the setting's if its account is connected, else the 
     account: "vertex",
     model: "gemini-nano-banana-2.1",
   });
-  expect(IMAGE_MODELS.filter((m) => m.default).map((m) => m.account)).toEqual(["gemini", "vertex", "openai"]);
+  expect(IMAGE_MODELS.filter((m) => m.default).map((m) => m.account)).toEqual([
+    "gemini",
+    "vertex",
+    "openai",
+    "openrouter",
+  ]);
+});
+
+test("on an OpenRouter key, Nano Banana 2.1 by default, and GPT Image 2 (Q764)", () => {
+  expect(imageModelFor("auto", "openrouter/openai/gpt-6.2-sol", ["openrouter"])).toBe(
+    "openrouter/google/gemini-nano-banana-2.1",
+  );
+  // A Mistral key makes no image: the first connected account that does.
+  expect(imageModelFor("auto", "mistral/mistral-large-4", ["mistral", "openrouter"])).toBe(
+    "openrouter/google/gemini-nano-banana-2.1",
+  );
+  expect(imageModelFor("auto", "mistral/mistral-large-4", ["mistral"])).toBeUndefined();
+  expect(splitImageModel("openrouter/openai/gpt-image-2")).toEqual({
+    account: "openrouter",
+    model: "openai/gpt-image-2",
+  });
+});
+
+test("an image made from others with GPT Image 2 on OpenRouter is Nano Banana 2.1's there (Q781)", () => {
+  expect(imageModelForRequest("openrouter/openai/gpt-image-2", 0)).toBe("openrouter/openai/gpt-image-2");
+  expect(imageModelForRequest("openrouter/openai/gpt-image-2", 1)).toBe("openrouter/google/gemini-nano-banana-2.1");
+  // OpenAI's own key edits with GPT Image 2.
+  expect(imageModelForRequest("openai/gpt-image-2", 2)).toBe("openai/gpt-image-2");
+});
+
+test("OpenRouter: Gemini's image models through its chat completions, GPT Image 2 through its image API", async () => {
+  const calls: { url: string; body: unknown }[] = [];
+  const image = (await png(8, 8)).toString("base64");
+  const get = (async (url: string, init: RequestInit) => {
+    calls.push({ url, body: typeof init.body === "string" ? JSON.parse(init.body) : init.body });
+    return new Response(
+      JSON.stringify(
+        url.endsWith("/chat/completions")
+          ? {
+              choices: [
+                { message: { content: "", images: [{ image_url: { url: `data:image/jpeg;base64,${image}` } }] } },
+              ],
+            }
+          : { data: [{ b64_json: image }] },
+      ),
+      { status: 200 },
+    );
+  }) as typeof fetch;
+  const reference = { data: await png(4, 3), mimeType: "image/png" };
+  const made = await generateImage(
+    { account: "openrouter", key: "k" },
+    "google/gemini-nano-banana-2.1",
+    { prompt: "Pivoines", aspect: "16:9", references: [reference] },
+    undefined,
+    get,
+  );
+  expect(made.mimeType).toBe("image/jpeg");
+  expect(calls[0]).toMatchObject({
+    url: "https://openrouter.ai/api/v1/chat/completions",
+    body: {
+      model: "google/gemini-nano-banana-2.1",
+      modalities: ["image", "text"],
+      image_config: { aspect_ratio: "16:9", image_size: "2K" },
+      messages: [
+        {
+          content: [
+            { type: "image_url", image_url: { url: expect.stringMatching(/^data:image\/png;base64,/) } },
+            { type: "text", text: "Pivoines" },
+          ],
+        },
+      ],
+    },
+  });
+  await generateImage(
+    { account: "openrouter", key: "k" },
+    "openai/gpt-image-2",
+    { prompt: "Pivoines", aspect: "16:9", references: [] },
+    undefined,
+    get,
+  );
+  expect(calls[1]).toMatchObject({
+    url: "https://openrouter.ai/api/v1/images/generations",
+    body: { model: "openai/gpt-image-2", size: "2048x1152" },
+  });
+  const nothing = (async () =>
+    new Response(JSON.stringify({ choices: [{ message: { content: "I cannot draw that." } }] }), {
+      status: 200,
+    })) as unknown as typeof fetch;
+  await expect(
+    generateImage(
+      { account: "openrouter", key: "k" },
+      "google/gemini-nano-banana-2.1",
+      { prompt: "x", aspect: "1:1", references: [] },
+      undefined,
+      nothing,
+    ),
+  ).rejects.toThrow(/No image came back: I cannot draw that/);
+  const upstream = (async () =>
+    new Response(JSON.stringify({ choices: [{ error: { message: "Provider returned error" } }] }), {
+      status: 200,
+    })) as unknown as typeof fetch;
+  await expect(
+    generateImage(
+      { account: "openrouter", key: "k" },
+      "google/gemini-nano-banana-2.1",
+      { prompt: "x", aspect: "1:1", references: [] },
+      undefined,
+      upstream,
+    ),
+  ).rejects.toThrow(/No image came back: Provider returned error/);
+  // An image that came with an error is the image.
+  const both = (async () =>
+    new Response(
+      JSON.stringify({
+        choices: [
+          {
+            error: { message: "First provider failed" },
+            message: { images: [{ image_url: { url: `data:image/png;base64,${image}` } }] },
+          },
+        ],
+      }),
+      { status: 200 },
+    )) as unknown as typeof fetch;
+  const kept = await generateImage(
+    { account: "openrouter", key: "k" },
+    "google/gemini-nano-banana-2.1",
+    { prompt: "x", aspect: "1:1", references: [] },
+    undefined,
+    both,
+  );
+  expect(kept.mimeType).toBe("image/png");
+  // No edit for GPT Image 2 there: said plainly, not as a 404 (Q781).
+  await expect(
+    generateImage(
+      { account: "openrouter", key: "k" },
+      "openai/gpt-image-2",
+      { prompt: "x", aspect: "1:1", references: [reference] },
+      undefined,
+      get,
+    ),
+  ).rejects.toThrow(/cannot make an image from others/);
 });
 
 test("OpenAI: a generation from the prompt at about 2K, an edit when there are references", async () => {

@@ -7,7 +7,7 @@
 // scripts/template.mjs.
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { IMAGE_ASPECTS, IMAGE_MODELS, type ImageAspect } from "../../shared/image-models";
+import { IMAGE_ASPECTS, IMAGE_MODELS, type ImageAspect, imageModelForRequest } from "../../shared/image-models";
 import { devKey } from "../dev-keys";
 import { generateImage, type ImageCredentials, splitImageModel } from "../images/generate";
 import { generateIntoMedia } from "../images/into-media";
@@ -181,8 +181,8 @@ export async function imageMain(args: string[], dir: string): Promise<number> {
 /**
  * `pnpm template:image generate <folder> <name> "<prompt>" "<alt>"` (Q432):
  * an image generated as generate_image does in the app, into the template's
- * media/ with its model and prompt in place of credits. The key, GEMINI_API_KEY
- * or OPENAI_API_KEY, comes from the terminal or the repository's .env (Q438);
+ * media/ with its model and prompt in place of credits. The key, GEMINI_API_KEY,
+ * OPENAI_API_KEY or OPENROUTER_API_KEY, comes from the terminal or the repository's .env (Q438);
  * Gemini's model when both are set, unless `--model` names another.
  */
 export async function generateMain(args: string[]): Promise<number> {
@@ -205,10 +205,14 @@ export async function generateMain(args: string[]): Promise<number> {
     );
     return 2;
   }
-  const keys = { gemini: devKey("GEMINI_API_KEY"), openai: devKey("OPENAI_API_KEY") };
+  const keys = {
+    gemini: devKey("GEMINI_API_KEY"),
+    openai: devKey("OPENAI_API_KEY"),
+    openrouter: devKey("OPENROUTER_API_KEY"),
+  };
   const model =
     options.get("--model")?.[0] ??
-    IMAGE_MODELS.find((m) => m.default && m.account !== "vertex" && keys[m.account as "gemini" | "openai"])?.id;
+    IMAGE_MODELS.find((m) => m.default && m.account !== "vertex" && keys[m.account as keyof typeof keys])?.id;
   const known = IMAGE_MODELS.find((m) => m.id === model && m.account !== "vertex");
   if (!known) {
     console.error(
@@ -216,24 +220,23 @@ export async function generateMain(args: string[]): Promise<number> {
         ? `${model} is not a model this command knows: ${IMAGE_MODELS.filter((m) => m.account !== "vertex")
             .map((m) => m.id)
             .join(", ")}.`
-        : "Set GEMINI_API_KEY or OPENAI_API_KEY in the terminal or in the repository's .env to generate an image.",
+        : "Set GEMINI_API_KEY, OPENAI_API_KEY or OPENROUTER_API_KEY in the terminal or in the repository's .env to generate an image.",
     );
     return 2;
   }
-  const { account, model: id } = splitImageModel(known.id);
-  const key = keys[account as "gemini" | "openai"];
+  const references = options.get("--ref") ?? [];
+  const made = imageModelForRequest(known.id, references.length);
+  const { account, model: id } = splitImageModel(made);
+  const key = keys[account as keyof typeof keys];
   if (!key) {
     console.error(
-      `Set ${account === "gemini" ? "GEMINI_API_KEY" : "OPENAI_API_KEY"} in the terminal or in the repository's .env for ${known.name}.`,
+      `Set ${account.toUpperCase()}_API_KEY in the terminal or in the repository's .env for ${known.name}.`,
     );
     return 2;
   }
   const credentials = { account, key } as ImageCredentials;
-  const answer = await generateIntoMedia(
-    resolve(folder),
-    known.id,
-    { prompt, aspect, name, alt, references: options.get("--ref") ?? [] },
-    (request) => generateImage(credentials, id, request),
+  const answer = await generateIntoMedia(resolve(folder), made, { prompt, aspect, name, alt, references }, (request) =>
+    generateImage(credentials, id, request),
   );
   const added = answer.startsWith("Generated and added");
   console.log(added ? answer.split(". Write")[0] : answer);

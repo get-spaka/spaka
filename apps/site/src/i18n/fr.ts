@@ -80,6 +80,8 @@ export const fr: Words = {
   "home.ai.openai": "Clé d'API",
   "home.ai.gemini": "Clé d'API",
   "home.ai.vertex": "Projet Google Cloud",
+  "home.ai.openrouter": "Clé d'API",
+  "home.ai.mistral": "Clé d'API",
   "home.ai.switch": "Changez de modèle d'IA quand vous voulez",
   "home.ai.effort": "Réglez l'effort de réflexion",
   "home.ai.asks": "L'agent demande au lieu de deviner",
@@ -195,7 +197,7 @@ export const fr: Words = {
     "Les commandes de l'agent tournent dans le bac à sable de Spaka: elles n'écrivent que dans le dossier de vos sites et de vos apps et dans un dossier temporaire, et ne lisent rien d'autre de votre dossier personnel. Contrairement au Mac, l'agent d'un site ou d'une app peut atteindre tous les autres.",
   "downloadPage.needTitle": "Ce qu'il vous faut",
   "downloadPage.need":
-    "Une IA: un abonnement Claude ou une clé d'API, un abonnement ChatGPT, ou une clé OpenAI, Gemini ou Vertex AI.",
+    "Une IA: un abonnement Claude ou une clé d'API, un abonnement ChatGPT, ou une clé OpenAI, Gemini, Vertex AI, OpenRouter ou Mistral AI.",
   "downloadPage.stepsTitle": "Trois étapes",
   "downloadPage.step1": "Télécharger",
   "downloadPage.step1Text": "Le .dmg pour macOS, l'installeur pour Windows.",

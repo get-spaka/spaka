@@ -1,6 +1,7 @@
 // How this run of the app was started. Read once, before the app is ready.
 import { homedir } from "node:os";
 import { join } from "node:path";
+import type { CheckUrls } from "./agent/account-trouble";
 
 export type Environment = {
   /**
@@ -42,7 +43,7 @@ export type Environment = {
    * address a check's fake answering /openai/v1/models and /gemini/v1beta/models
    * (SPAKA_ACCOUNT_CHECKS); the providers otherwise.
    */
-  accountChecks: "off" | { openai: string; gemini: string } | undefined;
+  accountChecks: "off" | CheckUrls | undefined;
   /** github.com and its API, when a check's fake stands for them (SPAKA_GITHUB, both at one address). */
   github: string | undefined;
   /**
@@ -104,6 +105,8 @@ export function readEnvironment(
           ? {
               openai: `${env.SPAKA_ACCOUNT_CHECKS}/openai/v1/models`,
               gemini: `${env.SPAKA_ACCOUNT_CHECKS}/gemini/v1beta/models`,
+              openrouter: `${env.SPAKA_ACCOUNT_CHECKS}/openrouter/api/v1/key`,
+              mistral: `${env.SPAKA_ACCOUNT_CHECKS}/mistral/v1/models`,
             }
           : undefined,
     github: env.SPAKA_GITHUB || undefined,

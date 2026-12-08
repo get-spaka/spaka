@@ -13,7 +13,15 @@ const status = (auth: AgentStatus["auth"], accounts: Partial<AgentStatus["accoun
   ({
     auth,
     hasApiKey: false,
-    accounts: { chatgpt: false, openai: false, gemini: false, vertex: false, ...accounts },
+    accounts: {
+      chatgpt: false,
+      openai: false,
+      gemini: false,
+      vertex: false,
+      openrouter: false,
+      mistral: false,
+      ...accounts,
+    },
     models,
   }) as AgentStatus;
 

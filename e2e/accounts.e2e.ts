@@ -67,7 +67,14 @@ describe("the accounts", () => {
     await w.getByTestId("accounts-gemini-input").press("Enter");
     await until(async () => (await w.getByTestId("accounts-panel").count()) === 0);
     const status = await invoke("agent:status");
-    expect(status.accounts).toEqual({ chatgpt: false, openai: false, gemini: true, vertex: false });
+    expect(status.accounts).toEqual({
+      chatgpt: false,
+      openai: false,
+      gemini: true,
+      vertex: false,
+      openrouter: false,
+      mistral: false,
+    });
     expect(await groups()).toEqual(["Gemini: Gemini 4 Hydrogen, Gemini 4 Carbon, Gemini 4 Neon, Gemini 3.8 Flash"]);
     expect(await w.getByTestId("model-select").inputValue()).toBe("gemini/gemini-4-neon");
     expect(await w.getByTestId("account-bar").count()).toBe(0);
@@ -108,6 +115,39 @@ describe("the accounts", () => {
     await w.getByTestId("model-select").selectOption("connect-another-account");
     await until(async () => (await w.getByTestId("settings-title").textContent()) === "Accounts");
     await invoke("agent:set-key", "openai", null);
+  });
+
+  test("an OpenRouter or a Mistral AI key is saved in the settings, beside the page where it is made, and removed (Q783)", async () => {
+    const cases = [
+      {
+        account: "openrouter",
+        key: "sk-or-e2e-stand-in-not-a-key",
+        group: "OpenRouter: GPT-6.2 Sol, GPT-6.1 Terra, Gemini 4 Neon, Gemini 4 Hydrogen, Kimi K3.1 Pro, Qwen3.8 Max",
+      },
+      {
+        account: "mistral",
+        key: "e2e-stand-in-not-a-key",
+        group: "Mistral AI: Mistral Large 4, Mistral Medium 3.5, Devstral 2",
+      },
+    ] as const;
+    for (const c of cases) {
+      await invoke("settings:open", "agent");
+      await w.getByTestId(`${c.account}-key-use`).waitFor();
+      expect(await w.getByTestId(`${c.account}-key-get`).count()).toBe(1);
+      await w.getByTestId(`${c.account}-key-use`).click();
+      await w.getByTestId(`${c.account}-key-input`).fill(c.key);
+      await w.getByTestId(`${c.account}-key-input`).press("Enter");
+      await until(async () => (await invoke("agent:status")).accounts[c.account] === true);
+      expect(readFileSync(join(launched.dataDir, "accounts/keys.bin"), "utf8")).not.toContain(c.key);
+      await w.getByTestId("settings-close").click();
+      await until(async () => (await w.getByTestId("accounts-panel").count()) === 0);
+      expect(await groups()).toEqual([c.group]);
+      await invoke("settings:open", "agent");
+      await w.getByTestId(`${c.account}-key-remove`).click();
+      await until(async () => (await invoke("agent:status")).accounts[c.account] === false);
+      await w.getByTestId(`${c.account}-key-use`).waitFor();
+      await w.getByTestId("settings-close").click();
+    }
   });
 
   test("Vertex AI connects with an express key, or with gcloud's sign-in and a project, one replacing the other (Q280)", async () => {

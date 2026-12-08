@@ -1,19 +1,12 @@
 // The model and effort rows: for new websites in the settings window, for one
 // website in its own settings (Q117, Q118).
 
+import { effortFor, effortsOf } from "../../shared/efforts";
 import { IMAGE_MODELS } from "../../shared/image-models";
 import { accountOf, type Effort, type ModelChoice } from "../../shared/ipc";
 import { NativeSelect } from "../components/ui/native-select";
 import { t } from "../lib/strings";
 import { Row, Segmented, selectClass } from "./ui";
-
-const EFFORTS: Effort[] = ["low", "medium", "high"];
-
-/** The efforts a model accepts; the effort kept when the model changes, or medium. */
-export function effortsOf(models: ModelChoice[], model: string): Effort[] {
-  const choice = models.find((m) => m.id === model);
-  return choice?.efforts.length ? choice.efforts : EFFORTS;
-}
 
 /** The connected accounts' models, grouped by account (Q275). */
 export function ModelOptions({ models }: { models: ModelChoice[] }) {
@@ -58,30 +51,29 @@ export function ModelRows({
           disabled={!models.length}
           onChange={(event) => {
             const next = event.target.value;
-            const allowed = effortsOf(models, next);
-            onChange({
-              model: next,
-              ...(allowed.includes(effort) ? {} : { effort: allowed.includes("medium") ? "medium" : allowed[0] }),
-            });
+            const kept = effortFor(effortsOf(models, next), effort);
+            onChange({ model: next, ...(kept ? { effort: kept } : {}) });
           }}
         >
           {!models.some((m) => m.id === model) && <option value={model}>{t.accounts.names[accountOf(model)]}</option>}
           <ModelOptions models={models} />
         </NativeSelect>
       </Row>
-      <Row id="effort" label={t.settings.agent.effort}>
-        <Segmented
-          label={t.settings.agent.effort}
-          testid={`${idPrefix}-effort`}
-          value={effort}
-          onChange={(value) => onChange({ effort: value })}
-          options={efforts.map((e) => ({
-            value: e,
-            label: t.conversation.efforts[e],
-            tip: t.conversation.effortTips[e],
-          }))}
-        />
-      </Row>
+      {efforts.length > 0 && (
+        <Row id="effort" label={t.settings.agent.effort}>
+          <Segmented
+            label={t.settings.agent.effort}
+            testid={`${idPrefix}-effort`}
+            value={effort}
+            onChange={(value) => onChange({ effort: value })}
+            options={efforts.map((e) => ({
+              value: e,
+              label: t.conversation.efforts[e],
+              tip: t.conversation.effortTips[e],
+            }))}
+          />
+        </Row>
+      )}
     </>
   );
 }
@@ -132,7 +124,6 @@ export function ImageModelRow({
 }) {
   const offered = IMAGE_MODELS.filter((m) => accounts[m.account]);
   const shown = value !== "auto" && offered.some((m) => m.id === value) ? value : "auto";
-  const accountName = { gemini: "Gemini", vertex: "Vertex AI", openai: "OpenAI" } as const;
   return (
     <Row id="image-model" label={t.settings.agent.images} detail={t.settings.agent.imagesHelp} htmlFor="image-model">
       <NativeSelect
@@ -150,7 +141,7 @@ export function ImageModelRow({
             <option value="auto">{t.settings.agent.namingAuto}</option>
             {offered.map((m) => (
               <option key={m.id} value={m.id}>
-                {m.name} ({accountName[m.account]})
+                {m.name} ({t.accounts.names[m.account]})
               </option>
             ))}
           </>

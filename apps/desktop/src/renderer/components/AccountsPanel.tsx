@@ -52,7 +52,7 @@ export function AccountsPanel({
           {(status.signInFailed || status.chatgpt.failed) && (
             <p className="mt-3 text-sm text-destructive">{t.signIn.failed}</p>
           )}
-          <AccountList status={status} prefix="accounts" className="mt-5" />
+          <AccountList status={status} prefix="accounts" className="mt-5" heading="h2" />
           {foot && <p className="mt-3 text-[13px] text-muted-foreground">{foot}</p>}
         </div>
       </div>

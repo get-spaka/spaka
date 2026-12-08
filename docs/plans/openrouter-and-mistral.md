@@ -2,20 +2,20 @@
 
 Issue [#151](https://github.com/get-spaka/spaka/issues/151). Decisions Q761-Q765 (`docs/v2.0-decisions.md`, section "Other models, in Spaka's own harness").
 
-## Status (2026-12-06): designed, nothing built
+## Status (2026-12-08): all slices done
 
 | Slice | Done | Commits |
 |---|---|---|
-| 0. The probe: each listed model tried with real keys | | |
-| 1. The two accounts and their models, on the app's side | | |
-| 2. The instructions follow the model | | |
-| 3. A model with no effort and no images (Devstral 2) | | |
-| 4. Each provider's web search | | |
-| 5. `generate_image` on OpenRouter | | |
-| 6. The visual proposals | | |
-| 7. The screens | | |
-| 8. The help, the site, privacy | | |
-| 9. The real checks and the release | | |
+| 0. The probe: each listed model tried with real keys | 2026-12-08 | d8cb1356 |
+| 1. The two accounts and their models, on the app's side | 2026-12-08 | 43c2fe47 |
+| 2. The instructions follow the model | 2026-12-08 | 2db81a31 |
+| 3. A model with no effort and no images (Devstral 2) | 2026-12-08 | 33377333 |
+| 4. Each provider's web search | 2026-12-08 | 846e4a71 |
+| 5. `generate_image` on OpenRouter | 2026-12-08 | b2a054a0 |
+| 6. The visual proposals | 2026-12-08 | the canvas https://claude.ai/artifact/CVwQmG7tKjhQW3tnD36ZKs; Q782-Q784 |
+| 7. The screens | 2026-12-08 | b7c0ea4a, 0cc234a6, 37b9f35b |
+| 8. The help, the site, privacy | 2026-12-08 | the home grid: https://claude.ai/artifact/SccMhiNWVGJgArsuqiJ5NL, Q786; e6bf9e49, 33f55e02 |
+| 9. The real checks and the release | 2026-12-08 | 3078bba8 and this record |
 
 ## What Matt chose (2026-12-06)
 
@@ -47,6 +47,8 @@ A script outside the app, with Matt's keys in `.env` (`OPENROUTER_API_KEY`, `MIS
 
 The report goes into `docs/spikes/openrouter-mistral.md`. A model that fails is reported to Matt before slice 1.
 
+**What it found (2026-12-08)**, for the slices below: none of the nine fails. GPT-6.2 Sol, GPT-6.1 Terra and Qwen3.8 Max (`qwen/qwen3.8-max-0902`) stream a call's arguments; the two Gemini, Kimi K3.1 Pro and the three Mistral models send each call whole, so they take Gemini's family (slice 2). Devstral 2 cannot search on Mistral's Conversations API (slice 4: Mistral Medium 3.5 searches for it, on the same key). Mistral Large 4 cites its sources only in its searches' results. GPT Image 2 goes through OpenRouter's `/api/v1/images/generations`, not pi-ai (slice 5). OpenRouter refuses a request beyond the credit held for those in flight (402, `in_flight_budget_exhausted`), which must not read as a refused key (slice 1). Mistral Small 4 and Medium 3.5 have only `off` and `high`: the naming asks for no effort there (slice 1).
+
 ### 1. The two accounts and their models
 
 - `openrouter` and `mistral` in `AGENT_ACCOUNTS`, `PI_ACCOUNTS`, `KeyAccount`, `AgentStatus.accounts`, `CATALOGS` and `models.json`, with their `default`.
@@ -68,15 +70,21 @@ Devstral 2 is the first model offered without reasoning or reading images.
 - The look at the page (Q314): send no image to a model that reads none; the tool gives it what it can without the image, or is not offered. The choice is made on what the probe showed.
 - The images the maker attaches in the conversation, same rule.
 
+As built: pi-ai already replaces a picture with a line for a model that reads none, in a tool's result ("tool image omitted") as in the maker's message; Devstral 2 looked twice in the probe and answered from the look's text. So the look stays offered. `ModelChoice.images` is false for such a model, for the screens of slice 7; the effort menu is left out for a model with no effort until slice 6 chooses its look.
+
 ### 4. Web search
 
 - `canSearch()` recognizes OpenRouter and Mistral; `withSearch()` adds the web plugin to OpenRouter's request and the `web_search` tool to Mistral's; `sourcesIn()` reads their citations.
 - Tests on recorded streams, like Google's and OpenAI's.
 
+As built: Mistral's search is a request of Spaka's own to `/v1/conversations`, which pi-ai does not call; Devstral 2, refused there, searches with Mistral Medium 3.5 on the same key. Checked with the real keys (`SPAKA_REAL_PI=1`, `web-search.test.ts`) on 2026-12-08: OpenRouter with GPT-6.2 Sol 6.5 s and 2 sources for $0.05; Mistral Medium 3.5 4.6 s, 2 sources; Mistral Large 4 30 s, 23 sources from its searches' results, its tokens $0.003 (Mistral gives no price for the search itself).
+
 ### 5. `generate_image` on OpenRouter
 
 - `openrouter` in `IMAGE_ACCOUNTS`, `IMAGE_MODELS` with Nano Banana 2.1 by default and GPT Image 2; `images/generate.ts` goes through OpenRouter's image API.
 - Tests: `imageModelFor()`, and generation on a recorded answer.
+
+As built: Nano Banana 2.1 through OpenRouter's chat completions with `image_config`, GPT Image 2 through its `/api/v1/images/generations`; OpenRouter gives GPT Image 2 no edit, so an image made from others is Nano Banana 2.1's there (Q781). Checked with the real key on 2026-12-08 (`generate.real.test.ts`): each model generates, then retouches.
 
 ### 6. The visual proposals
 
@@ -91,6 +99,8 @@ Matt picks one per screen; his choices take the next numbers.
 
 The chosen version, built; the texts in `shared/strings/en.ts`, in the voice of `VOICE.md`; the settings e2e saves and removes each key.
 
+As built (Q782-Q784): the welcome's `AccountList` in two lists, also on the start screen with no working account; OpenRouter's and Mistral AI's logos from Lobe Icons, as the others; Settings › Accounts' API keys with four rows and Get a key; the account's name is now "Mistral AI". `accounts.e2e.ts` saves and removes both keys in the settings; `welcome.e2e.ts` checks the two lists.
+
 ### 8. The help, the site, privacy
 
 - The help: `connect-your-ai.md` in English and French, with the `writing-help` skill; the FAQ if it names the providers.
@@ -103,6 +113,11 @@ The chosen version, built; the texts in `shared/strings/en.ts`, in the voice of 
 - `e2e/agent-pi.e2e.ts` on each key, with `SPAKA_REAL_PI_OPENROUTER` and `SPAKA_REAL_PI_MISTRAL` like `SPAKA_REAL_PI_OPENAI` today: a complete website, a search, an image on OpenRouter.
 - The measurements noted in the decisions' "Not verified yet" section, then removed once done.
 - A changeset for each PR that touches the app, with a `Notes:` paragraph for the maker.
+
+As built: `e2e/agent-pi.e2e.ts` runs on each key with `SPAKA_REAL_PI_OPENROUTER=1` or `SPAKA_REAL_PI_MISTRAL=1`, and on OpenRouter adds a generated image. Both passed on 2026-12-08:
+
+- GPT-6.2 Sol through OpenRouter: the site in 91 s (28 calls), 2 searches with the web plugin, the maker's hand edit kept, one image by Nano Banana 2.1 into `media/`. 6 checks passed.
+- Mistral Large 4: the site in 250 s (71 calls), 2 searches with Mistral's own, the hand edit kept. 5 checks passed (Google's suggestions and the image are not this account's).
 
 ## Risks
 

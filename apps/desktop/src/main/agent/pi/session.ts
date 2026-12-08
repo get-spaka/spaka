@@ -22,7 +22,7 @@ import { en } from "../../../shared/strings/en";
 import type { McpConfig } from "../../connectors/connectors";
 import { replaceFile } from "../../replace-file";
 import { type AssembledSkills, readSkill } from "../../skills/skills";
-import { outcomeOf } from "../account-trouble";
+import { notTheKey, outcomeOf } from "../account-trouble";
 import { Activities } from "../activity";
 import type { InstructionsFamily, SkillListing } from "../instructions";
 import { NAMING_DEFAULTS } from "../naming";
@@ -54,7 +54,7 @@ import {
   withoutSeenPictures,
   withSummary,
 } from "./context";
-import { familyOf, type PiAccount, parseModelId, piModel, thinkingFor } from "./models";
+import { familyOf, lightestThinking, type PiAccount, parseModelId, piModel, thinkingFor } from "./models";
 import type { PiRecorder } from "./replay";
 import { sandboxAvailable, type WindowsShell } from "./shell";
 import {
@@ -132,8 +132,10 @@ export class PiSession implements AgentRunner {
   private connectors: { set: PiConnectors; fingerprint: string } | undefined;
   /** The tools the agent starts with, before its connectors'. */
   private baseTools: HarnessTool[] = [];
-  /** The model changed to one of another family while the agent worked: it gets its tools at the next message. */
+  /** The model changed to one of another shape while the agent worked: it gets its tools at the next message. */
   private rebuild = false;
+  /** The shape the running agent was started with: its family's instructions and tools, and search. */
+  private builtShape = "";
   private turnStart = 0;
   /** What this turn's web searches cost, made as requests of their own (web-search.ts). */
   private searchCost = 0;
@@ -182,6 +184,24 @@ export class PiSession implements AgentRunner {
     return parsed.account;
   }
 
+  /** Which instructions and tools the model gets (Q765): its own family, not its account's. */
+  private family() {
+    return familyOf(this.account, parseModelId(this.project.model).model);
+  }
+
+  /**
+   * What the agent's instructions and tools depend on: the model's family, and
+   * whether its provider searches. Changing models within one account can change
+   * either (GPT then Gemini on OpenRouter).
+   */
+  private shape() {
+    let search = false;
+    try {
+      search = canSearch(this.model());
+    } catch {}
+    return `${this.family()}:${search}`;
+  }
+
   private model(): Model<Api> {
     const { model } = parseModelId(this.project.model);
     const found = piModel(this.account, model);
@@ -192,7 +212,7 @@ export class PiSession implements AgentRunner {
   start() {
     if (this.loop) return;
     const model = this.model();
-    const family = familyOf(this.account);
+    const family = this.family();
     const kit = this.deps.kit(this.project);
     this.toolsKey = this.deps.toolsKey?.(this.project);
     const skills = this.assembleSkills();
@@ -254,11 +274,12 @@ export class PiSession implements AgentRunner {
     this.unsubscribe = loop.subscribe((e) => this.onLoopEvent(e));
     this.loop = loop;
     this.rebuild = false;
+    this.builtShape = this.shape();
   }
 
   send(text: string, forAgent = text) {
     if (this.working) throw new Error("The agent is already working.");
-    // Skills changed, or a model of the other family: the agent starts again with them, its memory kept.
+    // Skills changed, or a model of another shape: the agent starts again with them, its memory kept.
     if (this.loop && (this.rebuild || this.skillsChanged() || this.connectorsChanged() || this.toolsChanged()))
       this.close();
     this.start();
@@ -321,11 +342,12 @@ export class PiSession implements AgentRunner {
   }
 
   async setModel(model: string) {
-    const before = familyOf(this.account);
     this.project = { ...this.project, model };
     if (!this.loop) return;
-    const now = familyOf(this.account);
-    if (now !== before) {
+    // Against the shape the agent was started with, not the last model chosen: a second change in
+    // one turn must not put a model of another family in a loop built for the first.
+    this.rebuild = false;
+    if (this.shape() !== this.builtShape) {
       // Other tools and instructions: the agent starts again with them, now or after this turn.
       if (this.working) this.rebuild = true;
       else {
@@ -341,7 +363,8 @@ export class PiSession implements AgentRunner {
 
   async setEffort(effort: Effort) {
     this.project = { ...this.project, effort };
-    if (this.loop) this.loop.state.thinkingLevel = thinkingFor(this.model(), effort);
+    // The running model's level: a model of another shape chosen meanwhile waits for the next message.
+    if (this.loop) this.loop.state.thinkingLevel = thinkingFor(this.loop.state.model, effort);
   }
 
   /** Shows the agent's plan and waits for Build or the maker's changes (Q290). */
@@ -543,7 +566,7 @@ export class PiSession implements AgentRunner {
       return this.endTurn("done");
     }
     this.problems.push(`pi ${reason ?? "failure"}: ${error ?? ""}`);
-    if (error && SIGN_IN.test(error)) {
+    if (error && SIGN_IN.test(error) && !notTheKey(error)) {
       this.handlers.onSignInNeeded?.();
       this.handlers.onAccount?.(this.account, "denied");
       return this.endTurn("failed", this.deps.signInHelp?.(this.account) ?? en.errors.accountNeeded);
@@ -602,7 +625,7 @@ export class PiSession implements AgentRunner {
    */
   private async summarize(page: FetchedPage, prompt: string, signal?: AbortSignal): Promise<string | undefined> {
     const small = piModel(this.account, parseModelId(NAMING_DEFAULTS[this.account]).model) ?? this.model();
-    const level = clampThinkingLevel(small, "minimal");
+    const level = lightestThinking(small);
     try {
       const reply = await this.deps.models.completeSimple(
         small,
