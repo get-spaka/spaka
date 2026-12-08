@@ -2,7 +2,7 @@
 
 Issue [#151](https://github.com/get-spaka/spaka/issues/151). Decisions Q761-Q765 (`docs/v2.0-decisions.md`, section "Other models, in Spaka's own harness").
 
-## Status (2026-12-08): slices 0-5 done
+## Status (2026-12-08): slices 0-8 done
 
 | Slice | Done | Commits |
 |---|---|---|
@@ -13,8 +13,8 @@ Issue [#151](https://github.com/get-spaka/spaka/issues/151). Decisions Q761-Q765
 | 4. Each provider's web search | 2026-12-08 | 846e4a71 |
 | 5. `generate_image` on OpenRouter | 2026-12-08 | b2a054a0 |
 | 6. The visual proposals | 2026-12-08 | the canvas https://claude.ai/artifact/CVwQmG7tKjhQW3tnD36ZKs; Q782-Q784 |
-| 7. The screens | | |
-| 8. The help, the site, privacy | | |
+| 7. The screens | 2026-12-08 | b7c0ea4a, 0cc234a6, 37b9f35b |
+| 8. The help, the site, privacy | 2026-12-08 | the home grid: https://claude.ai/artifact/SccMhiNWVGJgArsuqiJ5NL, Q786; this slice's commit |
 | 9. The real checks and the release | | |
 
 ## What Matt chose (2026-12-06)

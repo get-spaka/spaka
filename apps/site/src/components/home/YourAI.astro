@@ -1,9 +1,11 @@
 ---
-// Your AI (Q605): the five ways to connect one, each with its service's mark
+// Your AI (Q605): the seven ways to connect one, in one row (Q786), each with its service's mark
 // (src/assets/ai), a halo following the pointer over their grid.
 import claude from "../../assets/ai/claude.svg";
 import gemini from "../../assets/ai/gemini.svg";
+import mistral from "../../assets/ai/mistral.svg";
 import openai from "../../assets/ai/openai.svg";
+import openrouter from "../../assets/ai/openrouter.svg";
 import vertexAI from "../../assets/ai/vertex-ai.svg";
 import { type Lang, words } from "../../i18n";
 
@@ -12,12 +14,15 @@ interface Props {
 }
 
 const w = words(Astro.props.lang);
+// Below the one row of seven, the last tile fills its row: two columns, then four.
 const ais = [
   { name: "Claude", logo: claude, how: w["home.ai.claude"] },
   { name: "ChatGPT", logo: openai, how: w["home.ai.chatgpt"] },
   { name: "OpenAI", logo: openai, how: w["home.ai.openai"] },
   { name: "Gemini", logo: gemini, how: w["home.ai.gemini"] },
   { name: "Vertex AI", logo: vertexAI, how: w["home.ai.vertex"] },
+  { name: "OpenRouter", logo: openrouter, how: w["home.ai.openrouter"] },
+  { name: "Mistral AI", logo: mistral, how: w["home.ai.mistral"] },
 ];
 ---
 
@@ -25,11 +30,11 @@ const ais = [
   <p class="mb-3.5 font-mono text-[13px] tracking-wide text-glow uppercase">{w["home.ai.eyebrow"]}</p>
   <h2 class="max-w-[720px] text-[clamp(34px,4.4vw,52px)] leading-[1.05] font-semibold tracking-[-0.03em] text-balance">{w["home.ai.title"]}</h2>
   <p class="mt-5 max-w-[640px] text-[17px] leading-relaxed text-mist">{w["home.ai.lead"]}</p>
-  <div class="relative mt-11 grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-[#1c1b22] sm:grid-cols-3 lg:grid-cols-5" data-halo-grid>
+  <div class="relative mt-11 grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-[#1c1b22] sm:grid-cols-4 lg:grid-cols-7" data-halo-grid>
     <div class="sp-halo pointer-events-none absolute inset-0" aria-hidden="true"></div>
     {
-      ais.map((ai) => (
-        <div class="relative flex flex-col gap-2.5 bg-[#08080b]/92 p-6">
+      ais.map((ai, i) => (
+        <div class:list={["relative flex flex-col gap-2.5 bg-[#08080b]/92 p-6", i === ais.length - 1 && "max-lg:col-span-2"]}>
           <img src={ai.logo.src} alt="" width="24" height="24" />
           <strong class="text-[17px]">{ai.name}</strong>
           <span class="font-mono text-xs text-[#8e8b9c]">{ai.how}</span>
