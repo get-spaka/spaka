@@ -2,7 +2,7 @@
 
 Issue [#151](https://github.com/get-spaka/spaka/issues/151). Decisions Q761-Q765 (`docs/v2.0-decisions.md`, section "Other models, in Spaka's own harness").
 
-## Status (2026-12-08): slices 0-3 done
+## Status (2026-12-08): slices 0-4 done
 
 | Slice | Done | Commits |
 |---|---|---|
@@ -10,7 +10,7 @@ Issue [#151](https://github.com/get-spaka/spaka/issues/151). Decisions Q761-Q765
 | 1. The two accounts and their models, on the app's side | 2026-12-08 | 43c2fe47 |
 | 2. The instructions follow the model | 2026-12-08 | 2db81a31 |
 | 3. A model with no effort and no images (Devstral 2) | 2026-12-08 | 33377333 |
-| 4. Each provider's web search | | |
+| 4. Each provider's web search | 2026-12-08 | 846e4a71 |
 | 5. `generate_image` on OpenRouter | | |
 | 6. The visual proposals | | |
 | 7. The screens | | |
@@ -76,6 +76,8 @@ As built: pi-ai already replaces a picture with a line for a model that reads no
 
 - `canSearch()` recognizes OpenRouter and Mistral; `withSearch()` adds the web plugin to OpenRouter's request and the `web_search` tool to Mistral's; `sourcesIn()` reads their citations.
 - Tests on recorded streams, like Google's and OpenAI's.
+
+As built: Mistral's search is a request of Spaka's own to `/v1/conversations`, which pi-ai does not call; Devstral 2 gets no WebSearch. Checked with the real keys (`SPAKA_REAL_PI=1`, `web-search.test.ts`) on 2026-12-08: OpenRouter with GPT-6.2 Sol 6.5 s and 2 sources for $0.05; Mistral Medium 3.5 4.6 s, 2 sources; Mistral Large 4 30 s, 23 sources from its searches' results, its tokens $0.003 (Mistral gives no price for the search itself).
 
 ### 5. `generate_image` on OpenRouter
 
