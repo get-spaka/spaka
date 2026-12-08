@@ -5,14 +5,30 @@
 // the account the website runs on.
 import { type AgentAccount, accountOf } from "../../shared/ipc";
 
-/** The small model of each account: the one that names a website by default. */
+/**
+ * The small model of each account: the one that names a website by default.
+ * Mistral Small 4 names the websites made on a Mistral key without being one
+ * the agent is offered (Q762).
+ */
 export const NAMING_DEFAULTS: Record<AgentAccount, string> = {
   claude: "claude-haiku-5-5",
   gemini: "gemini/gemini-3.8-flash",
   vertex: "vertex/gemini-3.8-flash",
   openai: "openai/gpt-6.1-terra",
   chatgpt: "chatgpt/gpt-6.1-terra",
+  openrouter: "openrouter/openai/gpt-6.1-terra",
+  mistral: "mistral/mistral-small-2603",
 };
+
+/**
+ * The models that may name a website: those on offer, with the small model of
+ * each of their accounts that names without being on offer (Mistral Small 4).
+ */
+export function namingOffered(models: { id: string; account: AgentAccount }[]): string[] {
+  const ids = models.map((m) => m.id);
+  const small = [...new Set(models.map((m) => NAMING_DEFAULTS[m.account]))].filter((id) => !ids.includes(id));
+  return [...ids, ...small];
+}
 
 export const NAMING_INSTRUCTIONS =
   "You name websites and web apps. Given what a maker wrote about the website or app they want, answer with a name for it, and nothing else: " +

@@ -295,6 +295,47 @@ test("the harness's models for the accounts connected, with the efforts each acc
   expect(choices.find((c) => c.id === "gemini/gemini-4-carbon")?.efforts).toEqual(["low", "medium", "high"]);
 });
 
+test("OpenRouter's and Mistral's models, after the other accounts', with their defaults (Q761-Q762)", async () => {
+  const { piChoices } = await import("../agent");
+  const choices = piChoices(["mistral", "openrouter", "vertex"]);
+  const accounts = [...new Set(choices.map((c) => c.account))];
+  // In the order of PI_ACCOUNTS, which a new website's fallback follows (Q413-Q414).
+  expect(accounts).toEqual(["vertex", "openrouter", "mistral"]);
+  expect(choices.filter((c) => c.account === "openrouter").map((c) => c.name)).toEqual([
+    "GPT-6.2 Sol",
+    "GPT-6.1 Terra",
+    "Gemini 4 Neon",
+    "Gemini 4 Hydrogen",
+    "Kimi K3.1 Pro",
+    "Qwen3.8 Max",
+  ]);
+  expect(choices.filter((c) => c.default).map((c) => c.id)).toEqual([
+    "vertex/gemini-4-neon",
+    "openrouter/openai/gpt-6.2-sol",
+    "mistral/mistral-large-4",
+  ]);
+  expect(choices.find((c) => c.id === "mistral/mistral-medium-3.5")?.efforts).toEqual(["high"]);
+  expect(choices.find((c) => c.id === "mistral/devstral-2512")?.efforts).toEqual([]);
+});
+
+test("an OpenRouter id is cut at its first slash: the account, then the provider's own id", async () => {
+  const { parseModelId, piModel } = await import("./models");
+  expect(parseModelId("openrouter/openai/gpt-6.2-sol")).toEqual({ account: "openrouter", model: "openai/gpt-6.2-sol" });
+  expect(parseModelId("mistral/mistral-large-4")).toEqual({ account: "mistral", model: "mistral-large-4" });
+  expect(piModel("openrouter", "openai/gpt-6.2-sol")).toMatchObject({
+    provider: "openrouter",
+    api: "openai-completions",
+  });
+  expect(piModel("mistral", "mistral-large-4")).toMatchObject({ provider: "mistral", api: "mistral-conversations" });
+});
+
+test("a quick request thinks as little as the model allows: none rather than high on Mistral Small 4", async () => {
+  const { lightestThinking, piModel } = await import("./models");
+  expect(lightestThinking(piModel("mistral", "mistral-small-2603")!)).toBe("off");
+  expect(lightestThinking(piModel("openrouter", "openai/gpt-6.1-terra")!)).toBe("low");
+  expect(lightestThinking(piModel("gemini", "gemini-4-neon")!)).toBe("low");
+});
+
 test("every model of models.json is one pi-ai can call: its own, or declared like one of its own", async () => {
   const { PI_MODELS, piModel } = await import("./models");
   for (const m of PI_MODELS) {

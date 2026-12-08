@@ -16,7 +16,12 @@ describe("the keys checked with the provider's list of models (Q776)", () => {
     });
     await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
     const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-    urls = { openai: `${base}/openai/v1/models`, gemini: `${base}/gemini/v1beta/models` };
+    urls = {
+      openai: `${base}/openai/v1/models`,
+      gemini: `${base}/gemini/v1beta/models`,
+      openrouter: `${base}/openrouter/api/v1/key`,
+      mistral: `${base}/mistral/v1/models`,
+    };
   });
   afterAll(() => new Promise<void>((r) => server.close(() => r())));
 
@@ -25,6 +30,15 @@ describe("the keys checked with the provider's list of models (Q776)", () => {
     await checkKey("gemini", "good", urls);
     expect(seen.at(-2)).toMatchObject({ url: "/openai/v1/models", auth: "Bearer good" });
     expect(seen.at(-1)).toMatchObject({ url: "/gemini/v1beta/models", goog: "good" });
+  });
+
+  test("OpenRouter's and Mistral's keys go as bearer tokens, OpenRouter's to the key's own limits (Q761-Q762)", async () => {
+    await checkKey("openrouter", "good", urls);
+    await checkKey("mistral", "good", urls);
+    expect(seen.at(-2)).toMatchObject({ url: "/openrouter/api/v1/key", auth: "Bearer good" });
+    expect(seen.at(-1)).toMatchObject({ url: "/mistral/v1/models", auth: "Bearer good" });
+    expect(await checkKey("openrouter", "bad", urls)).toBe("refused");
+    expect(await checkKey("mistral", "bad", urls)).toBe("refused");
   });
 
   test("a key that works, or is only rate-limited, has no trouble", async () => {
@@ -40,7 +54,7 @@ describe("the keys checked with the provider's list of models (Q776)", () => {
   });
 
   test("no server at the address is no answer", async () => {
-    expect(await checkKey("openai", "good", { openai: "http://127.0.0.1:9/", gemini: "" })).toBe("unreachable");
+    expect(await checkKey("openai", "good", { ...urls, openai: "http://127.0.0.1:9/" })).toBe("unreachable");
   });
 });
 
@@ -51,6 +65,15 @@ describe("what a failed turn says of its account", () => {
     expect(outcomeOf("401 Incorrect API key provided")).toBe("denied");
     expect(outcomeOf("Not logged in · Please run /login")).toBe("denied");
     expect(outcomeOf("The model produced an invalid tool call")).toBeUndefined();
+    // OpenRouter short of credit and Mistral without billing are not refused keys (openrouter-mistral.md).
+    expect(
+      outcomeOf(
+        '402: {"message":"This request would exceed your available credits given your current in-flight requests.","code":402}',
+      ),
+    ).toBeUndefined();
+    expect(
+      outcomeOf('Mistral API error (402): {"message":"You need a subscription to access this API."}'),
+    ).toBeUndefined();
   });
 
   test("a refusal is a refused key on a key, an ended sign-in otherwise", () => {

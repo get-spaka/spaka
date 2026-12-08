@@ -2,27 +2,34 @@ import type { AccountTrouble, AgentAccount } from "../../shared/ipc";
 
 /**
  * What Spaka knows of an account's trouble (Q776): its sign-in ended, its key
- * was refused, or its provider did not answer. The OpenAI and Gemini keys are
- * checked by asking for the provider's list of models, which costs nothing; the
- * other accounts are known when a turn fails.
+ * was refused, or its provider did not answer. The OpenAI, Gemini and Mistral
+ * keys are checked by asking for the provider's list of models, OpenRouter's
+ * by asking for the key's own limits, which costs nothing; the other accounts
+ * are known when a turn fails.
  */
 
+/** The accounts whose key is checked when it is given and when the accounts are checked again. */
+export type CheckedAccount = "openai" | "gemini" | "openrouter" | "mistral";
+export const CHECKED_ACCOUNTS: readonly CheckedAccount[] = ["openai", "gemini", "openrouter", "mistral"];
+
 /** Where the keys are checked; a check points them at its own fake. */
-export type CheckUrls = { openai: string; gemini: string };
+export type CheckUrls = Record<CheckedAccount, string>;
 export const PROVIDER_URLS: CheckUrls = {
   openai: "https://api.openai.com/v1/models",
   gemini: "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1",
+  openrouter: "https://openrouter.ai/api/v1/key",
+  mistral: "https://api.mistral.ai/v1/models",
 };
 
-/** An OpenAI or Gemini key, asked for the provider's models: undefined when it works. */
+/** A key, asked for the provider's models or its own limits: undefined when it works. */
 export async function checkKey(
-  account: "openai" | "gemini",
+  account: CheckedAccount,
   key: string,
   urls: CheckUrls = PROVIDER_URLS,
   timeoutMs = 8_000,
 ): Promise<AccountTrouble | undefined> {
   const headers: Record<string, string> =
-    account === "openai" ? { authorization: `Bearer ${key}` } : { "x-goog-api-key": key };
+    account === "gemini" ? { "x-goog-api-key": key } : { authorization: `Bearer ${key}` };
   let response: Response;
   try {
     response = await fetch(urls[account], { headers, signal: AbortSignal.timeout(timeoutMs) });
