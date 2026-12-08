@@ -115,11 +115,14 @@ export function AccountList({
   status,
   prefix,
   className,
+  heading: Heading = "h3",
 }: {
   status: AgentStatus;
   /** The rows' test ids start with it: "welcome-claude", "accounts-claude". */
   prefix: string;
   className?: string;
+  /** The lists' headings, one level under the screen's last one. */
+  heading?: "h2" | "h3";
 }) {
   const troubled = (p: Provider) => (status.trouble?.[p] === "ended" || status.trouble?.[p] === "refused" ? 0 : 1);
   // The list holding an account with trouble comes first, that account at its top.
@@ -131,9 +134,9 @@ export function AccountList({
     <div className={cn("space-y-4", className)}>
       {groups.map((group) => (
         <section key={group.id} data-group={group.id} className="space-y-2">
-          <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+          <Heading className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
             {t.welcome.groups[group.id]}
-          </h3>
+          </Heading>
           <div className="divide-y overflow-hidden rounded-xl border">
             {group.providers.map((provider) => (
               <ProviderRow

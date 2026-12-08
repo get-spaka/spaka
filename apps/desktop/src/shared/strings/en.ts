@@ -417,7 +417,6 @@ export const en = {
   },
   signIn: {
     title: "Connect an account",
-    text: "Spaka's agent works with your Claude or ChatGPT plan, or with an API key from Anthropic, OpenAI or Google.",
     otherModel: (model: string) =>
       `This website or app uses ${model}, which needs its account. Connect it, or choose another model below.`,
     subscription: "Sign in with Claude",
@@ -432,7 +431,6 @@ export const en = {
     cancel: "Cancel",
     cancelTip: "Stop waiting for the sign-in",
     apiKey: "Use an API key",
-    apiKeyTip: "Paste a key from Anthropic, OpenAI or Google instead",
     keyFor: "The key's account",
     keyPlaceholders: {
       claude: "sk-ant-…",
@@ -1241,7 +1239,7 @@ export const en = {
       openrouterNone: "Use GPT, Gemini, Kimi and Qwen with one key from OpenRouter.",
       mistralKey: "Mistral AI API key",
       mistralKept: "A key from Mistral AI's console is kept, encrypted by the system.",
-      mistralNone: "Use Mistral's models with a key from Mistral AI's console.",
+      mistralNone: "Use Mistral AI's models with a key from its console.",
       vertex: "Google Vertex AI",
       vertexHelp:
         "On Vertex AI, Gemini's page appears in the preview as it is written. Use a key of Vertex AI's express mode, or the Google Cloud sign-in made on this computer with gcloud.",
