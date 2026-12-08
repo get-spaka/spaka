@@ -452,6 +452,8 @@ export type ModelChoice = {
   account: AgentAccount;
   /** The account's default for a new website when the model asked for is on an account not connected (Q413-Q414). */
   default?: boolean;
+  /** False for a model that reads no image (Devstral 2): the look's pictures and the maker's images reach it as a line saying so. */
+  images?: false;
 };
 
 export type SignInMethod = "claudeai" | "console";

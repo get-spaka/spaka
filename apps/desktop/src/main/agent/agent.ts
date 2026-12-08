@@ -612,6 +612,7 @@ export function piChoices(connected: string[]): ModelChoice[] {
             efforts: piEfforts(model),
             account: m.account,
             ...(m.default ? { default: true } : {}),
+            ...(model.input.includes("image") ? {} : { images: false as const }),
           },
         ]
       : [];
