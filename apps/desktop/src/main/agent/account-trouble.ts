@@ -49,12 +49,16 @@ const NETWORK =
 const SIGN_IN =
   /\b401\b|\b403\b|unauthori[sz]ed|invalid.?api.?key|api key|no credentials|not configured|invalid_grant|reconnect|not logged in|log ?in|authenticat/i;
 
+const NOT_THE_KEY = /flagged|moderation|key limit/i;
+
 /** How a turn ended for its account: it worked, the provider refused it, or did not answer. */
 export type TurnOutcome = "ok" | "denied" | "no-answer";
 
 /** What a failed turn's error says of its account, if anything. */
 export function outcomeOf(error: string): TurnOutcome | undefined {
   if (NETWORK.test(error)) return "no-answer";
+  // OpenRouter answers 403 to a message its moderation flagged, and to a key past the limit set on it: the key is good.
+  if (NOT_THE_KEY.test(error)) return undefined;
   if (SIGN_IN.test(error)) return "denied";
   return undefined;
 }

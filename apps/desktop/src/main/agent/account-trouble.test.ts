@@ -65,6 +65,11 @@ describe("what a failed turn says of its account", () => {
     expect(outcomeOf("401 Incorrect API key provided")).toBe("denied");
     expect(outcomeOf("Not logged in · Please run /login")).toBe("denied");
     expect(outcomeOf("The model produced an invalid tool call")).toBeUndefined();
+    // OpenRouter's 403s for a flagged message or a key past its own limit: the key is good.
+    expect(
+      outcomeOf('403 {"error":{"message":"openai/gpt-6.2-sol requires moderation. Your input was flagged."}}'),
+    ).toBeUndefined();
+    expect(outcomeOf('403 {"error":{"message":"Key limit exceeded (total limit)."}}')).toBeUndefined();
     // OpenRouter short of credit and Mistral without billing are not refused keys (openrouter-mistral.md).
     expect(
       outcomeOf(

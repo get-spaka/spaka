@@ -54,7 +54,7 @@ import {
   withoutSeenPictures,
   withSummary,
 } from "./context";
-import { familyOf, type PiAccount, parseModelId, piModel, thinkingFor } from "./models";
+import { familyOf, lightestThinking, type PiAccount, parseModelId, piModel, thinkingFor } from "./models";
 import type { PiRecorder } from "./replay";
 import { sandboxAvailable, type WindowsShell } from "./shell";
 import {
@@ -602,7 +602,7 @@ export class PiSession implements AgentRunner {
    */
   private async summarize(page: FetchedPage, prompt: string, signal?: AbortSignal): Promise<string | undefined> {
     const small = piModel(this.account, parseModelId(NAMING_DEFAULTS[this.account]).model) ?? this.model();
-    const level = clampThinkingLevel(small, "minimal");
+    const level = lightestThinking(small);
     try {
       const reply = await this.deps.models.completeSimple(
         small,
