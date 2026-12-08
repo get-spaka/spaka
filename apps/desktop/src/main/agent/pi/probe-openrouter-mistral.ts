@@ -15,6 +15,7 @@ import { Agent as Loop } from "@earendil-works/pi-agent-core";
 import {
   type Api,
   type AssistantMessage,
+  clampThinkingLevel,
   createModels,
   getSupportedThinkingLevels,
   type Model,
@@ -25,6 +26,7 @@ import { openrouterProvider } from "@earendil-works/pi-ai/providers/openrouter";
 import { OPENROUTER_IMAGE_MODELS, OPENROUTER_MODELS } from "@earendil-works/pi-ai/providers/openrouter.models";
 import { devKey } from "../../dev-keys";
 import { instructionsFor } from "../instructions";
+import { NAMING_INSTRUCTIONS } from "../naming";
 import { type HarnessTool, piAskTool, piFileTools } from "./tools";
 
 const OUT = process.env.SPAKA_PROBE_OUT ?? mkdtempSync(join(tmpdir(), "spaka-probe-"));
@@ -163,6 +165,10 @@ async function turn(p: Probe) {
     }
     if (e.type === "message_end" && e.message.role === "assistant") {
       replies++;
+      if (process.env.SPAKA_PROBE_TRACE)
+        console.error(
+          `[${p.id}] reply ${replies} at ${Math.round((Date.now() - t0) / 1000)} s: ${(e.message as AssistantMessage).stopReason}, ${(e.message as AssistantMessage).content.map((c) => (c.type === "toolCall" ? c.name : `${c.type}:${(c as { text?: string }).text?.length ?? 0}`)).join(", ")}`,
+        );
       open.clear();
       const m = e.message as AssistantMessage;
       cost += m.usage?.cost?.total ?? 0;
@@ -379,7 +385,10 @@ async function naming(p: Probe) {
         "Name the website the maker describes: two to four words, in the language of the message. Answer with the name alone.",
       messages: [{ role: "user", content: BRIEF, timestamp: Date.now() }],
     },
-    { apiKey: keys[p.account], ...(model.reasoning ? { reasoning: "minimal" as never } : {}) },
+    (() => {
+      const level = clampThinkingLevel(model, "minimal");
+      return { apiKey: keys[p.account], ...(level !== "off" ? { reasoning: level } : {}) };
+    })(),
   );
   return {
     model: `${p.account}/${p.id}`,
