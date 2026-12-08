@@ -19,6 +19,15 @@ export function fill(text: string, values: Record<string, string | number>): str
   return text.replace(/\{(\w+)\}/g, (all, name: string) => (name in values ? String(values[name]) : all));
 }
 
+/**
+ * A text as HTML, its app labels in bold as VOICE.md writes them: "Click **Publish**"
+ * gives "Click <strong>Publish</strong>". The rest is escaped.
+ */
+export function labels(text: string): string {
+  const escaped = text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  return escaped.replace(/\*\*(.+?)\*\*/g, '<strong class="font-semibold text-snow">$1</strong>');
+}
+
 /** A day as the language writes it: "December 10, 2026", « 10 décembre 2026 ». */
 export function day(lang: Lang, date: string | Date): string {
   const d = typeof date === "string" ? new Date(`${date}T12:00:00Z`) : date;

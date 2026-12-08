@@ -1,6 +1,7 @@
 ---
 // The templates (Q605): two bands of covers passing in opposite directions,
-// read from the catalogue when the site is built.
+// read from the catalogue when the site is built, under a title naming both
+// ends and a line on what the agent does with one (Q782).
 import { fill, type Lang, pathIn, words } from "../../i18n";
 import { sized } from "../../lib/covers";
 import { templates } from "../../lib/templates";
@@ -23,6 +24,7 @@ const covers = new Map(await Promise.all(all.map(async (t) => [t.id, await sized
     <h2 class="max-w-[640px] text-[clamp(34px,4vw,46px)] leading-[1.05] font-semibold tracking-[-0.03em] text-balance">
       {fill(w["home.templates.title"], { count: all.length })}
     </h2>
+    <p class="max-w-[560px] text-[17px] leading-relaxed text-mist md:order-last md:basis-full">{w["home.templates.lead"]}</p>
     <a href={pathIn(lang, "/templates/")} class="text-[15px] text-glow-soft hover:text-snow">{w["home.templates.link"]} →</a>
   </div>
   <div class="sp-band sp-fade flex flex-col gap-4 overflow-hidden">

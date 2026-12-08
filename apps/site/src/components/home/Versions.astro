@@ -2,24 +2,21 @@
 // Versions and Git sync (Q760): one history told two ways, plainly for a
 // maker and in git's words for a developer, switched by two buttons. The
 // history exists without git (each turn and each edit by hand is a
-// version); the Git sync makes each version a commit (Q720-Q739).
-import { type Lang, words } from "../../i18n";
+// version); the Git sync makes each version a commit (Q720-Q739). Three
+// moments since Q782: asking, a developer's fix, going back; the clash is
+// told in the git reading's explanation.
+import { type Lang, labels, words } from "../../i18n";
 
 interface Props {
   lang: Lang;
 }
 
 const w = words(Astro.props.lang);
-const rows = [
+const rows: { kind: string; plain: [string, string]; git: [string, string, string] }[] = [
   {
     kind: "you",
     plain: [w["home.versions.ask"], w["home.versions.askText"]],
     git: ["a41f9c2", w["home.versions.askGit"], w["home.versions.askGitText"]],
-  },
-  {
-    kind: "you",
-    plain: [w["home.versions.hand"], w["home.versions.handText"]],
-    git: ["19c3e8a", "Edited by hand in Spaka", w["home.versions.handGitText"]],
   },
   {
     kind: "dev",
@@ -30,11 +27,6 @@ const rows = [
     kind: "back",
     plain: [w["home.versions.back"], w["home.versions.backText"]],
     git: ["e02d5b7", w["home.versions.backGit"], w["home.versions.backGitText"]],
-  },
-  {
-    kind: "clash",
-    plain: [w["home.versions.clash"], w["home.versions.clashText"]],
-    git: ["spaka-sync", w["home.versions.clashGit"], w["home.versions.clashGitText"]],
   },
 ];
 const dot = {
@@ -72,14 +64,14 @@ const dot = {
           <span class:list={["absolute top-5 -left-[29px] size-3 rounded-full border-2", dot[r.kind as keyof typeof dot]]} aria-hidden="true" />
           <div data-show="plain">
             <p class="text-base text-snow">{r.plain[0]}</p>
-            <p class="mt-1 text-sm text-mist">{r.plain[1]}</p>
+            <p class="mt-1 text-sm text-mist" set:html={labels(r.plain[1])} />
           </div>
           <div data-show="git" hidden>
             <p class="font-mono text-[14.5px] text-snow">
               <span class="mr-2.5 text-dusk">{r.git[0]}</span>
               {r.git[1]}
             </p>
-            <p class="mt-1 text-sm text-mist">{r.git[2]}</p>
+            <p class="mt-1 text-sm text-mist" set:html={labels(r.git[2])} />
           </div>
         </li>
       ))

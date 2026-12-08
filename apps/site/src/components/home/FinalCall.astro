@@ -1,7 +1,7 @@
 ---
-// The final call (Q605): the icon in its light, and the download once more.
+// The final call (Q605): the icon in its light, and the download once more,
+// with what it asks of you, before a release as after (Q782).
 import { type Lang, words } from "../../i18n";
-import { latestRelease } from "../../lib/release";
 import DownloadButton from "../DownloadButton.astro";
 
 interface Props {
@@ -10,7 +10,6 @@ interface Props {
 
 const { lang } = Astro.props;
 const w = words(lang);
-const release = await latestRelease();
 ---
 
 <section class="relative overflow-x-clip border-t border-rule px-4 pt-36 pb-32 text-center sm:px-8">
@@ -27,6 +26,6 @@ const release = await latestRelease();
       {w["home.final.title1"]}<br />{w["home.final.title2"]}
     </h2>
     <DownloadButton lang={lang} soonNote={false} />
-    {release && <span class="text-[13px] text-dusk">{w["home.final.note"]}</span>}
+    <span class="text-[13px] text-dusk">{w["home.final.note"]}</span>
   </div>
 </section>
