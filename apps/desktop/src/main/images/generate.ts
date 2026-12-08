@@ -189,16 +189,14 @@ async function openrouterImage(
     error?: { message?: string };
   };
   if (!response.ok) throw new Error(`OpenRouter answered ${response.status}: ${body.error?.message ?? "no image"}.`);
-  // The model's provider may fail behind a 200: its reason comes in the answer.
-  const failed = body.error?.message ?? body.choices?.[0]?.error?.message;
-  if (failed) throw new Error(`OpenRouter's image model failed: ${failed}`);
   const message = body.choices?.[0]?.message;
   for (const image of message?.images ?? []) {
     const url = typeof image.image_url === "string" ? image.image_url : image.image_url?.url;
     const found = url && /^data:([^;]+);base64,(.+)$/.exec(url);
     if (found) return { data: Buffer.from(found[2]!, "base64"), mimeType: found[1]! };
   }
-  const said = message?.content?.trim();
+  // No image: the model's provider may have failed behind a 200, its reason in the answer.
+  const said = (body.error?.message ?? body.choices?.[0]?.error?.message ?? message?.content)?.trim();
   throw new Error(
     `No image came back${said ? `: ${said.slice(0, 300)}` : ""}. Describe it otherwise, or find a free photo instead.`,
   );

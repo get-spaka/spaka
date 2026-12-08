@@ -144,7 +144,28 @@ test("OpenRouter: Gemini's image models through its chat completions, GPT Image 
       undefined,
       upstream,
     ),
-  ).rejects.toThrow(/failed: Provider returned error/);
+  ).rejects.toThrow(/No image came back: Provider returned error/);
+  // An image that came with an error is the image.
+  const both = (async () =>
+    new Response(
+      JSON.stringify({
+        choices: [
+          {
+            error: { message: "First provider failed" },
+            message: { images: [{ image_url: { url: `data:image/png;base64,${image}` } }] },
+          },
+        ],
+      }),
+      { status: 200 },
+    )) as unknown as typeof fetch;
+  const kept = await generateImage(
+    { account: "openrouter", key: "k" },
+    "google/gemini-nano-banana-2.1",
+    { prompt: "x", aspect: "1:1", references: [] },
+    undefined,
+    both,
+  );
+  expect(kept.mimeType).toBe("image/png");
   // No edit for GPT Image 2 there: said plainly, not as a 404 (Q781).
   await expect(
     generateImage(
