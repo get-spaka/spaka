@@ -8,7 +8,10 @@
 // on the Google Cloud sign-in made with gcloud (Q280), its calls' arguments
 // streamed to the preview. With SPAKA_REAL_PI_OPENAI=1, the harness runs
 // OpenAI's default model on OPENAI_API_KEY instead, searching with OpenAI's
-// own web search.
+// own web search. With SPAKA_REAL_PI_OPENROUTER=1, GPT-6.2 Sol through
+// OpenRouter on OPENROUTER_API_KEY, searching with OpenRouter's web plugin and
+// generating an image (Q761, Q763, Q764); with SPAKA_REAL_PI_MISTRAL=1,
+// Mistral Large 4 on MISTRAL_API_KEY, searching with Mistral's own (Q762).
 import { existsSync, readdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
@@ -19,11 +22,37 @@ import { maker } from "./real-maker.ts";
 const real = process.env.SPAKA_REAL_PI === "1";
 const vertexProject = process.env.SPAKA_REAL_PI_VERTEX_PROJECT;
 const openai = process.env.SPAKA_REAL_PI_OPENAI === "1";
-const account = vertexProject ? "vertex" : openai ? "openai" : "gemini";
+const openrouter = process.env.SPAKA_REAL_PI_OPENROUTER === "1";
+const mistral = process.env.SPAKA_REAL_PI_MISTRAL === "1";
+const account = vertexProject
+  ? "vertex"
+  : openai
+    ? "openai"
+    : openrouter
+      ? "openrouter"
+      : mistral
+        ? "mistral"
+        : "gemini";
 /** The model that builds, and another the account offers. */
 const [model, other, modelName] = openai
   ? ["openai/gpt-6.2-sol", "openai/gpt-6.2-astra", "GPT-6.2 Sol"]
-  : [`${account}/gemini-4-hydrogen`, `${account}/gemini-4-carbon`, "Gemini 4 Hydrogen"];
+  : openrouter
+    ? ["openrouter/openai/gpt-6.2-sol", "openrouter/moonshotai/kimi-k3.1-pro", "GPT-6.2 Sol"]
+    : mistral
+      ? ["mistral/mistral-large-4", "mistral/mistral-medium-3.5", "Mistral Large 4"]
+      : [`${account}/gemini-4-hydrogen`, `${account}/gemini-4-carbon`, "Gemini 4 Hydrogen"];
+/** The key read for a key account, from the terminal or the repository's .env. */
+const KEYS: Record<string, string> = {
+  openai: "OPENAI_API_KEY",
+  openrouter: "OPENROUTER_API_KEY",
+  mistral: "MISTRAL_API_KEY",
+};
+/** Each account's own search, as the agent's log names it. */
+const SEARCH: Record<string, string> = {
+  openai: "OpenAI's web search",
+  openrouter: "OpenRouter's web plugin",
+  mistral: "Mistral's web search",
+};
 
 /** Shown even when the checks pass. */
 const say = (line: string) => process.stdout.write(`${line}\n`);
@@ -73,13 +102,13 @@ describe.skipIf(!real)(`Spaka's own harness, with ${modelName} on ${account}`, (
     launched = await launchApp({ env: { SPAKA_AGENT_REPLAY: "", ...(record ? { SPAKA_PI_RECORD: record } : {}) } });
     await launched.window.getByTestId("message-input").waitFor();
     if (vertexProject) await main((u, p) => u.piAccounts.setVertexGcloud(p), vertexProject);
-    else if (openai) {
-      const k = key("OPENAI_API_KEY");
+    else if (KEYS[account]) {
+      const k = key(KEYS[account]);
       if (!k)
         throw new Error(
-          "Set OPENAI_API_KEY in the terminal or in the repository's .env to run these checks with OpenAI.",
+          `Set ${KEYS[account]} in the terminal or in the repository's .env to run these checks on ${account}.`,
         );
-      await main((u, k) => u.piAccounts.setKey("openai", k), k);
+      await main((u, [a, k]) => u.piAccounts.setKey(a, k), [account, k]);
     } else {
       const gemini = key("GEMINI_API_KEY");
       if (!gemini)
@@ -193,7 +222,7 @@ describe.skipIf(!real)(`Spaka's own harness, with ${modelName} on ${account}`, (
   );
 
   test(
-    `the agent searches the web with ${openai ? "OpenAI's web search" : "Google Search"}, then writes what it found`,
+    `the agent searches the web with ${SEARCH[account] ?? "Google Search"}, then writes what it found`,
     async () => {
       const before = await launched.window.getByTestId("agent-message").count();
       const from = ((await main(() => (globalThis as { piLog?: Logged[] }).piLog ?? [])) as Logged[]).length;
@@ -217,7 +246,7 @@ describe.skipIf(!real)(`Spaka's own harness, with ${modelName} on ${account}`, (
     320_000 * SLOW,
   );
   // Google's own suggestions come with Google Search alone.
-  test.skipIf(openai)(
+  test.skipIf(account !== "gemini" && account !== "vertex")(
     "the search's results and Google's suggestions are shown with it (Q437)",
     async () => {
       const { items } = await invoke("conversation:get");
@@ -270,5 +299,31 @@ describe.skipIf(!real)(`Spaka's own harness, with ${modelName} on ${account}`, (
       expect(after).toMatch(/Livraison le jour même/);
     },
     260_000 * SLOW,
+  );
+
+  // On OpenRouter's key, its default image model, Nano Banana 2.1 (Q764).
+  test.runIf(openrouter)(
+    "the agent generates an image on the same key and puts it in the page",
+    async () => {
+      const before = await launched.window.getByTestId("agent-message").count();
+      const from = ((await main(() => (globalThis as { piLog?: Logged[] }).piLog ?? [])) as Logged[]).length;
+      await invoke(
+        "conversation:send",
+        "Génère une image d'un bouquet de renoncules sur une table en bois, sans personne ni texte, et mets-la en haut de la page d'accueil.",
+      );
+      await turnEnded(before, 300_000);
+      const { items } = await invoke("conversation:get");
+      expect(items.at(-1)).toMatchObject({ kind: "agent", status: "done" });
+      const log = ((await main(() => (globalThis as { piLog?: Logged[] }).piLog ?? [])) as Logged[]).slice(from);
+      const made = log.filter((e) => e.kind === "tool-result" && e.name === "mcp__spaka__generate_image");
+      say(`[pi] images: ${made.length}; problems: ${JSON.stringify(await problems())}`);
+      expect(made.length).toBeGreaterThan(0);
+      const project = await invoke("projects:current");
+      const media = join(project.path, "media");
+      const images = existsSync(media) ? readdirSync(media).filter((f) => /\.(png|jpe?g|webp)$/i.test(f)) : [];
+      say(`[pi] media: ${images.join(", ")}`);
+      expect(images.length).toBeGreaterThan(0);
+    },
+    320_000 * SLOW,
   );
 });
