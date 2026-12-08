@@ -7,7 +7,7 @@ author: Matt
 
 Faire un site ou une app avec l'IA, c'est encore passer d'un outil à l'autre. Un outil de création dans le navigateur garde votre travail sur ses serveurs et vous fait payer l'IA en plus de l'abonnement que vous avez peut-être déjà. Un agent de code écrit les fichiers et vous laisse le reste: les faire tourner, les héberger, leur donner une adresse. Pour quelqu'un d'à l'aise avec un ordinateur mais pas avec le code, chacun de ces passages de relais est l'endroit où tout s'arrête.
 
-Spaka est une app de bureau qui vous accompagne de bout en bout, de votre première phrase à votre site ou votre app en ligne. Le premier écran de ce site la résume en trois phrases écrites par Matt: « Votre ordinateur. Votre IA préférée. Gratuit et open source. »
+Spaka est une app de bureau qui vous accompagne de bout en bout, de votre première phrase à votre site ou votre app en ligne. Le premier écran de ce site la résume: « Votre site ou votre app, avec l'IA que vous payez déjà. Gratuit et open source. »
 
 ## D'une phrase à une page
 
