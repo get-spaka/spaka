@@ -214,6 +214,8 @@ test("Google's Search Suggestions are kept for the maker, the last of the stream
 test("OpenRouter and Mistral search, Devstral 2 does not (Q763)", () => {
   expect([sol, neon, large, medium].map(canSearch)).toEqual([true, true, true, true]);
   expect(canSearch(devstral)).toBe(false);
+  // OpenRouter's Claude models come in Anthropic's shape, where its web plugin is not read this way.
+  expect(canSearch({ ...sol, api: "anthropic-messages" })).toBe(false);
 });
 
 test("OpenRouter: its web plugin in place of the tools, the sources from the stream's citations", () => {
@@ -358,6 +360,17 @@ test("a Mistral search is Spaka's own request to the Conversations API, with the
     })) as unknown as typeof fetch;
   await expect(providerSearch({ models, model: large, apiKey: "k", query: "x", fetch: refused })).rejects.toThrow(
     /not in use/,
+  );
+  const invalid = (async () =>
+    new Response(JSON.stringify({ detail: [{ loc: ["body", "inputs"], msg: "Field required" }] }), {
+      status: 422,
+    })) as unknown as typeof fetch;
+  await expect(providerSearch({ models, model: large, apiKey: "k", query: "x", fetch: invalid })).rejects.toThrow(
+    /Field required/,
+  );
+  const cut = (async () => new Response("<html>Bad gateway", { status: 200 })) as unknown as typeof fetch;
+  await expect(providerSearch({ models, model: large, apiKey: "k", query: "x", fetch: cut })).rejects.toThrow(
+    /not JSON/,
   );
 });
 

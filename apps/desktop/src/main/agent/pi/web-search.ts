@@ -31,7 +31,8 @@ export const searchApi = (model: Pick<Model<Api>, "api" | "provider">): string =
 
 /** Whether the model's provider has a search of its own. */
 export function canSearch(model: Model<Api>): boolean {
-  if (model.provider === OPENROUTER) return true;
+  // OpenRouter's plugin rides on its chat completions, not on the Anthropic shape it also serves.
+  if (model.provider === OPENROUTER) return model.api === "openai-completions";
   if (model.provider === "mistral") return !MISTRAL_NO_SEARCH.test(model.id);
   return GOOGLE_APIS.has(model.api) || OPENAI_APIS.has(model.api);
 }
@@ -179,10 +180,15 @@ async function mistralSearch(o: {
     }),
     ...(o.signal ? { signal: o.signal } : {}),
   });
-  const body = (await response.json().catch(() => ({}))) as Payload;
-  if (!response.ok)
-    throw new Error(`Mistral's search failed (${response.status}): ${body?.message ?? body?.detail ?? ""}`.trim());
-  return mistralAnswer(o.model, body);
+  const read = (await response.json().catch(() => undefined)) as Payload | undefined;
+  if (!response.ok) {
+    const why = read?.message ?? read?.detail ?? "";
+    throw new Error(
+      `Mistral's search failed (${response.status}): ${typeof why === "string" ? why : JSON.stringify(why)}`.trim(),
+    );
+  }
+  if (!read) throw new Error("Mistral's search answered with something that is not JSON.");
+  return mistralAnswer(o.model, read);
 }
 
 /** What Mistral's Conversations API answered, read. */
