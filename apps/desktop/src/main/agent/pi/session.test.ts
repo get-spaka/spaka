@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  type Context,
   createModels,
   fauxAssistantMessage,
   fauxProvider,
@@ -286,6 +287,79 @@ test("Gemini gets Append and the long-file instructions; a file written in parts
   expect(readFileSync(join(project.path, "pages/index.liquid"), "utf8")).toBe(parts.join(""));
   expect(seen.at(-1)).toBe(parts.join(""));
   expect(seen).toContain(parts[0]);
+});
+
+test("the instructions and tools follow the model, not the account: GPT then Gemini on one OpenRouter key (Q765)", async () => {
+  project = { ...project, model: "openrouter/openai/gpt-6.2-sol" };
+  const { f, models } = faux("openrouter", [
+    { id: "openai/gpt-6.2-sol", reasoning: true },
+    { id: "google/gemini-4-neon", reasoning: true },
+  ]);
+  const seen: { tools: string[]; prompt: string }[] = [];
+  const look = (context: Context) => {
+    const first = context.messages[0] as { toolsAdded?: { name: string }[] };
+    seen.push({ tools: first.toolsAdded?.map((t) => t.name) ?? [], prompt: JSON.stringify(first) });
+    return fauxAssistantMessage([fauxText("Voilà.")]);
+  };
+  f.setResponses([look, look]);
+  const { s, turn } = session(models, { instructions: (family) => `for ${family}` });
+  await turn("Un site");
+  await s.setModel("openrouter/google/gemini-4-neon");
+  await turn("Encore");
+  expect(seen[0]?.prompt).toContain("for openai");
+  expect(seen[0]?.tools).not.toContain("Append");
+  expect(seen[1]?.prompt).toContain("for gemini");
+  expect(seen[1]?.tools).toContain("Append");
+});
+
+test("two model changes in one turn keep the running agent's family until the next message (Q765)", async () => {
+  project = { ...project, model: "openrouter/openai/gpt-6.2-sol" };
+  const { f, models } = faux("openrouter", [
+    { id: "openai/gpt-6.2-sol", reasoning: true },
+    { id: "google/gemini-4-neon", reasoning: true },
+    { id: "google/gemini-4-hydrogen", reasoning: true },
+  ]);
+  const seen: string[][] = [];
+  f.setResponses([
+    fauxAssistantMessage([fauxToolCall("AskUserQuestion", asked as never)], { stopReason: "toolUse" }),
+    fauxAssistantMessage([fauxText("Voilà.")]),
+    (context: Context) => {
+      const first = context.messages[0] as { toolsAdded?: { name: string }[] };
+      seen.push(first.toolsAdded?.map((t) => t.name) ?? []);
+      return fauxAssistantMessage([fauxText("Encore.")]);
+    },
+  ]);
+  const { s, turn, items } = session(models);
+  const ended = turn("Un site");
+  await until(() => {
+    const last = items().at(-1);
+    return last?.kind === "agent" && last.parts.some((p) => p.kind === "question" && p.card.state === "waiting");
+  });
+  await s.setModel("openrouter/google/gemini-4-neon");
+  await s.setModel("openrouter/google/gemini-4-hydrogen");
+  // The turn goes on with the model its tools and instructions were made for.
+  const loop = (s as unknown as { loop: { state: { model: { id: string } } } }).loop;
+  expect(loop.state.model.id).toBe("openai/gpt-6.2-sol");
+  const card = (items().at(-1) as { parts: { kind: string; card?: { id: string } }[] }).parts.find(
+    (p) => p.kind === "question",
+  )!.card!;
+  s.answer(card.id, { kind: "choices", answers: { "Quelle ambiance pour la boutique ?": "Douce (Recommended)" } });
+  await ended;
+  await turn("Encore");
+  expect(seen[0]).toContain("Append");
+});
+
+test("each model of OpenRouter and Mistral has the family the probe measured", async () => {
+  const { familyOf } = await import("./models");
+  expect(familyOf("openrouter", "openai/gpt-6.2-sol")).toBe("openai");
+  expect(familyOf("openrouter", "qwen/qwen3.8-max-0902")).toBe("openai");
+  expect(familyOf("openrouter", "google/gemini-4-hydrogen")).toBe("gemini");
+  expect(familyOf("openrouter", "moonshotai/kimi-k3.1-pro")).toBe("gemini");
+  expect(familyOf("mistral", "mistral-large-4")).toBe("gemini");
+  // One not listed there writes in parts, which works whatever its calls do.
+  expect(familyOf("openrouter", "deepseek/deepseek-v4")).toBe("gemini");
+  expect(familyOf("vertex", "gemini-4-neon")).toBe("openai");
+  expect(familyOf("gemini", "gemini-4-neon")).toBe("gemini");
 });
 
 test("the harness's models for the accounts connected, with the efforts each accepts", async () => {
