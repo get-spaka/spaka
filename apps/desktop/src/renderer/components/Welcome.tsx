@@ -3,7 +3,9 @@ import { type ReactNode, useEffect, useState } from "react";
 import { type AccountTrouble, type AgentStatus, anyAccount, DEFAULT_APP_SETTINGS } from "../../shared/ipc";
 import claudeLogo from "../assets/providers/claude-color.svg";
 import geminiLogo from "../assets/providers/gemini-color.svg";
+import mistralLogo from "../assets/providers/mistral-color.svg";
 import openaiLogo from "../assets/providers/openai.svg";
+import openrouterLogo from "../assets/providers/openrouter.svg";
 import vertexLogo from "../assets/providers/vertexai-color.svg";
 import { useAgentStatus } from "../hooks/useMain";
 import { spaka } from "../lib/bridge";
@@ -12,14 +14,20 @@ import { t } from "../lib/strings";
 import { cn } from "../lib/utils";
 import { Button } from "./ui/button";
 
-type Provider = "claude" | "chatgpt" | "openai" | "gemini" | "vertex";
-const PROVIDERS: Provider[] = ["claude", "chatgpt", "openai", "gemini", "vertex"];
+type Provider = "claude" | "chatgpt" | "openai" | "gemini" | "vertex" | "openrouter" | "mistral";
+/** Two lists (Q782): the accounts signed in with a plan, then those on an API key. */
+const GROUPS: { id: "plan" | "key"; providers: Provider[] }[] = [
+  { id: "plan", providers: ["claude", "chatgpt"] },
+  { id: "key", providers: ["openai", "gemini", "vertex", "openrouter", "mistral"] },
+];
 const LOGOS: Record<Provider, string> = {
   claude: claudeLogo,
   chatgpt: openaiLogo,
   openai: openaiLogo,
   gemini: geminiLogo,
   vertex: vertexLogo,
+  openrouter: openrouterLogo,
+  mistral: mistralLogo,
 };
 
 /**
@@ -107,24 +115,40 @@ export function AccountList({
   status,
   prefix,
   className,
+  heading: Heading = "h3",
 }: {
   status: AgentStatus;
   /** The rows' test ids start with it: "welcome-claude", "accounts-claude". */
   prefix: string;
   className?: string;
+  /** The lists' headings, one level under the screen's last one. */
+  heading?: "h2" | "h3";
 }) {
   const troubled = (p: Provider) => (status.trouble?.[p] === "ended" || status.trouble?.[p] === "refused" ? 0 : 1);
-  const providers = [...PROVIDERS].sort((a, b) => troubled(a) - troubled(b));
+  // The list holding an account with trouble comes first, that account at its top.
+  const groups = GROUPS.map((g) => ({
+    ...g,
+    providers: [...g.providers].sort((a, b) => troubled(a) - troubled(b)),
+  })).sort((a, b) => troubled(a.providers[0]!) - troubled(b.providers[0]!));
   return (
-    <div className={cn("divide-y overflow-hidden rounded-xl border", className)}>
-      {providers.map((provider) => (
-        <ProviderRow
-          key={provider}
-          provider={provider}
-          status={status}
-          prefix={prefix}
-          trouble={troubled(provider) ? undefined : status.trouble?.[provider]}
-        />
+    <div className={cn("space-y-4", className)}>
+      {groups.map((group) => (
+        <section key={group.id} data-group={group.id} className="space-y-2">
+          <Heading className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+            {t.welcome.groups[group.id]}
+          </Heading>
+          <div className="divide-y overflow-hidden rounded-xl border">
+            {group.providers.map((provider) => (
+              <ProviderRow
+                key={provider}
+                provider={provider}
+                status={status}
+                prefix={prefix}
+                trouble={troubled(provider) ? undefined : status.trouble?.[provider]}
+              />
+            ))}
+          </div>
+        </section>
       ))}
     </div>
   );
@@ -189,7 +213,10 @@ function ProviderRow({
             src={LOGOS[provider]}
             alt=""
             draggable={false}
-            className={cn("size-6", (provider === "openai" || provider === "chatgpt") && "dark:invert")}
+            className={cn(
+              "size-6",
+              (provider === "openai" || provider === "chatgpt" || provider === "openrouter") && "dark:invert",
+            )}
           />
         </span>
         <span className="min-w-0 flex-1">
@@ -327,7 +354,7 @@ function Choices({
         </Button>
       </div>
     );
-  else if (provider === "openai" || provider === "gemini")
+  else if (provider === "openai" || provider === "gemini" || provider === "openrouter" || provider === "mistral")
     body = (
       <ValueForm
         prefix={prefix}

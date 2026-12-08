@@ -219,7 +219,7 @@ function accountLine(status: AgentStatus): string {
   if (status.auth === "unknown") return t.settings.account.checking;
   const names = [
     ...(status.auth === "signed-in" ? [t.accounts.names.claude] : []),
-    ...(["chatgpt", "openai", "gemini", "vertex"] as const)
+    ...(["chatgpt", "openai", "gemini", "vertex", "openrouter", "mistral"] as const)
       .filter((a) => status.accounts[a])
       .map((a) => t.accounts.names[a]),
   ];
@@ -400,7 +400,8 @@ function AgentPage() {
         </Row>
       </Group>
       <Group title={a.keys}>
-        {(["openai", "gemini"] as const).map((account) => (
+        {/* Each with the page where its key is made (Q783). */}
+        {(["openai", "gemini", "openrouter", "mistral"] as const).map((account) => (
           <KeyRow
             key={account}
             id={`${account}-key`}
@@ -408,6 +409,7 @@ function AgentPage() {
             kept={status.accounts[account]}
             keptText={a[`${account}Kept`]}
             noneText={a[`${account}None`]}
+            link={t.welcome.keyLinks[account]}
             onSave={(key) => spaka.invoke("agent:set-key", account as KeyAccount, key)}
           />
         ))}
@@ -478,6 +480,7 @@ function KeyRow({
   kept,
   keptText,
   noneText,
+  link,
   onSave,
 }: {
   id: string;
@@ -485,6 +488,8 @@ function KeyRow({
   kept: boolean;
   keptText: string;
   noneText: string;
+  /** The provider's page where a key is made. */
+  link?: string;
   onSave: (key: string | null) => Promise<unknown>;
 }) {
   const a = t.settings.agent;
@@ -503,9 +508,20 @@ function KeyRow({
           </Push>
         ) : (
           !open && (
-            <Push testid={`${id}-use`} tip={a.useKeyTip} onClick={() => setOpen(true)}>
-              {a.useKey}
-            </Push>
+            <span className="flex items-center gap-2">
+              {link && (
+                <Push
+                  testid={`${id}-get`}
+                  tip={t.welcome.getKeyTip}
+                  onClick={() => void spaka.invoke("app:open-link", link)}
+                >
+                  {t.welcome.getKey}
+                </Push>
+              )}
+              <Push testid={`${id}-use`} tip={a.useKeyTip} onClick={() => setOpen(true)}>
+                {a.useKey}
+              </Push>
+            </span>
           )
         )}
       </Row>
