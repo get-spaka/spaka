@@ -145,28 +145,41 @@ for (const { agent, run } of CASES)
           .map((f) => relative(join(project.path, "pages"), f).replace(/\\/g, "/"))
           .filter((f) => /\.(liquid|html)$/.test(f) && !f.includes("[") && !/(^|\/)_/.test(f))
           .map((f) => `/${f.replace(/\.(liquid|html)$/, "").replace(/(^|\/)index$/, "")}`);
-        // Up to 12 screens a page, the last one at the page's bottom: a screen down scrolls 0.9 of one.
+        // A screen down scrolls 0.9 of one: down again until the look says it shows the page's last
+        // screen, then one more at the very bottom (the last screen can begin above it); up to 12 a
+        // page and 10 minutes in all; two failed looks in a row end the page.
+        const deadline = Date.now() + 600_000;
         for (const route of routes)
-          for (let screen = 0, of = 1; screen < Math.min(of, 12); screen++) {
-            const last = screen > 0 && screen === Math.min(of, 12) - 1;
+          for (let n = 0, failed = 0, ended = false; n < 12 && failed < 2 && Date.now() < deadline; n++) {
             const seen = (await main(
-              async (u, [r, n, bottom]) => {
+              async (u, [r, k, bottom]) => {
                 const steps = bottom
                   ? [{ action: "scroll", target: "bottom" }]
-                  : Array.from({ length: n }, () => ({ action: "scroll", target: "down" }));
+                  : Array.from({ length: k }, () => ({ action: "scroll", target: "down" }));
                 const s = await u.preview.look(r, { screen: "desktop", fresh: true, steps });
-                return { of: s.position?.of ?? 0, png: s.png ? Buffer.from(s.png).toString("base64") : "" };
+                return {
+                  screen: s.position?.screen ?? 0,
+                  of: s.position?.of ?? 0,
+                  png: s.png ? Buffer.from(s.png).toString("base64") : "",
+                };
               },
-              [route, screen, last],
-            )) as { of: number; png: string };
-            if (!seen.png || !seen.of)
-              process.stdout.write(`[prompt-size ${label} ${name}] no screen ${screen + 1} of ${route}\n`);
-            of = seen.of || screen + 1;
+              [route, n, ended],
+            ).catch(() => ({ screen: 0, of: 0, png: "" }))) as { screen: number; of: number; png: string };
+            if (!seen.png || !seen.of) {
+              failed++;
+              process.stdout.write(`[prompt-size ${label} ${name}] no picture ${n + 1} of ${route}\n`);
+            } else failed = 0;
             if (seen.png)
               writeFileSync(
-                join(shots, `${route === "/" ? "home" : route.slice(1).replace(/\//g, "~")}-${screen + 1}.png`),
+                join(shots, `${route === "/" ? "(home)" : route.slice(1).replace(/\//g, "~")}-${n + 1}.png`),
                 Buffer.from(seen.png, "base64"),
               );
+            if (ended) break;
+            // The last screen reached: one more look at the very bottom, unless the page is one screen.
+            if (seen.of && seen.screen >= seen.of) {
+              if (n === 0) break;
+              ended = true;
+            }
           }
       };
 
@@ -206,8 +219,8 @@ for (const { agent, run } of CASES)
         if (agent === "pi") await m.invoke("agent:set-model", piModel);
       }, 120_000 * SLOW);
       afterAll(async () => {
-        writeFileSync(join(out, `${label}-${name}.json`), JSON.stringify(report, null, 2));
         try {
+          writeFileSync(join(out, `${label}-${name}.json`), JSON.stringify(report, null, 2));
           if (project && launched)
             await keepSite(join(out, `${label}-${name}-site`)).catch((error) =>
               process.stdout.write(`[prompt-size ${label} ${name}] the site was not kept: ${error}\n`),
