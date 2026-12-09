@@ -3,7 +3,7 @@
 // form, then two things that change in place (an opening status refreshed on
 // its own, a search box filtering a list as the visitor types). Run once
 // before a change to the instructions and once after, with a label for each,
-// to compare: each turn's status, time and tokens, the skills read, the
+// to compare: each turn's status and time, the skills read, the
 // htmx written and whether any of it is htmx 2's, the forms and fragments
 // tried in the preview, and the problems a look at each page finds.
 // Opt-in, as the other checks with a real agent:
@@ -102,7 +102,7 @@ function htmxOf(path: string) {
   for (const { file, text } of [...templates(path), ...scripts]) {
     for (const m of text.matchAll(/\bhx-[\w:.-]+(?:=("[^"]*"|'[^']*'))?/g)) attributes.push(`${file}: ${m[0]}`);
     for (const pattern of HTMX2)
-      for (const m of text.matchAll(new RegExp(pattern, "g"))) htmx2.push(`${file}: ${m[0]}`);
+      for (const m of text.matchAll(new RegExp(pattern.source, `${pattern.flags}g`))) htmx2.push(`${file}: ${m[0]}`);
   }
   return { count: attributes.length, attributes, htmx2 };
 }
@@ -144,10 +144,14 @@ for (const { agent, run } of CASES)
           }
         } else {
           const provider = piModel.split("/")[0]!;
-          const name = { gemini: "GEMINI_API_KEY", openai: "OPENAI_API_KEY", openrouter: "OPENROUTER_API_KEY" }[
-            provider
-          ];
-          const value = name && key(name);
+          const name = {
+            gemini: "GEMINI_API_KEY",
+            openai: "OPENAI_API_KEY",
+            openrouter: "OPENROUTER_API_KEY",
+            mistral: "MISTRAL_API_KEY",
+          }[provider];
+          if (!name) throw new Error(`No key known for ${provider}: use gemini, openai, openrouter or mistral.`);
+          const value = key(name);
           if (!value) throw new Error(`Set ${name} in the terminal or in the repository's .env.`);
           await main((u, [p, k]) => u.piAccounts.setKey(p, k), [provider, value]);
         }

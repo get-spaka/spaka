@@ -15,11 +15,11 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { query } from "@anthropic-ai/claude-agent-sdk";
 import { expect, test } from "vitest";
 import { Skills } from "../skills/skills";
-import { agentBinary, cleanEnv, shellToolFor } from "./confinement";
+import { agentBinary, cleanEnv, confinement, shellToolFor } from "./confinement";
 import { instructionsFor, type SkillListing, SPAKA_INSTRUCTIONS } from "./instructions";
 import { piAskTool, piFileTools, piPlanTool, piSpakaTools } from "./pi/tools";
 import { claudeExtras } from "./preview-tool";
@@ -111,13 +111,16 @@ async function claudeRequest(): Promise<Captured> {
     const q = query({
       prompt: "Make a website for a bakery.",
       options: {
+        // As the session confines it (session.ts): the sandbox and the permissions change some tools' descriptions.
+        ...confinement({ projectDir: project, readable: [], skillsDir: skillsOut }),
         pathToClaudeCodeExecutable: agentBinary(),
-        cwd: project,
         env: {
           ...cleanEnv(),
           CLAUDE_CONFIG_DIR: config,
           ANTHROPIC_BASE_URL: `http://127.0.0.1:${port}`,
           ANTHROPIC_API_KEY: "sk-ant-measure-only",
+          // No telemetry nor flags fetched: only the request to the fake endpoint.
+          CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
         },
         systemPrompt: { type: "custom", prompt: instructionsFor("short"), snapshot: false } as never,
         tools: [
@@ -137,7 +140,7 @@ async function claudeRequest(): Promise<Captured> {
         plugins: skills.plugins,
         mcpServers: extra.mcpServers,
         allowedTools: extra.allowedTools,
-        settingSources: [],
+        toolConfig: { askUserQuestion: { previewFormat: "markdown" } },
         maxTurns: 1,
       } as never,
     });
@@ -188,6 +191,7 @@ measure(
       lines.push("| Tool | Chars | ~Tokens |", "|---|---|---|");
       for (const t of [...tools].sort((a, b) => b.chars - a.chars)) lines.push(row(t.name, t.chars));
     }
+    if (process.env.SPAKA_PROMPT_SIZE_OUT) mkdirSync(dirname(process.env.SPAKA_PROMPT_SIZE_OUT), { recursive: true });
     if (process.env.SPAKA_PROMPT_SIZE_CLAUDE) {
       const caught = await claudeRequest();
       const total = caught.tools.reduce((n, t) => n + t.chars, 0);
@@ -205,10 +209,8 @@ measure(
         "|---|---|---|",
       );
       for (const t of [...caught.tools].sort((a, b) => b.chars - a.chars)) lines.push(row(t.name, t.chars));
-      if (process.env.SPAKA_PROMPT_SIZE_OUT) {
-        mkdirSync(join(process.env.SPAKA_PROMPT_SIZE_OUT, ".."), { recursive: true });
+      if (process.env.SPAKA_PROMPT_SIZE_OUT)
         writeFileSync(`${process.env.SPAKA_PROMPT_SIZE_OUT}.first-message.json`, caught.firstMessage);
-      }
     }
     if (process.env.SPAKA_PROMPT_SIZE_OUT)
       writeFileSync(process.env.SPAKA_PROMPT_SIZE_OUT, JSON.stringify(out, null, 2));
