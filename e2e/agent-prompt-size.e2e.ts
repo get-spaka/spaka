@@ -18,9 +18,11 @@
 //     website for htmx that htmx 2 spells otherwise (files named …-cold).
 //
 // Writes e2e/.runs/agent-prompt-size/<label>-<agent>.json (pi for Gemini,
-// pi-<provider> for another model), its recording, and the pictures of
-// each page.
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+// pi-<provider> for another model), its recording, the pictures of each
+// page, and <label>-<agent>-site/: the finished website's files (without
+// node_modules and media) and every screen of each page on desktop, in
+// screens/, for a judge to read.
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { parse } from "yaml";
@@ -129,6 +131,42 @@ for (const { agent, run } of CASES)
         ) as Promise<Awaited<T>>;
       const page = (code: string) => main((u, c) => u.preview.view.webContents.executeJavaScript(c), code);
 
+      /** The finished website, its files and every screen of each page, for a judge. */
+      const keepSite = async (dir: string) => {
+        rmSync(dir, { recursive: true, force: true });
+        cpSync(project.path, dir, {
+          recursive: true,
+          filter: (f) => !/[/\\](node_modules|media|\.[^/\\]+)$/.test(f),
+        });
+        const shots = join(dir, "screens");
+        mkdirSync(shots, { recursive: true });
+        const routes = walk(join(project.path, "pages"))
+          .filter((f) => f.endsWith(".liquid") && !f.includes("["))
+          .map(
+            (f) =>
+              `/${relative(join(project.path, "pages"), f)
+                .replace(/\.liquid$/, "")
+                .replace(/(^|\/)index$/, "")}`,
+          );
+        for (const route of routes)
+          for (let screen = 0, of = 1; screen < Math.min(of, 8); screen++) {
+            const seen = (await main(
+              async (u, [r, n]) => {
+                const steps = Array.from({ length: n }, () => ({ action: "scroll", target: "down" }));
+                const s = await u.preview.look(r, { screen: "desktop", fresh: true, steps });
+                return { of: s.position?.of ?? 1, png: s.png ? Buffer.from(s.png).toString("base64") : "" };
+              },
+              [route, screen],
+            )) as { of: number; png: string };
+            of = seen.of;
+            if (seen.png)
+              writeFileSync(
+                join(shots, `${route.replace(/\//g, "_") || "_home"}-${screen + 1}.png`),
+                Buffer.from(seen.png, "base64"),
+              );
+          }
+      };
+
       beforeAll(async () => {
         mkdirSync(out, { recursive: true });
         rmSync(record, { force: true });
@@ -166,6 +204,7 @@ for (const { agent, run } of CASES)
       }, 120_000 * SLOW);
       afterAll(async () => {
         writeFileSync(join(out, `${label}-${name}.json`), JSON.stringify(report, null, 2));
+        if (project && launched) await keepSite(join(out, `${label}-${name}-site`)).catch(() => {});
         await launched?.close();
       });
 
@@ -234,7 +273,10 @@ for (const { agent, run } of CASES)
               if (!existsSync(file)) continue;
               const definition = parse(readFileSync(file, "utf8")) ?? {};
               if (definition.collected !== true) continue;
-              const fields = (definition.fields ?? []) as { name: string; kind: string; choices?: string[] }[];
+              // A visitor never sends a private field: Spaka refuses it.
+              const fields = (
+                (definition.fields ?? []) as { name: string; kind: string; choices?: string[]; private?: boolean }[]
+              ).filter((f) => !f.private);
               // A choice takes its first choice, which sampleValues does not know.
               const values = {
                 ...sampleValues(fields, "Anne"),

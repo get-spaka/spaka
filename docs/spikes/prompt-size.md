@@ -9,8 +9,10 @@ Ran on 2026-12-09, on the branch `spike/prompt-size`, from main at f8338e4f (the
 - **No htmx 2, with the cheat sheet only in the skill.** 0 htmx 2 attributes or event names among the 18–22 `hx-` attributes of each cold build and the 10–18 of each café, for the three models. Asked from cold for a button disabled while it sends, a form cleared after it worked and a "Show more" button, Claude and Gemini wrote `hx-disable="find button"`, `hx-on::after:request` with `ctx.response.status`, `hx-status:422` and `<hx-partial>` with the new instructions as with the old. Every agent opened the htmx-patterns skill itself before writing its own htmx, with the old instructions too: its description already promised the patterns. The form pages' attributes came from the gallery's form blocks and the datasources skill's example, both htmx 4.
 - **The tools weigh more than the instructions.** In Claude's first request, the 26 tools (and a deferred-tools placeholder) take 44,173 characters, against 21,557 for the old system prompt and 14,234 for the new: 20,544 for Spaka's own tools (look_at_preview 3,131, save_palette 2,192, choose_pages 2,191, generate_image 1,894…) and 23,629 for the binary's (AskUserQuestion 5,196, Bash 4,565 with its sandbox, Grep 3,224, ExitPlanMode 2,443, Read 1,919, Skill 1,803…), which Spaka cannot change. On macOS the binary also puts about 10,500 characters of notes on its sandbox into the first message (with this test's folders; the app's own paths are longer), every allowed and denied folder listed: more than two thirds of the new instructions again. The Pi harness declares 27,956 characters of tools for GPT and 28,467 for Gemini, against 17,954–18,436 of new instructions. JSON schemas cost more tokens per character than prose, so in tokens the gap is wider still.
 - **Time and cost per turn are noise at one run each.** Claude's café took 142, 48 and 84 s with the old instructions and 203, 72 and 129 s with the new, but the new run built more: seven sections instead of five, each of the 13 dishes written as a record with Write, where the old run wrote several records in one shell command, which the instructions forbid. Gemini's café went 180, 37, 80 s → 162, 38, 72 s, GPT's 170, 102, 146 s → 212, 93, 150 s; the cold builds 228 → 246 s for Claude, 142 → 141 s for Gemini, 260 → 204 s for GPT.
+- **A blind judge found no loss of quality on Claude, three runs per arm.** Asked by Matt after the first round, twelve more Claude builds (the café and the yoga studio, three with each instructions) were scored by four fresh judges who did not know which instructions built which site. The new instructions scored 7.0 against 6.2 on the café and 6.7 against 5.3 on the yoga studio, out of 10. The gap is within the noise: two judges scoring the same site differed by up to 2.5 points, and the yoga studio's gap comes from a Spaka bug that struck two old sites and one new (below). What it rules out is a loss.
+- **The judges found a bug in Spaka, not in the agent.** A `>` inside a form's `hx-on::after:request` (an arrow function, `status >= 200`) breaks the form: Spaka adds its hidden anti-spam field after the form's opening tag with `/<form\b[^>]*>/` (`packages/runtime/src/collected.ts:237`), which stops at that `>` and writes the field inside the attribute. The handler's end shows as text above the field, and the form is never cleared. Three of the six yoga studios had it; `look_at_preview` reported no problem, and two of those agents told the maker the form worked. The builder (`packages/builder/src/shared.ts:199`, `builders/static.ts:60`) and the images (`packages/runtime/src/media.ts`) read tags the same way.
 
-**Recommendation: take the shorter instructions and the cheat sheet in the htmx-patterns skill**, then look at the tools' descriptions, Spaka's own, which are the larger cost left. The bench is one run per agent and arm: it shows that nothing it checks broke, not that the agent is better. The cheat sheet's move is the change to watch: ADR 0004 says the agent is given the cheat sheet, and it still is, in a skill it reads before writing any `hx-` attribute; if a model is seen writing htmx 2, the three lines of "What changed since htmx 2" are the ones to bring back into the instructions. Matt's decision gets the next free Q number; until then this branch is the proposal.
+**Recommendation: take the shorter instructions and the cheat sheet in the htmx-patterns skill**, then look at the tools' descriptions, Spaka's own, which are the larger cost left. The bench shows that nothing it checks broke, on the three models; a blind judge on twelve more Claude builds found no loss of quality, and no gain beyond its noise. The cheat sheet's move is the change to watch: ADR 0004 says the agent is given the cheat sheet, and it still is, in a skill it reads before writing any `hx-` attribute; if a model is seen writing htmx 2, the three lines of "What changed since htmx 2" are the ones to bring back into the instructions. Matt's decision gets the next free Q number; until then this branch is the proposal.
 
 ## The question
 
@@ -123,9 +125,38 @@ The columns count attributes; `hx-partial` counts each element's opening and clo
 
 Skills each agent opened, besides web-design and gallery on every new website: htmx-patterns in every htmx turn and every cold build, both arms, except Gemini's new café, which had opened it in its first turn already (it put a booking form on the home page) and did not open it again. The datasources skill before every form, except where a gallery block had brought the form's datasource.
 
+## The judged evaluation (Claude, three runs per arm)
+
+After the first round, Matt asked whether quality went up or down. The bench gained what a judge needs: each finished website's files (without node_modules and media), every screen of each page on desktop, and the agent's replies. Claude, the app's default model, built the café and the yoga studio three times with each instructions, the old and the new app side by side in each round (12 builds, every turn finished, 0 htmx 2). The sites were copied under random names, and four fresh subagents (Opus 5.5), two per scenario with the sites listed in opposite orders, scored each from 1 to 10 on the brief (read in the code, not only the look), the design, the copy, the code and Spaka's rules, and the replies to the maker, then overall. They were given the brief and Spaka's rules, never how the sites were made.
+
+Means of both judges, out of 10:
+
+| Scenario | Instructions | Brief | Design | Copy | Code and rules | Replies | Overall | Overall per run |
+|---|---|---|---|---|---|---|---|---|
+| Café | old | 6.8 | 7.0 | 6.2 | 6.5 | 7.8 | 6.2 | 5.3, 6.0, 7.3 |
+| Café | new | 7.5 | 6.7 | 7.2 | 7.8 | 6.7 | 7.0 | 6.8, 7.5, 6.8 |
+| Yoga studio | old | 5.5 | 6.3 | 7.5 | 5.3 | 4.7 | 5.3 | 4.5, 4.0, 7.5 |
+| Yoga studio | new | 7.0 | 7.2 | 7.3 | 6.5 | 6.5 | 6.7 | 3.8, 8.5, 7.8 |
+
+The judges disagreed by up to 2.5 points on one site (the café's best for one judge was fourth for the other), so the per-run spread is wider than the gap between the arms. On the yoga studio the low scores are the three sites the anti-spam field broke (two old, one new); without them the arms are close, 7.5 for the one old site left against 8.1 for the two new.
+
+What the judges held against sites of both arms, in about equal measure: photos that contradict the business (a market in the Philippines for a café in Lyon, a beach hut for a studio in a Nantes workshop), copy left stale by a later turn ("for brunch, call us first" after the booking page was added), a weekday that is wrong for its date, an obviously placeholder phone number, invented prices or reviews. They also counted the missing `alt` attributes, which Spaka adds from the text kept beside each image: not a defect. Where the café's search went (a menu page or the home page's menu section) and how many pages the first message made varied run to run in both arms.
+
+Time and cost, per run:
+
+| Scenario | Instructions | First message | Calls in the first message | Whole run |
+|---|---|---|---|---|
+| Café | old | 198, 180, 260 s | 67, 63, 92 | $2.21, $2.29, $2.84 |
+| Café | new | 330, 264, 197 s | 121, 87, 67 | $3.11, $2.82, $2.51 |
+| Yoga studio | old | 198, 215, 230 s | 72, 77, 81 | $1.24, $1.39, $1.49 |
+| Yoga studio | new | 205, 221, 232 s | 75, 69, 82 | $1.31, $1.42, $1.53 |
+
+The café's first message cost more with the new instructions in two runs of three, from more files written (59 and 50 Write calls against 29 to 45): those runs made five and three pages where the old made two, two and four. Whether the shorter instructions push the agent to build more, or the runs simply varied, three runs cannot say; the yoga studio, one message with a fixed scope, cost the same.
+
 ## What the bench could not settle
 
-- **One run per agent and arm.** The times and costs move more between two runs of the same instructions than between the arms; the bench shows no regression, not an improvement. More runs would be needed to see a difference in pace or cost.
+- **One run per agent and arm for Gemini and GPT.** Only Claude ran three times per arm with a judge. For Gemini and GPT the bench shows no regression in what it checks, not the quality of the sites.
+- **The judges' noise.** Two judges disagree by up to 2.5 points on one site; three runs per arm show no loss, not a gain.
 - **The forms' filled sendings.** Three filled sendings answered 422 in the café: Gemini's and GPT's new runs kept a `choice` field (a gallery block's "service", GPT's "Saturday or Sunday"), which the bench's first version filled with a text. The bench was then corrected to send a field's first choice; GPT's old café ran with the correction. The forms themselves were right.
 - **The OpenAI key.** Its account is not active ("Your account is not active, please check your billing details"), so GPT ran through OpenRouter. Three GPT runs at once exceeded OpenRouter's in-flight budget; the old café was run again alone.
 - **The app sometimes did not show its message field within 60 s** when two apps were launched at the same moment; those runs were launched again, apart.
@@ -142,4 +173,6 @@ Skills each agent opened, besides web-design and gallery on every new website: h
 
 - Spaka's own tools' descriptions (20,544 characters in Claude's request): look_at_preview, save_palette, choose_pages, generate_image and find_blocks are each 1,700–3,100. The same method applies: what the agent needs to choose the tool stays in the description, the rest goes to the answer or a skill.
 - The binary's sandbox notes (about 10,500 characters on macOS): they list every allowed and denied folder, so fewer, broader rules in `confinement.ts` would shorten them.
-- Run the bench again with more runs per arm before reading anything into time or cost.
+- Fix how Spaka reads tags (`addTrapFields` and the others listed above): a `>` inside a quoted attribute must not end the tag. It broke half the yoga studios' forms, whichever the instructions.
+- `look_at_preview` did not see a handler's code printed on the page, and the agents said a broken form worked: a check that the page's text holds no `=>` or `ctx.` would have caught it.
+- Run the café more times per arm before reading anything into its cost: two runs of three built more pages with the new instructions.
