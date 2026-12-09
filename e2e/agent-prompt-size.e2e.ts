@@ -20,8 +20,8 @@
 // Writes e2e/.runs/agent-prompt-size/<label>-<agent>.json (pi for Gemini,
 // pi-<provider> for another model), its recording, the pictures of each
 // page, and <label>-<agent>-site/: the finished website's files (without
-// node_modules and media) and every screen of each page on desktop, in
-// screens/, for a judge to read.
+// node_modules and media) and every screen of each page on desktop (up to
+// 12, a record's page left out), in screens/, for a judge to read.
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
@@ -140,28 +140,31 @@ for (const { agent, run } of CASES)
         });
         const shots = join(dir, "screens");
         mkdirSync(shots, { recursive: true });
+        // The pages with an address of their own; a record's page ([name].liquid) is left out.
         const routes = walk(join(project.path, "pages"))
-          .filter((f) => f.endsWith(".liquid") && !f.includes("["))
-          .map(
-            (f) =>
-              `/${relative(join(project.path, "pages"), f)
-                .replace(/\.liquid$/, "")
-                .replace(/(^|\/)index$/, "")}`,
-          );
+          .map((f) => relative(join(project.path, "pages"), f).replace(/\\/g, "/"))
+          .filter((f) => /\.(liquid|html)$/.test(f) && !f.includes("[") && !/(^|\/)_/.test(f))
+          .map((f) => `/${f.replace(/\.(liquid|html)$/, "").replace(/(^|\/)index$/, "")}`);
+        // Up to 12 screens a page, the last one at the page's bottom: a screen down scrolls 0.9 of one.
         for (const route of routes)
-          for (let screen = 0, of = 1; screen < Math.min(of, 8); screen++) {
+          for (let screen = 0, of = 1; screen < Math.min(of, 12); screen++) {
+            const last = screen > 0 && screen === Math.min(of, 12) - 1;
             const seen = (await main(
-              async (u, [r, n]) => {
-                const steps = Array.from({ length: n }, () => ({ action: "scroll", target: "down" }));
+              async (u, [r, n, bottom]) => {
+                const steps = bottom
+                  ? [{ action: "scroll", target: "bottom" }]
+                  : Array.from({ length: n }, () => ({ action: "scroll", target: "down" }));
                 const s = await u.preview.look(r, { screen: "desktop", fresh: true, steps });
-                return { of: s.position?.of ?? 1, png: s.png ? Buffer.from(s.png).toString("base64") : "" };
+                return { of: s.position?.of ?? 0, png: s.png ? Buffer.from(s.png).toString("base64") : "" };
               },
-              [route, screen],
+              [route, screen, last],
             )) as { of: number; png: string };
-            of = seen.of;
+            if (!seen.png || !seen.of)
+              process.stdout.write(`[prompt-size ${label} ${name}] no screen ${screen + 1} of ${route}\n`);
+            of = seen.of || screen + 1;
             if (seen.png)
               writeFileSync(
-                join(shots, `${route.replace(/\//g, "_") || "_home"}-${screen + 1}.png`),
+                join(shots, `${route === "/" ? "home" : route.slice(1).replace(/\//g, "~")}-${screen + 1}.png`),
                 Buffer.from(seen.png, "base64"),
               );
           }
@@ -204,9 +207,15 @@ for (const { agent, run } of CASES)
       }, 120_000 * SLOW);
       afterAll(async () => {
         writeFileSync(join(out, `${label}-${name}.json`), JSON.stringify(report, null, 2));
-        if (project && launched) await keepSite(join(out, `${label}-${name}-site`)).catch(() => {});
-        await launched?.close();
-      });
+        try {
+          if (project && launched)
+            await keepSite(join(out, `${label}-${name}-site`)).catch((error) =>
+              process.stdout.write(`[prompt-size ${label} ${name}] the site was not kept: ${error}\n`),
+            );
+        } finally {
+          await launched?.close();
+        }
+      }, 900_000 * SLOW);
 
       for (const step of STEPS)
         test(
