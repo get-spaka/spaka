@@ -11,11 +11,11 @@
 // declares it, and the first message. SPAKA_PROMPT_SIZE_OUT=<file> writes
 // the numbers as JSON. Tokens are estimated at 3.8 characters each (no
 // tokenizer here); the real counts come from the runs' usage.
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { query } from "@anthropic-ai/claude-agent-sdk";
 import { expect, test } from "vitest";
 import { Skills } from "../skills/skills";
@@ -141,6 +141,11 @@ async function claudeRequest(): Promise<Captured> {
         mcpServers: extra.mcpServers,
         allowedTools: extra.allowedTools,
         toolConfig: { askUserQuestion: { previewFormat: "markdown" } },
+        // Without it the binary leaves AskUserQuestion and ExitPlanMode out; never called here.
+        canUseTool: async (_name: string, input: Record<string, unknown>) => ({
+          behavior: "allow",
+          updatedInput: input,
+        }),
         maxTurns: 1,
       } as never,
     });
@@ -158,6 +163,12 @@ async function claudeRequest(): Promise<Captured> {
   } finally {
     server.close();
     for (const dir of [config, project, skillsOut]) rmSync(dir, { recursive: true, force: true });
+    // The binary's sandbox keeps a folder per project in /private/tmp/claude-<uid> on macOS.
+    const sandboxTmp = `/private/tmp/claude-${process.getuid?.()}`;
+    const named = basename(project).replace(/[^a-zA-Z0-9]/g, "-");
+    if (existsSync(sandboxTmp))
+      for (const name of readdirSync(sandboxTmp))
+        if (name.endsWith(named)) rmSync(join(sandboxTmp, name), { recursive: true, force: true });
   }
 }
 

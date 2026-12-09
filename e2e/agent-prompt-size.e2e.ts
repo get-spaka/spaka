@@ -102,7 +102,10 @@ function htmxOf(path: string) {
   for (const { file, text } of [...templates(path), ...scripts]) {
     for (const m of text.matchAll(/\bhx-[\w:.-]+(?:=("[^"]*"|'[^']*'))?/g)) attributes.push(`${file}: ${m[0]}`);
     for (const pattern of HTMX2)
-      for (const m of text.matchAll(new RegExp(pattern.source, `${pattern.flags}g`))) htmx2.push(`${file}: ${m[0]}`);
+      for (const m of text.matchAll(
+        new RegExp(pattern.source, pattern.flags.includes("g") ? pattern.flags : `${pattern.flags}g`),
+      ))
+        htmx2.push(`${file}: ${m[0]}`);
   }
   return { count: attributes.length, attributes, htmx2 };
 }
