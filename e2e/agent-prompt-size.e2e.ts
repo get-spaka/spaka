@@ -146,10 +146,14 @@ for (const { agent, run } of CASES)
           .filter((f) => /\.(liquid|html)$/.test(f) && !f.includes("[") && !/(^|\/)_/.test(f))
           .map((f) => `/${f.replace(/\.(liquid|html)$/, "").replace(/(^|\/)index$/, "")}`);
         // A screen down scrolls 0.9 of one: down again until the look says it shows the page's last
-        // screen, then one more at the very bottom (the last screen can begin above it); up to 12 a
-        // page and 10 minutes in all; two failed looks in a row end the page.
+        // screen, then one more at the very bottom (the last screen can begin above it), the 12th
+        // picture at the latest; a failed look is tried once more; 10 minutes in all.
         const deadline = Date.now() + 600_000;
-        for (const route of routes)
+        for (const route of routes) {
+          if (Date.now() >= deadline) {
+            process.stdout.write(`[prompt-size ${label} ${name}] out of time: ${route} not photographed\n`);
+            continue;
+          }
           for (let n = 0, failed = 0, ended = false; n < 12 && failed < 2 && Date.now() < deadline; n++) {
             const seen = (await main(
               async (u, [r, k, bottom]) => {
@@ -168,19 +172,20 @@ for (const { agent, run } of CASES)
             if (!seen.png || !seen.of) {
               failed++;
               process.stdout.write(`[prompt-size ${label} ${name}] no picture ${n + 1} of ${route}\n`);
-            } else failed = 0;
-            if (seen.png)
-              writeFileSync(
-                join(shots, `${route === "/" ? "(home)" : route.slice(1).replace(/\//g, "~")}-${n + 1}.png`),
-                Buffer.from(seen.png, "base64"),
-              );
-            if (ended) break;
-            // The last screen reached: one more look at the very bottom, unless the page is one screen.
-            if (seen.of && seen.screen >= seen.of) {
-              if (n === 0) break;
-              ended = true;
+              n--; // the same picture once more
+              continue;
             }
+            failed = 0;
+            writeFileSync(
+              join(shots, `${route === "/" ? "(home)" : route.slice(1).replace(/\//g, "~")}-${n + 1}.png`),
+              Buffer.from(seen.png, "base64"),
+            );
+            if (ended) break;
+            // The last screen reached, or one picture left: one more look at the very bottom.
+            if (seen.screen >= seen.of && n === 0) break;
+            if (seen.screen >= seen.of || n === 10) ended = true;
           }
+        }
       };
 
       beforeAll(async () => {
