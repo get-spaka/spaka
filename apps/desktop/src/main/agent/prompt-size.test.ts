@@ -16,7 +16,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
-import { query } from "@anthropic-ai/claude-agent-sdk";
+import { type CanUseTool, query } from "@anthropic-ai/claude-agent-sdk";
 import { expect, test } from "vitest";
 import { Skills } from "../skills/skills";
 import { agentBinary, cleanEnv, confinement, shellToolFor } from "./confinement";
@@ -85,6 +85,7 @@ type Captured = { system: string; tools: { name: string; chars: number }[]; mess
 
 /** The first request of the real binary, as Spaka starts it, caught by a fake endpoint answering 400. */
 async function claudeRequest(): Promise<Captured> {
+  const canUseTool: CanUseTool = async (_name, input) => ({ behavior: "allow", updatedInput: input });
   const bodies: Record<string, unknown>[] = [];
   const server = createServer((req, res) => {
     let body = "";
@@ -142,10 +143,7 @@ async function claudeRequest(): Promise<Captured> {
         allowedTools: extra.allowedTools,
         toolConfig: { askUserQuestion: { previewFormat: "markdown" } },
         // Without it the binary leaves AskUserQuestion and ExitPlanMode out; never called here.
-        canUseTool: async (_name: string, input: Record<string, unknown>) => ({
-          behavior: "allow",
-          updatedInput: input,
-        }),
+        canUseTool,
         maxTurns: 1,
       } as never,
     });
@@ -164,9 +162,10 @@ async function claudeRequest(): Promise<Captured> {
     server.close();
     for (const dir of [config, project, skillsOut]) rmSync(dir, { recursive: true, force: true });
     // The binary's sandbox keeps a folder per project in /private/tmp/claude-<uid> on macOS.
+    // Only there: confinement() turns the sandbox on on macOS alone.
     const sandboxTmp = `/private/tmp/claude-${process.getuid?.()}`;
     const named = basename(project).replace(/[^a-zA-Z0-9]/g, "-");
-    if (existsSync(sandboxTmp))
+    if (process.platform === "darwin" && existsSync(sandboxTmp))
       for (const name of readdirSync(sandboxTmp))
         if (name.endsWith(named)) rmSync(join(sandboxTmp, name), { recursive: true, force: true });
   }
