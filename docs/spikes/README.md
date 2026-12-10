@@ -14,7 +14,7 @@ Each spike was throwaway code, run apart from the app, that ended with a report 
 - [apply_patch for GPT](apply-patch.md), the trial of 2026-12-07 against Write and Edit, the code kept on a branch of its own
 - [OpenRouter and Mistral](openrouter-mistral.md), the probe of 2026-12-08 of the nine models of Q761-Q762, their search and OpenRouter's images, the code kept on a branch of its own
 - [A shorter system prompt](prompt-size.md), the spike of 2026-12-09 on the agent's instructions and the weight of its tools, the htmx 4 cheat sheet moved into the htmx-patterns skill
-- [Spike 6: Antigravity on a Google AI subscription](#spike-6-antigravity-on-a-google-ai-subscription), framed on 2026-12-10, not run yet
+- [Spike 6: Antigravity on a Google AI subscription](antigravity.md), run on 2026-12-10 on Matt's Google AI Pro plan, the code kept on a branch of its own
 
 ## Spike 1: live generation
 
@@ -135,6 +135,14 @@ Asked by Matt on 2026-12-10, after Google rewrote Antigravity's terms around 202
 - **The preview:** files arrive whole (Q790). Its hooks are SessionStart, PreToolUse, PostToolUse, PreInvocation, PostInvocation and Stop; PreToolUse already gets a write's whole content, so a hook cannot make the preview follow the writing. At best it shows a file before the permission request and the write through Spaka's file system: the spike measures what that saves.
 
 **Decides.** Whether Spaka offers an Antigravity account beside Claude and ChatGPT in "With your plan" (Q782), and its build plan.
+
+**Outcome.** Run on 2026-12-10, see the [report](antigravity.md).
+- Antigravity, driven by Spaka over ACP on Matt's Pro sign-in, built all seven websites asked of it, in Liquid, with Spaka's tools over MCP and Spaka's sandbox around its whole process.
+- A Pro plan offers Gemini 4 Neon, Carbon and Hydrogen at every effort, with about 25 to 30 new websites per five hours and a hundred a week.
+- It is slow: the home page on screen after 56 to 153 s, the turn over after 4.5 to 10.5 minutes. Claude takes about 4 minutes, Gemini in Spaka's own harness about 2.5.
+- The preview shows each file whole; hooks do not change that.
+- Open: whether `systemPrompt.append` is a supported prompt extension on a personal sign-in; the skill and rules files Antigravity leaves in the website; the CLI's sign-in over ACP.
+- Whether Spaka offers the account is Matt's to decide.
 
 ## What the spikes need from Matt
 
