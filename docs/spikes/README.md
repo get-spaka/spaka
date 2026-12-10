@@ -137,12 +137,13 @@ Asked by Matt on 2026-12-10, after Google rewrote Antigravity's terms around 202
 **Decides.** Whether Spaka offers an Antigravity account beside Claude and ChatGPT in "With your plan" (Q782), and its build plan.
 
 **Outcome.** Run on 2026-12-10, see the [report](antigravity.md).
-- Antigravity, driven by Spaka over ACP on Matt's Pro sign-in, built all eight websites asked of it, in Liquid, with Spaka's tools over MCP and Spaka's sandbox around its whole process.
-- A Pro plan offers Gemini 4 Neon, Carbon and Hydrogen at every effort, with about 25 to 30 new websites per five hours and a hundred a week.
-- It is slow: the home page on screen after 56 to 153 s, the turn over after 4.5 to 10.5 minutes. Claude takes about 4 minutes, Gemini in Spaka's own harness about 2.5.
-- Google's CLI 1.5.28 (`agy acp`) was faster than the registry's 1.5.2 on the one website it built: 42 s and 373 s, a third of the tokens. It asks more of Spaka: its own sign-in with no address given, a keychain, its real paths, and a turn cancelled at the first refusal.
+- Antigravity, driven by Spaka over ACP on Matt's Pro sign-in, built eight websites in nine builds, in Liquid, with Spaka's tools over MCP; four builds ran with Spaka's sandbox around its whole process.
+- A Pro plan offers every Gemini 4 model (Neon, Carbon, Hydrogen), with about 25 to 30 new websites per five hours and a hundred a week.
+- A new website takes three to seven minutes, the home page on screen after 42 to 153 s. Claude takes about 4 minutes, Gemini in Spaka's own harness about 2.5.
+- A question to the maker over Spaka's MCP tool is dropped after 3 minutes.
+- Google's CLI 1.5.28 (`agy acp`) built one smaller website in 189 s, too few to compare. It asks more of Spaka: its own sign-in with no address given, a keychain dialog, its real paths, and a turn ended at the first refused permission.
 - The preview shows each file whole; hooks do not change that.
-- Open: whether `systemPrompt.append` is a supported prompt extension on a personal sign-in; the skill and rules files Antigravity leaves in the website; the CLI's sign-in over ACP.
+- Open: whether `systemPrompt.append` is a supported prompt extension on a personal sign-in; questions longer than 3 minutes; the skill and rules files Antigravity leaves in the website; the CLI's sign-in over ACP.
 - Whether Spaka offers the account is Matt's to decide.
 
 ## What the spikes need from Matt
