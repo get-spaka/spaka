@@ -42,6 +42,10 @@ export type AcpDeps = {
   log?: (line: string) => void;
 };
 
+/** Spike 6's retest: questions through ACP's elicitation, Spaka's tools loaded eagerly. */
+const ELICIT = !!process.env.SPAKA_AGY_ELICIT;
+const EAGER = !!process.env.SPAKA_AGY_EAGER;
+
 const EFFORT: Record<Effort, string> = { low: "low", medium: "medium", high: "high", xhigh: "xhigh", max: "xhigh" };
 
 /** An Antigravity model id: "antigravity/gemini-4-neon". */
@@ -67,7 +71,15 @@ export class AcpSession implements AgentRunner {
   private answerNote: string | undefined;
   private skillsDir: string | undefined;
   /** What the spike counts, per turn. */
-  stats = { permissions: 0, reads: 0, writes: 0, firstWriteMs: 0, firstTextMs: 0, usage: undefined as unknown };
+  stats = {
+    permissions: 0,
+    reads: 0,
+    writes: 0,
+    questions: 0,
+    firstWriteMs: 0,
+    firstTextMs: 0,
+    usage: undefined as unknown,
+  };
   readonly problems: string[] = [];
 
   constructor(
@@ -117,7 +129,13 @@ export class AcpSession implements AgentRunner {
     const skills = this.assembleSkills();
     this.mcp = await serveMcp(this.mcpTools(kit), (l) => this.log(l));
     const { cmd, args } = this.deps.command();
-    const env = { ...process.env, HOME: this.deps.home, AGY_CLI_DISABLE_AUTO_UPDATE: "true" } as Record<string, string>;
+    const env = {
+      ...process.env,
+      HOME: this.deps.home,
+      AGY_CLI_DISABLE_AUTO_UPDATE: "true",
+      // The CLI's token in a file of Antigravity's home, never the macOS keychain (its dialog, spike 6).
+      AGY_CLI_FORCE_FILE_TOKEN_STORAGE: "1",
+    } as Record<string, string>;
     const [file, argv] =
       this.deps.sandbox && sandboxAvailable()
         ? [
@@ -161,18 +179,31 @@ export class AcpSession implements AgentRunner {
     });
     await this.conn.request("initialize", {
       protocolVersion: 1,
-      clientCapabilities: { fs: { readTextFile: true, writeTextFile: true }, terminal: false },
+      clientCapabilities: {
+        fs: { readTextFile: true, writeTextFile: true },
+        terminal: false,
+        // Antigravity's own questions reach Spaka's cards with no time limit (the CLI only, spike 6).
+        ...(ELICIT ? { elicitation: { form: {} } } : {}),
+      },
       clientInfo: { name: "Spaka", version: "spike-6" },
     });
-    const instructions = this.deps.instructions("antigravity", skills?.listing ?? [], true);
+    const instructions =
+      this.deps.instructions("antigravity", skills?.listing ?? [], true) +
+      (ELICIT
+        ? "\n\nAsk the maker your questions with your own question tool, ask_question, which Spaka shows as its question cards: Spaka's AskUserQuestion is not served to you."
+        : "");
     if (this.deps.instructionsBy === "rules") writeFileSync(join(this.project.path, "AGENTS.md"), instructions);
     const newSession = () =>
       this.conn!.request<{ sessionId: string }>("session/new", {
         cwd: this.project.path,
         mcpServers: [{ type: "http", name: "spaka", url: this.mcp!.url, headers: [] }],
-        ...(this.deps.instructionsBy === "append"
-          ? { _meta: { antigravity: { systemPrompt: { append: instructions } } } }
-          : {}),
+        _meta: {
+          antigravity: {
+            ...(this.deps.instructionsBy === "append" ? { systemPrompt: { append: instructions } } : {}),
+            // The CLI loads a client's MCP tools lazily since 1.5.26; Spaka's are wanted from the start.
+            ...(EAGER ? { forceAllToolsEager: true } : {}),
+          },
+        },
       });
     let session: { sessionId: string };
     try {
@@ -227,7 +258,7 @@ export class AcpSession implements AgentRunner {
     }));
     return [
       ...spaka,
-      fromHarness(piAskTool((callId, questions, signal) => this.ask(callId, questions, signal))),
+      ...(ELICIT ? [] : [fromHarness(piAskTool((callId, questions, signal) => this.ask(callId, questions, signal)))]),
       fromHarness(piPlanTool((callId, plan, signal) => this.proposePlan(callId, plan, signal))),
     ];
   }
@@ -266,7 +297,15 @@ export class AcpSession implements AgentRunner {
     this.stopping = false;
     this.calls.clear();
     this.activities.clear();
-    this.stats = { permissions: 0, reads: 0, writes: 0, firstWriteMs: 0, firstTextMs: 0, usage: undefined };
+    this.stats = {
+      permissions: 0,
+      reads: 0,
+      writes: 0,
+      questions: 0,
+      firstWriteMs: 0,
+      firstTextMs: 0,
+      usage: undefined,
+    };
     this.turnStart = Date.now();
     this.handlers.onConversation({ type: "turn-start", id: newId(), text, at: Date.now() });
     void this.run(this.mode === "plan" ? planMessage(forAgent) : forAgent);
@@ -368,6 +407,7 @@ export class AcpSession implements AgentRunner {
 
   // biome-ignore lint/suspicious/noExplicitAny: ACP requests
   private async onRequest(method: string, p: any): Promise<unknown> {
+    if (method === "elicitation/create") return this.elicit(p);
     if (method === "session/request_permission") {
       this.stats.permissions++;
       const opts: { optionId: string; kind: string }[] = p.options ?? [];
@@ -462,6 +502,56 @@ export class AcpSession implements AgentRunner {
     this.answerNote = undefined;
     void callId;
     return { answer, ...(note ? { note } : {}) };
+  }
+
+  /**
+   * Antigravity's question as ACP's form elicitation (the CLI's 1.5.28): each
+   * question a field qN whose choices are a oneOf, with qN_other for the
+   * maker's own words. Shown as Spaka's card; no time limit.
+   */
+  private async elicit(p: any): Promise<unknown> {
+    this.stats.questions++;
+    const props: Record<string, any> = p?.requestedSchema?.properties ?? {};
+    const keys = Object.keys(props).filter((k) => !k.endsWith("_other"));
+    const choicesOf = (s: any): { const: string; title: string }[] =>
+      (s.oneOf ?? s.items?.oneOf ?? (s.enum ?? s.items?.enum ?? []).map((e: string) => ({ const: e, title: e }))).map(
+        (o: any) => ({ const: String(o.const), title: String(o.title ?? o.const) }),
+      );
+    const first = (k: string) => {
+      const c = choicesOf(props[k])[0]?.const;
+      return props[k].type === "array" ? (c ? [c] : []) : (c ?? "");
+    };
+    this.log(`elicitation ${JSON.stringify(p).slice(0, 600)}`);
+    if (process.env.SPAKA_AGY_AUTOANSWER) {
+      const content = Object.fromEntries(keys.map((k) => [k, first(k)]));
+      this.log(`elicitation answered by the check: ${JSON.stringify(content)}`);
+      return { action: "accept", content };
+    }
+    const questions: AgentQuestion[] = keys.map((k) => ({
+      question: String(props[k].title ?? p.message ?? k),
+      header: "Question",
+      options: choicesOf(props[k]).map((c) => ({ label: c.title, description: "" })),
+      multiSelect: props[k].type === "array",
+    }));
+    const answered = await this.ask(p.toolCallId ?? "elicitation", questions);
+    if (!answered || answered.answer.kind === "skipped") return { action: "decline" };
+    const content: Record<string, unknown> = {};
+    if (answered.answer.kind === "words") {
+      for (const k of keys) content[k] = first(k);
+      if (keys[0]) content[`${keys[0]}_other`] = answered.answer.text;
+    } else if (answered.answer.kind === "choices") {
+      const picks = answered.answer.answers;
+      keys.forEach((k, i) => {
+        const picked = picks[questions[i]?.question ?? ""];
+        const labels = Array.isArray(picked) ? picked : picked ? [picked] : [];
+        const consts = labels.map((l) => choicesOf(props[k]).find((c) => c.title === l)?.const);
+        const own = labels.filter((_, j) => !consts[j]);
+        const known = consts.filter((c): c is string => !!c);
+        content[k] = props[k].type === "array" ? known : (known[0] ?? first(k));
+        if (own.length) content[`${k}_other`] = own.join(", ");
+      });
+    }
+    return { action: "accept", content };
   }
 
   private async proposePlan(_callId: string, text: string, signal?: AbortSignal): Promise<string | undefined> {
