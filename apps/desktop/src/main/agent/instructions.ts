@@ -1,7 +1,7 @@
 // The agent's instructions: what a project is made of, and how to work so
 // that building it is pleasant to watch (ADR 0009). They hold what the agent
 // needs before it opens a skill, each rule once; the rest is in the skills,
-// the htmx 4 cheat sheet in htmx-patterns (the prompt-size spike,
+// the htmx 4 cheat sheet in htmx-patterns (Q788, the prompt-size spike,
 // docs/spikes/prompt-size.md).
 
 import type { ReplyStyle } from "../../shared/ipc";

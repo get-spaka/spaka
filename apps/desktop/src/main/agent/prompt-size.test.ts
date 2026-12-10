@@ -1,5 +1,5 @@
 // How much the agent's fixed context weighs, for the prompt-size spike
-// (docs/spikes/prompt-size.md): the instructions per family and per section,
+// (Q788, docs/spikes/prompt-size.md): the instructions per family and per section,
 // the skills' listing, and the tools' definitions. Opt-in, since it measures
 // rather than checks:
 //
