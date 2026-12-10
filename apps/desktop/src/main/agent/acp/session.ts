@@ -58,7 +58,15 @@ export const isAntigravity = (model: string) => model.startsWith(`${ANTIGRAVITY}
 /** The file, in the project's data, that keeps Antigravity's conversation for the next launch. */
 const SAVED = "antigravity-session.json";
 
-type Call = { id: string; name: string; started: boolean; shown: boolean; hidden: boolean };
+type Call = {
+  id: string;
+  name: string;
+  started: boolean;
+  shown: boolean;
+  hidden: boolean;
+  /** Its arguments as last seen: an update may carry none. */
+  input?: Record<string, unknown>;
+};
 
 /** Antigravity's own tools whose writes Spaka checks, as Pi's harness does after each call. */
 const OWN_CHECKED = new Set(["Write", "Edit", "Bash"]);
@@ -139,6 +147,8 @@ export class AcpSession implements AgentRunner {
   private notes: string[] = [];
   /** How many times this turn was sent back to work: Spaka's checks (Q217-Q246), at most SEND_BACKS. */
   private sentBack = 0;
+  /** The checks before stopping already sent this turn back: the next ones are its last (`again`). */
+  private stopChecked = false;
   readonly problems: string[] = [];
 
   constructor(
@@ -401,6 +411,7 @@ export class AcpSession implements AgentRunner {
     this.activities.clear();
     this.notes = [];
     this.sentBack = 0;
+    this.stopChecked = false;
     this.turnStart = Date.now();
     this.handlers.onConversation({ type: "turn-start", id: newId(), text, at: Date.now() });
     void this.run(forAgent, turn);
@@ -474,11 +485,11 @@ export class AcpSession implements AgentRunner {
   private async next(mine: () => boolean): Promise<string | undefined> {
     if (!mine() || this.stopping) return undefined;
     if (this.mode === "plan") return this.planned();
-    if (this.sentBack >= SEND_BACKS) return undefined;
-    const notes = [...this.notes];
-    const before = await this.kit?.checks.beforeStop(this.sentBack > 0);
-    if (before) notes.push(before);
-    if (!notes.length || !mine()) return undefined;
+    // Run at each stop, as Pi's harness does (records named, what it placed forgotten); `again` once they sent it back.
+    const before = await this.kit?.checks.beforeStop(this.stopChecked);
+    if (before) this.stopChecked = true;
+    const notes = [...this.notes, ...(before ? [before] : [])];
+    if (!notes.length || !mine() || this.sentBack >= SEND_BACKS) return undefined;
     this.sentBack++;
     this.log(`sent back: ${notes.join(" / ").slice(0, 300)}`);
     return notes.join("\n\n");
@@ -551,6 +562,7 @@ export class AcpSession implements AgentRunner {
       if (finished) this.calls.delete(call.id);
       return;
     }
+    if (fields || Object.keys(inputOf(u) ?? {}).length) call.input = { ...call.input, ...inputOf(u), ...fields };
     if (!call.shown) {
       const input = inputOf(u);
       if (fields) {
@@ -565,7 +577,7 @@ export class AcpSession implements AgentRunner {
     if (finished) {
       // Spaka's checks of what Antigravity's own tools wrote, sent back when its prompt ends (next()).
       if (u.status !== "failed" && OWN_CHECKED.has(call.name)) {
-        const note = this.kit?.checks.afterTool(call.name, { ...inputOf(u), ...fields });
+        const note = this.kit?.checks.afterTool(call.name, { ...call.input, ...inputOf(u), ...fields });
         if (note) this.notes.push(note);
       }
       this.emit({
@@ -660,7 +672,7 @@ export class AcpSession implements AgentRunner {
     this.waits.settle(cardId, answer);
   }
 
-  /** The plan card comes in slice 1, from the CLI's own plan. */
+  /** Build or the maker's changes, for the plan card the turn waits on (planned()). */
   settlePlan(cardId: string, decision: PlanDecision, note?: string) {
     if (!this.planWaits.has(cardId)) return;
     this.answerNote = note;
@@ -681,7 +693,8 @@ export class AcpSession implements AgentRunner {
   async setMode(mode: AgentMode) {
     // During a turn, from the next message (Q436), as Spaka's other agents do.
     if (this.working) {
-      this.nextMode = mode;
+      // Chosen back to the mode it runs in: nothing left for the next message (as Pi's harness).
+      this.nextMode = mode === this.mode ? undefined : mode;
       return;
     }
     this.mode = mode;

@@ -919,3 +919,84 @@ test("a plan from a prompt before is not this one's", () => {
   expect(readPlan(home, "s1", Date.now() - 5000)).toBe("Old plan");
   expect(readPlan(home, "other", 0)).toBeUndefined();
 });
+
+test("after Build, the checks run in the same turn; a write's arguments seen early are those checked; the checks run at every stop, sent back twice at most", async () => {
+  const data = join(project.path, "data/menu/menu.json");
+  script({
+    turns: [
+      [{ plan: "Plan" }],
+      [
+        {
+          update: {
+            sessionUpdate: "tool_call",
+            toolCallId: "w1",
+            name: "write_file",
+            args: { Path: data, Content: "{" },
+            status: "in_progress",
+            kind: "edit",
+          },
+        },
+        // The update that ends it carries no arguments.
+        { update: { sessionUpdate: "tool_call_update", toolCallId: "w1", status: "completed" } },
+      ],
+      [],
+      [],
+      [],
+    ],
+  });
+  const agains: boolean[] = [];
+  const watching = {
+    placed: () => {},
+    afterTool: (tool: string, input: { file_path?: string }) =>
+      tool === "Write" && input.file_path === "data/menu/menu.json" ? "menu.json is not valid JSON." : undefined,
+    beforeStop: async (again: boolean) => {
+      agains.push(again);
+      return "Samples left.";
+    },
+  } as unknown as TurnChecks;
+  const { s, turn, items, events, until } = session(undefined, watching);
+  await s.setMode("plan");
+  const done = turn("Un site");
+  await until(() => !!planCard(items()));
+  s.settlePlan(planCard(items())!.id, { approved: true });
+  await done;
+  // The plan, Build, then two send-backs; the checks ran at each of the last three stops.
+  expect(prompts()).toHaveLength(4);
+  expect(prompts()[2]).toBe("menu.json is not valid JSON.\n\nSamples left.");
+  expect(prompts()[3]).toBe("Samples left.");
+  expect(agains).toEqual([false, true, true]);
+  expect(events.at(-1)).toMatchObject({ type: "turn-end", status: "done" });
+});
+
+test("closed or started over while a plan waits: the card is left unanswered, the turn stopped, the next one runs", async () => {
+  script({ turns: [[{ plan: "Plan" }], []] });
+  const { s, turn, items, events, until } = session();
+  await s.setMode("plan");
+  const done = turn("Un site");
+  await until(() => !!planCard(items()));
+  s.startOver();
+  await done;
+  // Start over adds its notice after the turn's item.
+  const card = items()
+    .flatMap((i) => (i.kind === "agent" ? i.parts : []))
+    .find((p) => p.kind === "plan");
+  expect(card?.kind === "plan" && card.card.state).toBe("unanswered");
+  expect(events.filter((e) => e.type === "turn-end").at(-1)).toMatchObject({ status: "stopped" });
+  await s.setMode("build");
+  await turn("Encore");
+  expect(events.at(-1)).toMatchObject({ type: "turn-end", status: "done" });
+});
+
+test("Build, then Plan again, while a plan waits: Build approves it and the next message is built, not planned", async () => {
+  script({ turns: [[{ plan: "Plan" }], [], []] });
+  const { s, turn, items, until } = session();
+  await s.setMode("plan");
+  const done = turn("Un site");
+  await until(() => !!planCard(items()));
+  await s.setMode("build");
+  await s.setMode("plan");
+  s.settlePlan(planCard(items())!.id, { approved: true });
+  await done;
+  await turn("Encore");
+  expect(prompts()[2]).toBe("Encore");
+});
