@@ -37,6 +37,16 @@ describe("a form with > in a handler", () => {
     }
   });
 
+  test("keeps the next attribute apart from the tag's name", () => {
+    const html = formsToServices(
+      `<form hx-post="/_data/contact"class="a"></form>`,
+      { contact: "https://formspree.io/f/abc" },
+      "pages/index.liquid",
+      [],
+    );
+    expect(html).toBe(`<form action="https://formspree.io/f/abc" method="post" class="a"></form>`);
+  });
+
   test("keeps a class that names an htmx attribute", () => {
     const html = formsToServices(
       `<form hx-post="/_data/contact" class="a hx-post b"></form>`,
@@ -82,6 +92,13 @@ describe("a page under a base path with > in an attribute", () => {
       `<script>go()</script ><style>.a{background:url(/terra-lenta/x.jpg)}</style><script></script>`,
     );
     expect(page(`<!-- <img src="/a.jpg"> -->`)).toBe(`<!-- <img src="/terra-lenta/a.jpg"> -->`);
+    // <!--> is a whole comment for the browser.
+    expect(page(`<!--> <style>.a{background:url(/x.jpg)}</style><script type="importmap">{"a":"/a.js"}</script>`)).toBe(
+      `<!--> <style>.a{background:url(/terra-lenta/x.jpg)}</style><script type="importmap">{"a":"/terra-lenta/a.js"}</script>`,
+    );
+    expect(page(`<script>s='<style>.a{background:url(/x.jpg)}</style>'</script>`)).toBe(
+      `<script>s='<style>.a{background:url(/terra-lenta/x.jpg)}</style>'</script>`,
+    );
   });
 
   test("reads attributes as the browser does", () => {

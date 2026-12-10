@@ -123,6 +123,11 @@ describe("the page's head and root with > in an attribute", () => {
     expect(markPageStyles(`<head>${link}</head>`)).toBe(`<head>${link}</head>`);
   });
 
+  test("the credits link is not added twice, whatever the marker's case", () => {
+    const html = `<footer><p DATA-SPAKA-CREDITS>x</p></footer>`;
+    expect(addCreditsLink(html)).toBe(html);
+  });
+
   test("a stylesheet marked already is not marked again", () => {
     const link = `<link rel="stylesheet"data-spaka-page href="/a.css">`;
     expect(markPageStyles(`<head>${link}</head>`)).toBe(`<head>${link}</head>`);

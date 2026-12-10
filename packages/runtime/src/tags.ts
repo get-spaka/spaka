@@ -83,13 +83,18 @@ export function attributeOf(tag: string, name: string): string | undefined {
   return found ? (found.value ?? "") : undefined;
 }
 
-/** An opening tag without the attributes whose name passes the test (a regular expression without the g flag), each with the space before it. */
+/**
+ * An opening tag without the attributes whose name passes the test (a regular
+ * expression without the g flag), each with the space before it, unless the
+ * next one follows with no space: <form hx-post="/x"class="a"> gives <form class="a">.
+ */
 export function withoutAttributes(tag: string, names: RegExp): string {
   let out = tag;
   for (const a of attributesOf(tag).reverse()) {
     if (!names.test(a.name)) continue;
-    const start = isSpace(tag[a.start - 1]) ? a.start - 1 : a.start;
-    out = out.slice(0, start) + out.slice(a.end);
+    const spaced = isSpace(tag[a.start - 1]);
+    const joined = a.end < tag.length && !isSpace(tag[a.end]) && tag[a.end] !== ">" && tag[a.end] !== "/";
+    out = out.slice(0, spaced ? a.start - 1 : a.start) + (spaced && joined ? " " : "") + out.slice(a.end);
   }
   return out;
 }

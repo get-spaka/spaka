@@ -128,7 +128,7 @@ const ANY_TAG = new RegExp(`<[a-z]${TAG_REST}>`, "gi");
 export function addCreditsLink(html: string): string {
   // Already there: the element itself, not a stylesheet's selector naming it.
   const marked = (tag: string) => attributeOf(tag, "data-spaka-credits") !== undefined;
-  if (html.includes("data-spaka-credits") && (html.match(ANY_TAG) ?? []).some(marked)) return html;
+  if (/data-spaka-credits/i.test(html) && (html.match(ANY_TAG) ?? []).some(marked)) return html;
   const toCredits = (tag: string) => /^\/credits\/?(?:[#?]|$)/i.test(attributeOf(tag, "href") ?? "");
   if ((html.match(openingTags("a")) ?? []).some(toCredits)) return html;
   const words = creditsWords(pageLanguage(html));
