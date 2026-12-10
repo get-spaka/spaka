@@ -26,8 +26,8 @@ import { type AcpConnection, connect, rpcError } from "./connection";
 import { type McpHttp, type McpTool, serveMcp } from "./mcp-http";
 
 export type AcpDeps = {
-  /** The CLI to run, before the ACP arguments Spaka adds: Spaka's pinned copy (Q800). */
-  command(): { cmd: string; args: string[] };
+  /** The CLI to run, before the ACP arguments Spaka adds: Spaka's pinned copy (Q800), downloaded at first use. */
+  command(): { cmd: string; args: string[] } | Promise<{ cmd: string; args: string[] }>;
   /** Antigravity's own place in Spaka's data: its settings, its sign-in and its conversations (Q796). */
   home: string;
   kit(project: ProjectInfo): AgentKit;
@@ -223,7 +223,7 @@ export class AcpSession implements AgentRunner {
       throw gone();
     }
     this.mcp = mcp;
-    const { cmd, args } = this.deps.command();
+    const { cmd, args } = await step(Promise.resolve(this.deps.command()));
     const env = { ...process.env, HOME: this.deps.home, ...ACP_ENV } as Record<string, string>;
     const argv = [...args, ...ACP_ARGS];
     const [file, fileArgs] = this.deps.sandbox
