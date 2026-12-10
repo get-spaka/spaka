@@ -3,6 +3,8 @@
 // browser asks for /favicon.ico and gets a 404, an error in its console.
 // Letting the maker give their own icon comes later.
 
+import { attributeOf, openingTags } from "./tags.ts";
+
 /** Spaka's icon, the app's (apps/desktop/build/icon.svg). */
 export const SPAKA_ICON = `<svg width="512" height="512" viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg">
 <title>Spaka</title>
@@ -19,4 +21,7 @@ export function iconAddress(has: (path: string) => boolean): { href: string; spa
 }
 
 /** Whether a page links an icon of its own. */
-export const linksIcon = (html: string) => /<link\b[^>]*\brel\s*=\s*["']?(?:shortcut\s+)?icon\b/i.test(html);
+export const linksIcon = (html: string) =>
+  (html.match(openingTags("link")) ?? []).some((tag) =>
+    /^\s*(?:shortcut\s+)?icon\b/i.test(attributeOf(tag, "rel") ?? ""),
+  );

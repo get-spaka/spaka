@@ -5,6 +5,7 @@
 import { type Definition, type Field, type FormMessages, type StoredRecord, titleOf } from "./data.ts";
 import { escapeHtml } from "./escape.ts";
 import type { Kit } from "./site-package.ts";
+import { attributeOf, openingTags } from "./tags.ts";
 
 export type { StoredRecord };
 
@@ -234,8 +235,11 @@ export const ALERT_CLASSES = [
  */
 export function addTrapFields(html: string): string {
   if (!html.includes(DATA_ROUTE) && !html.includes("/_server/")) return html;
-  return html.replace(/<form\b[^>]*>/gi, (tag) => {
-    if (!/\s(?:hx-post|action)\s*=\s*["']?\/_(?:data|server)\//i.test(tag)) return tag;
+  return html.replace(openingTags("form"), (tag) => {
+    const sends = [attributeOf(tag, "hx-post"), attributeOf(tag, "action")].some((to) =>
+      /^\/_(?:data|server)\//i.test(to ?? ""),
+    );
+    if (!sends) return tag;
     return `${tag}<div aria-hidden="true" style="position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden"><input type="text" name="${TRAP_FIELD}" tabindex="-1" autocomplete="off" value=""></div>`;
   });
 }

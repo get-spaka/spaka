@@ -2,7 +2,16 @@
 // each fragment rendered once into an HTML file, served by any static file
 // host. It cannot keep what visitors send: a form sends to a form service's
 // address instead (Q178), and a page showing what visitors sent refuses it.
-import { exportHead, injectHead, kitOf, type ProjectSource, TRAP_FIELD, withSrcset } from "@spaka/runtime";
+import {
+  exportHead,
+  injectHead,
+  kitOf,
+  openingTags,
+  type ProjectSource,
+  TRAP_FIELD,
+  withoutAttributes,
+  withSrcset,
+} from "@spaka/runtime";
 import type {
   Builder,
   BuildIO,
@@ -15,6 +24,7 @@ import type {
 } from "../builder.ts";
 import {
   analyse,
+  dataFormName,
   Output,
   publishedAssets,
   reasonLine,
@@ -57,10 +67,10 @@ export function formsToServices(
     `<div aria-hidden="true" style="[^"]*"><input type="text" name="${TRAP_FIELD}"[^>]*></div>`,
     "g",
   );
-  return html.replace(trap, "").replace(/<form\b[^>]*>/gi, (tag) => {
-    const name = /\s(?:hx-post|action)\s*=\s*["']?\/_data\/([\w-]+)/i.exec(tag)?.[1];
+  return html.replace(trap, "").replace(openingTags("form"), (tag) => {
+    const name = dataFormName(tag);
     if (!name) return tag;
-    const plain = tag.replace(/\s(?:hx-[\w:.-]+|action|method)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?/gi, "");
+    const plain = withoutAttributes(tag, /^(?:hx-[\w:.-]+|action|method)$/i);
     const service = services[name]?.trim();
     if (!service) {
       warnings.push(`${file}: the ${name} form has no form service's address, so it sends nothing.`);

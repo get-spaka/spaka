@@ -181,6 +181,15 @@ export {
 } from "./site-package.ts";
 export { memorySource, Overlay, type ProjectSource } from "./source.ts";
 export { MissingTable, RECORDS_SCHEMA, type SqlDatabase, SqlStore } from "./sql.ts";
+export {
+  type Attribute,
+  attributeOf,
+  attributesOf,
+  NAME_END,
+  openingTags,
+  TAG_REST,
+  withoutAttributes,
+} from "./tags.ts";
 export { injectTrace, type Repair, repairTemplate, type Scan, scan } from "./template.ts";
 export {
   BASECOAT_BRIDGE_CSS,
