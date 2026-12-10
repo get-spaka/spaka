@@ -730,6 +730,21 @@ test("an answer in the maker's own words: in the question's own field when it is
   expect(elicitationAnswer(tone, ["q1"], [q("Tone?")], { kind: "words", text: "Playful" })).toEqual({
     action: "decline",
   });
+  // Typed words that are one of the choices pick it.
+  expect(elicitationAnswer(tone, ["q1"], [q("Tone?")], { kind: "words", text: "warm" })).toEqual({
+    action: "accept",
+    content: { q1: "1" },
+  });
+  // A free-text question answered through the card, and a note with only a skipped question's free field: left out.
+  expect(
+    elicitationAnswer(
+      { ...name, q2: { ...tone.q1, title: "Tone?" }, q2_other: { type: "string" } },
+      ["q1", "q2"],
+      [q("Business name?"), q("Tone?")],
+      { kind: "choices", answers: { "Business name?": "Bloom" } },
+      "The maker edited a page.",
+    ),
+  ).toEqual({ action: "accept", content: { q1: "Bloom" } });
   expect(elicitationAnswer(tone, ["q1"], [q("Tone?")], { kind: "choices", answers: { "Tone?": "Playful" } })).toEqual({
     action: "decline",
   });

@@ -507,8 +507,11 @@ export class AcpSession implements AgentRunner {
     if (!this.working) return { action: "cancel" };
     const props: Record<string, Loose> = p?.requestedSchema?.properties ?? {};
     const keys = Object.keys(props).filter((k) => !k.endsWith("_other"));
-    const questions: AgentQuestion[] = keys.map((k) => ({
-      question: String(props[k]?.title ?? p?.message ?? k),
+    const questions: AgentQuestion[] = keys.map((k, i) => ({
+      // The card and its answers are keyed by the question's words: untitled fields are told apart.
+      question: String(
+        props[k]?.title ?? (keys.length > 1 ? `${p?.message ?? "Question"} (${i + 1})` : (p?.message ?? k)),
+      ),
       // The elicitation has no short label: the card numbers its questions instead.
       header: "",
       options: choicesOf(props[k]).map((c) => ({ label: c.title, description: "" })),
@@ -788,9 +791,13 @@ export function elicitationAnswer(
     else lost = true;
   };
   if (answer.kind === "words") {
-    if (keys[0]) {
-      ownWords(keys[0], answer.text);
-      answered.push(keys[0]);
+    const k = keys[0];
+    if (k) {
+      // Words that are one of the choices pick it.
+      const choice = choicesOf(props[k]).find((c) => c.title.trim().toLowerCase() === answer.text.trim().toLowerCase());
+      if (choice) content[k] = list(k) ? [choice.const] : choice.const;
+      else ownWords(k, answer.text);
+      answered.push(k);
     }
   } else {
     keys.forEach((k, i) => {
