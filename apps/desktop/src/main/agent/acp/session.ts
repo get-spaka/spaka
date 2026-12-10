@@ -555,7 +555,9 @@ export class AcpSession implements AgentRunner {
     const finished = u.status === "completed" || u.status === "failed";
     call.args = { ...call.args, ...argsOf(u) };
     if (Array.isArray(u.locations) && u.locations.length) call.locations = u.locations;
-    if (Array.isArray(u.content) && u.content.length) call.content = u.content;
+    // Its diffs only: a later text (the CLI's "Created") does not take their place.
+    const diffs = Array.isArray(u.content) ? u.content.filter((x: Loose) => x?.type === "diff") : [];
+    if (diffs.length) call.content = diffs;
     // This update, with what all the call's updates said so far.
     const whole = { ...u, args: call.args, locations: call.locations, content: call.content };
     const fields = fieldsOf(call.name, whole, this.project.path);
@@ -580,7 +582,8 @@ export class AcpSession implements AgentRunner {
         this.emit({ kind: "tool-input", id: call.id, name: call.name, json: JSON.stringify(fields), fields, done });
       }
       // A file written or edited is shown once what it writes is known (or the call ends).
-      const waiting = (call.name === "Write" || call.name === "Edit") && !fields && !finished;
+      const waiting =
+        !finished && ((call.name === "Write" && !fields) || (call.name === "Edit" && fields?.old_string === undefined));
       if ((fields || input) && !waiting) {
         this.emit({ kind: "tool-input-end", id: call.id, name: call.name, input: { ...input, ...fields } });
         call.shown = true;
@@ -861,10 +864,10 @@ function pathOf(u: Loose): string | undefined {
 export function fieldsOf(name: string, u: Loose, root: string): Record<string, string> | undefined {
   const args = argsOf(u);
   const rel = (p: string) => relative(real(root), real(isAbsolute(p) ? p : resolve(root, p)));
-  const path = args.Path ?? args.AbsolutePath ?? u?.locations?.[0]?.path;
+  const diff = (u?.content ?? []).find((x: Loose) => x?.type === "diff" && typeof x.newText === "string");
+  const path = args.Path ?? args.AbsolutePath ?? u?.locations?.[0]?.path ?? diff?.path;
   if (name === "Write") {
-    const diff = (u?.content ?? []).find((x: Loose) => x?.type === "diff" && typeof x.newText === "string");
-    const file = path ?? diff?.path;
+    const file = path;
     const content = typeof args.Content === "string" ? args.Content : diff?.newText;
     if (!file || typeof content !== "string") return undefined;
     return { file_path: rel(file), content };
@@ -873,6 +876,9 @@ export function fieldsOf(name: string, u: Loose, root: string): Record<string, s
     if (!path) return undefined;
     if (typeof args.Target === "string" && typeof args.Replacement === "string")
       return { file_path: rel(path), old_string: args.Target, new_string: args.Replacement };
+    // A diff of the CLI's says the same.
+    if (diff && typeof diff.oldText === "string")
+      return { file_path: rel(path), old_string: diff.oldText, new_string: diff.newText };
     return { file_path: rel(path) };
   }
   if (name === "Read") return path ? { file_path: rel(path) } : undefined;

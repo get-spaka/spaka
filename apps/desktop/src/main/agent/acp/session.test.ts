@@ -1090,3 +1090,71 @@ test("a write named by its location and its diff, then ended bare: shown whole o
   ]);
   expect(prompts()[1]).toBe("menu.json is not valid JSON.");
 });
+
+test("an edit named by its location, then its arguments, or by a diff alone: shown with what it replaces; a later text keeps the diff", async () => {
+  const page = join(project.path, "pages/index.liquid");
+  script({
+    turns: [
+      [
+        {
+          update: {
+            sessionUpdate: "tool_call",
+            toolCallId: "e1",
+            name: "edit_file",
+            status: "pending",
+            kind: "edit",
+            locations: [{ path: page }],
+          },
+        },
+        {
+          update: {
+            sessionUpdate: "tool_call_update",
+            toolCallId: "e1",
+            name: "edit_file",
+            args: { Target: "Hello", Replacement: "Bonjour" },
+            status: "completed",
+            kind: "edit",
+          },
+        },
+        {
+          update: {
+            sessionUpdate: "tool_call",
+            toolCallId: "e2",
+            name: "edit_file",
+            status: "in_progress",
+            kind: "edit",
+            content: [{ type: "diff", path: page, oldText: "Bonjour", newText: "Salut" }],
+          },
+        },
+        {
+          update: {
+            sessionUpdate: "tool_call_update",
+            toolCallId: "e2",
+            status: "completed",
+            content: [{ type: "content", content: { type: "text", text: "Edited" } }],
+          },
+        },
+      ],
+    ],
+  });
+  const checked: unknown[] = [];
+  const watching = {
+    placed: () => {},
+    afterTool: (_tool: string, input: unknown) => {
+      checked.push(input);
+      return undefined;
+    },
+    beforeStop: async () => undefined,
+  } as unknown as TurnChecks;
+  const { turn, agentEvents } = session(undefined, watching);
+  await turn("Un site");
+  const ends = agentEvents.filter((e) => e.kind === "tool-input-end").map((e) => ("input" in e ? e.input : undefined));
+  expect(ends).toEqual([
+    expect.objectContaining({ file_path: "pages/index.liquid", old_string: "Hello", new_string: "Bonjour" }),
+    expect.objectContaining({ file_path: "pages/index.liquid", old_string: "Bonjour", new_string: "Salut" }),
+  ]);
+  expect(checked).toEqual([
+    expect.objectContaining({ file_path: "pages/index.liquid", old_string: "Hello" }),
+    expect.objectContaining({ file_path: "pages/index.liquid", old_string: "Bonjour" }),
+  ]);
+});
