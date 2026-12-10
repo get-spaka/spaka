@@ -6,7 +6,7 @@
 // in the site's language (Q325).
 import { escapeHtml } from "./escape.ts";
 import type { ProjectSource } from "./source.ts";
-import { attributeOf, openingTags, TAG_REST_LAZY } from "./tags.ts";
+import { attributeOf, openingTags, TAG_REST } from "./tags.ts";
 
 export type Credit = {
   title?: string;
@@ -105,11 +105,10 @@ const CREDITS_WORDS: Record<string, CreditsWords> = {
   pl: { title: "Źródła zdjęć", by: "autor:", via: "źródło:", home: "Strona główna" },
 };
 
-const HTML_LANG = new RegExp(`<html\\b${TAG_REST_LAZY}\\slang\\s*=\\s*["']?([a-z]{2,3}(?:-[a-z0-9]+)*)`, "i");
-
 /** The language a page says it is in (`<html lang="fr-CA">` gives "fr-CA"), if any. */
 export function pageLanguage(html: string): string | undefined {
-  return HTML_LANG.exec(html)?.[1];
+  const root = html.match(openingTags("html"))?.[0];
+  return /^\s*([a-z]{2,3}(?:-[a-z0-9]+)*)/i.exec(root ? (attributeOf(root, "lang") ?? "") : "")?.[1];
 }
 
 /** The credits' words for a language: by its first part, Norwegian as one, English otherwise. */
@@ -118,9 +117,8 @@ export function creditsWords(language: string | undefined): CreditsWords {
   return CREDITS_WORDS[primary === "no" || primary === "nn" ? "nb" : primary] ?? ENGLISH;
 }
 
-/** An element marked as the credits, and a link to them, read outside quoted values. */
-const CREDITS_ELEMENT = new RegExp(`<[a-z]${TAG_REST_LAZY}\\sdata-spaka-credits\\b`, "i");
-const CREDITS_LINK = new RegExp(`<a\\b${TAG_REST_LAZY}\\shref\\s*=\\s*["']?\\/credits\\/?(?=["'\\s>#?])`, "i");
+/** Every opening tag, for the credits element. */
+const ANY_TAG = new RegExp(`<[a-z]${TAG_REST}>`, "gi");
 
 /**
  * The credits link, at the end of the page's last footer, or of its body
@@ -129,8 +127,10 @@ const CREDITS_LINK = new RegExp(`<a\\b${TAG_REST_LAZY}\\shref\\s*=\\s*["']?\\/cr
  */
 export function addCreditsLink(html: string): string {
   // Already there: the element itself, not a stylesheet's selector naming it.
-  if (CREDITS_ELEMENT.test(html)) return html;
-  if (CREDITS_LINK.test(html)) return html;
+  const marked = (tag: string) => attributeOf(tag, "data-spaka-credits") !== undefined;
+  if (html.includes("data-spaka-credits") && (html.match(ANY_TAG) ?? []).some(marked)) return html;
+  const toCredits = (tag: string) => /^\/credits\/?(?:[#?]|$)/i.test(attributeOf(tag, "href") ?? "");
+  if ((html.match(openingTags("a")) ?? []).some(toCredits)) return html;
   const words = creditsWords(pageLanguage(html));
   const link = `<p data-spaka-credits style="margin:0.75rem 0 0;font-size:0.75rem;opacity:0.7"><a href="${CREDITS_ROUTE}" style="color:inherit">${escapeHtml(words.title)}</a></p>`;
   const footer = html.toLowerCase().lastIndexOf("</footer>");

@@ -61,7 +61,7 @@ import {
 } from "./server.ts";
 import { type Kit, kitOf } from "./site-package.ts";
 import type { ProjectSource } from "./source.ts";
-import { attributeOf, NAME_END, TAG_REST, TAG_REST_LAZY } from "./tags.ts";
+import { attributeOf, NAME_END, TAG_REST } from "./tags.ts";
 import { injectTrace, repairTemplate } from "./template.ts";
 import { repairCss, themeStyle } from "./theme.ts";
 
@@ -795,23 +795,19 @@ export function injectHead(html: string, head: string): string {
   return `<!doctype html><html><head>${head}</head><body>${html}</body></html>`;
 }
 
-/** A <style> or <link> not marked yet, its name and the rest of its tag in groups. */
-const PAGE_STYLE_TAGS = new RegExp(
-  `<(style|link)${NAME_END}(?!${TAG_REST_LAZY}\\sdata-spaka-(?:page|runtime)\\b)(${TAG_REST})>`,
-  "gi",
-);
+/** A <style> or a <link>, its name and the rest of its tag in groups. */
+const PAGE_STYLE_TAGS = new RegExp(`<(style|link)${NAME_END}(${TAG_REST})>`, "gi");
 
 /** Adds data-spaka-page to the <style> and <link rel="stylesheet"> elements of the page's head. */
 export function markPageStyles(html: string): string {
   const end = html.search(/<\/head\s*>/i);
   if (end < 0) return html;
-  const head = html
-    .slice(0, end)
-    .replace(PAGE_STYLE_TAGS, (tag, name: string, rest: string) =>
-      name.toLowerCase() === "link" && !/^\s*stylesheet/i.test(attributeOf(tag, "rel") ?? "")
-        ? tag
-        : `<${name} data-spaka-page${rest}>`,
-    );
+  const head = html.slice(0, end).replace(PAGE_STYLE_TAGS, (tag, name: string, rest: string) => {
+    if (attributeOf(tag, "data-spaka-page") !== undefined || attributeOf(tag, "data-spaka-runtime") !== undefined)
+      return tag;
+    if (name.toLowerCase() === "link" && !/^\s*stylesheet/i.test(attributeOf(tag, "rel") ?? "")) return tag;
+    return `<${name} data-spaka-page${rest}>`;
+  });
   return head + html.slice(end);
 }
 

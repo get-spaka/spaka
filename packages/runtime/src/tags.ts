@@ -15,9 +15,6 @@ const PIECE = `(?:[^>"']|(?<==${SPACE}*)"[^"]*"|(?<==${SPACE}*)'[^']*'|(?<!=${SP
 /** What follows a tag's name up to its closing ">", for a regular expression's source. */
 export const TAG_REST = `${PIECE}*`;
 
-/** The same, as few pieces as needed: for a pattern that looks for an attribute inside the tag. */
-export const TAG_REST_LAZY = `${PIECE}*?`;
-
 /** Where a tag's name ends: <form-field> is not a <form>. */
 export const NAME_END = String.raw`(?=[\t\n\f\r />])`;
 
@@ -26,21 +23,73 @@ export function openingTags(name: string): RegExp {
   return new RegExp(`<${name}${NAME_END}${TAG_REST}>`, "gi");
 }
 
+const isSpace = (c: string | undefined) => c === " " || c === "\t" || c === "\n" || c === "\f" || c === "\r";
+
+/** An attribute of an opening tag, where it is in the tag, and where its value is (start = end without one). */
+export type Attribute = {
+  name: string;
+  value: string | undefined;
+  start: number;
+  end: number;
+  valueStart: number;
+  valueEnd: number;
+};
+
 /**
- * Each attribute of a tag in turn, its name and value in groups. The next one
- * starts after a space or right after a quoted value (class="a"id="b", which
- * browsers read), so a quoted value is never searched for another.
+ * The attributes of an opening tag, read as the browser reads them: a name
+ * ends at a space, "/", ">" or "=", a value is quoted or ends at a space or
+ * ">", and the next attribute may follow a quoted value with no space
+ * (class="a"id="b"). A quoted value is never searched for another.
  */
-const ATTRIBUTE = /(?:\s|(?<=["']))([^\s"'>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g;
+export function attributesOf(tag: string): Attribute[] {
+  const out: Attribute[] = [];
+  let i = 1;
+  while (i < tag.length && !isSpace(tag[i]) && tag[i] !== "/" && tag[i] !== ">") i++;
+  while (i < tag.length && tag[i] !== ">") {
+    if (isSpace(tag[i]) || tag[i] === "/") {
+      i++;
+      continue;
+    }
+    const start = i;
+    i++; // A first "=" belongs to the name.
+    while (i < tag.length && !isSpace(tag[i]) && !"/>=".includes(tag[i] as string)) i++;
+    const name = tag.slice(start, i);
+    let j = i;
+    while (isSpace(tag[j])) j++;
+    if (tag[j] !== "=") {
+      out.push({ name, value: undefined, start, end: i, valueStart: i, valueEnd: i });
+      continue;
+    }
+    j++;
+    while (isSpace(tag[j])) j++;
+    const quote = tag[j];
+    if (quote === '"' || quote === "'") {
+      const close = tag.indexOf(quote, j + 1);
+      const valueEnd = close < 0 ? tag.length : close;
+      i = close < 0 ? tag.length : close + 1;
+      out.push({ name, value: tag.slice(j + 1, valueEnd), start, end: i, valueStart: j + 1, valueEnd });
+    } else {
+      i = j;
+      while (i < tag.length && !isSpace(tag[i]) && tag[i] !== ">") i++;
+      out.push({ name, value: tag.slice(j, i), start, end: i, valueStart: j, valueEnd: i });
+    }
+  }
+  return out;
+}
 
 /** An attribute's value in an opening tag ("" when it has none), or undefined when the tag lacks it. */
 export function attributeOf(tag: string, name: string): string | undefined {
-  for (const [, n, dq, sq, bare] of tag.matchAll(ATTRIBUTE))
-    if (n?.toLowerCase() === name.toLowerCase()) return dq ?? sq ?? bare ?? "";
-  return undefined;
+  const found = attributesOf(tag).find((a) => a.name.toLowerCase() === name.toLowerCase());
+  return found ? (found.value ?? "") : undefined;
 }
 
-/** An opening tag without the attributes whose name passes the test (a regular expression without the g flag). */
+/** An opening tag without the attributes whose name passes the test (a regular expression without the g flag), each with the space before it. */
 export function withoutAttributes(tag: string, names: RegExp): string {
-  return tag.replace(ATTRIBUTE, (all, name: string) => (names.test(name) ? "" : all));
+  let out = tag;
+  for (const a of attributesOf(tag).reverse()) {
+    if (!names.test(a.name)) continue;
+    const start = isSpace(tag[a.start - 1]) ? a.start - 1 : a.start;
+    out = out.slice(0, start) + out.slice(a.end);
+  }
+  return out;
 }

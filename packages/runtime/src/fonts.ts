@@ -5,7 +5,7 @@
 // head puts each name right after its family in the theme, and preloads the
 // files of the heading's and the body's fonts.
 
-import { TAG_REST } from "./tags.ts";
+import { NAME_END, TAG_REST } from "./tags.ts";
 
 /** What the export found about the site's fonts. */
 export type SiteFonts = {
@@ -45,7 +45,7 @@ export function withFallbackFamilies(css: string, families: string[]): string {
     .join("");
 }
 
-const HEADING = new RegExp(`<h1\\b${TAG_REST}>([\\s\\S]*?)<\\/h1>`, "i");
+const HEADING = new RegExp(`<h1${NAME_END}${TAG_REST}>([\\s\\S]*?)<\\/h1>`, "i");
 
 /** Whether a page's first heading holds an italic word: <h1>Five rooms around a <em>courtyard</em></h1>. */
 const italicHeading = (page: string) => /<(?:em|i)\b/i.test(HEADING.exec(page)?.[1] ?? "");

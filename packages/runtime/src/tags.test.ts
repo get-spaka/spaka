@@ -75,7 +75,13 @@ describe("the trap field (Q180) of a form with a handler", () => {
   });
 
   test("is added to a form written in capitals", () => {
-    expect(addTrapFields(`<FORM ACTION="/_data/x"></FORM>`)).toContain(TRAP_FIELD);
+    const html = addTrapFields(`<form hx-post="/_data/a"></form><FORM ACTION="/_DATA/b"></FORM>`);
+    expect(html.match(new RegExp(`name="${TRAP_FIELD}"`, "g"))).toHaveLength(2);
+  });
+
+  test("is not added for an attribute the browser reads apart", () => {
+    // data/x="…" is data, then x="…": its value is not an action.
+    expect(addTrapFields(`<form data/x="action=/_data/q"><input></form>`)).not.toContain(TRAP_FIELD);
   });
 });
 
@@ -117,11 +123,17 @@ describe("the page's head and root with > in an attribute", () => {
     expect(markPageStyles(`<head>${link}</head>`)).toBe(`<head>${link}</head>`);
   });
 
+  test("a stylesheet marked already is not marked again", () => {
+    const link = `<link rel="stylesheet"data-spaka-page href="/a.css">`;
+    expect(markPageStyles(`<head>${link}</head>`)).toBe(`<head>${link}</head>`);
+  });
+
   test("the language, the icon and the credits link are read outside quoted values", () => {
     expect(pageLanguage(`<html x-data="{ open: () => true }" lang="fr-CA">`)).toBe("fr-CA");
     expect(pageLanguage(`<html data-x="x lang=de">`)).toBeUndefined();
     expect(linksIcon(`<link data-x="a > b" rel="icon" href="/i.svg">`)).toBe(true);
     expect(linksIcon(`<link title="x rel=icon" rel="stylesheet">`)).toBe(false);
+    expect(linksIcon(`<link-x rel="icon"><link data-rel="icon" rel="stylesheet">`)).toBe(false);
     expect(addCreditsLink(`<body><a x-on:click="(e) => e" href="/credits">Credits</a></body>`)).not.toContain(
       "data-spaka-credits",
     );

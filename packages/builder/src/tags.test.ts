@@ -62,12 +62,30 @@ describe("a page under a base path with > in an attribute", () => {
   });
 
   test("reads a script's text as code, whose quotes need not pair", () => {
-    expect(page(`<script src="/a.js">if (a<b) s.split('="');</script><style>.x{background:url(/m.jpg)}</style>`)).toBe(
-      `<script src="/terra-lenta/a.js">if (a<b) s.split('="');</script><style>.x{background:url(/terra-lenta/m.jpg)}</style>`,
+    expect(
+      page(
+        `<script src="/a.js">if (a<b) s.split('="');</script><style>.x{background:url(/m.jpg)}</style><img alt="y">`,
+      ),
+    ).toBe(
+      `<script src="/terra-lenta/a.js">if (a<b) s.split('="');</script><style>.x{background:url(/terra-lenta/m.jpg)}</style><img alt="y">`,
     );
     expect(page(`<script>el.innerHTML = '<img src="/media/a.jpg">';</script>`)).toBe(
       `<script>el.innerHTML = '<img src="/terra-lenta/media/a.jpg">';</script>`,
     );
+  });
+
+  test("ends a script at its own closing tag, never at one past a comment", () => {
+    expect(page(`<!-- <script> --><style>.a{background:url(/x.jpg)}</style><script src="/b.js"></script>`)).toBe(
+      `<!-- <script> --><style>.a{background:url(/terra-lenta/x.jpg)}</style><script src="/terra-lenta/b.js"></script>`,
+    );
+    expect(page(`<script>go()</script ><style>.a{background:url(/x.jpg)}</style><script></script>`)).toBe(
+      `<script>go()</script ><style>.a{background:url(/terra-lenta/x.jpg)}</style><script></script>`,
+    );
+    expect(page(`<!-- <img src="/a.jpg"> -->`)).toBe(`<!-- <img src="/terra-lenta/a.jpg"> -->`);
+  });
+
+  test("reads attributes as the browser does", () => {
+    expect(page(`<a b/c="href=/x" href="/y">`)).toBe(`<a b/c="href=/x" href="/terra-lenta/y">`);
   });
 
   test("reads attributes with no space between them", () => {
