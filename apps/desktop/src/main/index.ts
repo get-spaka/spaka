@@ -976,6 +976,25 @@ async function main() {
         },
       },
     },
+    // Spike 6: Antigravity over ACP (Q789-Q793), only when SPAKA_AGY names its ACP server.
+    ...(process.env.SPAKA_AGY
+      ? {
+          acp: {
+            command: () => ({
+              cmd: process.env.SPAKA_AGY as string,
+              args: (process.env.SPAKA_AGY_ARGS ?? "").split(" ").filter(Boolean),
+            }),
+            home: process.env.SPAKA_AGY_HOME || join(userData, "antigravity"),
+            kit: kitFor,
+            instructions: (family, listed, search) =>
+              instructionsFor(settings.get().replyStyle, family, listed, search),
+            skills,
+            instructionsBy: (process.env.SPAKA_AGY_INSTRUCTIONS as "append" | "rules" | "none") || "append",
+            sandbox: process.env.SPAKA_AGY_SANDBOX === "1",
+            readable: launcher.readable,
+          },
+        }
+      : {}),
     modelsFile: join(userData, "claude-models.json"),
     dataFor: (id) => projects.dataFor(id),
     emitConversation: (projectId, event, seq) => {
