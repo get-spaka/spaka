@@ -766,8 +766,9 @@ function choicesOf(s: Loose): { const: string; title: string }[] {
  * skipped among others gets no field, never a choice made for the maker. The
  * maker's own words go to the question's `qN_other`, or to the question itself
  * when it is free text (a list when it is a list). What the maker changed by
- * hand while the card waited (Q294) goes only to a `qN_other`, never into an
- * answer. An answer with nowhere to go declines rather than accept nothing.
+ * hand while the card waited (Q294) goes only to the `qN_other` of a question
+ * they answered, never into an answer. When any of their words has nowhere to
+ * go, the whole card declines rather than lose them.
  */
 export function elicitationAnswer(
   props: Record<string, Loose>,
@@ -779,16 +780,23 @@ export function elicitationAnswer(
   if (answer.kind !== "choices" && answer.kind !== "words") return { action: "decline" };
   const content: Record<string, unknown> = {};
   const list = (k: string) => props[k]?.type === "array";
+  const answered: string[] = [];
+  let lost = false;
   const ownWords = (k: string, text: string) => {
     if (props[`${k}_other`]) content[`${k}_other`] = text;
     else if (!choicesOf(props[k]).length) content[k] = list(k) ? [text] : text;
+    else lost = true;
   };
   if (answer.kind === "words") {
-    if (keys[0]) ownWords(keys[0], answer.text);
+    if (keys[0]) {
+      ownWords(keys[0], answer.text);
+      answered.push(keys[0]);
+    }
   } else {
     keys.forEach((k, i) => {
       const picked = answer.answers[questions[i]?.question ?? ""];
       if (picked === undefined) return;
+      answered.push(k);
       const labels = Array.isArray(picked) ? picked : [picked];
       const choices = choicesOf(props[k]);
       const known = labels.flatMap((l) => choices.filter((c) => c.title === l).map((c) => c.const));
@@ -798,9 +806,10 @@ export function elicitationAnswer(
       if (own.length) ownWords(k, own.join(", "));
     });
   }
-  const other = keys.map((k) => `${k}_other`).find((k) => props[k]);
+  if (lost || !Object.keys(content).length) return { action: "decline" };
+  const other = answered.map((k) => `${k}_other`).find((k) => props[k]);
   if (note && other) content[other] = content[other] ? `${content[other]}\n\n${note}` : note;
-  return Object.keys(content).length ? { action: "accept", content } : { action: "decline" };
+  return { action: "accept", content };
 }
 
 let counter = 0;

@@ -392,7 +392,7 @@ test("the elicitation's answer: several choices, the maker's own words, a skippe
       { kind: "choices", answers: { "Tone?": "Warm" } },
       "The maker edited pages/index.liquid.",
     ),
-  ).toEqual({ action: "accept", content: { q2: "1", q1_other: "The maker edited pages/index.liquid." } });
+  ).toEqual({ action: "accept", content: { q2: "1", q2_other: "The maker edited pages/index.liquid." } });
   expect(elicitationAnswer(props, keys, questions, { kind: "skipped" })).toEqual({ action: "decline" });
 });
 
@@ -733,4 +733,18 @@ test("an answer in the maker's own words: in the question's own field when it is
   expect(elicitationAnswer(tone, ["q1"], [q("Tone?")], { kind: "choices", answers: { "Tone?": "Playful" } })).toEqual({
     action: "decline",
   });
+  // A list with choices and no free field: a word of the maker's that fits none declines the card, even beside a choice.
+  const pages = { q1: { type: "array", title: "Pages?", items: { oneOf: [{ const: "1", title: "Blog" }] } } };
+  expect(
+    elicitationAnswer(pages, ["q1"], [q("Pages?")], { kind: "choices", answers: { "Pages?": ["Blog", "Shop"] } }),
+  ).toEqual({
+    action: "decline",
+  });
+  // One question's lost words decline the whole card, not that question alone.
+  expect(
+    elicitationAnswer({ ...name, q2: tone.q1 }, ["q1", "q2"], [q("Business name?"), q("Tone?")], {
+      kind: "choices",
+      answers: { "Business name?": "Bloom", "Tone?": "Playful" },
+    }),
+  ).toEqual({ action: "decline" });
 });
