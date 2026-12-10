@@ -66,6 +66,9 @@ type Call = {
   hidden: boolean;
   /** Its arguments, gathered from all its updates: one may carry some, another the rest, or none. */
   args: Record<string, unknown>;
+  /** Its file and its content as the CLI also gives them, `locations` and a diff, kept for the updates without. */
+  locations?: unknown[];
+  content?: unknown[];
 };
 
 /** Antigravity's own tools whose writes Spaka checks, as Pi's harness does after each call. */
@@ -551,8 +554,10 @@ export class AcpSession implements AgentRunner {
     }
     const finished = u.status === "completed" || u.status === "failed";
     call.args = { ...call.args, ...argsOf(u) };
-    // This update, with the arguments of all the call's updates so far.
-    const whole = { ...u, args: call.args };
+    if (Array.isArray(u.locations) && u.locations.length) call.locations = u.locations;
+    if (Array.isArray(u.content) && u.content.length) call.content = u.content;
+    // This update, with what all the call's updates said so far.
+    const whole = { ...u, args: call.args, locations: call.locations, content: call.content };
     const fields = fieldsOf(call.name, whole, this.project.path);
     // A file's call waits for its path: Antigravity's own files (its plan, its MCP schemas, in its own place) are not the website's.
     const path = FILE_TOOLS.has(call.name) ? pathOf(whole) : undefined;
@@ -574,7 +579,9 @@ export class AcpSession implements AgentRunner {
         const done = Object.fromEntries(Object.keys(fields).map((k) => [k, true]));
         this.emit({ kind: "tool-input", id: call.id, name: call.name, json: JSON.stringify(fields), fields, done });
       }
-      if (fields || input) {
+      // A file written or edited is shown once what it writes is known (or the call ends).
+      const waiting = (call.name === "Write" || call.name === "Edit") && !fields && !finished;
+      if ((fields || input) && !waiting) {
         this.emit({ kind: "tool-input-end", id: call.id, name: call.name, input: { ...input, ...fields } });
         call.shown = true;
       }

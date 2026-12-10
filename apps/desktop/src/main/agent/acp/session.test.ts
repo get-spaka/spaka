@@ -1046,3 +1046,47 @@ test("a write's notes alone send it back: the checks before stopping keep their 
   expect(agains).toEqual([false, false, false, true]);
   expect(events.at(-1)).toMatchObject({ type: "turn-end", status: "done" });
 });
+
+test("a write named by its location and its diff, then ended bare: shown whole once known, and checked", async () => {
+  const data = join(project.path, "data/menu/menu.json");
+  script({
+    turns: [
+      [
+        {
+          update: {
+            sessionUpdate: "tool_call",
+            toolCallId: "w1",
+            name: "write_file",
+            status: "pending",
+            kind: "edit",
+            locations: [{ path: data }],
+          },
+        },
+        {
+          update: {
+            sessionUpdate: "tool_call_update",
+            toolCallId: "w1",
+            status: "in_progress",
+            content: [{ type: "diff", path: data, oldText: null, newText: "{" }],
+          },
+        },
+        { update: { sessionUpdate: "tool_call_update", toolCallId: "w1", status: "completed" } },
+      ],
+      [],
+    ],
+  });
+  const watching = {
+    placed: () => {},
+    afterTool: (tool: string, input: { file_path?: string; content?: string }) =>
+      tool === "Write" && input.file_path === "data/menu/menu.json" && input.content === "{"
+        ? "menu.json is not valid JSON."
+        : undefined,
+    beforeStop: async () => undefined,
+  } as unknown as TurnChecks;
+  const { turn, agentEvents } = session(undefined, watching);
+  await turn("Un site");
+  expect(agentEvents.filter((e) => e.kind === "tool-input-end")).toEqual([
+    { kind: "tool-input-end", id: "w1", name: "Write", input: { file_path: "data/menu/menu.json", content: "{" } },
+  ]);
+  expect(prompts()[1]).toBe("menu.json is not valid JSON.");
+});
