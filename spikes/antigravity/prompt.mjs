@@ -21,6 +21,7 @@ let firstText = null;
 
 const agent = startAgent({
   cmd,
+  args: (process.env.AGY_ARGS ?? "").split(" ").filter(Boolean),
   cwd: project,
   env: { HOME: home },
   log,

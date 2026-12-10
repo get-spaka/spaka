@@ -6,8 +6,8 @@
 // Antigravity writes each file whole (spike 4, Q790): the preview shows it at
 // once, as soon as the call that writes it is known.
 import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
-import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { appendFileSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { z } from "zod";
 import type { AgentQuestion, ConversationEvent, QuestionAnswer } from "../../../shared/conversation";
 import type { AgentMode, Effort, ProjectInfo } from "../../../shared/ipc";
@@ -375,12 +375,19 @@ export class AcpSession implements AgentRunner {
       // Plan mode (Q286): what changes the project waits for the plan.
       const refuse = this.mode === "plan" && writes;
       // A write outside the project is refused (ADR 0007), as the file requests below.
-      const paths: string[] = (p.toolCall?.content ?? []).flatMap((c: { path?: string }) => (c.path ? [c.path] : []));
+      const paths: string[] = writes
+        ? [
+            ...(p.toolCall?.content ?? []).flatMap((c: { path?: string }) => (c.path ? [c.path] : [])),
+            ...(p.toolCall?.locations ?? []).flatMap((c: { path?: string }) => (c.path ? [c.path] : [])),
+          ]
+        : [];
       const outside = paths.some((x) => !this.inside(x));
       const pick =
         refuse || outside
           ? (opts.find((o) => o.kind === "reject_once") ?? opts.find((o) => o.kind.startsWith("reject")))
           : (opts.find((o) => o.kind === "allow_always") ?? opts.find((o) => o.kind === "allow_once"));
+      if (pick?.kind.startsWith("reject"))
+        this.log(`permission refused (${refuse ? "plan" : "outside"}): ${JSON.stringify(p.toolCall).slice(0, 800)}`);
       if (pick?.kind.startsWith("reject") && p.toolCall?.toolCallId) {
         const call = this.calls.get(p.toolCall.toolCallId);
         if (call) this.emit({ kind: "permission-denied", id: call.id, name: call.name, message: "refused" });
@@ -420,8 +427,16 @@ export class AcpSession implements AgentRunner {
   private abs(p: string) {
     return isAbsolute(p) ? p : resolve(this.project.path, p);
   }
+  /** Within the project, compared as real paths: the CLI names /var/folders as /private/var/folders. */
   private inside(p: string) {
-    const rel = relative(this.project.path, this.abs(p));
+    const real = (x: string): string => {
+      try {
+        return realpathSync(x);
+      } catch {
+        return join(real(dirname(x)), basename(x));
+      }
+    };
+    const rel = relative(real(this.project.path), real(this.abs(p)));
     return !rel.startsWith("..") && !isAbsolute(rel);
   }
   private readablePath(p: string) {
@@ -576,7 +591,10 @@ export class AcpSession implements AgentRunner {
 function canonical(u: any): string | undefined {
   const title: string = u.title ?? "";
   // Antigravity names a tool of an MCP server "<server>_<tool>".
-  const spaka = /^(?:Run(?:ning)?\s+)?(?:spaka_|mcp__spaka__)([A-Za-z_]+)\??$/.exec(title.trim());
+  const spaka =
+    /^(?:Run(?:ning)?\s+)?(?:spaka_|mcp__spaka__)([A-Za-z_]+)\??$/.exec(title.trim()) ??
+    // The CLI's 1.5.28 says "MCP Tool <name>"; Spaka's server is the only one it is given.
+    /^MCP Tool\s+([A-Za-z_]+)$/.exec(title.trim());
   if (spaka) {
     const tool = spaka[1] as string;
     if (tool === "AskUserQuestion") return "AskUserQuestion";
@@ -610,8 +628,9 @@ function fieldsOf(name: string, u: any, root: string): Record<string, string> | 
       (x: { path?: string; newText?: string }) => x?.path && typeof x.newText === "string",
     );
     const raw = u.rawInput ?? {};
-    const path = c?.path ?? raw.target_file ?? raw.TargetFile;
-    const content = c?.newText ?? raw.code_content ?? raw.CodeContent;
+    // The registry's 1.5.2 sends the content as a diff and target_file; the CLI's 1.5.28, Path and Content.
+    const path = c?.path ?? raw.target_file ?? raw.TargetFile ?? raw.Path;
+    const content = c?.newText ?? raw.code_content ?? raw.CodeContent ?? raw.Content;
     if (!path || typeof content !== "string") return undefined;
     return { file_path: relative(root, isAbsolute(path) ? path : resolve(root, path)), content };
   }
