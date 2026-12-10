@@ -968,7 +968,7 @@ test("after Build, the checks run in the same turn; a write's arguments seen ear
   expect(events.at(-1)).toMatchObject({ type: "turn-end", status: "done" });
 });
 
-test("closed or started over while a plan waits: the card is left unanswered, the turn stopped, the next one runs", async () => {
+test("started over while a plan waits: the card is left unanswered, the turn stopped, the next one runs", async () => {
   script({ turns: [[{ plan: "Plan" }], []] });
   const { s, turn, items, events, until } = session();
   await s.setMode("plan");
@@ -987,7 +987,7 @@ test("closed or started over while a plan waits: the card is left unanswered, th
   expect(events.at(-1)).toMatchObject({ type: "turn-end", status: "done" });
 });
 
-test("Build, then Plan again, while a plan waits: Build approves it and the next message is built, not planned", async () => {
+test("the selector set to Build then Plan again while a plan waits: once approved, the next message is built, not planned", async () => {
   script({ turns: [[{ plan: "Plan" }], [], []] });
   const { s, turn, items, until } = session();
   await s.setMode("plan");
@@ -999,4 +999,50 @@ test("Build, then Plan again, while a plan waits: Build approves it and the next
   await done;
   await turn("Encore");
   expect(prompts()[2]).toBe("Encore");
+});
+
+test("a write's notes alone send it back: the checks before stopping keep their first round, even past the cap; arguments in two updates are checked whole", async () => {
+  const data = join(project.path, "data/menu/menu.json");
+  const bad = (id: string): FakeStep[] => [
+    {
+      update: {
+        sessionUpdate: "tool_call",
+        toolCallId: id,
+        name: "write_file",
+        args: { Path: data },
+        status: "pending",
+        kind: "edit",
+      },
+    },
+    {
+      update: {
+        sessionUpdate: "tool_call_update",
+        toolCallId: id,
+        name: "write_file",
+        args: { Content: "{" },
+        status: "completed",
+        kind: "edit",
+      },
+    },
+  ];
+  script({ turns: [bad("w1"), bad("w2"), [], [], []] });
+  const agains: boolean[] = [];
+  const watching = {
+    placed: () => {},
+    afterTool: (tool: string, input: { file_path?: string; content?: string }) =>
+      tool === "Write" && input.file_path === "data/menu/menu.json" && input.content === "{"
+        ? "menu.json is not valid JSON."
+        : undefined,
+    // Samples are left only from the third stop on.
+    beforeStop: async (again: boolean) => {
+      agains.push(again);
+      return !again && agains.length >= 3 ? "Samples left." : undefined;
+    },
+  } as unknown as TurnChecks;
+  const { turn, events } = session(undefined, watching);
+  await turn("Un site");
+  // Two send-backs for the writes, then the checks' own round past the cap, then the end.
+  expect(prompts().slice(1)).toEqual(["menu.json is not valid JSON.", "menu.json is not valid JSON.", "Samples left."]);
+  expect(agains).toEqual([false, false, false, true]);
+  expect(events.at(-1)).toMatchObject({ type: "turn-end", status: "done" });
 });

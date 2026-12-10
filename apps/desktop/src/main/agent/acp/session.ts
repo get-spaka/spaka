@@ -64,8 +64,8 @@ type Call = {
   started: boolean;
   shown: boolean;
   hidden: boolean;
-  /** Its arguments as last seen: an update may carry none. */
-  input?: Record<string, unknown>;
+  /** Its arguments, gathered from all its updates: one may carry some, another the rest, or none. */
+  args: Record<string, unknown>;
 };
 
 /** Antigravity's own tools whose writes Spaka checks, as Pi's harness does after each call. */
@@ -486,10 +486,13 @@ export class AcpSession implements AgentRunner {
     if (!mine() || this.stopping) return undefined;
     if (this.mode === "plan") return this.planned();
     // Run at each stop, as Pi's harness does (records named, what it placed forgotten); `again` once they sent it back.
+    const first = !this.stopChecked;
     const before = await this.kit?.checks.beforeStop(this.stopChecked);
     if (before) this.stopChecked = true;
     const notes = [...this.notes, ...(before ? [before] : [])];
-    if (!notes.length || !mine() || this.sentBack >= SEND_BACKS) return undefined;
+    // The checks before stopping get their one round even when the writes' notes spent the others.
+    const capped = this.sentBack >= SEND_BACKS && !(before && first);
+    if (!notes.length || !mine() || capped) return undefined;
     this.sentBack++;
     this.log(`sent back: ${notes.join(" / ").slice(0, 300)}`);
     return notes.join("\n\n");
@@ -543,13 +546,16 @@ export class AcpSession implements AgentRunner {
     if (!call) {
       const name = canonical(u);
       if (!name) return;
-      call = { id: u.toolCallId, name, started: false, shown: false, hidden: false };
+      call = { id: u.toolCallId, name, started: false, shown: false, hidden: false, args: {} };
       this.calls.set(call.id, call);
     }
     const finished = u.status === "completed" || u.status === "failed";
-    const fields = fieldsOf(call.name, u, this.project.path);
+    call.args = { ...call.args, ...argsOf(u) };
+    // This update, with the arguments of all the call's updates so far.
+    const whole = { ...u, args: call.args };
+    const fields = fieldsOf(call.name, whole, this.project.path);
     // A file's call waits for its path: Antigravity's own files (its plan, its MCP schemas, in its own place) are not the website's.
-    const path = FILE_TOOLS.has(call.name) ? pathOf(u) : undefined;
+    const path = FILE_TOOLS.has(call.name) ? pathOf(whole) : undefined;
     if (!call.started && !call.hidden && (path !== undefined || !FILE_TOOLS.has(call.name) || finished)) {
       call.hidden = path !== undefined && !this.inside(path);
       this.log(`call +${Date.now() - this.turnStart}ms ${call.name} (${u.title ?? ""})${call.hidden ? " hidden" : ""}`);
@@ -562,9 +568,8 @@ export class AcpSession implements AgentRunner {
       if (finished) this.calls.delete(call.id);
       return;
     }
-    if (fields || Object.keys(inputOf(u) ?? {}).length) call.input = { ...call.input, ...inputOf(u), ...fields };
     if (!call.shown) {
-      const input = inputOf(u);
+      const input = inputOf(whole);
       if (fields) {
         const done = Object.fromEntries(Object.keys(fields).map((k) => [k, true]));
         this.emit({ kind: "tool-input", id: call.id, name: call.name, json: JSON.stringify(fields), fields, done });
@@ -577,7 +582,7 @@ export class AcpSession implements AgentRunner {
     if (finished) {
       // Spaka's checks of what Antigravity's own tools wrote, sent back when its prompt ends (next()).
       if (u.status !== "failed" && OWN_CHECKED.has(call.name)) {
-        const note = this.kit?.checks.afterTool(call.name, { ...call.input, ...inputOf(u), ...fields });
+        const note = this.kit?.checks.afterTool(call.name, { ...inputOf(whole), ...fields });
         if (note) this.notes.push(note);
       }
       this.emit({
