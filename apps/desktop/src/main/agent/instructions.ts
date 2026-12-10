@@ -17,7 +17,7 @@ export const REPLY_STYLE_NOTES: Record<ReplyStyle, string> = {
 };
 
 /** Which agent the instructions are for (ADR 0012): Claude, or a model of Spaka's own harness. */
-export type InstructionsFamily = "claude" | "openai" | "gemini";
+export type InstructionsFamily = "claude" | "openai" | "gemini" | "antigravity";
 
 /** A skill as the harness's instructions list it: its name, what it covers, and its file. */
 export type SkillListing = { name: string; description: string; file: string };
@@ -41,6 +41,13 @@ export function instructionsFor(
 /** Each change from Claude's instructions, the sentence it replaces first. */
 const HARNESS_CHANGES: Record<Exclude<InstructionsFamily, "claude">, [string, string][]> = {
   openai: [
+    [
+      "Use Edit for later changes, one Edit per change; never MultiEdit.",
+      "Use Edit for later changes, one Edit per change.",
+    ],
+  ],
+  // Antigravity keeps its own tools (Q792), named here as Claude's.
+  antigravity: [
     [
       "Use Edit for later changes, one Edit per change; never MultiEdit.",
       "Use Edit for later changes, one Edit per change.",
@@ -80,8 +87,15 @@ function harnessInstructions(
   const listed = skills.length
     ? `# Skills\n\nA skill is how to do one kind of work in Spaka, in a file. When the instructions or your work call for a skill, read its file with Read first, then the files it points to when you need them.\n\n${skills.map((s) => `- ${s.name}: ${s.description} (${s.file})`).join("\n")}`
     : "";
-  return [text, family === "gemini" ? LONG_FILES : "", listed].filter(Boolean).join("\n\n");
+  return [text, family === "gemini" ? LONG_FILES : "", family === "antigravity" ? ANTIGRAVITY_TOOLS : "", listed]
+    .filter(Boolean)
+    .join("\n\n");
 }
+
+/** How Spaka's words for tools map to Antigravity's own, and where Spaka's are (Q792). */
+const ANTIGRAVITY_TOOLS = `# Your tools in Spaka
+
+These instructions name tools as Spaka's other agents have them. Yours stand for them: your tool that creates a file is Write, the one that edits a file is Edit, the one that views a file is Read, your terminal is Bash, and your question tool, ask_question, is AskUserQuestion: Spaka shows its questions as cards and your turn goes on once the maker answered. Spaka's own tools (look_at_preview, find_blocks, use_block, find_images, use_image, generate_image and the others named here) are those of the MCP server "spaka": call them there, never one of yours in their place. Do not make images with a tool of your own: use Spaka's find_images and use_image, or its generate_image when it has one.`;
 
 /**
  * On Windows the shell is Windows PowerShell under Spaka's sandbox (Q606),

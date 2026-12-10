@@ -2,11 +2,11 @@
 
 Decisions Q789-Q802 (`docs/v2.0-decisions.md`, section "Antigravity on a Google AI subscription"). Spike 6's report: `docs/spikes/antigravity.md`; its code on the branch `spike/antigravity`, not merged.
 
-## Status (2026-12-10): planned
+## Status (2026-12-10): slice 0 built
 
 | Slice | Done | Commits |
 |---|---|---|
-| 0. The session in the app | | |
+| 0. The session in the app | 2026-12-10 | this branch's pull request |
 | 1. Questions, plans and checks | | |
 | 2. Spaka's copy of the CLI, and a first try on Windows | | |
 | 3. The account, its models, its state | | |
@@ -78,13 +78,20 @@ Proposed by the agent, without a question:
   - **a message during a turn:** Spaka's runners refuse one today; whether the CLI's steering is worth taking is left for later.
 - Tests against a fake ACP agent that replays recorded turns, as Pi's replay does (`e2e/agent-pi-replay.e2e.ts`, `agent/pi/replay.ts`): a whole build, a question, a stop, a failed tool.
 
+**What it found (2026-12-10)**, with the real CLI 1.5.28:
+- **Plan mode holds.** Under `--dangerously-skip-permissions`, in the CLI's `plan` mode, Antigravity wrote nothing of the project. It wrote its plan, `implementation_plan.md`, into its own place (`brain/<session>/`), then ended its turn asking for a review. Slice 1's plan card comes from that file.
+- **Resuming works.** After the CLI was restarted, `session/resume` with the saved id brought the conversation back: the agent remembered a word from the turn before. Spaka keeps the id in the project's data (`antigravity-session.json`). Starting over forgets it, and an id the CLI no longer knows gives a new session.
+- **Questions are in.** The elicitation became Spaka's cards in this slice, not slice 1: in the app, a question answered on the card reached the agent, which built in the language chosen (Hydrogen, low, one page, 89 s).
+- **The malformed arguments are corrected.** Hydrogen sent six of Spaka's tools wrong arguments (`queries` for `sections`, ids for blocks); each got the tool's error, and it called again rightly.
+- **The calls by name.** The CLI names each call (`write_file`, `edit_file`, `read_file`, `run_command`, `call_mcp_tool` with `ServerName` and `ToolName`, `ask_question`), more surely than its titles. Its own files (its plan, the MCP schemas it reads) are outside the website and are not shown.
+- **No file requests.** The CLI reads and writes files itself: Spaka no longer declares ACP's `fs` capability.
+- **Steering** a running turn is left for later, as planned.
+- Until slices 2 and 3, the session runs only when `SPAKA_AGY` names the CLI.
+
 ### 1. Questions, plans and checks
 
-- **Questions:** each `elicitation/create` becomes Spaka's question card.
-  - Each field `qN`'s `oneOf` gives the choices, and `qN_other` the maker's own words; a field of kind `array` is a question with several answers.
-  - "Skip" answers `decline`, and a card left at the end of a turn answers `cancel`.
-  - Spaka's MCP AskUserQuestion is not served.
-- **Plans:** following slice 0's finding, the plan card comes from Antigravity's own proposal (its plan artifact, or an elicitation), or from ExitPlanMode served over MCP as in the spike.
+- **Questions:** built in slice 0 (each `elicitation/create` a card; "Skip" declines, a card left at a turn's end cancels). What the maker changed by hand while a question waited (Q294) is not passed on yet: it goes in with the answer here.
+- **Plans:** the CLI's plan, `implementation_plan.md` in its own place, becomes Spaka's plan card when a plan-mode turn ends. Build sets the mode back to `default` and asks Antigravity to carry the plan out; the maker's changes go back as a new message in plan mode. How a new turn starts without a message of the maker's is part of this slice.
 - **Checks:**
   - `afterTool`'s notes go back in the MCP tool's answer, as in the spike.
   - `beforeStop` runs when `session/prompt` ends. Its notes go back as a new prompt that the conversation does not show, as Pi's session does.

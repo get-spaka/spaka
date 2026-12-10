@@ -40,6 +40,7 @@ import {
   type TurnOutcome,
   troubleOf,
 } from "./account-trouble";
+import { type AcpDeps, AcpSession, isAntigravity } from "./acp/session";
 import type { AgentAuth, AuthState } from "./auth";
 import { CLAUDE_MODELS, claudeChoices } from "./claude-models";
 import { handoverNote } from "./handover";
@@ -64,6 +65,8 @@ export type AgentOptions = {
     /** Recorded replies played back in place of the providers (pi/replay.ts). */
     replay?: PiReplay;
   };
+  /** Google's Antigravity CLI over ACP, on the maker's Google sign-in (Q789-Q799). */
+  acp?: AcpDeps;
   /** Where the models Claude offers are kept between launches. */
   modelsFile?: string;
   dataFor: (projectId: string) => string;
@@ -347,8 +350,9 @@ export class Agent {
    */
   async setModel(project: ProjectInfo, model: string) {
     const session = this.sessions.get(project.id);
-    const layer = (m: string) => (accountOf(m) === "claude" ? "claude" : "pi");
-    const before = session instanceof PiSession ? "pi" : session ? "claude" : undefined;
+    const layer = (m: string) => (isAntigravity(m) ? "acp" : accountOf(m) === "claude" ? "claude" : "pi");
+    const before =
+      session instanceof AcpSession ? "acp" : session instanceof PiSession ? "pi" : session ? "claude" : undefined;
     if (!session || before === layer(model)) return void (await session?.setModel(model));
     if (session.busy) await session.stop();
     session.close();
@@ -533,6 +537,11 @@ export class Agent {
       },
     };
     const pi = this.o.pi;
+    if (isAntigravity(project.model) && this.o.acp) {
+      session = new AcpSession(project, this.o.dataFor(id), this.o.acp, handlers);
+      this.sessions.set(id, session);
+      return session;
+    }
     session =
       accountOf(project.model) !== "claude" && pi
         ? new PiSession(
