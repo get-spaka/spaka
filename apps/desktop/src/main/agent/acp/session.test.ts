@@ -683,30 +683,54 @@ test("a mode chosen during a turn, then changed back while idle, keeps the last 
 });
 
 test("Stop while the mode is being set before a message: the message is not sent", async () => {
-  script({ slowModeMs: 400, turns: [[], []] });
-  const { s, turn, events, until } = session();
-  await turn("Un site");
-  await s.setMode("plan").catch(() => undefined);
-  // setMode while idle applies at once; a mode left for the next message is the case here.
-  (s as unknown as { appliedMode: string }).appliedMode = "build";
+  const ask = {
+    ask: {
+      method: "elicitation/create",
+      params: { mode: "form", requestedSchema: { type: "object", properties: { q1: { type: "string", title: "?" } } } },
+    },
+  };
+  script({ slowModeMs: 300, turns: [[ask], []] });
+  const { s, turn, items, events, until } = session();
+  const first = turn("Un site");
+  await until(() => !!questionCard(items()));
+  // Chosen during the turn: set from the next message, before it is sent (Q436).
+  await s.setMode("plan");
+  const card = questionCard(items());
+  if (card) s.answer(card.id, { kind: "skipped" });
+  await first;
   const second = turn("Un plan");
-  await until(() => received("session/set_mode").length === 3);
+  await until(() => received("session/set_mode").length === 2);
   await s.stop();
   await second;
   expect(received("session/prompt")).toHaveLength(1);
   expect(events.at(-1)).toMatchObject({ type: "turn-end", status: "stopped" });
 });
 
-test("an answer in the maker's own words goes to the question's own field when it has no choices", () => {
+test("an answer in the maker's own words: in the question's own field when it is free text, never the note; declined when it has nowhere to go", () => {
+  const q = (question: string) => ({ question, header: "", options: [], multiSelect: false });
+  const name = { q1: { type: "string", title: "Business name?" } };
   expect(
     elicitationAnswer(
-      { q1: { type: "string", title: "Your city?" } },
+      name,
       ["q1"],
-      [{ question: "Your city?", header: "", options: [], multiSelect: false }],
-      {
-        kind: "words",
-        text: "Lyon",
-      },
+      [q("Business name?")],
+      { kind: "words", text: "Bloom" },
+      "The maker edited a page.",
     ),
-  ).toEqual({ action: "accept", content: { q1: "Lyon" } });
+  ).toEqual({
+    action: "accept",
+    content: { q1: "Bloom" },
+  });
+  const tags = { q1: { type: "array", title: "Tags?", items: { type: "string" } } };
+  expect(elicitationAnswer(tags, ["q1"], [q("Tags?")], { kind: "words", text: "flowers" })).toEqual({
+    action: "accept",
+    content: { q1: ["flowers"] },
+  });
+  const tone = { q1: { type: "string", title: "Tone?", oneOf: [{ const: "1", title: "Warm" }] } };
+  expect(elicitationAnswer(tone, ["q1"], [q("Tone?")], { kind: "words", text: "Playful" })).toEqual({
+    action: "decline",
+  });
+  expect(elicitationAnswer(tone, ["q1"], [q("Tone?")], { kind: "choices", answers: { "Tone?": "Playful" } })).toEqual({
+    action: "decline",
+  });
 });

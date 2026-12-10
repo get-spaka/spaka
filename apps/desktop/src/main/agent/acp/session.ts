@@ -620,6 +620,8 @@ export class AcpSession implements AgentRunner {
   }
 
   private endTurn(status: "done" | "stopped" | "failed", error?: string) {
+    // A card left open when its turn ends is answered "cancel".
+    this.waits.cancelAll();
     this.working = false;
     this.stopping = false;
     this.handlers.onConversation({
@@ -761,9 +763,11 @@ function choicesOf(s: Loose): { const: string; title: string }[] {
 
 /**
  * The maker's answer to a card, as the elicitation's content. A question
- * skipped among others gets no field, never a choice made for the maker; an
- * answer in their own words goes to the first question's free field. What the
- * maker changed by hand while the card waited (Q294) is said there too.
+ * skipped among others gets no field, never a choice made for the maker. The
+ * maker's own words go to the question's `qN_other`, or to the question itself
+ * when it is free text (a list when it is a list). What the maker changed by
+ * hand while the card waited (Q294) goes only to a `qN_other`, never into an
+ * answer. An answer with nowhere to go declines rather than accept nothing.
  */
 export function elicitationAnswer(
   props: Record<string, Loose>,
@@ -772,14 +776,16 @@ export function elicitationAnswer(
   answer: QuestionAnswer,
   note?: string,
 ): { action: "accept" | "decline"; content?: Record<string, unknown> } {
-  if (answer.kind === "skipped") return { action: "decline" };
+  if (answer.kind !== "choices" && answer.kind !== "words") return { action: "decline" };
   const content: Record<string, unknown> = {};
-  // The free field is `qN_other` beside a question with choices, or the question's own field when it has none.
-  const free = (k: string) => (props[`${k}_other`] ? `${k}_other` : choicesOf(props[k]).length ? undefined : k);
+  const list = (k: string) => props[k]?.type === "array";
+  const ownWords = (k: string, text: string) => {
+    if (props[`${k}_other`]) content[`${k}_other`] = text;
+    else if (!choicesOf(props[k]).length) content[k] = list(k) ? [text] : text;
+  };
   if (answer.kind === "words") {
-    const k = keys[0] && free(keys[0]);
-    if (k) content[k] = answer.text;
-  } else if (answer.kind === "choices") {
+    if (keys[0]) ownWords(keys[0], answer.text);
+  } else {
     keys.forEach((k, i) => {
       const picked = answer.answers[questions[i]?.question ?? ""];
       if (picked === undefined) return;
@@ -787,15 +793,14 @@ export function elicitationAnswer(
       const choices = choicesOf(props[k]);
       const known = labels.flatMap((l) => choices.filter((c) => c.title === l).map((c) => c.const));
       const own = labels.filter((l) => !choices.some((c) => c.title === l));
-      if (props[k]?.type === "array") content[k] = known;
+      if (choices.length && list(k)) content[k] = known;
       else if (known[0] !== undefined) content[k] = known[0];
-      const f = free(k);
-      if (own.length && f) content[f] = own.join(", ");
+      if (own.length) ownWords(k, own.join(", "));
     });
-  } else return { action: "decline" };
-  const other = note && keys[0] ? free(keys[0]) : undefined;
+  }
+  const other = keys.map((k) => `${k}_other`).find((k) => props[k]);
   if (note && other) content[other] = content[other] ? `${content[other]}\n\n${note}` : note;
-  return { action: "accept", content };
+  return Object.keys(content).length ? { action: "accept", content } : { action: "decline" };
 }
 
 let counter = 0;
