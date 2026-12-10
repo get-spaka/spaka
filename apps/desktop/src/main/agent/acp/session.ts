@@ -72,6 +72,8 @@ export class AcpSession implements AgentRunner {
   private sessionId: string | undefined;
   private ready: Promise<void> | undefined;
   private working = false;
+  /** Each turn's number: a turn's code that outlived it (Stop, Start over) touches nothing of the next. */
+  private turn = 0;
   private stopping = false;
   private turnStart = 0;
   private readonly calls = new Map<string, Call>();
@@ -335,6 +337,7 @@ export class AcpSession implements AgentRunner {
   send(text: string, forAgent = text) {
     if (this.working) throw new Error("The agent is already working.");
     this.working = true;
+    const turn = ++this.turn;
     this.stopping = false;
     if (this.nextMode) {
       this.mode = this.nextMode;
@@ -344,25 +347,30 @@ export class AcpSession implements AgentRunner {
     this.activities.clear();
     this.turnStart = Date.now();
     this.handlers.onConversation({ type: "turn-start", id: newId(), text, at: Date.now() });
-    void this.run(forAgent);
+    void this.run(forAgent, turn);
   }
 
-  private async run(text: string) {
+  private async run(text: string, turn: number) {
+    const mine = () => this.working && this.turn === turn;
+    // Stopped while the CLI was starting or its mode was set: nothing is sent.
+    const stopped = () => {
+      if (mine() && !this.stopping) return false;
+      if (mine()) this.endTurn("stopped");
+      return true;
+    };
     try {
       this.start();
       await this.ready;
-      // Stopped while the CLI was starting: nothing is sent.
-      if (this.stopping || !this.working) {
-        if (this.working) this.endTurn("stopped");
-        return;
-      }
+      if (stopped()) return;
       if (this.appliedMode !== this.mode) await this.applyMode();
+      if (stopped()) return;
       this.emit({ kind: "request-start" });
       const result = await this.conn!.request<{ stopReason: string; usage?: unknown }>("session/prompt", {
         sessionId: this.sessionId,
         prompt: [{ type: "text", text }],
       });
       this.log(`turn ${result.stopReason} ${Date.now() - this.turnStart} ms ${JSON.stringify(result.usage ?? {})}`);
+      if (!mine()) return;
       this.emit({
         kind: "result",
         subtype: result.stopReason,
@@ -370,11 +378,13 @@ export class AcpSession implements AgentRunner {
         text: "",
         durationMs: Date.now() - this.turnStart,
       });
-      if (this.working) this.endTurn(result.stopReason === "cancelled" || this.stopping ? "stopped" : "done");
+      this.endTurn(result.stopReason === "cancelled" || this.stopping ? "stopped" : "done");
     } catch (e) {
-      const message = (e as Error).message;
-      this.problems.push(message);
-      this.log(`turn failed: ${message}`);
+      // The CLI that ended says so in the maker's words; its own reason stays in the log.
+      const message = (e as { exited?: boolean }).exited ? en.errors.agentStopped : (e as Error).message;
+      this.problems.push((e as Error).message);
+      this.log(`turn failed: ${(e as Error).message}`);
+      if (!mine()) return;
       this.emit({
         kind: "result",
         subtype: "error",
@@ -382,7 +392,7 @@ export class AcpSession implements AgentRunner {
         text: message,
         durationMs: Date.now() - this.turnStart,
       });
-      if (this.working) this.endTurn(this.stopping ? "stopped" : "failed", message);
+      this.endTurn(this.stopping ? "stopped" : "failed", message);
     }
   }
 
@@ -420,9 +430,9 @@ export class AcpSession implements AgentRunner {
     const finished = u.status === "completed" || u.status === "failed";
     const fields = fieldsOf(call.name, u, this.project.path);
     // A file's call waits for its path: Antigravity's own files (its plan, its MCP schemas, in its own place) are not the website's.
-    if (!call.started && !call.hidden && (fields?.file_path !== undefined || !FILE_TOOLS.has(call.name) || finished)) {
-      const path = fields?.file_path;
-      call.hidden = path !== undefined && (path.startsWith("..") || isAbsolute(path));
+    const path = FILE_TOOLS.has(call.name) ? pathOf(u) : undefined;
+    if (!call.started && !call.hidden && (path !== undefined || !FILE_TOOLS.has(call.name) || finished)) {
+      call.hidden = path !== undefined && !this.inside(path);
       this.log(`call +${Date.now() - this.turnStart}ms ${call.name} (${u.title ?? ""})${call.hidden ? " hidden" : ""}`);
       if (!call.hidden) {
         this.emit({ kind: "tool-start", id: call.id, name: call.name });
@@ -538,15 +548,14 @@ export class AcpSession implements AgentRunner {
   /** The plan card comes in slice 1, from the CLI's own plan. */
   settlePlan(_cardId: string, _decision: PlanDecision) {}
 
+  // While the CLI starts (perhaps waiting on Google's sign-in), its start applies the model it reads then.
   async setModel(model: string) {
     this.project = { ...this.project, model };
-    await this.ready?.catch(() => undefined);
     await this.applyModel();
   }
 
   async setEffort(effort: Effort) {
     this.project = { ...this.project, effort };
-    await this.ready?.catch(() => undefined);
     await this.applyModel();
   }
 
@@ -557,7 +566,7 @@ export class AcpSession implements AgentRunner {
       return;
     }
     this.mode = mode;
-    await this.ready?.catch(() => undefined);
+    this.nextMode = undefined;
     await this.applyMode();
   }
 
@@ -584,6 +593,7 @@ export class AcpSession implements AgentRunner {
   /** Ends the CLI and its MCP server, and gives up any start under way; the turn is the caller's to end. */
   private teardown() {
     this.generation++;
+    this.waits.cancelAll();
     const conn = this.conn;
     this.conn = undefined;
     conn?.close();
@@ -692,6 +702,14 @@ export function canonical(u: Loose): string | undefined {
 }
 
 /** What the preview and the activity line need of a call: the file and its whole content, an edit, or the command. */
+/** The file a call names, as the CLI gives it. */
+function pathOf(u: Loose): string | undefined {
+  const args = argsOf(u);
+  const diff = (u?.content ?? []).find((x: Loose) => x?.type === "diff" && typeof x.path === "string");
+  const path = args.Path ?? args.AbsolutePath ?? u?.locations?.[0]?.path ?? diff?.path;
+  return typeof path === "string" ? path : undefined;
+}
+
 export function fieldsOf(name: string, u: Loose, root: string): Record<string, string> | undefined {
   const args = argsOf(u);
   const rel = (p: string) => relative(real(root), real(isAbsolute(p) ? p : resolve(root, p)));
@@ -756,8 +774,11 @@ export function elicitationAnswer(
 ): { action: "accept" | "decline"; content?: Record<string, unknown> } {
   if (answer.kind === "skipped") return { action: "decline" };
   const content: Record<string, unknown> = {};
+  // The free field is `qN_other` beside a question with choices, or the question's own field when it has none.
+  const free = (k: string) => (props[`${k}_other`] ? `${k}_other` : choicesOf(props[k]).length ? undefined : k);
   if (answer.kind === "words") {
-    if (keys[0]) content[`${keys[0]}_other`] = answer.text;
+    const k = keys[0] && free(keys[0]);
+    if (k) content[k] = answer.text;
   } else if (answer.kind === "choices") {
     keys.forEach((k, i) => {
       const picked = answer.answers[questions[i]?.question ?? ""];
@@ -768,13 +789,12 @@ export function elicitationAnswer(
       const own = labels.filter((l) => !choices.some((c) => c.title === l));
       if (props[k]?.type === "array") content[k] = known;
       else if (known[0] !== undefined) content[k] = known[0];
-      if (own.length) content[`${k}_other`] = own.join(", ");
+      const f = free(k);
+      if (own.length && f) content[f] = own.join(", ");
     });
   } else return { action: "decline" };
-  if (note && keys[0]) {
-    const other = `${keys[0]}_other`;
-    content[other] = content[other] ? `${content[other]}\n\n${note}` : note;
-  }
+  const other = note && keys[0] ? free(keys[0]) : undefined;
+  if (note && other) content[other] = content[other] ? `${content[other]}\n\n${note}` : note;
   return { action: "accept", content };
 }
 

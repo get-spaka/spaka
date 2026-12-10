@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { applyEvent, type ConversationEvent, type ConversationItem } from "../../../shared/conversation";
 import type { ProjectInfo } from "../../../shared/ipc";
+import { en } from "../../../shared/strings/en";
 import type { SpakaTools } from "../spaka-tools";
 import type { AgentEvent } from "../stream";
 import type { TurnChecks } from "../turn-checks";
@@ -114,7 +115,8 @@ function session(command = () => ({ cmd: process.execPath, args: [agentFile] }))
       s.send(text);
     });
   const until = async (test: () => boolean) => {
-    for (let i = 0; i < 200 && !test(); i++) await new Promise((r) => setTimeout(r, 25));
+    // Under the test's own 5 s, so that a wait that fails says so.
+    for (let i = 0; i < 160 && !test(); i++) await new Promise((r) => setTimeout(r, 25));
     expect(test()).toBe(true);
   };
   return { s, turn, events, agentEvents, items: () => items, until };
@@ -349,6 +351,8 @@ test("the elicitation's answer: several choices, the maker's own words, a skippe
         ],
       },
     },
+    // As the CLI sends them (spike 6): each question's free field beside it.
+    q1_other: { type: "string", title: "Other" },
     q2: {
       type: "string",
       title: "Tone?",
@@ -357,6 +361,7 @@ test("the elicitation's answer: several choices, the maker's own words, a skippe
         { const: "2", title: "Plain" },
       ],
     },
+    q2_other: { type: "string", title: "Other" },
   };
   const keys = ["q1", "q2"];
   const questions = [
@@ -448,7 +453,8 @@ test("a failed tool is shown as failed; the CLI ending in the middle of a turn f
   const { turn, agentEvents, events } = session();
   await turn("Un site");
   expect(agentEvents).toContainEqual({ kind: "tool-result", id: "c1", name: "Bash", isError: true, text: "exit 1" });
-  expect(events.at(-1)).toMatchObject({ type: "turn-end", status: "failed" });
+  // In the maker's words; the CLI's own reason goes to the log.
+  expect(events.at(-1)).toMatchObject({ type: "turn-end", status: "failed", error: en.errors.agentStopped });
 });
 
 test("after a restart the conversation is resumed; started over, a new one begins; one the CLI no longer knows, too", async () => {
@@ -624,4 +630,83 @@ test("a call whose path comes later, outside the website, is never shown; a path
       fields: { file_path: "pages/index.liquid", content: "<h1>Fleur</h1>" },
     }),
   );
+});
+
+test("a message sent right after Stop during the sign-in is not ended by the start given up", async () => {
+  script({
+    signedOut: true,
+    signInHangs: true,
+    turns: [[{ update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "Bonjour" } } }]],
+  });
+  const { s, turn, events, until } = session();
+  const first = turn("Bonjour");
+  await until(() => received("authenticate").length === 1);
+  await s.stop();
+  await first;
+  await turn("Encore");
+  // The first start's end, once its process exits, must touch nothing of this turn.
+  await new Promise((r) => setTimeout(r, 300));
+  expect(events.filter((e) => e.type === "turn-end").map((e) => (e as { status: string }).status)).toEqual([
+    "stopped",
+    "done",
+  ]);
+  expect(received("session/prompt")).toHaveLength(1);
+});
+
+test("a mode chosen during a turn, then changed back while idle, keeps the last choice", async () => {
+  script({
+    turns: [
+      [
+        {
+          ask: {
+            method: "elicitation/create",
+            params: {
+              mode: "form",
+              requestedSchema: { type: "object", properties: { q1: { type: "string", title: "?" } } },
+            },
+          },
+        },
+      ],
+      [],
+    ],
+  });
+  const { s, turn, items, until } = session();
+  const done = turn("Un site");
+  await until(() => !!questionCard(items()));
+  await s.setMode("plan");
+  const card = questionCard(items());
+  if (card) s.answer(card.id, { kind: "skipped" });
+  await done;
+  await s.setMode("build");
+  await turn("Encore");
+  expect(received("session/set_mode").map((p) => (p as { modeId: string }).modeId)).toEqual(["default", "default"]);
+});
+
+test("Stop while the mode is being set before a message: the message is not sent", async () => {
+  script({ slowModeMs: 400, turns: [[], []] });
+  const { s, turn, events, until } = session();
+  await turn("Un site");
+  await s.setMode("plan").catch(() => undefined);
+  // setMode while idle applies at once; a mode left for the next message is the case here.
+  (s as unknown as { appliedMode: string }).appliedMode = "build";
+  const second = turn("Un plan");
+  await until(() => received("session/set_mode").length === 3);
+  await s.stop();
+  await second;
+  expect(received("session/prompt")).toHaveLength(1);
+  expect(events.at(-1)).toMatchObject({ type: "turn-end", status: "stopped" });
+});
+
+test("an answer in the maker's own words goes to the question's own field when it has no choices", () => {
+  expect(
+    elicitationAnswer(
+      { q1: { type: "string", title: "Your city?" } },
+      ["q1"],
+      [{ question: "Your city?", header: "", options: [], multiSelect: false }],
+      {
+        kind: "words",
+        text: "Lyon",
+      },
+    ),
+  ).toEqual({ action: "accept", content: { q1: "Lyon" } });
 });

@@ -20,8 +20,10 @@ export type FakeStep =
 export type FakeScript = {
   /** session/new refuses until `authenticate` was called. */
   signedOut?: boolean;
-  /** `authenticate` never answers: the maker never finishes Google's sign-in. */
+  /** The first `authenticate` never answers: the maker leaves Google's sign-in unfinished; a later start signs in. */
   signInHangs?: boolean;
+  /** `session/set_mode` answers after this many milliseconds. */
+  slowModeMs?: number;
   /** The model is refused. */
   modelRefused?: boolean;
   /** The ids session/resume accepts. */
@@ -42,6 +44,8 @@ const { createInterface } = require("node:readline");
 const script = JSON.parse(readFileSync(process.env.FAKE_ACP_SCRIPT, "utf8"));
 const logFile = process.env.FAKE_ACP_LOG;
 const log = (o) => appendFileSync(logFile, JSON.stringify(o) + "\n");
+// How many requests of a method the fakes received, across their restarts.
+const count = (method) => readFileSync(logFile, "utf8").split("\n").filter((l) => l.includes('"method":"' + method + '"')).length;
 log({ start: { argv: process.argv.slice(2), env: { HOME: process.env.HOME, AGY_CLI_FORCE_FILE_TOKEN_STORAGE: process.env.AGY_CLI_FORCE_FILE_TOKEN_STORAGE, AGY_CLI_DISABLE_AUTO_UPDATE: process.env.AGY_CLI_DISABLE_AUTO_UPDATE } } });
 const send = (o) => process.stdout.write(JSON.stringify(o) + "\n");
 let signedIn = !script.signedOut, nextId = 1000, cancelled, onCancel, cwd, mcpUrl, sessionId;
@@ -69,7 +73,7 @@ createInterface({ input: process.stdin }).on("line", async (line) => {
   const fail = (code, message) => send({ jsonrpc: "2.0", id: msg.id, error: { code, message } });
   switch (msg.method) {
     case "initialize": return ok({ protocolVersion: 1, agentCapabilities: { loadSession: true, sessionCapabilities: { resume: {} }, mcpCapabilities: { http: true } }, authMethods: [{ id: "oauth-personal", name: "Log in with Google" }] });
-    case "authenticate": if (script.signInHangs) return; signedIn = true; return ok({});
+    case "authenticate": if (script.signInHangs && count("authenticate") === 1) return; signedIn = true; return ok({});
     case "session/new":
       if (!signedIn) return fail(-32000, "Authentication required");
       cwd = msg.params.cwd; mcpUrl = msg.params.mcpServers?.[0]?.url; sessionId = "s-new";
@@ -79,11 +83,11 @@ createInterface({ input: process.stdin }).on("line", async (line) => {
       cwd = msg.params.cwd; mcpUrl = msg.params.mcpServers?.[0]?.url; sessionId = msg.params.sessionId;
       return ok({});
     case "session/set_config_option": if (script.modelRefused && msg.params.configId === "model") return fail(-32602, "Unknown model " + msg.params.value); return ok({});
-    case "session/set_mode": return ok({});
+    case "session/set_mode": if (script.slowModeMs) await new Promise((r) => setTimeout(r, script.slowModeMs)); return ok({});
     case "session/cancel": cancelled = true; if (onCancel) onCancel(); return;
     case "session/prompt": {
       // The turns are counted across the fake's restarts, from its log.
-      const turn = readFileSync(logFile, "utf8").split("\n").filter((l) => l.includes('"method":"session/prompt"')).length - 1;
+      const turn = count("session/prompt") - 1;
       cancelled = false;
       const stopReason = await play(script.turns[turn] ?? []);
       return ok({ stopReason });

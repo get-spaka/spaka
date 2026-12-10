@@ -56,14 +56,14 @@ export function connect(
   });
   let ended = false;
   const exited = new Promise<number | null>((resolve) => {
-    const end = (code: number | null, why: string) => {
+    const end = (code: number | null, why: string, exited = false) => {
       if (ended) return;
       ended = true;
-      for (const p of pending.values()) p.reject(new Error(why));
+      for (const p of pending.values()) p.reject(Object.assign(new Error(why), { exited }));
       pending.clear();
       resolve(code);
     };
-    child.on("exit", (code) => end(code, `Antigravity stopped (${code}).`));
+    child.on("exit", (code) => end(code, `Antigravity stopped (${code}).`, true));
     // A program that cannot start (ENOENT) gives "error" and never "exit".
     child.on("error", (e) => {
       o.log?.(`[agy] ${e.message}`);
@@ -74,7 +74,7 @@ export function connect(
   child.stdin.on("error", (e) => o.log?.(`[agy stdin] ${e.message}`));
   return {
     request<T>(method: string, params: unknown) {
-      if (ended) return Promise.reject(new Error("Antigravity stopped."));
+      if (ended) return Promise.reject(Object.assign(new Error("Antigravity stopped."), { exited: true }));
       const id = nextId++;
       const answer = new Promise<T>((resolve, reject) =>
         pending.set(id, { resolve: resolve as (v: unknown) => void, reject }),
