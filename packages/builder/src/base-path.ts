@@ -70,7 +70,8 @@ export function cssWithBasePath(css: string, base: string | undefined): string {
 export function htmlWithBasePath(html: string, base: string | undefined): string {
   const prefix = prefixOf(base);
   if (!prefix) return html;
-  // What a script writes in its strings, or a comment holds, is read as before: each tag up to its first ">".
+  // What a script writes in its strings, or a comment holds, is read as before:
+  // each style block whole, each other tag up to its first ">".
   const tagsIn = (text: string) =>
     text.replace(
       /(<style\b[^>]*>)([\s\S]*?)(<\/style>)|<[a-z][^>]*>/gi,
@@ -111,8 +112,8 @@ export function htmlWithBasePath(html: string, base: string | undefined): string
  */
 const CHUNKS = new RegExp(
   [
-    // <!--> and <!---> end where they start, as for the browser.
-    "(<!--(?:-?>|[\\s\\S]*?(?:-->|$)))",
+    // <!--> and <!---> end where they start, and --!> ends one too, as for the browser.
+    "(<!--(?:-?>|[\\s\\S]*?(?:--!?>|$)))",
     `(<style${NAME_END}${TAG_REST}>)([\\s\\S]*?)(<\\/style[\\t\\n\\f\\r ]*>)`,
     `(<script${NAME_END}${TAG_REST}>)([\\s\\S]*?)(<\\/script[\\t\\n\\f\\r ]*>)`,
     `<[a-z]${TAG_REST}>`,

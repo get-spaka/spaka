@@ -92,7 +92,10 @@ describe("a page under a base path with > in an attribute", () => {
       `<script>go()</script ><style>.a{background:url(/terra-lenta/x.jpg)}</style><script></script>`,
     );
     expect(page(`<!-- <img src="/a.jpg"> -->`)).toBe(`<!-- <img src="/terra-lenta/a.jpg"> -->`);
-    // <!--> is a whole comment for the browser.
+    // <!--> and <!---> are whole comments for the browser, and --!> ends one.
+    expect(page(`<!---><img alt="a>b" src="/a.jpg"><!-- x --!><img alt="a>b" src="/b.jpg"><!-- y -->`)).toBe(
+      `<!---><img alt="a>b" src="/terra-lenta/a.jpg"><!-- x --!><img alt="a>b" src="/terra-lenta/b.jpg"><!-- y -->`,
+    );
     expect(page(`<!--> <style>.a{background:url(/x.jpg)}</style><script type="importmap">{"a":"/a.js"}</script>`)).toBe(
       `<!--> <style>.a{background:url(/terra-lenta/x.jpg)}</style><script type="importmap">{"a":"/terra-lenta/a.js"}</script>`,
     );
