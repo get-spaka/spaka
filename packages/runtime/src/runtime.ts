@@ -61,6 +61,7 @@ import {
 } from "./server.ts";
 import { type Kit, kitOf } from "./site-package.ts";
 import type { ProjectSource } from "./source.ts";
+import { TAG_REST, TAG_REST_LAZY } from "./tags.ts";
 import { injectTrace, repairTemplate } from "./template.ts";
 import { repairCss, themeStyle } from "./theme.ts";
 
@@ -781,15 +782,24 @@ export class Runtime {
   }
 }
 
+const HEAD_TAG = new RegExp(`<head(?:\\s${TAG_REST})?>`, "i");
+const HTML_TAG = new RegExp(`<html(?:\\s${TAG_REST})?>`, "i");
+
 /** Inserts `head` right after <head>, creating the head or the whole document if missing. */
 export function injectHead(html: string, head: string): string {
-  const open = /<head(\s[^>]*)?>/i.exec(html);
+  const open = HEAD_TAG.exec(html);
   if (open) return html.slice(0, open.index + open[0].length) + head + html.slice(open.index + open[0].length);
-  const root = /<html(\s[^>]*)?>/i.exec(html);
+  const root = HTML_TAG.exec(html);
   if (root)
     return `${html.slice(0, root.index + root[0].length)}<head>${head}</head>${html.slice(root.index + root[0].length)}`;
   return `<!doctype html><html><head>${head}</head><body>${html}</body></html>`;
 }
+
+/** A <style> or <link> not marked yet, its name and the rest of its tag in groups. */
+const PAGE_STYLE_TAGS = new RegExp(
+  `<(style|link)\\b(?!${TAG_REST_LAZY}\\sdata-spaka-(?:page|runtime)\\b)(${TAG_REST})>`,
+  "gi",
+);
 
 /** Adds data-spaka-page to the <style> and <link rel="stylesheet"> elements of the page's head. */
 export function markPageStyles(html: string): string {
@@ -797,7 +807,7 @@ export function markPageStyles(html: string): string {
   if (end < 0) return html;
   const head = html
     .slice(0, end)
-    .replace(/<(style|link)\b(?![^>]*\sdata-spaka-(?:page|runtime)\b)([^>]*)>/gi, (tag, name: string, rest: string) =>
+    .replace(PAGE_STYLE_TAGS, (tag, name: string, rest: string) =>
       name.toLowerCase() === "link" && !/\brel\s*=\s*["']?stylesheet/i.test(rest)
         ? tag
         : `<${name} data-spaka-page${rest}>`,

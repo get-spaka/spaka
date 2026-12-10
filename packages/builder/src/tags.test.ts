@@ -1,0 +1,73 @@
+// A ">" inside a quoted attribute value, as in a handler's `() =>` or `>=`,
+// does not end the tag for the export's rewriting of a page.
+import { describe, expect, test } from "vitest";
+import { htmlWithBasePath } from "./base-path.ts";
+import { formsToServices } from "./builders/static.ts";
+import { formsIn } from "./shared.ts";
+
+/** Handlers holding ">", in double and single quotes. */
+const HANDLERS = [
+  `hx-on::after-request="if (event.detail.xhr.status >= 200) { this.reset() }"`,
+  `hx-on::after-request='if (event.detail.xhr.status >= 200) { this.reset() }'`,
+  `x-on:submit="items.filter((i) => i.done)"`,
+  `x-on:submit='items.filter((i) => i.done)'`,
+];
+
+describe("a form with > in a handler", () => {
+  test("is counted with its datasource", () => {
+    for (const handler of HANDLERS)
+      expect(formsIn(`<form ${handler} hx-post="/_data/newsletter" class="row"></form>`)).toEqual(["newsletter"]);
+    expect(formsIn(`<form x-on:submit="go(' action=/_data/x') > 0"></form>`)).toEqual([]);
+  });
+
+  test("sent to a form service keeps its class and loses all of htmx's attributes", () => {
+    for (const handler of HANDLERS) {
+      const warnings: string[] = [];
+      const html = formsToServices(
+        `<form hx-post="/_data/newsletter" ${handler} class="row"><input name="email"></form>`,
+        { newsletter: "https://formspree.io/f/abc" },
+        "pages/index.liquid",
+        warnings,
+      );
+      const kept = handler.startsWith("x-on") ? ` ${handler}` : "";
+      expect(html).toBe(
+        `<form action="https://formspree.io/f/abc" method="post"${kept} class="row"><input name="email"></form>`,
+      );
+      expect(warnings).toEqual([]);
+    }
+  });
+
+  test("keeps a class that names an htmx attribute", () => {
+    const html = formsToServices(
+      `<form hx-post="/_data/contact" class="a hx-post b"></form>`,
+      { contact: "https://formspree.io/f/abc" },
+      "pages/index.liquid",
+      [],
+    );
+    expect(html).toBe(`<form action="https://formspree.io/f/abc" method="post" class="a hx-post b"></form>`);
+  });
+});
+
+describe("a page under a base path with > in an attribute", () => {
+  const page = (html: string) => htmlWithBasePath(html, "/terra-lenta/");
+
+  test("rewrites the addresses after the handler, and none inside it", () => {
+    for (const handler of HANDLERS)
+      expect(page(`<form ${handler} hx-post="/_data/newsletter"><img src="/media/a.jpg"></form>`)).toBe(
+        `<form ${handler} hx-post="/terra-lenta/_data/newsletter"><img src="/terra-lenta/media/a.jpg"></form>`,
+      );
+    expect(page(`<a x-on:click="go(' href=/b') > 0" href="/c">`)).toBe(
+      `<a x-on:click="go(' href=/b') > 0" href="/terra-lenta/c">`,
+    );
+  });
+
+  test("reads a style block and the import map after a tag with > in it", () => {
+    expect(
+      page(
+        `<style data-note="a > b">.x{background:url(/media/a.jpg)}</style><script type="importmap" data-note='a > b'>{"imports":{"x":"/assets/x.js"}}</script>`,
+      ),
+    ).toBe(
+      `<style data-note="a > b">.x{background:url(/terra-lenta/media/a.jpg)}</style><script type="importmap" data-note='a > b'>{"imports":{"x":"/terra-lenta/assets/x.js"}}</script>`,
+    );
+  });
+});

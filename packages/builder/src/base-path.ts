@@ -5,6 +5,8 @@
 // in the pages' attributes, their inline styles and import map, and in the
 // stylesheets. The site's own scripts are copied as they are.
 
+import { TAG_REST, TAG_REST_LAZY } from "@spaka/runtime";
+
 /**
  * A base path as written by the maker, made into "/" or "/a/b/": a leading and
  * a trailing slash, no empty part, nor a part that is "." or "..". Undefined
@@ -30,10 +32,12 @@ function rebase(url: string, prefix: string): string {
 /** The attributes whose value is one address. */
 const ONE =
   "href|src|action|formaction|poster|data|hx-get|hx-post|hx-put|hx-patch|hx-delete|hx-push-url|hx-replace-url";
-const ATTR = new RegExp(
-  `(\\s(?:${ONE}|srcset|imagesrcset|data-modules|style|content)\\s*=\\s*)(?:"([^"]*)"|'([^']*)'|([^\\s"'>]+))`,
-  "gi",
-);
+const REBASED = new RegExp(`^(?:${ONE}|srcset|imagesrcset|data-modules|style|content)$`, "i");
+/**
+ * Every attribute with a value, read one after the other, so that a quoted
+ * value is never searched for another: a handler's `href = '/a'` stays as written.
+ */
+const ATTR = /(\s([^\s"'>/=]+)\s*=\s*)(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi;
 
 function rebaseAttr(name: string, value: string, prefix: string): string {
   const n = name.toLowerCase();
@@ -62,26 +66,42 @@ export function cssWithBasePath(css: string, base: string | undefined): string {
 export function htmlWithBasePath(html: string, base: string | undefined): string {
   const prefix = prefixOf(base);
   if (!prefix) return html;
-  // The style blocks and the import map first, whole; then every other opening tag.
-  const chunks =
-    /<style\b[^>]*>[\s\S]*?<\/style>|<script\b[^>]*\btype=["']?importmap["']?[^>]*>[\s\S]*?<\/script>|<[a-z][^>]*>/gi;
-  return html.replace(chunks, (chunk) => {
-    if (/^<style\b[\s\S]*<\/style>$/i.test(chunk)) {
-      const open = chunk.indexOf(">") + 1;
-      const close = chunk.lastIndexOf("</");
-      return chunk.slice(0, open) + cssUrls(chunk.slice(open, close), prefix) + chunk.slice(close);
-    }
-    if (/^<script\b[^>]*\btype=["']?importmap[\s\S]*<\/script>$/i.test(chunk)) {
-      const open = chunk.indexOf(">") + 1;
-      const close = chunk.lastIndexOf("</");
-      const map = chunk.slice(open, close).replace(/"(\/(?!\/)[^"]*)"/g, (_m, url) => `"${prefix}${url}"`);
-      return chunk.slice(0, open) + map + chunk.slice(close);
-    }
-    return chunk.replace(ATTR, (_m, lead: string, dq?: string, sq?: string, bare?: string) => {
-      const name = lead.trim().replace(/\s*=\s*$/, "");
-      const value = dq ?? sq ?? bare ?? "";
-      const quote = dq !== undefined ? '"' : sq !== undefined ? "'" : "";
-      return `${lead}${quote}${rebaseAttr(name, value, prefix)}${quote}`;
-    });
-  });
+  return html.replace(
+    CHUNKS,
+    (
+      chunk,
+      styleOpen?: string,
+      style?: string,
+      styleClose?: string,
+      mapOpen?: string,
+      map?: string,
+      mapClose?: string,
+    ) => {
+      if (styleOpen !== undefined) return styleOpen + cssUrls(style ?? "", prefix) + styleClose;
+      if (mapOpen !== undefined) {
+        const rebased = (map ?? "").replace(/"(\/(?!\/)[^"]*)"/g, (_m, url) => `"${prefix}${url}"`);
+        return mapOpen + rebased + mapClose;
+      }
+      return chunk.replace(ATTR, (all, lead: string, name: string, dq?: string, sq?: string, bare?: string) => {
+        if (!REBASED.test(name)) return all;
+        const value = dq ?? sq ?? bare ?? "";
+        const quote = dq !== undefined ? '"' : sq !== undefined ? "'" : "";
+        return `${lead}${quote}${rebaseAttr(name, value, prefix)}${quote}`;
+      });
+    },
+  );
 }
+
+/**
+ * The style blocks and the import map first, whole, their opening tag, content
+ * and closing tag in groups; then every other opening tag. A tag ends at the
+ * first ">" outside its quoted values.
+ */
+const CHUNKS = new RegExp(
+  [
+    `(<style\\b${TAG_REST}>)([\\s\\S]*?)(<\\/style>)`,
+    `(<script\\b${TAG_REST_LAZY}\\btype=["']?importmap["']?${TAG_REST}>)([\\s\\S]*?)(<\\/script>)`,
+    `<[a-z]${TAG_REST}>`,
+  ].join("|"),
+  "gi",
+);

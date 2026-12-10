@@ -9,6 +9,7 @@ import { dirname, extname, join } from "node:path";
 import {
   ALERT_CLASSES,
   ASSETS,
+  attributeOf,
   BASECOAT_JS,
   bridgeCss,
   copyAddress,
@@ -22,6 +23,7 @@ import {
   kitOf,
   LAYER_ORDER,
   modulesAmong,
+  openingTags,
   type ProjectSource,
   type PublishedServer,
   type PublishedTask,
@@ -193,11 +195,20 @@ export async function renderSite(source: ProjectSource, server?: ServerHost, io?
   return { runtime, pages, fragments, warnings };
 }
 
+/** The datasource a form's opening tag sends to, by its hx-post or its action (/_data/<name>). */
+export function dataFormName(tag: string): string | undefined {
+  for (const to of [attributeOf(tag, "hx-post"), attributeOf(tag, "action")]) {
+    const name = /^\/_data\/([\w-]+)/.exec(to ?? "")?.[1];
+    if (name) return name;
+  }
+  return undefined;
+}
+
 /** The datasources the forms of some HTML send to (/_data/<name>). */
 export function formsIn(html: string): string[] {
   const names = new Set<string>();
-  for (const tag of html.match(/<form\b[^>]*>/gi) ?? []) {
-    const name = /\s(?:hx-post|action)\s*=\s*["']?\/_data\/([\w-]+)/i.exec(tag)?.[1];
+  for (const tag of html.match(openingTags("form")) ?? []) {
+    const name = dataFormName(tag);
     if (name) names.add(name);
   }
   return [...names];

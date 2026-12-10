@@ -6,6 +6,7 @@
 // in the site's language (Q325).
 import { escapeHtml } from "./escape.ts";
 import type { ProjectSource } from "./source.ts";
+import { attributeOf, openingTags, TAG_REST_LAZY } from "./tags.ts";
 
 export type Credit = {
   title?: string;
@@ -74,9 +75,9 @@ export function creditedMedia(source: ProjectSource): { path: string; credit: Cr
 
 /** Gives each <img> of a media file that has no alt attribute the alt text kept beside the file. */
 export function fillAlts(html: string, source: ProjectSource): string {
-  return html.replace(/<img\b[^>]*>/gi, (tag) => {
-    if (/\salt\s*=/i.test(tag)) return tag;
-    const src = /\ssrc\s*=\s*["']?\/?(media\/[^"'\s>]+)/i.exec(tag)?.[1];
+  return html.replace(openingTags("img"), (tag) => {
+    if (attributeOf(tag, "alt") !== undefined) return tag;
+    const src = /^\/?(media\/[^"'\s>]+)/i.exec(attributeOf(tag, "src") ?? "")?.[1];
     if (!src) return tag;
     const alt = mediaInfo(source, decodeURI(src))?.alt;
     if (!alt) return tag;
@@ -104,10 +105,11 @@ const CREDITS_WORDS: Record<string, CreditsWords> = {
   pl: { title: "Źródła zdjęć", by: "autor:", via: "źródło:", home: "Strona główna" },
 };
 
+const HTML_LANG = new RegExp(`<html\\b${TAG_REST_LAZY}\\slang\\s*=\\s*["']?([a-z]{2,3}(?:-[a-z0-9]+)*)`, "i");
+
 /** The language a page says it is in (`<html lang="fr-CA">` gives "fr-CA"), if any. */
 export function pageLanguage(html: string): string | undefined {
-  const root = /<html\b[^>]*?\slang\s*=\s*["']?([a-z]{2,3}(?:-[a-z0-9]+)*)/i.exec(html);
-  return root?.[1];
+  return HTML_LANG.exec(html)?.[1];
 }
 
 /** The credits' words for a language: by its first part, Norwegian as one, English otherwise. */
@@ -116,6 +118,10 @@ export function creditsWords(language: string | undefined): CreditsWords {
   return CREDITS_WORDS[primary === "no" || primary === "nn" ? "nb" : primary] ?? ENGLISH;
 }
 
+/** An element marked as the credits, and a link to them, read outside quoted values. */
+const CREDITS_ELEMENT = new RegExp(`<[a-z]${TAG_REST_LAZY}\\sdata-spaka-credits\\b`, "i");
+const CREDITS_LINK = new RegExp(`<a\\b${TAG_REST_LAZY}\\shref\\s*=\\s*["']?\\/credits\\/?(?=["'\\s>#?])`, "i");
+
 /**
  * The credits link, at the end of the page's last footer, or of its body
  * without one, in the page's language. None when the page already links to
@@ -123,8 +129,8 @@ export function creditsWords(language: string | undefined): CreditsWords {
  */
 export function addCreditsLink(html: string): string {
   // Already there: the element itself, not a stylesheet's selector naming it.
-  if (/<[a-z][^>]*\sdata-spaka-credits\b/i.test(html)) return html;
-  if (/<a\b[^>]*\shref\s*=\s*["']?\/credits\/?(?=["'\s>#?])/i.test(html)) return html;
+  if (CREDITS_ELEMENT.test(html)) return html;
+  if (CREDITS_LINK.test(html)) return html;
   const words = creditsWords(pageLanguage(html));
   const link = `<p data-spaka-credits style="margin:0.75rem 0 0;font-size:0.75rem;opacity:0.7"><a href="${CREDITS_ROUTE}" style="color:inherit">${escapeHtml(words.title)}</a></p>`;
   const footer = html.toLowerCase().lastIndexOf("</footer>");
@@ -167,19 +173,14 @@ ${items}
 /** The media files an HTML page shows in an <img>, as project paths. */
 export function imagesIn(html: string): string[] {
   const out = new Set<string>();
-  for (const tag of html.match(/<img\b[^>]*>/gi) ?? []) {
+  for (const tag of html.match(openingTags("img")) ?? []) {
     const path = mediaPath(tag);
     if (path) out.add(path);
   }
   return [...out];
 }
 
-function srcOf(tag: string): string | undefined {
-  return /\ssrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i
-    .exec(tag)
-    ?.slice(1)
-    .find((v) => v !== undefined);
-}
+const srcOf = (tag: string) => attributeOf(tag, "src");
 
 function mediaPath(tag: string): string | undefined {
   const src = srcOf(tag);
@@ -203,13 +204,13 @@ export function copyAddress(src: string, width: number): string {
  */
 export function withSrcset(html: string, copies: ReadonlyMap<string, number[]>): string {
   if (!copies.size) return html;
-  return html.replace(/<img\b[^>]*>/gi, (tag) => {
+  return html.replace(openingTags("img"), (tag) => {
     const path = mediaPath(tag);
     const widths = path ? copies.get(path) : undefined;
-    if (!widths?.length || /\ssrcset\s*=/i.test(tag)) return tag;
+    if (!widths?.length || attributeOf(tag, "srcset") !== undefined) return tag;
     const src = srcOf(tag)!;
     const srcset = widths.map((w) => `${copyAddress(src, w)} ${w}w`).join(", ");
-    const sizes = /\ssizes\s*=/i.test(tag) ? "" : ' sizes="100vw"';
+    const sizes = attributeOf(tag, "sizes") !== undefined ? "" : ' sizes="100vw"';
     return tag.replace(/^<img\b/i, `<img srcset="${srcset}"${sizes}`);
   });
 }
