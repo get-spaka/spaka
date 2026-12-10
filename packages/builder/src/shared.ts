@@ -198,7 +198,7 @@ export async function renderSite(source: ProjectSource, server?: ServerHost, io?
 /** The datasource a form's opening tag sends to, by its hx-post or its action (/_data/<name>). */
 export function dataFormName(tag: string): string | undefined {
   for (const to of [attributeOf(tag, "hx-post"), attributeOf(tag, "action")]) {
-    const name = /^\/_data\/([\w-]+)/.exec(to ?? "")?.[1];
+    const name = /^\/_data\/([\w-]+)/i.exec(to ?? "")?.[1];
     if (name) return name;
   }
   return undefined;

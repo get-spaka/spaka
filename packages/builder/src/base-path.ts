@@ -5,7 +5,7 @@
 // in the pages' attributes, their inline styles and import map, and in the
 // stylesheets. The site's own scripts are copied as they are.
 
-import { TAG_REST, TAG_REST_LAZY } from "@spaka/runtime";
+import { NAME_END, TAG_REST, TAG_REST_LAZY } from "@spaka/runtime";
 
 /**
  * A base path as written by the maker, made into "/" or "/a/b/": a leading and
@@ -34,10 +34,21 @@ const ONE =
   "href|src|action|formaction|poster|data|hx-get|hx-post|hx-put|hx-patch|hx-delete|hx-push-url|hx-replace-url";
 const REBASED = new RegExp(`^(?:${ONE}|srcset|imagesrcset|data-modules|style|content)$`, "i");
 /**
- * Every attribute with a value, read one after the other, so that a quoted
- * value is never searched for another: a handler's `href = '/a'` stays as written.
+ * Every attribute with a value, read one after the other (after a space, or
+ * right after a quoted value), so that a quoted value is never searched for
+ * another: a handler's `href = '/a'` stays as written.
  */
-const ATTR = /(\s([^\s"'>/=]+)\s*=\s*)(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi;
+const ATTR = /((?:\s|(?<=["']))([^\s"'>/=]+)\s*=\s*)(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi;
+
+/** A tag's addresses from the root, under the base path. */
+function rebaseTag(tag: string, prefix: string): string {
+  return tag.replace(ATTR, (all, lead: string, name: string, dq?: string, sq?: string, bare?: string) => {
+    if (!REBASED.test(name)) return all;
+    const value = dq ?? sq ?? bare ?? "";
+    const quote = dq !== undefined ? '"' : sq !== undefined ? "'" : "";
+    return `${lead}${quote}${rebaseAttr(name, value, prefix)}${quote}`;
+  });
+}
 
 function rebaseAttr(name: string, value: string, prefix: string): string {
   const n = name.toLowerCase();
@@ -76,31 +87,36 @@ export function htmlWithBasePath(html: string, base: string | undefined): string
       mapOpen?: string,
       map?: string,
       mapClose?: string,
+      scriptOpen?: string,
+      script?: string,
+      scriptClose?: string,
     ) => {
       if (styleOpen !== undefined) return styleOpen + cssUrls(style ?? "", prefix) + styleClose;
       if (mapOpen !== undefined) {
         const rebased = (map ?? "").replace(/"(\/(?!\/)[^"]*)"/g, (_m, url) => `"${prefix}${url}"`);
         return mapOpen + rebased + mapClose;
       }
-      return chunk.replace(ATTR, (all, lead: string, name: string, dq?: string, sq?: string, bare?: string) => {
-        if (!REBASED.test(name)) return all;
-        const value = dq ?? sq ?? bare ?? "";
-        const quote = dq !== undefined ? '"' : sq !== undefined ? "'" : "";
-        return `${lead}${quote}${rebaseAttr(name, value, prefix)}${quote}`;
-      });
+      if (scriptOpen !== undefined) {
+        // A script's text is code, not HTML: its quotes need not pair. The tags
+        // it writes in strings are read as before, each up to its first ">".
+        const text = (script ?? "").replace(/<[a-z][^>]*>/gi, (tag) => rebaseTag(tag, prefix));
+        return rebaseTag(scriptOpen, prefix) + text + scriptClose;
+      }
+      return rebaseTag(chunk, prefix);
     },
   );
 }
 
 /**
- * The style blocks and the import map first, whole, their opening tag, content
- * and closing tag in groups; then every other opening tag. A tag ends at the
- * first ">" outside its quoted values.
+ * The style blocks, the import map and the other scripts first, whole, their
+ * opening tag, content and closing tag in groups; then every other opening
+ * tag. A tag ends at the first ">" outside its quoted values.
  */
 const CHUNKS = new RegExp(
   [
-    `(<style\\b${TAG_REST}>)([\\s\\S]*?)(<\\/style>)`,
-    `(<script\\b${TAG_REST_LAZY}\\btype=["']?importmap["']?${TAG_REST}>)([\\s\\S]*?)(<\\/script>)`,
+    `(<style${NAME_END}${TAG_REST}>)([\\s\\S]*?)(<\\/style>)`,
+    `(<script${NAME_END}${TAG_REST_LAZY}\\btype=["']?importmap["']?${TAG_REST}>)([\\s\\S]*?)(<\\/script>)`,
+    `(<script${NAME_END}${TAG_REST}>)([\\s\\S]*?)(<\\/script>)`,
     `<[a-z]${TAG_REST}>`,
   ].join("|"),
   "gi",

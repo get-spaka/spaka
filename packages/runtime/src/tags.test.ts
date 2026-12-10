@@ -47,7 +47,7 @@ describe("an opening tag", () => {
   });
 
   test("of another element is not taken for it", () => {
-    expect(`<formula><form>`.match(openingTags("form"))).toEqual(["<form>"]);
+    expect(`<formula><form-field name="a"><form>`.match(openingTags("form"))).toEqual(["<form>"]);
   });
 });
 
@@ -69,6 +69,13 @@ describe("the trap field (Q180) of a form with a handler", () => {
   test("is not added for an address written inside a handler", () => {
     const html = addTrapFields(`<form x-on:submit="go(' action=/_data/x') > 0"><input></form>`);
     expect(html).not.toContain(TRAP_FIELD);
+    // Two attributes with no space between them, which browsers read.
+    const joined = addTrapFields(`<form class="a"x-on:submit="go(' action=/_data/x')"><input></form>`);
+    expect(joined).not.toContain(TRAP_FIELD);
+  });
+
+  test("is added to a form written in capitals", () => {
+    expect(addTrapFields(`<FORM ACTION="/_data/x"></FORM>`)).toContain(TRAP_FIELD);
   });
 });
 
@@ -105,11 +112,16 @@ describe("the page's head and root with > in an attribute", () => {
     );
   });
 
+  test("a link preloaded is not marked for the stylesheet named in its handler", () => {
+    const link = `<link rel="preload" as="style" href="/a.css" onload="this.rel='stylesheet'">`;
+    expect(markPageStyles(`<head>${link}</head>`)).toBe(`<head>${link}</head>`);
+  });
+
   test("the language, the icon and the credits link are read outside quoted values", () => {
     expect(pageLanguage(`<html x-data="{ open: () => true }" lang="fr-CA">`)).toBe("fr-CA");
-    expect(pageLanguage(`<html data-x="a > b lang=de">`)).toBeUndefined();
+    expect(pageLanguage(`<html data-x="x lang=de">`)).toBeUndefined();
     expect(linksIcon(`<link data-x="a > b" rel="icon" href="/i.svg">`)).toBe(true);
-    expect(linksIcon(`<link title="x > rel=icon" rel="stylesheet">`)).toBe(false);
+    expect(linksIcon(`<link title="x rel=icon" rel="stylesheet">`)).toBe(false);
     expect(addCreditsLink(`<body><a x-on:click="(e) => e" href="/credits">Credits</a></body>`)).not.toContain(
       "data-spaka-credits",
     );

@@ -61,7 +61,7 @@ import {
 } from "./server.ts";
 import { type Kit, kitOf } from "./site-package.ts";
 import type { ProjectSource } from "./source.ts";
-import { TAG_REST, TAG_REST_LAZY } from "./tags.ts";
+import { attributeOf, NAME_END, TAG_REST, TAG_REST_LAZY } from "./tags.ts";
 import { injectTrace, repairTemplate } from "./template.ts";
 import { repairCss, themeStyle } from "./theme.ts";
 
@@ -797,7 +797,7 @@ export function injectHead(html: string, head: string): string {
 
 /** A <style> or <link> not marked yet, its name and the rest of its tag in groups. */
 const PAGE_STYLE_TAGS = new RegExp(
-  `<(style|link)\\b(?!${TAG_REST_LAZY}\\sdata-spaka-(?:page|runtime)\\b)(${TAG_REST})>`,
+  `<(style|link)${NAME_END}(?!${TAG_REST_LAZY}\\sdata-spaka-(?:page|runtime)\\b)(${TAG_REST})>`,
   "gi",
 );
 
@@ -808,7 +808,7 @@ export function markPageStyles(html: string): string {
   const head = html
     .slice(0, end)
     .replace(PAGE_STYLE_TAGS, (tag, name: string, rest: string) =>
-      name.toLowerCase() === "link" && !/\brel\s*=\s*["']?stylesheet/i.test(rest)
+      name.toLowerCase() === "link" && !/^\s*stylesheet/i.test(attributeOf(tag, "rel") ?? "")
         ? tag
         : `<${name} data-spaka-page${rest}>`,
     );

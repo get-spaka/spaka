@@ -61,6 +61,19 @@ describe("a page under a base path with > in an attribute", () => {
     );
   });
 
+  test("reads a script's text as code, whose quotes need not pair", () => {
+    expect(page(`<script src="/a.js">if (a<b) s.split('="');</script><style>.x{background:url(/m.jpg)}</style>`)).toBe(
+      `<script src="/terra-lenta/a.js">if (a<b) s.split('="');</script><style>.x{background:url(/terra-lenta/m.jpg)}</style>`,
+    );
+    expect(page(`<script>el.innerHTML = '<img src="/media/a.jpg">';</script>`)).toBe(
+      `<script>el.innerHTML = '<img src="/terra-lenta/media/a.jpg">';</script>`,
+    );
+  });
+
+  test("reads attributes with no space between them", () => {
+    expect(page(`<img alt="x"src="/media/a.jpg">`)).toBe(`<img alt="x"src="/terra-lenta/media/a.jpg">`);
+  });
+
   test("reads a style block and the import map after a tag with > in it", () => {
     expect(
       page(

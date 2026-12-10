@@ -3,10 +3,14 @@
 // first ">" outside quotes, not at the first ">". A quote counts as the start
 // of a value only right after "=", as for the browser; anywhere else (an
 // unquoted value such as alt=don't) it is a character like any other. Each
-// character can be read one way only, so a page cannot make the search slow.
+// character of a tag can be read one way only, so reading one tag takes time
+// in proportion to its length.
+
+/** HTML's whitespace, which a regular expression's \s exceeds (it holds the no-break space). */
+const SPACE = String.raw`[\t\n\f\r ]`;
 
 /** One piece of a tag after its name: a character other than ">", or a quoted value whole. */
-const PIECE = String.raw`(?:[^>"']|(?<==\s*)"[^"]*"|(?<==\s*)'[^']*'|(?<!=\s*)["'])`;
+const PIECE = `(?:[^>"']|(?<==${SPACE}*)"[^"]*"|(?<==${SPACE}*)'[^']*'|(?<!=${SPACE}*)["'])`;
 
 /** What follows a tag's name up to its closing ">", for a regular expression's source. */
 export const TAG_REST = `${PIECE}*`;
@@ -14,13 +18,20 @@ export const TAG_REST = `${PIECE}*`;
 /** The same, as few pieces as needed: for a pattern that looks for an attribute inside the tag. */
 export const TAG_REST_LAZY = `${PIECE}*?`;
 
+/** Where a tag's name ends: <form-field> is not a <form>. */
+export const NAME_END = String.raw`(?=[\t\n\f\r />])`;
+
 /** A regular expression that finds every opening tag of an element: openingTags("form"). */
 export function openingTags(name: string): RegExp {
-  return new RegExp(`<${name}\\b${TAG_REST}>`, "gi");
+  return new RegExp(`<${name}${NAME_END}${TAG_REST}>`, "gi");
 }
 
-/** Each attribute of a tag in turn, its name and value in groups; a quoted value is never searched for another. */
-const ATTRIBUTE = /\s([^\s"'>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g;
+/**
+ * Each attribute of a tag in turn, its name and value in groups. The next one
+ * starts after a space or right after a quoted value (class="a"id="b", which
+ * browsers read), so a quoted value is never searched for another.
+ */
+const ATTRIBUTE = /(?:\s|(?<=["']))([^\s"'>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g;
 
 /** An attribute's value in an opening tag ("" when it has none), or undefined when the tag lacks it. */
 export function attributeOf(tag: string, name: string): string | undefined {
@@ -29,7 +40,7 @@ export function attributeOf(tag: string, name: string): string | undefined {
   return undefined;
 }
 
-/** An opening tag without the attributes whose name passes the test. */
+/** An opening tag without the attributes whose name passes the test (a regular expression without the g flag). */
 export function withoutAttributes(tag: string, names: RegExp): string {
   return tag.replace(ATTRIBUTE, (all, name: string) => (names.test(name) ? "" : all));
 }

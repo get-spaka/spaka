@@ -237,7 +237,7 @@ export function addTrapFields(html: string): string {
   if (!html.includes(DATA_ROUTE) && !html.includes("/_server/")) return html;
   return html.replace(openingTags("form"), (tag) => {
     const sends = [attributeOf(tag, "hx-post"), attributeOf(tag, "action")].some((to) =>
-      /^\/_(?:data|server)\//.test(to ?? ""),
+      /^\/_(?:data|server)\//i.test(to ?? ""),
     );
     if (!sends) return tag;
     return `${tag}<div aria-hidden="true" style="position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden"><input type="text" name="${TRAP_FIELD}" tabindex="-1" autocomplete="off" value=""></div>`;
