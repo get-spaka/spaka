@@ -8,7 +8,7 @@ Ran on 2026-12-10, on Matt's Google AI Pro plan, after Google rewrote Antigravit
 - **A Pro plan opens every Gemini 4 model.** The server said "Google AI Pro" at sign-in. It offered Gemini 4 Neon and Hydrogen at low, medium, high and extra effort, Carbon at low, medium and high, with a window of 1,048,576 tokens. The CLI's server also offers Gemini's "orchestrator" models, and Claude Opus 5.5 and Sonnet 5.5 at three efforts, on the same plan; they were not tried.
 - **The quota holds about 25 to 30 new websites per five hours, about a hundred a week.** Antigravity's `/usage` command answers over ACP. About nine new websites, and a few short turns, used 33% of Pro's five-hour limit and 8% of its weekly limit. The registry's server and the CLI draw on the same limits.
 - **A new website takes three to seven minutes.** Spaka's preview shows the home page 42 to 153 s after the message. The website is done 189 to 408 s after it, when Antigravity asks the maker its last question. Measured on other requests in the prompt-size spike, Claude takes about 4 minutes (142 to 330 s) and Gemini in Spaka's own harness about 2.5. Antigravity makes 100 to 165 calls in a build, where Claude makes 45 to 121.
-- **A question to the maker is lost after 3 minutes.** Spaka's questions go through its MCP tool, and Antigravity drops any MCP call that has not answered after 3 minutes ("MCP tool call to server "spaka" timed out after 3m0s"). Six of the builds ended on an unanswered question, so their turns ran about 3 minutes longer than the work. A maker who takes longer than that to answer loses the question. ACP's own elicitation, which the frame asked about, was not tried.
+- **A question to the maker is lost after 3 minutes.** Spaka's questions go through its MCP tool, and Antigravity drops any MCP call that has not answered after 3 minutes ("MCP tool call to server "spaka" timed out after 3m0s"). Six of the builds ended on an unanswered question, so their turns ran about 3 minutes longer than the work. A maker who takes longer than that to answer loses the question. ACP's elicitation answers it with the CLI, not with the registry's server (see Questions).
 - **The preview shows each file whole, when Antigravity asks to write it** (Q790). The permission request carries the file's whole content, a few milliseconds before the write.
 - **Hooks cannot make the preview follow the writing.** They run over ACP. `PreToolUse` gets a write's whole content only 27 ms before Spaka gets it over ACP. A `Stop` hook could carry Spaka's checks before the agent stops (Q217-Q246).
 - **The websites are good.** Those built through the registry's server are in Liquid, with the gallery's blocks, Spaka's images and data in `data/`, as Spaka's instructions ask. The CLI's only website is in Liquid with the gallery's blocks, but it has one page and no image.
@@ -60,6 +60,14 @@ The calls of a build of Hydrogen, low, on the florist, 165 in all: 56 Writes, 38
 
 Pictures of the websites, desktop and phone, are in the run's folder on Matt's Mac, `.spike6/runs/`. They were shown to Matt on 2026-12-10.
 
+## Questions
+
+Tried after the builds, in a probe outside the app (`ask.mjs`): Spaka declares `elicitation: { form: {} }` among its capabilities, the agent is asked to put one question with its own question tool, and the answer comes back 4 minutes later.
+- **The CLI's 1.5.28** sends Spaka an ACP `elicitation/create` request in form mode, the question's choices as a `oneOf` with a free answer beside it (`q1_other`). It waited the 4 minutes and used the answer.
+- **The registry's 1.5.2** sends no request. Its question appears only as a call titled with the question, and the agent then answered it itself.
+
+So with the CLI, Spaka can put Antigravity's questions on its own cards with no time limit, rather than through its MCP tool.
+
 ## The terms, against what Spaka did
 
 - **The unmodified harness, through its interfaces:** Google's server from its registry entry, and Google's CLI, driven over ACP; their tools all kept (no `disabledTools`).
@@ -98,7 +106,7 @@ Whether a hook's `auto_approve` spares ACP's permission request was not tried: t
 ## What stays open
 
 - Whether `systemPrompt.append` counts as a supported prompt extension on a personal sign-in (#1542). Otherwise, where a rules file could live outside the website.
-- Questions to the maker: whether Antigravity's MCP timeout can be raised, or whether they go through ACP's elicitation or Antigravity's own question tool.
+- Questions to the maker through the registry's server, which has no elicitation.
 - Keeping `skills/system/` and a rules file out of the website, or out of what it publishes.
 - The CLI's sign-in over ACP when its browser does not open, its keychain dialog under a home of Spaka's, and its daily updates (`AGY_CLI_DISABLE_AUTO_UPDATE` was set but not checked).
 - More builds with the CLI: one is not a measure.

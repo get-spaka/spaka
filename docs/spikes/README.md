@@ -140,10 +140,10 @@ Asked by Matt on 2026-12-10, after Google rewrote Antigravity's terms around 202
 - Antigravity, driven by Spaka over ACP on Matt's Pro sign-in, built eight websites in nine builds, in Liquid, with Spaka's tools over MCP; four builds ran with Spaka's sandbox around its whole process.
 - A Pro plan offers every Gemini 4 model (Neon, Carbon, Hydrogen), with about 25 to 30 new websites per five hours and a hundred a week.
 - A new website takes three to seven minutes, the home page on screen after 42 to 153 s. Claude takes about 4 minutes, Gemini in Spaka's own harness about 2.5.
-- A question to the maker over Spaka's MCP tool is dropped after 3 minutes.
+- A question to the maker over Spaka's MCP tool is dropped after 3 minutes. Through ACP's elicitation the CLI waits as long as needed; the registry's 1.5.2 cannot ask.
 - Google's CLI 1.5.28 (`agy acp`) built one smaller website in 189 s, too few to compare. It asks more of Spaka: its own sign-in with no address given, a keychain dialog, its real paths, and a turn ended at the first refused permission.
 - The preview shows each file whole; hooks do not change that.
-- Open: whether `systemPrompt.append` is a supported prompt extension on a personal sign-in; questions longer than 3 minutes; the skill and rules files Antigravity leaves in the website; the CLI's sign-in over ACP.
+- Open: whether `systemPrompt.append` is a supported prompt extension on a personal sign-in; questions through the registry's server; the skill and rules files Antigravity leaves in the website; the CLI's sign-in over ACP.
 - Whether Spaka offers the account is Matt's to decide.
 
 ## What the spikes need from Matt
