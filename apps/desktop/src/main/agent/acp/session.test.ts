@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
@@ -82,7 +82,7 @@ const questionCard = (items: ConversationItem[]) => {
   return part?.kind === "question" ? part.card : undefined;
 };
 
-function session() {
+function session(command = () => ({ cmd: process.execPath, args: [agentFile] })) {
   let items: ConversationItem[] = [];
   const events: ConversationEvent[] = [];
   const agentEvents: AgentEvent[] = [];
@@ -91,7 +91,7 @@ function session() {
     project,
     dataDir,
     {
-      command: () => ({ cmd: process.execPath, args: [agentFile] }),
+      command,
       home,
       kit: () => ({ tools, checks }),
       instructions: (family) => `Spaka's instructions for ${family}.`,
@@ -371,8 +371,23 @@ test("the elicitation's answer: several choices, the maker's own words, a skippe
   ).toEqual({ action: "accept", content: { q1: ["1", "2"], q1_other: "Blog", q2: "2" } });
   expect(elicitationAnswer(props, keys, questions, { kind: "words", text: "Only a home page" })).toEqual({
     action: "accept",
-    content: { q1: [], q1_other: "Only a home page", q2: "1" },
+    content: { q1_other: "Only a home page" },
   });
+  // A question skipped among others (Q388) gets no field: no choice is made for the maker.
+  expect(elicitationAnswer(props, keys, questions, { kind: "choices", answers: { "Tone?": "Warm" } })).toEqual({
+    action: "accept",
+    content: { q2: "1" },
+  });
+  // What the maker changed by hand meanwhile (Q294) goes with the answer.
+  expect(
+    elicitationAnswer(
+      props,
+      keys,
+      questions,
+      { kind: "choices", answers: { "Tone?": "Warm" } },
+      "The maker edited pages/index.liquid.",
+    ),
+  ).toEqual({ action: "accept", content: { q2: "1", q1_other: "The maker edited pages/index.liquid." } });
   expect(elicitationAnswer(props, keys, questions, { kind: "skipped" })).toEqual({ action: "decline" });
 });
 
@@ -498,5 +513,115 @@ test("the names of the CLI's calls and their output, as spike 6 recorded them", 
   expect(outputOf({ rawOutput: "file text" })).toBe("file text");
   expect(outputOf({ content: [{ type: "content", content: { type: "text", text: "hero-split" } }] })).toBe(
     "hero-split",
+  );
+});
+
+test("Stop while the CLI waits on Google's sign-in: the start is given up, nothing is sent, the turn ends as stopped", async () => {
+  script({ signedOut: true, signInHangs: true, turns: [[]] });
+  const { s, turn, events, until } = session();
+  const done = turn("Bonjour");
+  await until(() => received("authenticate").length === 1);
+  await s.stop();
+  await done;
+  expect(received("session/prompt")).toEqual([]);
+  expect(events.at(-1)).toMatchObject({ type: "turn-end", status: "stopped" });
+  expect(s.busy).toBe(false);
+});
+
+test("a start that fails fails the turn, with its reason", async () => {
+  script({ modelRefused: true, turns: [[]] });
+  const { turn, events } = session();
+  await turn("Bonjour");
+  expect(events.at(-1)).toMatchObject({
+    type: "turn-end",
+    status: "failed",
+    error: expect.stringContaining("Unknown model"),
+  });
+});
+
+test("a CLI that cannot start fails the turn", async () => {
+  const { turn, events } = session(() => ({ cmd: join(dir, "no-such-agy"), args: [] }));
+  await turn("Bonjour");
+  expect(events.at(-1)).toMatchObject({ type: "turn-end", status: "failed" });
+});
+
+test("after the CLI ended in a turn, the next message starts it again, with a new session if it cannot resume", async () => {
+  script({ turns: [[{ exit: 3 }], []] });
+  const { turn, events } = session();
+  await turn("Un site");
+  expect(events.at(-1)).toMatchObject({ type: "turn-end", status: "failed" });
+  await turn("Encore");
+  expect(events.at(-1)).toMatchObject({ type: "turn-end", status: "done" });
+  expect(received("session/new")).toHaveLength(2);
+});
+
+test("a mode chosen during a turn applies from the next message (Q436)", async () => {
+  script({
+    turns: [
+      [
+        {
+          ask: {
+            method: "elicitation/create",
+            params: {
+              mode: "form",
+              requestedSchema: { type: "object", properties: { q1: { type: "string", title: "?" } } },
+            },
+          },
+        },
+      ],
+      [],
+    ],
+  });
+  const { s, turn, items, until } = session();
+  const done = turn("Un site");
+  await until(() => !!questionCard(items()));
+  await s.setMode("plan");
+  expect(received("session/set_mode")).toEqual([{ sessionId: "s-new", modeId: "default" }]);
+  const card = questionCard(items());
+  if (card) s.answer(card.id, { kind: "skipped" });
+  await done;
+  await turn("Un plan");
+  expect(received("session/set_mode").at(-1)).toEqual({ sessionId: "s-new", modeId: "plan" });
+});
+
+test("a call whose path comes later, outside the website, is never shown; a path given as it really is (/private/var) is the website's", async () => {
+  const realPage = join(realpathSync(project.path), "pages/index.liquid");
+  script({
+    turns: [
+      [
+        {
+          update: { sessionUpdate: "tool_call", toolCallId: "p1", name: "write_file", status: "pending", kind: "edit" },
+        },
+        {
+          update: {
+            sessionUpdate: "tool_call_update",
+            toolCallId: "p1",
+            name: "write_file",
+            args: { Content: "# Plan", Path: join(home, ".gemini/antigravity-cli/brain/s/implementation_plan.md") },
+            status: "in_progress",
+            kind: "edit",
+          },
+        },
+        {
+          update: {
+            sessionUpdate: "tool_call",
+            toolCallId: "w1",
+            name: "write_file",
+            args: { Content: "<h1>Fleur</h1>", Path: realPage },
+            status: "in_progress",
+            kind: "edit",
+          },
+        },
+      ],
+    ],
+  });
+  const { turn, agentEvents } = session();
+  await turn("Un site");
+  expect(agentEvents.filter((e) => e.kind === "tool-start")).toEqual([{ kind: "tool-start", id: "w1", name: "Write" }]);
+  expect(agentEvents).toContainEqual(
+    expect.objectContaining({
+      kind: "tool-input",
+      fields: { file_path: "pages/index.liquid", content: "<h1>Fleur</h1>" },
+    }),
   );
 });

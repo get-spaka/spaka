@@ -20,6 +20,10 @@ export type FakeStep =
 export type FakeScript = {
   /** session/new refuses until `authenticate` was called. */
   signedOut?: boolean;
+  /** `authenticate` never answers: the maker never finishes Google's sign-in. */
+  signInHangs?: boolean;
+  /** The model is refused. */
+  modelRefused?: boolean;
   /** The ids session/resume accepts. */
   resumable?: string[];
   turns: FakeStep[][];
@@ -40,7 +44,7 @@ const logFile = process.env.FAKE_ACP_LOG;
 const log = (o) => appendFileSync(logFile, JSON.stringify(o) + "\n");
 log({ start: { argv: process.argv.slice(2), env: { HOME: process.env.HOME, AGY_CLI_FORCE_FILE_TOKEN_STORAGE: process.env.AGY_CLI_FORCE_FILE_TOKEN_STORAGE, AGY_CLI_DISABLE_AUTO_UPDATE: process.env.AGY_CLI_DISABLE_AUTO_UPDATE } } });
 const send = (o) => process.stdout.write(JSON.stringify(o) + "\n");
-let signedIn = !script.signedOut, turn = 0, nextId = 1000, cancelled, onCancel, cwd, mcpUrl, sessionId;
+let signedIn = !script.signedOut, nextId = 1000, cancelled, onCancel, cwd, mcpUrl, sessionId;
 const waiting = new Map();
 const ask = (method, params) => new Promise((resolve) => { const id = nextId++; waiting.set(id, resolve); send({ jsonrpc: "2.0", id, method, params }); });
 async function play(steps) {
@@ -65,7 +69,7 @@ createInterface({ input: process.stdin }).on("line", async (line) => {
   const fail = (code, message) => send({ jsonrpc: "2.0", id: msg.id, error: { code, message } });
   switch (msg.method) {
     case "initialize": return ok({ protocolVersion: 1, agentCapabilities: { loadSession: true, sessionCapabilities: { resume: {} }, mcpCapabilities: { http: true } }, authMethods: [{ id: "oauth-personal", name: "Log in with Google" }] });
-    case "authenticate": signedIn = true; return ok({});
+    case "authenticate": if (script.signInHangs) return; signedIn = true; return ok({});
     case "session/new":
       if (!signedIn) return fail(-32000, "Authentication required");
       cwd = msg.params.cwd; mcpUrl = msg.params.mcpServers?.[0]?.url; sessionId = "s-new";
@@ -74,9 +78,16 @@ createInterface({ input: process.stdin }).on("line", async (line) => {
       if (!(script.resumable ?? []).includes(msg.params.sessionId)) return fail(-32002, "Resource not found");
       cwd = msg.params.cwd; mcpUrl = msg.params.mcpServers?.[0]?.url; sessionId = msg.params.sessionId;
       return ok({});
-    case "session/set_config_option": case "session/set_mode": return ok({});
+    case "session/set_config_option": if (script.modelRefused && msg.params.configId === "model") return fail(-32602, "Unknown model " + msg.params.value); return ok({});
+    case "session/set_mode": return ok({});
     case "session/cancel": cancelled = true; if (onCancel) onCancel(); return;
-    case "session/prompt": { cancelled = false; const stopReason = await play(script.turns[turn++] ?? []); return ok({ stopReason }); }
+    case "session/prompt": {
+      // The turns are counted across the fake's restarts, from its log.
+      const turn = readFileSync(logFile, "utf8").split("\n").filter((l) => l.includes('"method":"session/prompt"')).length - 1;
+      cancelled = false;
+      const stopReason = await play(script.turns[turn] ?? []);
+      return ok({ stopReason });
+    }
     default: if (msg.id !== undefined) fail(-32601, "Method not found: " + msg.method);
   }
 });

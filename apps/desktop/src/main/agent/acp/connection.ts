@@ -54,18 +54,33 @@ export function connect(
       );
     }
   });
-  const exited = new Promise<number | null>((resolve) =>
-    child.on("exit", (code) => {
-      for (const p of pending.values()) p.reject(new Error(`Antigravity stopped (${code}).`));
+  let ended = false;
+  const exited = new Promise<number | null>((resolve) => {
+    const end = (code: number | null, why: string) => {
+      if (ended) return;
+      ended = true;
+      for (const p of pending.values()) p.reject(new Error(why));
       pending.clear();
       resolve(code);
-    }),
-  );
+    };
+    child.on("exit", (code) => end(code, `Antigravity stopped (${code}).`));
+    // A program that cannot start (ENOENT) gives "error" and never "exit".
+    child.on("error", (e) => {
+      o.log?.(`[agy] ${e.message}`);
+      end(null, `Antigravity could not start: ${e.message}`);
+    });
+  });
+  // Writing to a process that just ended (EPIPE) must not take the app down.
+  child.stdin.on("error", (e) => o.log?.(`[agy stdin] ${e.message}`));
   return {
     request<T>(method: string, params: unknown) {
+      if (ended) return Promise.reject(new Error("Antigravity stopped."));
       const id = nextId++;
+      const answer = new Promise<T>((resolve, reject) =>
+        pending.set(id, { resolve: resolve as (v: unknown) => void, reject }),
+      );
       write({ jsonrpc: "2.0", id, method, params });
-      return new Promise<T>((resolve, reject) => pending.set(id, { resolve: resolve as (v: unknown) => void, reject }));
+      return answer;
     },
     notify(method, params) {
       write({ jsonrpc: "2.0", method, params });

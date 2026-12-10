@@ -17,7 +17,7 @@ import { type AssembledSkills, readSkill } from "../../skills/skills";
 import { Activities } from "../activity";
 import type { InstructionsFamily, SkillListing } from "../instructions";
 import { confinedProfile, sandboxAvailable } from "../pi/shell";
-import { ASK_TOOL, PLAN_WRITERS, Waits } from "../questions";
+import { ASK_TOOL, PLAN_REFUSED, PLAN_WRITERS, Waits } from "../questions";
 import type { AgentKit, AgentRunner, PlanDecision } from "../runner";
 import type { SessionDeps, SessionHandlers } from "../session";
 import { spakaToolName, spakaTools } from "../spaka-tools";
@@ -58,7 +58,10 @@ export const isAntigravity = (model: string) => model.startsWith(`${ANTIGRAVITY}
 /** The file, in the project's data, that keeps Antigravity's conversation for the next launch. */
 const SAVED = "antigravity-session.json";
 
-type Call = { id: string; name: string; shown: boolean; hidden: boolean };
+type Call = { id: string; name: string; started: boolean; shown: boolean; hidden: boolean };
+
+/** The calls whose line and preview wait for their file's path: one outside the website is Antigravity's own, not shown. */
+const FILE_TOOLS = new Set(["Write", "Edit", "Read"]);
 
 // biome-ignore lint/suspicious/noExplicitAny: ACP messages, read defensively
 type Loose = any;
@@ -75,6 +78,11 @@ export class AcpSession implements AgentRunner {
   private readonly activities: Activities;
   private readonly waits = new Waits<QuestionAnswer>();
   private mode: AgentMode;
+  /** The mode the CLI was last set to, and a mode asked for during a turn, applied from the next message (Q436). */
+  private appliedMode: AgentMode | undefined;
+  private nextMode: AgentMode | undefined;
+  /** Each start of the CLI; closing makes the starts under way give up. */
+  private generation = 0;
   private answerNote: string | undefined;
   readonly problems: string[] = [];
 
@@ -110,52 +118,74 @@ export class AcpSession implements AgentRunner {
   }
 
   start() {
-    this.ready ??= this.boot().catch((e) => {
-      this.problems.push(`antigravity: ${(e as Error).message}`);
-      this.log(`boot failed: ${(e as Error).message}`);
-      this.close();
+    if (this.ready) return;
+    const generation = ++this.generation;
+    const ready = this.boot(generation).catch((e) => {
+      if (generation === this.generation) {
+        this.problems.push(`antigravity: ${(e as Error).message}`);
+        this.log(`boot failed: ${(e as Error).message}`);
+        this.teardown();
+      }
       throw e;
     });
+    // Whoever does not wait on it (a start ahead of the first message) is not told it failed.
+    ready.catch(() => undefined);
+    this.ready = ready;
   }
 
-  private async boot() {
+  private async boot(generation: number) {
+    const alive = () => generation === this.generation;
+    const gone = () => new Error("Antigravity was closed while it started.");
+    const step = async <T>(p: Promise<T>) => {
+      const r = await p;
+      if (!alive()) throw gone();
+      return r;
+    };
+    // Q795: --dangerously-skip-permissions is only safe inside Spaka's sandbox.
+    if (this.deps.sandbox && !sandboxAvailable())
+      throw new Error("Antigravity needs Spaka's sandbox, which this computer lacks.");
     mkdirSync(this.deps.home, { recursive: true });
     mkdirSync(this.dataDir, { recursive: true });
     const kit = this.deps.kit(this.project);
     const skills = this.assembleSkills();
-    this.mcp = await serveMcp(this.mcpTools(kit), (l) => this.log(l));
+    const mcp = await serveMcp(this.mcpTools(kit), (l) => this.log(l));
+    if (!alive()) {
+      mcp.close();
+      throw gone();
+    }
+    this.mcp = mcp;
     const { cmd, args } = this.deps.command();
     const env = { ...process.env, HOME: this.deps.home, ...ACP_ENV } as Record<string, string>;
     const argv = [...args, ...ACP_ARGS];
-    const [file, fileArgs] =
-      this.deps.sandbox && sandboxAvailable()
-        ? [
-            "/usr/bin/sandbox-exec",
-            [
-              "-p",
-              confinedProfile({
-                readable: [
-                  this.project.path,
-                  this.deps.home,
-                  dirname(cmd),
-                  ...this.deps.readable,
-                  ...(skills ? [skills.dir] : []),
-                ],
-                // Its terminal opens a pseudo-terminal (spike 6: "failed to create PTY" without it).
-                writable: [
-                  this.project.path,
-                  this.deps.home,
-                  "/private/tmp",
-                  "/private/var/folders",
-                  "/tmp",
-                  "/dev/ptmx",
-                ],
-              }),
-              cmd,
-              ...argv,
-            ],
-          ]
-        : [cmd, argv];
+    const [file, fileArgs] = this.deps.sandbox
+      ? [
+          "/usr/bin/sandbox-exec",
+          [
+            "-p",
+            confinedProfile({
+              readable: [
+                this.project.path,
+                this.deps.home,
+                dirname(cmd),
+                dirname(real(cmd)),
+                ...this.deps.readable,
+                ...(skills ? [skills.dir] : []),
+              ],
+              // Its terminal opens a pseudo-terminal (spike 6: "failed to create PTY" without it).
+              writable: [
+                this.project.path,
+                this.deps.home,
+                "/private/tmp",
+                "/private/var/folders",
+                "/tmp",
+                "/dev/ptmx",
+              ],
+            }),
+            cmd,
+            ...argv,
+          ],
+        ]
+      : [cmd, argv];
     const child = spawn(file, fileArgs, { cwd: this.project.path, env, stdio: ["pipe", "pipe", "pipe"] });
     const conn = connect(child, {
       onUpdate: (p) => this.onUpdate(p),
@@ -167,18 +197,19 @@ export class AcpSession implements AgentRunner {
       this.log(`exited ${code}`);
       if (this.conn !== conn) return;
       if (this.working) this.endTurn(this.stopping ? "stopped" : "failed", en.errors.agentStopped);
-      this.conn = undefined;
-      this.ready = undefined;
+      this.teardown();
     });
-    await conn.request("initialize", {
-      protocolVersion: 1,
-      // Antigravity's own questions reach Spaka's cards, with no time limit (Q795).
-      clientCapabilities: { elicitation: { form: {} } },
-      clientInfo: { name: "Spaka", version: "1" },
-    });
+    await step(
+      conn.request("initialize", {
+        protocolVersion: 1,
+        // Antigravity's own questions reach Spaka's cards, with no time limit (Q795).
+        clientCapabilities: { elicitation: { form: {} } },
+        clientInfo: { name: "Spaka", version: "1" },
+      }),
+    );
     const params = {
       cwd: this.project.path,
-      mcpServers: [{ type: "http", name: "spaka", url: this.mcp.url, headers: [] }],
+      mcpServers: [{ type: "http", name: "spaka", url: mcp.url, headers: [] }],
       _meta: {
         antigravity: {
           systemPrompt: { append: this.deps.instructions("antigravity", skills?.listing ?? [], true) },
@@ -188,29 +219,33 @@ export class AcpSession implements AgentRunner {
       },
     };
     const saved = this.saved();
+    let sessionId: string | undefined;
     if (saved) {
       try {
-        await conn.request("session/resume", { sessionId: saved, ...params });
-        this.sessionId = saved;
+        await step(conn.request("session/resume", { sessionId: saved, ...params }));
+        sessionId = saved;
       } catch (e) {
+        if (!alive()) throw e;
         this.log(`session/resume ${saved}: ${(e as Error).message}; a new session`);
       }
     }
-    if (!this.sessionId) {
+    if (!sessionId) {
       let created: { sessionId: string };
       try {
-        created = await conn.request<{ sessionId: string }>("session/new", params);
+        created = await step(conn.request<{ sessionId: string }>("session/new", params));
       } catch (e) {
+        if (!alive()) throw e;
         // Not signed in: Google's own sign-in, in the maker's browser (slice 4 shows it).
         this.log(`session/new: ${(e as Error).message}; signing in`);
-        await conn.request("authenticate", { methodId: "oauth-personal" });
-        created = await conn.request<{ sessionId: string }>("session/new", params);
+        await step(conn.request("authenticate", { methodId: "oauth-personal" }));
+        created = await step(conn.request<{ sessionId: string }>("session/new", params));
       }
-      this.sessionId = created.sessionId;
-      this.save(created.sessionId);
+      sessionId = created.sessionId;
+      this.save(sessionId);
     }
-    await this.applyModel();
-    await this.applyMode();
+    this.sessionId = sessionId;
+    await step(this.applyModel());
+    await step(this.applyMode());
   }
 
   private saved(): string | undefined {
@@ -244,10 +279,12 @@ export class AcpSession implements AgentRunner {
   /** Plan mode is the CLI's own, which writes nothing of the project (slice 0's finding); its plan card comes in slice 1. */
   private async applyMode() {
     if (!this.conn || !this.sessionId) return;
+    const mode = this.mode;
     await this.conn.request("session/set_mode", {
       sessionId: this.sessionId,
-      modeId: this.mode === "plan" ? "plan" : "default",
+      modeId: mode === "plan" ? "plan" : "default",
     });
+    this.appliedMode = mode;
   }
 
   /** Spaka's tools as an MCP server's (Q792). Its questions are Antigravity's own, through the elicitation. */
@@ -258,7 +295,7 @@ export class AcpSession implements AgentRunner {
       inputSchema: z.toJSONSchema(z.object(def.shape), { io: "input" }) as object,
       call: async (args, signal) => {
         if (this.mode === "plan" && PLAN_WRITERS.has(spakaToolName(def.name)))
-          return { content: [{ type: "text", text: en.errors.agentStopped }], isError: true };
+          return { content: [{ type: "text", text: PLAN_REFUSED }], isError: true };
         const content = await def.run(this.parseArgs(def.name, z.object(def.shape), args), signal);
         const note = kit.checks.afterTool(spakaToolName(def.name), args as Record<string, unknown>);
         return { content: note ? [...content, { type: "text", text: note }] : content };
@@ -299,6 +336,10 @@ export class AcpSession implements AgentRunner {
     if (this.working) throw new Error("The agent is already working.");
     this.working = true;
     this.stopping = false;
+    if (this.nextMode) {
+      this.mode = this.nextMode;
+      this.nextMode = undefined;
+    }
     this.calls.clear();
     this.activities.clear();
     this.turnStart = Date.now();
@@ -310,6 +351,12 @@ export class AcpSession implements AgentRunner {
     try {
       this.start();
       await this.ready;
+      // Stopped while the CLI was starting: nothing is sent.
+      if (this.stopping || !this.working) {
+        if (this.working) this.endTurn("stopped");
+        return;
+      }
+      if (this.appliedMode !== this.mode) await this.applyMode();
       this.emit({ kind: "request-start" });
       const result = await this.conn!.request<{ stopReason: string; usage?: unknown }>("session/prompt", {
         sessionId: this.sessionId,
@@ -367,20 +414,26 @@ export class AcpSession implements AgentRunner {
     if (!call) {
       const name = canonical(u);
       if (!name) return;
-      const fields = fieldsOf(name, u, this.project.path);
-      // Antigravity's own files (its plan, its MCP schemas, in its own place) are not the website's.
-      const hidden = !!fields?.file_path && !this.inside(fields.file_path);
-      call = { id: u.toolCallId, name, shown: false, hidden };
-      this.log(`call +${Date.now() - this.turnStart}ms ${name} (${u.title ?? ""})${hidden ? " hidden" : ""}`);
+      call = { id: u.toolCallId, name, started: false, shown: false, hidden: false };
       this.calls.set(call.id, call);
-      if (!hidden) this.emit({ kind: "tool-start", id: call.id, name });
     }
-    if (call.hidden) {
-      if (u.status === "completed" || u.status === "failed") this.calls.delete(call.id);
+    const finished = u.status === "completed" || u.status === "failed";
+    const fields = fieldsOf(call.name, u, this.project.path);
+    // A file's call waits for its path: Antigravity's own files (its plan, its MCP schemas, in its own place) are not the website's.
+    if (!call.started && !call.hidden && (fields?.file_path !== undefined || !FILE_TOOLS.has(call.name) || finished)) {
+      const path = fields?.file_path;
+      call.hidden = path !== undefined && (path.startsWith("..") || isAbsolute(path));
+      this.log(`call +${Date.now() - this.turnStart}ms ${call.name} (${u.title ?? ""})${call.hidden ? " hidden" : ""}`);
+      if (!call.hidden) {
+        this.emit({ kind: "tool-start", id: call.id, name: call.name });
+        call.started = true;
+      }
+    }
+    if (call.hidden || !call.started) {
+      if (finished) this.calls.delete(call.id);
       return;
     }
     if (!call.shown) {
-      const fields = fieldsOf(call.name, u, this.project.path);
       const input = inputOf(u);
       if (fields) {
         const done = Object.fromEntries(Object.keys(fields).map((k) => [k, true]));
@@ -391,7 +444,7 @@ export class AcpSession implements AgentRunner {
         call.shown = true;
       }
     }
-    if (u.status === "completed" || u.status === "failed") {
+    if (finished) {
       this.emit({
         kind: "tool-result",
         id: call.id,
@@ -430,14 +483,6 @@ export class AcpSession implements AgentRunner {
   }
   /** Within the project, compared as real paths: the CLI names /var/folders as /private/var/folders. */
   private inside(p: string) {
-    const real = (x: string): string => {
-      try {
-        return realpathSync(x);
-      } catch {
-        const up = dirname(x);
-        return up === x ? x : join(real(up), basename(x));
-      }
-    };
     const rel = relative(real(this.project.path), real(this.abs(p)));
     return !rel.startsWith("..") && !isAbsolute(rel);
   }
@@ -471,8 +516,7 @@ export class AcpSession implements AgentRunner {
     });
     const note = this.answerNote;
     this.answerNote = undefined;
-    if (note) this.log(`the maker's changes while the question waited are not passed on: ${note.slice(0, 200)}`);
-    return elicitationAnswer(props, keys, questions, answer);
+    return elicitationAnswer(props, keys, questions, answer, note);
   }
 
   async stop() {
@@ -480,7 +524,9 @@ export class AcpSession implements AgentRunner {
     this.stopping = true;
     this.waits.cancelAll();
     this.mcp?.abortAll();
-    if (this.sessionId) this.conn?.notify("session/cancel", { sessionId: this.sessionId });
+    if (this.sessionId && this.conn) this.conn.notify("session/cancel", { sessionId: this.sessionId });
+    // Still starting, perhaps waiting on Google's sign-in: the start is given up.
+    else this.close();
   }
 
   answer(cardId: string, answer: QuestionAnswer, note?: string) {
@@ -505,6 +551,11 @@ export class AcpSession implements AgentRunner {
   }
 
   async setMode(mode: AgentMode) {
+    // During a turn, from the next message (Q436), as Spaka's other agents do.
+    if (this.working) {
+      this.nextMode = mode;
+      return;
+    }
     this.mode = mode;
     await this.ready?.catch(() => undefined);
     await this.applyMode();
@@ -527,12 +578,19 @@ export class AcpSession implements AgentRunner {
   close() {
     this.waits.cancelAll();
     if (this.working) this.endTurn("stopped");
+    this.teardown();
+  }
+
+  /** Ends the CLI and its MCP server, and gives up any start under way; the turn is the caller's to end. */
+  private teardown() {
+    this.generation++;
     const conn = this.conn;
     this.conn = undefined;
     conn?.close();
     this.mcp?.close();
     this.mcp = undefined;
     this.sessionId = undefined;
+    this.appliedMode = undefined;
     this.ready = undefined;
   }
 
@@ -575,6 +633,16 @@ export class AcpSession implements AgentRunner {
       listing.push({ name: skill, description: read.description, file: join(folder, "SKILL.md") });
     }
     return { dir: assembled.dir, listing };
+  }
+}
+
+/** A path as it really is, its missing end kept: the CLI names /var/folders as /private/var/folders. */
+function real(x: string): string {
+  try {
+    return realpathSync(x);
+  } catch {
+    const up = dirname(x);
+    return up === x ? x : join(real(up), basename(x));
   }
 }
 
@@ -626,7 +694,7 @@ export function canonical(u: Loose): string | undefined {
 /** What the preview and the activity line need of a call: the file and its whole content, an edit, or the command. */
 export function fieldsOf(name: string, u: Loose, root: string): Record<string, string> | undefined {
   const args = argsOf(u);
-  const rel = (p: string) => relative(root, isAbsolute(p) ? p : resolve(root, p));
+  const rel = (p: string) => relative(real(root), real(isAbsolute(p) ? p : resolve(root, p)));
   const path = args.Path ?? args.AbsolutePath ?? u?.locations?.[0]?.path;
   if (name === "Write") {
     const diff = (u?.content ?? []).find((x: Loose) => x?.type === "diff" && typeof x.newText === "string");
@@ -673,35 +741,40 @@ function choicesOf(s: Loose): { const: string; title: string }[] {
   return list.map((o: Loose) => ({ const: String(o.const), title: String(o.title ?? o.const) }));
 }
 
-/** The maker's answer to a card, as the elicitation's content. */
+/**
+ * The maker's answer to a card, as the elicitation's content. A question
+ * skipped among others gets no field, never a choice made for the maker; an
+ * answer in their own words goes to the first question's free field. What the
+ * maker changed by hand while the card waited (Q294) is said there too.
+ */
 export function elicitationAnswer(
   props: Record<string, Loose>,
   keys: string[],
   questions: AgentQuestion[],
   answer: QuestionAnswer,
+  note?: string,
 ): { action: "accept" | "decline"; content?: Record<string, unknown> } {
   if (answer.kind === "skipped") return { action: "decline" };
-  const first = (k: string) => {
-    const c = choicesOf(props[k])[0]?.const;
-    return props[k]?.type === "array" ? (c ? [c] : []) : (c ?? "");
-  };
   const content: Record<string, unknown> = {};
   if (answer.kind === "words") {
-    // Answered in the message box, in the maker's own words: they go to the first question's free field.
-    for (const k of keys) content[k] = props[k]?.type === "array" ? [] : first(k);
     if (keys[0]) content[`${keys[0]}_other`] = answer.text;
-    return { action: "accept", content };
+  } else if (answer.kind === "choices") {
+    keys.forEach((k, i) => {
+      const picked = answer.answers[questions[i]?.question ?? ""];
+      if (picked === undefined) return;
+      const labels = Array.isArray(picked) ? picked : [picked];
+      const choices = choicesOf(props[k]);
+      const known = labels.flatMap((l) => choices.filter((c) => c.title === l).map((c) => c.const));
+      const own = labels.filter((l) => !choices.some((c) => c.title === l));
+      if (props[k]?.type === "array") content[k] = known;
+      else if (known[0] !== undefined) content[k] = known[0];
+      if (own.length) content[`${k}_other`] = own.join(", ");
+    });
+  } else return { action: "decline" };
+  if (note && keys[0]) {
+    const other = `${keys[0]}_other`;
+    content[other] = content[other] ? `${content[other]}\n\n${note}` : note;
   }
-  if (answer.kind !== "choices") return { action: "decline" };
-  keys.forEach((k, i) => {
-    const picked = answer.answers[questions[i]?.question ?? ""];
-    const labels = Array.isArray(picked) ? picked : picked ? [picked] : [];
-    const choices = choicesOf(props[k]);
-    const known = labels.flatMap((l) => choices.filter((c) => c.title === l).map((c) => c.const));
-    const own = labels.filter((l) => !choices.some((c) => c.title === l));
-    content[k] = props[k]?.type === "array" ? known : (known[0] ?? first(k));
-    if (own.length) content[`${k}_other`] = own.join(", ");
-  });
   return { action: "accept", content };
 }
 
