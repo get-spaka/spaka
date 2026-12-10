@@ -507,11 +507,9 @@ export class AcpSession implements AgentRunner {
     if (!this.working) return { action: "cancel" };
     const props: Record<string, Loose> = p?.requestedSchema?.properties ?? {};
     const keys = Object.keys(props).filter((k) => !k.endsWith("_other"));
+    const texts = questionTexts(String(p?.message ?? ""), props, keys);
     const questions: AgentQuestion[] = keys.map((k, i) => ({
-      // The card and its answers are keyed by the question's words: untitled fields are told apart.
-      question: String(
-        props[k]?.title ?? (keys.length > 1 ? `${p?.message ?? "Question"} (${i + 1})` : (p?.message ?? k)),
-      ),
+      question: texts[i] as string,
       // The elicitation has no short label: the card numbers its questions instead.
       header: "",
       options: choicesOf(props[k]).map((c) => ({ label: c.title, description: "" })),
@@ -764,6 +762,28 @@ function choicesOf(s: Loose): { const: string; title: string }[] {
   return list.map((o: Loose) => ({ const: String(o.const), title: String(o.title ?? o.const) }));
 }
 
+/** A choice's title and the maker's words compared as a person reads them: case and spaces aside. */
+const same = (a: string, b: string) => {
+  const norm = (x: string) => x.trim().replace(/\s+/g, " ").toLowerCase();
+  return norm(a) !== "" && norm(a) === norm(b);
+};
+
+/**
+ * Each field's question on the card: its title, or the elicitation's message.
+ * The card and its answers are keyed by these words, so a text met twice gets
+ * a number.
+ */
+export function questionTexts(message: string, props: Record<string, Loose>, keys: string[]): string[] {
+  const used = new Set<string>();
+  return keys.map((k) => {
+    const base = String(props[k]?.title || message || "Question");
+    let text = base;
+    for (let n = 2; used.has(text); n++) text = `${base} (${n})`;
+    used.add(text);
+    return text;
+  });
+}
+
 /**
  * The maker's answer to a card, as the elicitation's content. A question
  * skipped among others gets no field, never a choice made for the maker. The
@@ -794,7 +814,7 @@ export function elicitationAnswer(
     const k = keys[0];
     if (k) {
       // Words that are one of the choices pick it.
-      const choice = choicesOf(props[k]).find((c) => c.title.trim().toLowerCase() === answer.text.trim().toLowerCase());
+      const choice = choicesOf(props[k]).find((c) => same(c.title, answer.text));
       if (choice) content[k] = list(k) ? [choice.const] : choice.const;
       else ownWords(k, answer.text);
       answered.push(k);
@@ -806,8 +826,8 @@ export function elicitationAnswer(
       answered.push(k);
       const labels = Array.isArray(picked) ? picked : [picked];
       const choices = choicesOf(props[k]);
-      const known = labels.flatMap((l) => choices.filter((c) => c.title === l).map((c) => c.const));
-      const own = labels.filter((l) => !choices.some((c) => c.title === l));
+      const known = labels.flatMap((l) => choices.filter((c) => same(c.title, l)).map((c) => c.const));
+      const own = labels.filter((l) => !choices.some((c) => same(c.title, l)));
       if (choices.length && list(k)) content[k] = known;
       else if (known[0] !== undefined) content[k] = known[0];
       if (own.length) ownWords(k, own.join(", "));

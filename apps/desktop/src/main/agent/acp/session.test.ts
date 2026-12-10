@@ -9,7 +9,16 @@ import type { SpakaTools } from "../spaka-tools";
 import type { AgentEvent } from "../stream";
 import type { TurnChecks } from "../turn-checks";
 import { FAKE_AGENT, type FakeLogLine, type FakeScript, type FakeStep } from "./fake-agent";
-import { ACP_ARGS, ACP_ENV, AcpSession, canonical, elicitationAnswer, fieldsOf, outputOf } from "./session";
+import {
+  ACP_ARGS,
+  ACP_ENV,
+  AcpSession,
+  canonical,
+  elicitationAnswer,
+  fieldsOf,
+  outputOf,
+  questionTexts,
+} from "./session";
 
 let dir: string;
 let project: ProjectInfo;
@@ -762,4 +771,31 @@ test("an answer in the maker's own words: in the question's own field when it is
       answers: { "Business name?": "Bloom", "Tone?": "Playful" },
     }),
   ).toEqual({ action: "decline" });
+});
+
+test("each question on the card has its own words, since its answer is keyed by them", () => {
+  const free = { type: "string" };
+  expect(questionTexts("Pick", { q1: free, q2: free }, ["q1", "q2"])).toEqual(["Pick", "Pick (2)"]);
+  expect(questionTexts("Choose", { q1: free, q2: { ...free, title: "Tone?" } }, ["q1", "q2"])).toEqual([
+    "Choose",
+    "Tone?",
+  ]);
+  expect(
+    questionTexts(
+      "Pick",
+      { q1: { ...free, title: "Which?" }, q2: { ...free, title: "Which?" }, q3: { ...free, title: "" } },
+      ["q1", "q2", "q3"],
+    ),
+  ).toEqual(["Which?", "Which? (2)", "Pick"]);
+  // The same words pick the same choice, typed in the message box or in the card's own field.
+  const tone = { q1: { type: "string", title: "Tone?", oneOf: [{ const: "1", title: "Warm tone" }] } };
+  const q = [{ question: "Tone?", header: "", options: [], multiSelect: false }];
+  expect(elicitationAnswer(tone, ["q1"], q, { kind: "words", text: " warm  TONE" })).toEqual({
+    action: "accept",
+    content: { q1: "1" },
+  });
+  expect(elicitationAnswer(tone, ["q1"], q, { kind: "choices", answers: { "Tone?": "warm tone" } })).toEqual({
+    action: "accept",
+    content: { q1: "1" },
+  });
 });
