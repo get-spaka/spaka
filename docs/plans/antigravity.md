@@ -1,0 +1,183 @@
+# Antigravity, an account on the maker's Google AI plan
+
+Decisions Q789-Q802 (`docs/v2.0-decisions.md`, section "Antigravity on a Google AI subscription"). Spike 6's report: `docs/spikes/antigravity.md`; its code on the branch `spike/antigravity`, not merged.
+
+## Status (2026-12-10): planned
+
+| Slice | Done | Commits |
+|---|---|---|
+| 0. The session in the app | | |
+| 1. Questions, plans and checks | | |
+| 2. Spaka's copy of the CLI, and a first try on Windows | | |
+| 3. The account, its models, its state | | |
+| 4. Signing in and out | | |
+| 5. The names | | |
+| 6. Antigravity's own images | | |
+| 7. The visual proposals | | |
+| 8. The screens | | |
+| 9. Windows | | |
+| 10. The help, the site, privacy | | |
+| 11. The real checks and the release | | |
+
+Each pull request that changes the app carries its changeset (AGENTS.md); the one that shows the account to makers carries the `Notes:` paragraph.
+
+## What Matt chose (2026-12-10)
+
+- **Q789**: Antigravity is reopened: Google's terms of 2026-12-01 let an app drive the unmodified Antigravity over ACP on the maker's Google sign-in. Its credentials stay its own.
+- **Q790**: the preview shows Antigravity's pages file by file, each file whole; the maker is not told.
+- **Q792, Q794**: Antigravity keeps its own tools; Spaka adds its tools over MCP and its instructions through `systemPrompt.append`.
+- **Q795**: Google's Antigravity CLI alone, as `agy acp`, with four settings: ACP's elicitation, `_meta.antigravity.forceAllToolsEager`, `--dangerously-skip-permissions` under Spaka's sandbox, `AGY_CLI_FORCE_FILE_TOKEN_STORAGE`. Tried on macOS only.
+- **Q796**: a place of its own in Spaka's data: its settings and its sign-in.
+- **Q797**: Gemini 4 Neon by default, Carbon and Hydrogen; Claude through Antigravity later, after a trial.
+- **Q798**: a slice tries Antigravity's own image tool; if it works, the agent uses it when no account can run `generate_image`.
+- **Q799**: Gemini 4 Hydrogen, low, names the websites, in a short session without Spaka's tools, in an empty folder of its own.
+- **Q800**: always Spaka's own copy of the CLI, at the pinned version; never the maker's `agy`.
+- **Q801**: a plan's quota used up is an account's trouble of its own, with the time it comes back.
+- **Q802**: the order in which a new website takes the connected accounts is the maker's to set.
+
+Proposed by the agent, without a question:
+- Antigravity's family of instructions is its own, `antigravity` (spike 6's), close to OpenAI's: its tools named as Spaka's, Spaka's tools on the MCP server "spaka".
+- The CLI's version is pinned in a file of the repository with each platform's address and sha256; changing it is a pull request with the real checks run again.
+- `accounts.antigravity` is true when Antigravity's token file is in Spaka's place: known at start without running the CLI, the CLI telling otherwise when a turn fails.
+
+## What is already there
+
+- **On `spike/antigravity`** (to be taken, cleaned and tested, never merged as it is):
+  - `agent/acp/connection.ts`: JSON-RPC over ndjson on the child's stdio.
+  - `agent/acp/mcp-http.ts`: Spaka's tools as a Streamable HTTP MCP server on 127.0.0.1, a secret in the path, JSON answers.
+  - `agent/acp/session.ts`: `AcpSession implements AgentRunner`. It boots `agy` under `sandbox-exec` with `confinedProfile` (writable: the project, its home, the temporary folders, `/dev/ptmx`), sets the model and `thinking_level`, and maps the calls to Spaka's events. Antigravity's file creation is Write and its terminal Bash; `MCP Tool <name>` and `spaka_<name>` are Spaka's tools. Whole fields go to `tool-input` so that FileTap shows each file. It also handles the elicitation (`elicit()`), the lenient arguments (`parseArgs()`) and real paths (`inside()`).
+  - `instructions.ts`: the `antigravity` family and its section of tools.
+  - `e2e/agy-measure.e2e.ts`, `spikes/antigravity/*.mjs` (bare probes).
+- **In the app**, the places that list the accounts:
+  - `AGENT_ACCOUNTS`, `AgentStatus.accounts` and `accountOf()` (`shared/ipc.ts`);
+  - `NAMING_DEFAULTS` (`agent/naming.ts`);
+  - the trouble of an account (`agent/account-trouble.ts`, `AccountTrouble`, `troubleOf()`: `ended` for a sign-in ended, `refused` for a key, `unreachable`, Q776);
+  - `Agent.session()` and `setModel()` (`agent/agent.ts`);
+  - `IMAGE_ACCOUNTS` (`shared/image-models.ts`);
+  - the Accounts page and `accountLine()` (`renderer/settings/SettingsPanel.tsx`, `renderer/components/AccountsPanel.tsx`);
+  - the welcome and start screens' "With your plan" (`renderer/components/Welcome.tsx`, `StartPanel.tsx`, Q782).
+- **Spaka's checks of a turn**: `TurnChecks.afterTool` and `beforeStop` (`agent/turn-checks.ts`), run by Pi's session at `pi/session.ts`.
+
+## The slices
+
+### 0. The session in the app
+
+- `agent/acp/` from the spike, cleaned: the connection, the MCP server, the session.
+- Boot with Q795's settings: `agy acp --dangerously-skip-permissions`, the elicitation declared, `forceAllToolsEager`, `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1`, `AGY_CLI_DISABLE_AUTO_UPDATE=true` (only the value `true` works, #1046). The automatic update would also unlink a running binary (#2442).
+- The place of its own (Q796): Antigravity's settings and token in Spaka's data, through `--gemini-dir` and `--app-data-dir` if they hold everything, or else `HOME`, as the spike did. Either way, the macOS sandbox profile follows it.
+- Each call to Spaka's events:
+  - Write, Edit and Read from the call's own fields (`Path`, `Content`), since the CLI writes its files itself;
+  - Bash with its command and output;
+  - Spaka's tools under their own names.
+- Paths compared as real paths (`/private/var/folders`).
+- The lenient arguments: an object sent as its JSON in a string is read. `true`, `false` or `-1` in place of an object gets the tool's error; whether the model then corrects its call is to be watched in the real checks.
+- `session/cancel` for Stop; the model and effort per session.
+- To be found, and decided if they fail:
+  - **plan mode:** whether the CLI's `plan` mode (one of `agy acp`'s session modes since 1.5.0, per its changelog) keeps Antigravity from writing under `--dangerously-skip-permissions`. In the spike, plan mode held only because Spaka refused the writes, which no longer reach it.
+  - **after a restart:** whether the CLI resumes a conversation (`session/resume` or `session/load`), or a new session starts with the conversation's summary.
+  - **a message during a turn:** Spaka's runners refuse one today; whether the CLI's steering is worth taking is left for later.
+- Tests against a fake ACP agent that replays recorded turns, as Pi's replay does (`e2e/agent-pi-replay.e2e.ts`, `agent/pi/replay.ts`): a whole build, a question, a stop, a failed tool.
+
+### 1. Questions, plans and checks
+
+- **Questions:** each `elicitation/create` becomes Spaka's question card.
+  - Each field `qN`'s `oneOf` gives the choices, and `qN_other` the maker's own words; a field of kind `array` is a question with several answers.
+  - "Skip" answers `decline`, and a card left at the end of a turn answers `cancel`.
+  - Spaka's MCP AskUserQuestion is not served.
+- **Plans:** following slice 0's finding, the plan card comes from Antigravity's own proposal (its plan artifact, or an elicitation), or from ExitPlanMode served over MCP as in the spike.
+- **Checks:**
+  - `afterTool`'s notes go back in the MCP tool's answer, as in the spike.
+  - `beforeStop` runs when `session/prompt` ends. Its notes go back as a new prompt that the conversation does not show, as Pi's session does.
+- **Unit tests** for the card's mapping both ways, and for a check sending the turn back.
+
+### 2. Spaka's copy of the CLI, and a first try on Windows
+
+The logic only; what the maker sees waits for slice 8.
+
+- **The pin**: `agent/antigravity-cli.json`, with the version, and each platform's address and sha256. The addresses are Google's GitHub releases of google-antigravity/antigravity-cli, as in the spike, or the archives the ACP registry is moving to (`storage.googleapis.com/antigravity-public/antigravity-cli/…`, agentclientprotocol/registry#834).
+- **The download** (Q800): at first use, into Spaka's data, kept across launches, with its progress reported for the screens.
+  - It is checked twice: its sha256 against the pin, and on macOS its signature (Google's team EQHXZ8M8AV).
+  - The maker's own `agy` is never looked for.
+- **A first try on Windows**, before the slices that build on Q795:
+  - the CLI's Windows build under `spaka-sandbox.exe` (ADR 0019), driven by a bare probe;
+  - whether it reaches Google under the restricted token, whose own TLS fails for Windows tools (Q611);
+  - whether it opens its terminal and keeps its token in a file.
+  - If it cannot run there, Matt decides before slice 3.
+- **Tests**: a refused sha256, a download cut halfway, the pin read.
+
+### 3. The account, its models, its state
+
+- `antigravity` added in `AGENT_ACCOUNTS`, `AgentStatus.accounts`, `accountOf()` and `NAMING_DEFAULTS`.
+- **Its state for the screens**, beside ChatGPT's `{ signingIn, failed }`: signing in, Google's address and the code awaited (slice 4), the CLI's download and its progress, the version used, the plan's name.
+- **Its models**, written by hand in `agent/antigravity-models.json` (Q797):
+  - Neon (default) and Hydrogen at low, medium, high and extra effort;
+  - Carbon at low, medium and high;
+  - a project's model id `antigravity/gemini-4-neon`.
+- **Troubles:**
+  - a sign-in ended or refused is `ended`, as for Claude and ChatGPT (Q776);
+  - Google unreachable is `unreachable`;
+  - the quota used up is the new `quota` (Q801), with the time `/usage` gives for its return, kept until that time.
+- **The plan's name** (`Google AI Pro`, `Ultra`): the spike read it only in the registry server's `authenticate` answer, which a kept token no longer calls. Its source with the CLI is to be found: `/usage`, `agy login --status`, or kept from the first sign-in.
+- **The order of the accounts** (Q802): a new website takes the first connected account of an order the maker sets, kept in Spaka's settings. The default order comes with the proposals (slice 7).
+- **Tests**: `models.test.ts`, the troubles, the order.
+
+### 4. Signing in and out
+
+The logic only; what the maker sees waits for slice 8.
+
+- **Signing in:** `authenticate` with `oauth-personal`, which opens Google's page in the maker's browser with a redirect to localhost.
+  - When the browser does not open, Spaka gives Google's address and a field for the code the page shows afterward. The CLI does that through `agy acp --login`, `agy login --no-browser` or ACP's `terminal-login` method (#1580); which one Spaka drives is found here.
+- **Its state:** `agy login --status` in Spaka's place (0 when signed in).
+- **Signing out:** `agy logout` in Spaka's place.
+- A free Google account (with no AI plan) gets the message the CLI sends.
+
+### 5. The names (Q799)
+
+After slices 2 and 4, which it needs: the CLI on disk and signed in.
+
+- A session of `agy acp` in an empty folder of Spaka's data, under the sandbox, with no MCP server, Hydrogen at low effort, Q407's plain question; closed after the answer.
+- Its time, start-up included, measured: if it is much longer than the other accounts' names, Matt hears of it.
+- Tests with the fake agent.
+
+### 6. Antigravity's own images (Q798)
+
+- Why `generate_image` failed nine times on five images in spike 6's raw probe: the prompt, the format, the quota, the sandbox, or the model.
+- If it works, the agent makes its images with it when no account runs Spaka's `generate_image`: its instructions say so, and the image goes into `media/` with its credit. If it does not, Spaka's instructions keep it unused, and the report says why.
+
+### 7. The visual proposals
+
+As AGENTS.md asks, one page of two to four versions per screen, in the app's look, light and dark:
+- Antigravity in "With your plan" on the welcome and start screens (Q782), with Google's logo and the plan's name;
+- its line on the Accounts page: the plan, signing out, the CLI's version;
+- signing in: waiting for the browser, then Google's address and the code's field;
+- the first download of the CLI (about 95 MB);
+- the trouble messages, the quota's among them (Q801);
+- the order of the accounts and its default (Q802).
+
+Matt picks; each choice gets its Q number.
+
+### 8. The screens
+
+The versions picked, built, with their strings in `shared/strings/en.ts`, in the voice of VOICE.md. The screens sheet (`e2e/screens-sheet.e2e.ts`) gains them.
+
+### 9. Windows
+
+Following slice 2's first try:
+- the CLI's Windows build (`.exe`), its sha256 and its signature, in the pin;
+- under Spaka's Windows sandbox, with its own terminal (a pseudo-console) and its paths;
+- tried on the Windows CI with the fake agent, and by Matt on a real PC with his sign-in.
+
+### 10. The help, the site, privacy
+
+- A guide in the help (the `writing-help` skill): signing in with a Google AI plan, what the quota allows, the CLI Spaka downloads.
+- The account on the site's home and download page, where the accounts are listed.
+- The privacy page: what Spaka keeps (Antigravity's token, in a file in Spaka's data) and what goes to Google.
+
+### 11. The real checks and the release
+
+- `e2e/agent-antigravity.e2e.ts` with the fake agent on every system, and with Matt's real sign-in on demand (`SPAKA_REAL_AGY=1`): the three requests of `measure.e2e.ts`, and four checks:
+  - a question answered after more than 3 minutes;
+  - Stop in the middle of a turn;
+  - a read and a write outside the project, both refused by the sandbox;
+  - nothing of Antigravity's left in the website.
+- The time to a done website and the quota used, recorded in the spike's report beside the first rounds.

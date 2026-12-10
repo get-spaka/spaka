@@ -148,7 +148,7 @@ The change to the home page took 3 to 15 s everywhere. On an AI Studio key, Gemi
 
 ### Antigravity, through `agy-acp-server`
 
-- **Installed** from the registry: a Google binary (`dl.google.com`, sha256 checked), "proprietary", licensed by its terms. On a Gemini API key it may be driven by an app; on a Google sign-in it may not (spike 3).
+- **Installed** from the registry: a Google binary (`dl.google.com`, sha256 checked), "proprietary", licensed by its terms. On a Gemini API key it may be driven by an app; on a Google sign-in it may not (spike 3). *Corrected on 2026-12-10 (Q789):* since Google rewrote its terms, around 2026-12-01, an app may drive the unmodified harness on a Google sign-in too; spike 6 tries it ([the spikes](README.md#spike-6-antigravity-on-a-google-ai-subscription)).
 - **Signing in:** four methods (`oauth-personal`, `oauth-business`, `gemini-api-key`, `agent-platform` for Vertex AI). The key goes in `authenticate`'s `_meta` (`api-key`), `GEMINI_API_KEY` being its fallback.
 - **Its extensions:** Spaka's instructions appended to its own (`_meta.antigravity.systemPrompt.append`), Spaka's tools declared at once (`eagerMcpServers`). On a key, it offers Gemini 3.5 to 3.8 Flash and 3.1 Pro, no Gemini 4.
 - **Writes:** through Spaka's file system (`fs/write_text_file`), after a permission request, each file whole.

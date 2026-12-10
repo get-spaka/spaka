@@ -14,6 +14,7 @@ Each spike was throwaway code, run apart from the app, that ended with a report 
 - [apply_patch for GPT](apply-patch.md), the trial of 2026-12-07 against Write and Edit, the code kept on a branch of its own
 - [OpenRouter and Mistral](openrouter-mistral.md), the probe of 2026-12-08 of the nine models of Q761-Q762, their search and OpenRouter's images, the code kept on a branch of its own
 - [A shorter system prompt](prompt-size.md), the spike of 2026-12-09 on the agent's instructions and the weight of its tools, the htmx 4 cheat sheet moved into the htmx-patterns skill
+- [Spike 6: Antigravity on a Google AI subscription](antigravity.md), run on 2026-12-10 on Matt's Google AI Pro plan, the code kept on a branch of its own
 
 ## Spike 1: live generation
 
@@ -112,7 +113,42 @@ Asked by Matt on 2026-11-26, after reading why Spaka does not use the ACP regist
 
 **Outcome.** Run on 2026-11-26, see the [report](acp.md). ACP carries a file while it is written when the agent's adapter sends it: Pi over ACP, its adapter patched, matches Pi in Spaka's own harness; Codex, Antigravity and Claude send each file whole, Claude's preview no longer following it as through Spaka's own adapter. ADR 0012 and spike 3's report are corrected. Matt then asked for the best way per provider, benchmarked the same day: Spaka's Agent SDK adapter for Claude, the Pi harness (or Pi over ACP, patched) for OpenAI, the Pi harness on Vertex AI for Gemini, the only way a Gemini call streams; Claude's ACP adapter and Codex can be patched to stream, Antigravity could not. Whether to build an ACP adapter stays open.
 
+## Spike 6: Antigravity on a Google AI subscription
+
+Asked by Matt on 2026-12-10, after Google rewrote Antigravity's terms around 2026-12-01: an app may now drive the unmodified `agy` on the maker's Google sign-in, over ACP or headless (Q789). Spikes 3 and 4 drove it on an AI Studio key and on Vertex AI, never on a Google sign-in.
+
+**Question.** Can Spaka offer an Antigravity account, opening the maker's Google AI plan without a key, within Google's terms, and how well does it build a website there?
+
+**What gets built.** An ACP adapter for Antigravity alone, on a branch of its own that is not merged: an `AcpSession` behind the same `AgentRunner` interface as Claude's and Pi's, rebuilt from [spike 4's report](acp.md), whose code is gone. It follows Q790-Q793:
+- `agy` found on the PATH, or Google's downloaded at a pinned version from its registry entry (Q791);
+- Antigravity's own tools and identity kept, Spaka's tools added over MCP, Spaka's instructions through a prompt extension Antigravity supports (Q792);
+- on a Google AI Pro plan, Matt signing in himself in the browser; Spaka never reads the token (Q793).
+
+**What it measures, on spike 1's first request and a few of Spaka's own:**
+- **The models and the quota:** which Gemini models a Pro plan offers over ACP, at which efforts; how many builds fit in Pro's five-hour quota and its weekly cap, which Google does not publish.
+- **The speed:** the page's first section and its end, against Claude's and Gemini's in the Pi harness.
+- **The terms, read against what Spaka does:** how Spaka's instructions reach Antigravity on a personal sign-in. A Google collaborator answered on 2026-11-17, before the rewrite, that a framework's own system prompt is not permitted there, and pointed to MCP servers and the project's rules files (AGENTS.md, GEMINI.md) instead ([#1542](https://github.com/google-antigravity/antigravity-cli/issues/1542)). The spike asks whether the undocumented `systemPrompt.append` counts among the "supported prompt extensions" the new terms allow, and tries the rules files: what they hold, where they live, and whether a large one is refused (a community bridge reports `RESOURCE_EXHAUSTED` on large appended prompts since agy 1.5.9). Also: nothing of Antigravity's sign-in read or sent by Spaka; no tool withdrawn.
+- **The sign-in and the sandbox:** where the sign-in is kept (the macOS Keychain, `~/.gemini/`), whether the maker's own `agy` shares it with Spaka's, and Antigravity's whole process under Spaka's sandbox profile, as spike 4 ran it.
+- **The permissions:** the requests Spaka answers itself (34 in a build at spike 4), and Antigravity's own modes.
+- **The updates:** holding a downloaded `agy` at its version, and what the maker's own does when it updates itself.
+- **Spaka's tools:** the look at the page, the gallery and the images, reached over MCP; the questions to the maker, through ACP's elicitation.
+- **The preview:** files arrive whole (Q790). Its hooks are SessionStart, PreToolUse, PostToolUse, PreInvocation, PostInvocation and Stop; PreToolUse already gets a write's whole content, so a hook cannot make the preview follow the writing. At best it shows a file before the permission request and the write through Spaka's file system: the spike measures what that saves.
+
+**Decides.** Whether Spaka offers an Antigravity account beside Claude and ChatGPT in "With your plan" (Q782), and its build plan.
+
+**Outcome.** Run on 2026-12-10, see the [report](antigravity.md).
+- Antigravity, driven by Spaka over ACP on Matt's Pro sign-in, built eight websites in nine builds, in Liquid, with Spaka's tools over MCP; four builds ran with Spaka's sandbox around its whole process.
+- A Pro plan offers every Gemini 4 model (Neon, Carbon, Hydrogen), with about 25 to 30 new websites per five hours and a hundred a week.
+- A new website takes three to seven minutes, the home page on screen after 42 to 153 s. Claude takes about 4 minutes, Gemini in Spaka's own harness about 2.5.
+- A question to the maker over Spaka's MCP tool is dropped after 3 minutes. Through ACP's elicitation the CLI waits as long as needed; the registry's 1.5.2 cannot ask.
+- Google's CLI 1.5.28 (`agy acp`) built one smaller website in 189 s, too few to compare. It asks more of Spaka: its own sign-in with no address given, a keychain dialog, its real paths, and a turn ended at the first refused permission.
+- The preview shows each file whole; hooks do not change that.
+- Open: whether `systemPrompt.append` is a supported prompt extension on a personal sign-in; questions through the registry's server; the skill and rules files Antigravity leaves in the website; the CLI's sign-in over ACP.
+- A second round the same evening: the registry is moving to the CLI's builds; with four settings (elicitation, Spaka's tools loaded eagerly, no permission requests under Spaka's sandbox, the token in a file) the CLI built three websites in 184 to 327 s with no question lost and no keychain dialog. The registry's 1.5.2 has no workaround for its questions.
+- Whether Spaka offers the account is Matt's to decide.
+
 ## What the spikes need from Matt
 
 - Claude signed in on the machine (it is).
 - His eye on the recordings of spike 1.
+- For spike 6, a Google AI Pro plan, signed in by Matt in the browser when the spike asks.
