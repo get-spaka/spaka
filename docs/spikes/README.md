@@ -144,6 +144,7 @@ Asked by Matt on 2026-12-10, after Google rewrote Antigravity's terms around 202
 - Google's CLI 1.5.28 (`agy acp`) built one smaller website in 189 s, too few to compare. It asks more of Spaka: its own sign-in with no address given, a keychain dialog, its real paths, and a turn ended at the first refused permission.
 - The preview shows each file whole; hooks do not change that.
 - Open: whether `systemPrompt.append` is a supported prompt extension on a personal sign-in; questions through the registry's server; the skill and rules files Antigravity leaves in the website; the CLI's sign-in over ACP.
+- A second round the same evening: the registry is moving to the CLI's builds; with four settings (elicitation, Spaka's tools loaded eagerly, no permission requests under Spaka's sandbox, the token in a file) the CLI built three websites in 184 to 327 s with no question lost and no keychain dialog. The registry's 1.5.2 has no workaround for its questions.
 - Whether Spaka offers the account is Matt's to decide.
 
 ## What the spikes need from Matt

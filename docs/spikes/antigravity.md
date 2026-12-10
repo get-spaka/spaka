@@ -2,7 +2,32 @@
 
 Ran on 2026-12-10, on Matt's Google AI Pro plan, after Google rewrote Antigravity's terms around 2026-12-01 (Q789). Framed in [the spikes](README.md#spike-6-antigravity-on-a-google-ai-subscription) and by Q790-Q793. The code is kept on the branch `spike/antigravity`, never merged.
 
-## What we learned
+## Second round: what each server allows (same evening)
+
+Matt asked to look for workarounds before choosing between the two servers. Google's documentation, the CLI's changelog and issues, the binaries' own flags, and new runs gave this.
+
+- **The registry is moving to the CLI.** The ACP registry merged on 2026-12-03 the changes that let its `antigravity-acp` entry point at the CLI's builds, run as `antigravity acp --process-per-session` ([agentclientprotocol/registry#834](https://github.com/agentclientprotocol/registry/pull/834)). Google's feed has no version after 1.5.2 yet. The registry's server is the one being replaced.
+- **The CLI, with four settings, removed its problems.** Three builds with Neon, medium, under Spaka's sandbox, with:
+  - `elicitation: { form: {} }` declared by Spaka: Antigravity's own question tool reaches Spaka's cards, with no time limit, and Spaka's MCP AskUserQuestion is not served;
+  - `_meta.antigravity.forceAllToolsEager` on `session/new`: since 1.5.26 the CLI loads a client's MCP tools only on demand (`call_mcp_tool`), which is why its first website barely used Spaka's tools;
+  - `--dangerously-skip-permissions`: no permission requests, so no refusal to end a turn; Spaka's sandbox around the whole process stays the guard;
+  - `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1`: the token kept in a file of Antigravity's home, never the keychain, so no dialog.
+- **The three websites were done in 184 to 327 s** (the florist 255 s, the climbing gym 184 s, the translator 327 s), with their home page on screen after 41 to 60 s and 0.7 to 1.4 M tokens. Each asked one question, answered at once by the check. They used the gallery's blocks and Spaka's pictures (4 to 14 images). They have one to three pages, and nothing of Antigravity's own in the folder.
+- **The CLI can give its sign-in address.** `agy login --no-browser` (1.5.28) prints Google's address and waits for the code the page then shows; `agy acp --login` does the same for ACP. ACP's `terminal-login` method is offered to clients that declare terminal sign-in. Spaka could show the address and a field for the code. Not tried end to end.
+- **The registry's 1.5.2 keeps its limits.** Its questions cannot reach Spaka: with elicitation declared, its question tool shows only as a call and the agent answers itself. A call to Spaka's MCP tool is still dropped after 3 minutes: notifications of progress every 20 s did not keep it alive, and it reads no `mcp_config.json` (the documented `timeoutSeconds`) in its home or the project. The only way left would be Spaka's question tool answering before 3 minutes and the maker's answer coming as the next message. Its skill in the project is known ([#1778](https://github.com/google-antigravity/antigravity-cli/issues/1778)), with no setting.
+- **Still to watch with the CLI:** `AGY_CLI_DISABLE_AUTO_UPDATE` works only with the value `true` (#1046); the CLI's settings files do not apply their permission rules over ACP (#1966); `--gemini-dir` and `--app-data-dir` would let Spaka keep the maker's real home.
+
+| | Registry 1.5.2 | CLI 1.5.28, first round | CLI 1.5.28, second round |
+|---|---|---|---|
+| Questions | dropped after 3 min | dropped after 3 min | no limit (elicitation) |
+| Website done | 225 to 408 s | 189 s (1 website) | 184 to 327 s |
+| Spaka's tools used | yes | barely (lazy loading) | yes |
+| Sign-in address | printed | none | `login --no-browser` (not tried in Spaka) |
+| Keychain dialog | no | yes | no |
+| Files left in the website | its skill | none | none |
+| A refused permission | goes on | ends the turn | no permission asked |
+
+## What we learned in the first round
 
 - **It works, within the terms as Q792 reads them.** Spaka started Google's unmodified ACP server, the registry's and the CLI's. Matt signed in in his browser with Google's own page, once for each. Antigravity built eight websites inside Spaka. Of nine builds, one ended at 19 s with nothing built (the CLI's first, see below). Spaka served its own tools over MCP and gave its instructions through `systemPrompt.append` (seven builds) or an AGENTS.md rules file (one). It never read Antigravity's token.
 - **A Pro plan opens every Gemini 4 model.** The server said "Google AI Pro" at sign-in. It offered Gemini 4 Neon and Hydrogen at low, medium, high and extra effort, Carbon at low, medium and high, with a window of 1,048,576 tokens. The CLI's server also offers Gemini's "orchestrator" models, and Claude Opus 5.5 and Sonnet 5.5 at three efforts, on the same plan; they were not tried.
@@ -74,6 +99,7 @@ So with the CLI, Spaka can put Antigravity's questions on its own cards with no 
 - **Its credentials:** the token stays in Antigravity's home; Spaka never reads it nor sends it anywhere.
 - **Spaka's instructions:** the server declares `systemPrompt.append` among its capabilities, in the registry's 1.5.2 and the CLI's 1.5.28. Google's collaborator answered #1542 on 2026-11-17, before the terms were rewritten, that a framework's own system prompt is not permitted on a personal sign-in, and pointed to rules files. The rewritten terms allow "supported prompt extensions" without naming them. Whether `systemPrompt.append` is one is for Google to say. The rules file works as well (one build), but it is left in the maker's website.
 - **No pooling:** one maker's sign-in, for that maker's websites.
+- **A note on `systemPrompt.append`:** an open issue reports that from 1.5.17 it makes the session count as a custom agent (`agentScript=true`) and asks Google whether that changes how the session is metered ([#2037](https://github.com/google-antigravity/antigravity-cli/issues/2037), no answer). Google's ACP documentation does not mention it.
 
 ## Signing in
 
