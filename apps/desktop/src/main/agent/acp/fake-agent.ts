@@ -8,6 +8,8 @@ export type FakeStep =
   | { update: Record<string, unknown> }
   /** A file the CLI writes itself, relative to the project. */
   | { write: { path: string; content: string } }
+  /** Its implementation plan, written in its own place as plan mode does. */
+  | { plan: string }
   /** A request to Spaka (elicitation/create, session/request_permission), its answer logged. */
   | { ask: { method: string; params: Record<string, unknown> } }
   /** A call of Spaka's MCP server, its answer logged. */
@@ -54,6 +56,7 @@ const ask = (method, params) => new Promise((resolve) => { const id = nextId++; 
 async function play(steps) {
   for (const step of steps) {
     if (step.update) send({ jsonrpc: "2.0", method: "session/update", params: { sessionId, update: step.update } });
+    else if (step.plan !== undefined) { const f = join(process.env.HOME, ".gemini", "antigravity-cli", "brain", sessionId, "implementation_plan.md"); mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, step.plan); }
     else if (step.write) { const f = join(cwd, step.write.path); mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, step.write.content); }
     else if (step.ask) { const r = await ask(step.ask.method, { sessionId, ...step.ask.params }); log({ answered: { method: step.ask.method, result: r } }); }
     else if (step.mcp) {

@@ -2,12 +2,12 @@
 
 Decisions Q789-Q802 (`docs/v2.0-decisions.md`, section "Antigravity on a Google AI subscription"). Spike 6's report: `docs/spikes/antigravity.md`; its code on the branch `spike/antigravity`, not merged.
 
-## Status (2026-12-10): slice 0 built
+## Status (2026-12-11): slices 0 and 1 built
 
 | Slice | Done | Commits |
 |---|---|---|
-| 0. The session in the app | 2026-12-10 | this branch's pull request |
-| 1. Questions, plans and checks | | |
+| 0. The session in the app | 2026-12-10 | #185 (6eb6f77a) |
+| 1. Questions, plans and checks | 2026-12-11 | this branch's pull request |
 | 2. Spaka's copy of the CLI, and a first try on Windows | | |
 | 3. The account, its models, its state | | |
 | 4. Signing in and out | | |
@@ -96,6 +96,12 @@ Proposed by the agent, without a question:
   - `afterTool`'s notes go back in the MCP tool's answer, as in the spike.
   - `beforeStop` runs when `session/prompt` ends. Its notes go back as a new prompt that the conversation does not show, as Pi's session does.
 - **Unit tests** for the card's mapping both ways, and for a check sending the turn back.
+
+**What it found (2026-12-11)**, with the real CLI 1.5.28:
+- **One turn, several prompts.** The maker's turn stays one turn while Spaka sends the CLI more prompts: Build after the plan, the maker's changes, the checks' notes. The conversation shows none of them, as with Pi.
+- **The plan is the CLI's file**, read when a plan-mode prompt ends, if it was written during that prompt (`brain/<session>/implementation_plan.md`); its links to files are read as their names. Spaka tells Antigravity, with the maker's message, to write it for the maker (`acpPlanMessage`), as Spaka's plan instructions say. In the app, Hydrogen at low wrote such a plan in 19 s (pages and sections, style, what it would invent), wrote no file before Build, and built the page 66 s after it.
+- **The checks of Antigravity's own writes** cannot go into its tools' answers: their notes are kept and sent back, with the checks before stopping, when its prompt ends; twice at most in a turn.
+- The maker's changes while a question or a plan waited (Q294) go with the answer (slice 0).
 
 ### 2. Spaka's copy of the CLI, and a first try on Windows
 
