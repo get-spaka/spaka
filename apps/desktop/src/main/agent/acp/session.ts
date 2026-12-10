@@ -768,6 +768,11 @@ const same = (a: string, b: string) => {
   return norm(a) !== "" && norm(a) === norm(b);
 };
 
+/** The one choice the maker's words name: its exact title first (a click), else the title read as a person reads it. */
+function match<C extends { title: string }>(choices: C[], words: string): C | undefined {
+  return choices.find((c) => c.title === words) ?? choices.find((c) => same(c.title, words));
+}
+
 /**
  * Each field's question on the card: its title, or the elicitation's message.
  * The card and its answers are keyed by these words, so a text met twice gets
@@ -814,7 +819,7 @@ export function elicitationAnswer(
     const k = keys[0];
     if (k) {
       // Words that are one of the choices pick it.
-      const choice = choicesOf(props[k]).find((c) => same(c.title, answer.text));
+      const choice = match(choicesOf(props[k]), answer.text);
       if (choice) content[k] = list(k) ? [choice.const] : choice.const;
       else ownWords(k, answer.text);
       answered.push(k);
@@ -826,8 +831,11 @@ export function elicitationAnswer(
       answered.push(k);
       const labels = Array.isArray(picked) ? picked : [picked];
       const choices = choicesOf(props[k]);
-      const known = labels.flatMap((l) => choices.filter((c) => same(c.title, l)).map((c) => c.const));
-      const own = labels.filter((l) => !choices.some((c) => same(c.title, l)));
+      const known = labels.flatMap((l) => {
+        const c = match(choices, l);
+        return c ? [c.const] : [];
+      });
+      const own = labels.filter((l) => !match(choices, l));
       if (choices.length && list(k)) content[k] = known;
       else if (known[0] !== undefined) content[k] = known[0];
       if (own.length) ownWords(k, own.join(", "));

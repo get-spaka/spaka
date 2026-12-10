@@ -798,4 +798,21 @@ test("each question on the card has its own words, since its answer is keyed by 
     action: "accept",
     content: { q1: "1" },
   });
+  // Two titles alike but for their case: a click picks the one clicked, and only it.
+  const alike = {
+    q1: {
+      type: "array",
+      title: "Tone?",
+      items: {
+        oneOf: [
+          { const: "a", title: "Warm tone" },
+          { const: "b", title: "warm tone" },
+        ],
+      },
+    },
+  };
+  expect(elicitationAnswer(alike, ["q1"], q, { kind: "choices", answers: { "Tone?": ["warm tone"] } })).toEqual({
+    action: "accept",
+    content: { q1: ["b"] },
+  });
 });
