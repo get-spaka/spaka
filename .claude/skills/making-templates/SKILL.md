@@ -12,9 +12,10 @@ A template is a whole website, or an app, that a maker starts from: Spaka's agen
 Read first, and keep open while building:
 
 - `apps/desktop/templates/FORMAT.md`: the format and the rules `pnpm template:check` applies. It is the source of truth; this skill does not repeat it.
-- `apps/desktop/src/main/agent/instructions.ts` (`SPAKA_INSTRUCTIONS`): what a project is made of, the theme's variables, the classes to use.
+- `apps/desktop/src/main/agent/instructions.ts` (`SPAKA_INSTRUCTIONS`): what a project is made of, the theme's variables, the classes to use, in short: the skills below hold the details.
 - `apps/desktop/skills/web-design/SKILL.md`: the design rules every Spaka website keeps, a template's first. This skill adds only what is a template's own. An app keeps its contrast and light & dark rules, and takes its look from APPS.md.
 - `apps/desktop/skills/site-scripts/SKILL.md`, before any script or stylesheet.
+- `apps/desktop/skills/htmx-patterns/SKILL.md`, before any `hx-` attribute: htmx 4's syntax, which is not htmx 2's.
 - `apps/desktop/skills/datasources/SKILL.md` and `apps/desktop/gallery/README.md`, for lists and blocks.
 - `e2e/fixtures/templates/atelier/`: a small finished template, for the shape of each file.
 - `APPS.md`, beside this file, when the template is an app (category `app`): how an app looks, and what its brief, build and checks add. Read it before step 1.

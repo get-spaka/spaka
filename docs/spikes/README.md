@@ -13,6 +13,7 @@ Each spike was throwaway code, run apart from the app, that ended with a report 
 - [A sandbox on Windows without administrator rights](windows-sandbox.md), the spike of 2026-12-02 before ADR 0019, the code kept on a branch of its own
 - [apply_patch for GPT](apply-patch.md), the trial of 2026-12-07 against Write and Edit, the code kept on a branch of its own
 - [OpenRouter and Mistral](openrouter-mistral.md), the probe of 2026-12-08 of the nine models of Q761-Q762, their search and OpenRouter's images, the code kept on a branch of its own
+- [A shorter system prompt](prompt-size.md), the spike of 2026-12-09 on the agent's instructions and the weight of its tools, the htmx 4 cheat sheet moved into the htmx-patterns skill
 
 ## Spike 1: live generation
 
