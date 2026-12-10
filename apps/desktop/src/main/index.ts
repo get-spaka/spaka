@@ -976,6 +976,22 @@ async function main() {
         },
       },
     },
+    // Antigravity over ACP (Q789-Q799). Until Spaka downloads the CLI and lists
+    // the account (docs/plans/antigravity.md, slices 2-3), only when SPAKA_AGY names the CLI.
+    ...(process.env.SPAKA_AGY
+      ? {
+          acp: {
+            command: () => ({ cmd: process.env.SPAKA_AGY as string, args: [] }),
+            home: process.env.SPAKA_AGY_HOME || join(userData, "antigravity"),
+            kit: kitFor,
+            instructions: (family, listed, search) =>
+              instructionsFor(settings.get().replyStyle, family, listed, search),
+            skills,
+            sandbox: true,
+            readable: launcher.readable,
+          },
+        }
+      : {}),
     modelsFile: join(userData, "claude-models.json"),
     dataFor: (id) => projects.dataFor(id),
     emitConversation: (projectId, event, seq) => {
