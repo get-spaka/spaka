@@ -7,7 +7,7 @@
 // The CLI writes each file whole (Q790): the preview shows it as soon as the
 // call that writes it is known.
 import { spawn } from "node:child_process";
-import { appendFileSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { z } from "zod";
 import type { AgentQuestion, ConversationEvent, QuestionAnswer } from "../../../shared/conversation";
@@ -17,7 +17,7 @@ import { type AssembledSkills, readSkill } from "../../skills/skills";
 import { Activities } from "../activity";
 import type { InstructionsFamily, SkillListing } from "../instructions";
 import { confinedProfile, sandboxAvailable } from "../pi/shell";
-import { ASK_TOOL, PLAN_REFUSED, PLAN_WRITERS, Waits } from "../questions";
+import { ASK_TOOL, PLAN_APPROVED, PLAN_REFUSED, PLAN_WRITERS, Waits } from "../questions";
 import type { AgentKit, AgentRunner, PlanDecision } from "../runner";
 import type { SessionDeps, SessionHandlers } from "../session";
 import { spakaToolName, spakaTools } from "../spaka-tools";
@@ -60,6 +60,51 @@ const SAVED = "antigravity-session.json";
 
 type Call = { id: string; name: string; started: boolean; shown: boolean; hidden: boolean };
 
+/** Antigravity's own tools whose writes Spaka checks, as Pi's harness does after each call. */
+const OWN_CHECKED = new Set(["Write", "Edit", "Bash"]);
+
+/** How many times Spaka's checks send one turn back to work, the plan's rounds aside. */
+const SEND_BACKS = 2;
+
+/**
+ * Plan mode (Q286, Q290) as Antigravity has it: its own plan mode, which ends
+ * its turn with its implementation plan. Spaka's plan instructions, under
+ * Antigravity's names: the plan is written for the maker, who reads no code.
+ */
+export function acpPlanMessage(text: string): string {
+  return [
+    "[Spaka: plan mode. The maker wants a plan before you build. Write nothing in the project until they approve it.",
+    "Read what helps: the project's files, the gallery with find_blocks and find_images. When a choice is the maker's and costly to guess, ask it.",
+    "Then write your implementation plan for the maker, who reads no code, in their language: the pages and their sections, each named by what it shows (no addresses, file names, block ids or datasources), the style (colors, fonts, mood), and what you will invent because the maker did not say it.",
+    "Once they approve it, you build it.]",
+    "",
+    text,
+  ].join("\n");
+}
+
+/** The maker's changes to Antigravity's plan. */
+export function acpPlanChanges(words: string, note?: string): string {
+  return `The maker wants changes to the plan: ${words}\n\nWrite a new implementation plan for them.${note ? `\n\n${note}` : ""}`;
+}
+
+/**
+ * The plan Antigravity wrote during this turn, in its own place
+ * (`brain/<session>/implementation_plan.md`), its links to files read as
+ * their names. An older plan, from a prompt before, is not this one's.
+ */
+export function readPlan(home: string, sessionId: string, since: number): string | undefined {
+  const file = join(home, ".gemini", "antigravity-cli", "brain", sessionId, "implementation_plan.md");
+  try {
+    if (statSync(file).mtimeMs < since - 1000) return undefined;
+    const text = readFileSync(file, "utf8")
+      .replace(/\[([^\]]*)\]\(file:\/\/[^)]*\)/g, "$1")
+      .trim();
+    return text || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** The calls whose line and preview wait for their file's path: one outside the website is Antigravity's own, not shown. */
 const FILE_TOOLS = new Set(["Write", "Edit", "Read"]);
 
@@ -76,6 +121,7 @@ export class AcpSession implements AgentRunner {
   private turn = 0;
   private stopping = false;
   private turnStart = 0;
+  private promptStart = 0;
   private readonly calls = new Map<string, Call>();
   private readonly activities: Activities;
   private readonly waits = new Waits<QuestionAnswer>();
@@ -86,6 +132,13 @@ export class AcpSession implements AgentRunner {
   /** Each start of the CLI; closing makes the starts under way give up. */
   private generation = 0;
   private answerNote: string | undefined;
+  /** The plans the turn waits on (Q290). */
+  private readonly planWaits = new Waits<PlanDecision>();
+  private kit: AgentKit | undefined;
+  /** What Spaka's checks said of Antigravity's own writes during a prompt, sent back when it ends. */
+  private notes: string[] = [];
+  /** How many times this turn was sent back to work: Spaka's checks (Q217-Q246), at most SEND_BACKS. */
+  private sentBack = 0;
   readonly problems: string[] = [];
 
   constructor(
@@ -149,6 +202,7 @@ export class AcpSession implements AgentRunner {
     mkdirSync(this.deps.home, { recursive: true });
     mkdirSync(this.dataDir, { recursive: true });
     const kit = this.deps.kit(this.project);
+    this.kit = kit;
     const skills = this.assembleSkills();
     const mcp = await serveMcp(this.mcpTools(kit), (l) => this.log(l));
     if (!alive()) {
@@ -278,7 +332,7 @@ export class AcpSession implements AgentRunner {
     });
   }
 
-  /** Plan mode is the CLI's own, which writes nothing of the project (slice 0's finding); its plan card comes in slice 1. */
+  /** Plan mode is the CLI's own, which writes nothing of the project; its plan becomes Spaka's card (planned()). */
   private async applyMode() {
     if (!this.conn || !this.sessionId) return;
     const mode = this.mode;
@@ -345,6 +399,8 @@ export class AcpSession implements AgentRunner {
     }
     this.calls.clear();
     this.activities.clear();
+    this.notes = [];
+    this.sentBack = 0;
     this.turnStart = Date.now();
     this.handlers.onConversation({ type: "turn-start", id: newId(), text, at: Date.now() });
     void this.run(forAgent, turn);
@@ -364,21 +420,34 @@ export class AcpSession implements AgentRunner {
       if (stopped()) return;
       if (this.appliedMode !== this.mode) await this.applyMode();
       if (stopped()) return;
-      this.emit({ kind: "request-start" });
-      const result = await this.conn!.request<{ stopReason: string; usage?: unknown }>("session/prompt", {
-        sessionId: this.sessionId,
-        prompt: [{ type: "text", text }],
-      });
-      this.log(`turn ${result.stopReason} ${Date.now() - this.turnStart} ms ${JSON.stringify(result.usage ?? {})}`);
+      // One turn of the maker's may be several prompts of the CLI's: its plan settled, Spaka's checks sent back.
+      let prompt: string | undefined = this.mode === "plan" ? acpPlanMessage(text) : text;
+      let stopReason = "end_turn";
+      while (prompt !== undefined) {
+        this.emit({ kind: "request-start" });
+        this.notes = [];
+        this.promptStart = Date.now();
+        const result = await this.conn!.request<{ stopReason: string; usage?: unknown }>("session/prompt", {
+          sessionId: this.sessionId,
+          prompt: [{ type: "text", text: prompt }],
+        });
+        this.log(`prompt ${result.stopReason} ${Date.now() - this.turnStart} ms ${JSON.stringify(result.usage ?? {})}`);
+        stopReason = result.stopReason;
+        if (stopReason !== "end_turn") break;
+        prompt = await this.next(mine);
+        if (stopped()) return;
+        if (prompt !== undefined && this.appliedMode !== this.mode) await this.applyMode();
+        if (stopped()) return;
+      }
       if (!mine()) return;
       this.emit({
         kind: "result",
-        subtype: result.stopReason,
+        subtype: stopReason,
         isError: false,
         text: "",
         durationMs: Date.now() - this.turnStart,
       });
-      this.endTurn(result.stopReason === "cancelled" || this.stopping ? "stopped" : "done");
+      this.endTurn(stopReason === "cancelled" || this.stopping ? "stopped" : "done");
     } catch (e) {
       // The CLI that ended says so in the maker's words; its own reason stays in the log.
       const message = (e as { exited?: boolean }).exited ? en.errors.agentStopped : (e as Error).message;
@@ -394,6 +463,45 @@ export class AcpSession implements AgentRunner {
       });
       this.endTurn(this.stopping ? "stopped" : "failed", message);
     }
+  }
+
+  /**
+   * What the CLI is told next in the same turn, if anything. In plan mode,
+   * its plan as Spaka's card, then Build or the maker's changes (Q290). Else
+   * what Spaka's checks found: its own writes' notes, then the checks
+   * before stopping (Q217-Q246), as Pi's harness sends it back.
+   */
+  private async next(mine: () => boolean): Promise<string | undefined> {
+    if (!mine() || this.stopping) return undefined;
+    if (this.mode === "plan") return this.planned();
+    if (this.sentBack >= SEND_BACKS) return undefined;
+    const notes = [...this.notes];
+    const before = await this.kit?.checks.beforeStop(this.sentBack > 0);
+    if (before) notes.push(before);
+    if (!notes.length || !mine()) return undefined;
+    this.sentBack++;
+    this.log(`sent back: ${notes.join(" / ").slice(0, 300)}`);
+    return notes.join("\n\n");
+  }
+
+  /** Antigravity's plan, written this turn in its own place, on Spaka's card; the maker's Build or changes. */
+  private async planned(): Promise<string | undefined> {
+    const text = this.sessionId ? readPlan(this.deps.home, this.sessionId, this.promptStart) : undefined;
+    // No plan: it asked something in words, or answered a question; the turn ends.
+    if (!text) return undefined;
+    const id = newId();
+    this.handlers.onConversation({ type: "plan", card: { id, text, state: "proposed" } });
+    const decision = await this.planWaits.wait(id);
+    if (!decision) return undefined;
+    const note = this.answerNote;
+    this.answerNote = undefined;
+    if ("changes" in decision) {
+      this.handlers.onConversation({ type: "plan-settled", id, state: "replaced", changes: decision.changes });
+      return acpPlanChanges(decision.changes, note);
+    }
+    this.handlers.onConversation({ type: "plan-settled", id, state: "approved" });
+    this.mode = "build";
+    return PLAN_APPROVED + (note ? `\n\n${note}` : "");
   }
 
   private onUpdate(params: Loose) {
@@ -455,6 +563,11 @@ export class AcpSession implements AgentRunner {
       }
     }
     if (finished) {
+      // Spaka's checks of what Antigravity's own tools wrote, sent back when its prompt ends (next()).
+      if (u.status !== "failed" && OWN_CHECKED.has(call.name)) {
+        const note = this.kit?.checks.afterTool(call.name, { ...inputOf(u), ...fields });
+        if (note) this.notes.push(note);
+      }
       this.emit({
         kind: "tool-result",
         id: call.id,
@@ -534,6 +647,7 @@ export class AcpSession implements AgentRunner {
     if (!this.working) return;
     this.stopping = true;
     this.waits.cancelAll();
+    this.planWaits.cancelAll();
     this.mcp?.abortAll();
     if (this.sessionId && this.conn) this.conn.notify("session/cancel", { sessionId: this.sessionId });
     // Still starting, perhaps waiting on Google's sign-in: the start is given up.
@@ -547,7 +661,11 @@ export class AcpSession implements AgentRunner {
   }
 
   /** The plan card comes in slice 1, from the CLI's own plan. */
-  settlePlan(_cardId: string, _decision: PlanDecision) {}
+  settlePlan(cardId: string, decision: PlanDecision, note?: string) {
+    if (!this.planWaits.has(cardId)) return;
+    this.answerNote = note;
+    this.planWaits.settle(cardId, decision);
+  }
 
   // While the CLI starts (perhaps waiting on Google's sign-in), its start applies the model it reads then.
   async setModel(model: string) {
@@ -595,6 +713,7 @@ export class AcpSession implements AgentRunner {
   private teardown() {
     this.generation++;
     this.waits.cancelAll();
+    this.planWaits.cancelAll();
     const conn = this.conn;
     this.conn = undefined;
     conn?.close();
@@ -623,6 +742,7 @@ export class AcpSession implements AgentRunner {
   private endTurn(status: "done" | "stopped" | "failed", error?: string) {
     // A card left open when its turn ends is answered "cancel".
     this.waits.cancelAll();
+    this.planWaits.cancelAll();
     this.working = false;
     this.stopping = false;
     this.handlers.onConversation({

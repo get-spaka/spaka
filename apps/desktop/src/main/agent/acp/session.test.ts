@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, test } from "vitest";
 import { applyEvent, type ConversationEvent, type ConversationItem } from "../../../shared/conversation";
 import type { ProjectInfo } from "../../../shared/ipc";
 import { en } from "../../../shared/strings/en";
+import { PLAN_APPROVED } from "../questions";
 import type { SpakaTools } from "../spaka-tools";
 import type { AgentEvent } from "../stream";
 import type { TurnChecks } from "../turn-checks";
@@ -18,6 +19,7 @@ import {
   fieldsOf,
   outputOf,
   questionTexts,
+  readPlan,
 } from "./session";
 
 let dir: string;
@@ -92,7 +94,7 @@ const questionCard = (items: ConversationItem[]) => {
   return part?.kind === "question" ? part.card : undefined;
 };
 
-function session(command = () => ({ cmd: process.execPath, args: [agentFile] })) {
+function session(command = () => ({ cmd: process.execPath, args: [agentFile] }), turnChecks: TurnChecks = checks) {
   let items: ConversationItem[] = [];
   const events: ConversationEvent[] = [];
   const agentEvents: AgentEvent[] = [];
@@ -103,7 +105,7 @@ function session(command = () => ({ cmd: process.execPath, args: [agentFile] }))
     {
       command,
       home,
-      kit: () => ({ tools, checks }),
+      kit: () => ({ tools, checks: turnChecks }),
       instructions: (family) => `Spaka's instructions for ${family}.`,
       sandbox: false,
       readable: [],
@@ -815,4 +817,105 @@ test("each question on the card has its own words, since its answer is keyed by 
     action: "accept",
     content: { q1: ["b"] },
   });
+});
+
+/** The plan card the turn waits on, in the conversation's last item. */
+const planCard = (items: ConversationItem[]) => {
+  const last = items.at(-1);
+  const part = last?.kind === "agent" ? last.parts.find((p) => p.kind === "plan") : undefined;
+  return part?.kind === "plan" ? part.card : undefined;
+};
+const prompts = () =>
+  received("session/prompt").map((p) => (p as { prompt: { text: string }[] }).prompt[0]?.text ?? "");
+
+test("plan mode: Antigravity's plan on Spaka's card; Build sets the CLI to build and sends it on, in the same turn (Q290)", async () => {
+  script({ turns: [[{ plan: "## The plan\n- A home page with [hero.liquid](file:///x/parts/hero.liquid)" }], []] });
+  const { s, turn, items, events, until } = session();
+  await s.setMode("plan");
+  const done = turn("Un site pour une fleuriste");
+  await until(() => !!planCard(items()));
+  expect(planCard(items())).toMatchObject({ text: "## The plan\n- A home page with hero.liquid", state: "proposed" });
+  expect(prompts()[0]).toContain("[Spaka: plan mode.");
+  expect(prompts()[0]).toContain("Un site pour une fleuriste");
+  s.settlePlan(planCard(items())!.id, { approved: true }, "The maker edited pages/index.liquid.");
+  await done;
+  expect(received("session/set_mode").map((p) => (p as { modeId: string }).modeId)).toEqual(["plan", "default"]);
+  expect(prompts()[1]).toBe(`${PLAN_APPROVED}\n\nThe maker edited pages/index.liquid.`);
+  expect(events.filter((e) => e.type === "turn-start")).toHaveLength(1);
+  expect(events.at(-1)).toMatchObject({ type: "turn-end", status: "done" });
+  expect(items().at(-1)).toMatchObject({ kind: "agent" });
+});
+
+test("plan mode: the maker's changes go back in plan mode, a new plan comes; Stop on its card ends the turn as stopped", async () => {
+  script({ turns: [[{ plan: "Plan A" }], [{ plan: "Plan B" }]] });
+  const { s, turn, items, events, until } = session();
+  await s.setMode("plan");
+  const done = turn("Un site");
+  await until(() => planCard(items())?.text === "Plan A");
+  s.settlePlan(planCard(items())!.id, { changes: "Ajoute une page de contact" });
+  await until(() => events.some((e) => e.type === "plan" && e.card.text === "Plan B"));
+  expect(prompts()[1]).toContain("The maker wants changes to the plan: Ajoute une page de contact");
+  expect(received("session/set_mode").map((p) => (p as { modeId: string }).modeId)).toEqual(["plan"]);
+  await s.stop();
+  await done;
+  expect(events.at(-1)).toMatchObject({ type: "turn-end", status: "stopped" });
+  expect(prompts()).toHaveLength(2);
+});
+
+test("plan mode without a plan (it asked in words): the turn ends, no card", async () => {
+  script({
+    turns: [[{ update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "Which colors?" } } }]],
+  });
+  const { s, turn, items, events } = session();
+  await s.setMode("plan");
+  await turn("Un site");
+  expect(planCard(items())).toBeUndefined();
+  expect(events.at(-1)).toMatchObject({ type: "turn-end", status: "done" });
+});
+
+test("Spaka's checks: a note on Antigravity's own write and the checks before stopping send it back once, unseen by the maker", async () => {
+  script({
+    turns: [
+      [
+        {
+          update: {
+            sessionUpdate: "tool_call",
+            toolCallId: "w1",
+            name: "write_file",
+            args: { Path: join(project.path, "data/menu/menu.json"), Content: "{" },
+            status: "completed",
+            kind: "edit",
+          },
+        },
+      ],
+      [],
+      [],
+    ],
+  });
+  let stops = 0;
+  const watching = {
+    placed: () => {},
+    afterTool: (tool: string, input: { file_path?: string }) =>
+      tool === "Write" && input.file_path === "data/menu/menu.json" ? "menu.json is not valid JSON." : undefined,
+    beforeStop: async (again: boolean) => {
+      stops++;
+      return again ? undefined : "Two samples were left as they came.";
+    },
+  } as unknown as TurnChecks;
+  const { turn, events } = session(undefined, watching);
+  await turn("Un site");
+  expect(prompts()).toHaveLength(2);
+  expect(prompts()[1]).toBe("menu.json is not valid JSON.\n\nTwo samples were left as they came.");
+  expect(stops).toBe(2);
+  expect(events.filter((e) => e.type === "turn-start")).toHaveLength(1);
+  expect(events.at(-1)).toMatchObject({ type: "turn-end", status: "done" });
+});
+
+test("a plan from a prompt before is not this one's", () => {
+  const sessionDir = join(home, ".gemini/antigravity-cli/brain/s1");
+  mkdirSync(sessionDir, { recursive: true });
+  writeFileSync(join(sessionDir, "implementation_plan.md"), "Old plan");
+  expect(readPlan(home, "s1", Date.now() + 5000)).toBeUndefined();
+  expect(readPlan(home, "s1", Date.now() - 5000)).toBe("Old plan");
+  expect(readPlan(home, "other", 0)).toBeUndefined();
 });
