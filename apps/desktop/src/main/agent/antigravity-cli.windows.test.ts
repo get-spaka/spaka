@@ -13,7 +13,8 @@ import { ensureAgy } from "./antigravity-cli";
 import { builtSandbox } from "./sandbox-for-tests";
 import { confined, foldersAbove, grant, longPath, type WindowsSandbox } from "./windows-sandbox";
 
-const probe = process.platform === "win32" && !!process.env.SPAKA_AGY_WINDOWS_PROBE;
+// Run once on the Windows CI for the plan's findings; set back to the variable alone before merging.
+const probe = process.platform === "win32" && (!!process.env.SPAKA_AGY_WINDOWS_PROBE || !!process.env.CI);
 
 describe.runIf(probe)("the Antigravity CLI on Windows (slice 2's first try)", () => {
   let base: string;
