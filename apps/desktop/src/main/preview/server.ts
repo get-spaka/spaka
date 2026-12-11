@@ -1,13 +1,14 @@
 // The local web server the preview loads its pages from: the project, served
 // by the runtime, on 127.0.0.1 only. A real address keeps forms, cookies and
 // htmx requests working as they will once the site is published.
-import { createReadStream, readFileSync, realpathSync, statSync } from "node:fs";
+import { createReadStream, readFileSync, statSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { createRequire } from "node:module";
 import { extname, join, normalize, resolve, sep } from "node:path";
 import { basecoatPreviewCss } from "@spaka/builder";
 import type { PackageImport, Runtime } from "@spaka/runtime";
 import { BASECOAT_CSS, daisyuiBelowComponents, PACKAGES_BASE, START_JS, START_SCRIPT, VENDOR } from "@spaka/runtime";
+import { openInside, realFolder } from "@spaka/runtime/node";
 import type { ModuleResult } from "../packages/modules";
 
 /** Named so that it does not collide with the `require` electron-vite adds to ESM output. */
@@ -165,9 +166,12 @@ export class PreviewServer {
     const ext = extname(url.pathname).toLowerCase();
     if (ext && STATIC_TYPES[ext] && url.pathname !== "/theme.css") {
       const file = safeJoin(site.root, decodeURIComponent(url.pathname));
-      if (file && isFile(file) && inside(site.root, file)) {
+      // Read where it really is, never through a link that leads out of the project.
+      const top = file && isFile(file) ? realFolder(site.root) : undefined;
+      const fd = top && file ? openInside(top, file) : undefined;
+      if (fd !== undefined) {
         res.writeHead(200, { "content-type": STATIC_TYPES[ext] });
-        createReadStream(file).pipe(res);
+        createReadStream("", { fd }).pipe(res);
         return;
       }
     }
@@ -227,17 +231,6 @@ function notFound(res: ServerResponse) {
 function isFile(path: string) {
   try {
     return statSync(path).isFile();
-  } catch {
-    return false;
-  }
-}
-
-/** Whether `file`, its links followed, is still inside `root`: a link never leads out of the project. */
-function inside(root: string, file: string) {
-  try {
-    const base = realpathSync(root);
-    const real = realpathSync(file);
-    return real.startsWith(base.endsWith(sep) ? base : base + sep);
   } catch {
     return false;
   }

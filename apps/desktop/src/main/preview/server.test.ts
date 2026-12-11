@@ -118,3 +118,30 @@ test("a project file reached through a link is served only when the link stays i
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("reading a project from disk stays in the project: a folder of it made a link leads nowhere outside", async () => {
+  const { mkdtempSync, mkdirSync, writeFileSync, symlinkSync, rmSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { diskSource } = await import("@spaka/runtime/node");
+  const dir = mkdtempSync(join(tmpdir(), "spaka-disk-links-"));
+  try {
+    const root = join(dir, "site");
+    mkdirSync(join(root, "parts"), { recursive: true });
+    mkdirSync(join(dir, "elsewhere"));
+    writeFileSync(join(dir, "elsewhere", "note.md"), "not the website's");
+    writeFileSync(join(root, "parts", "card.liquid"), "card");
+    symlinkSync(join(root, "parts", "card.liquid"), join(root, "parts", "alias.liquid"));
+    symlinkSync(join(dir, "elsewhere"), join(root, "pages"));
+    mkdirSync(join(root, ".spaka"));
+    symlinkSync(join(dir, "elsewhere"), join(root, ".spaka", "test-records"));
+    const site = diskSource(root);
+    expect(site.read("parts/alias.liquid")).toBe("card");
+    expect(site.read("pages/note.md")).toBeUndefined();
+    expect(site.list("pages")).toEqual([]);
+    const records = diskSource(join(root, ".spaka", "test-records"), root);
+    expect(records.read("note.md")).toBeUndefined();
+    expect(records.list("")).toEqual([]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

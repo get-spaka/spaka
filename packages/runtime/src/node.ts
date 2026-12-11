@@ -1,28 +1,76 @@
-// Reading a project from disk, for Node and Electron.
-import { readdirSync, readFileSync, realpathSync } from "node:fs";
+// Reading a project from disk, for Node and Electron. A link in the project is
+// followed only while it leads to a file of the project: the agent's shell may
+// make links there, and these reads run outside its sandbox.
+import { closeSync, constants, openSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import type { ProjectSource } from "./source.ts";
 
 /** Folders of a project that are never part of its site. */
 const SKIPPED = new Set(["node_modules", ".git", ".spaka"]);
 
-export function diskSource(root: string): ProjectSource {
+/** macOS 11's O_NOFOLLOW_ANY, which Node does not name: no link at any step of the path. */
+const O_NOFOLLOW_ANY = 0x20000000;
+const NO_LINKS = process.platform === "darwin" ? O_NOFOLLOW_ANY : (constants.O_NOFOLLOW ?? 0);
+
+const under = (fence: string, path: string) =>
+  path === fence || path.startsWith(fence.endsWith(sep) ? fence : fence + sep);
+
+/**
+ * Opens a file of the project for reading where it really is, when that is
+ * inside `fence` (the project's real path): its descriptor, or undefined.
+ */
+export function openInside(fence: string, file: string): number | undefined {
+  let real: string;
+  try {
+    real = realpathSync.native(file);
+  } catch {
+    return undefined;
+  }
+  if (!under(fence, real)) return undefined;
+  try {
+    return openSync(real, constants.O_RDONLY | NO_LINKS);
+  } catch {
+    return undefined;
+  }
+}
+
+/** A folder's real path, or undefined while it does not exist. */
+export function realFolder(path: string): string | undefined {
+  try {
+    return realpathSync.native(path);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * A project read from `root`, which may be one of its folders (its test
+ * records): nothing is read outside `within`, the project's own folder.
+ */
+export function diskSource(root: string, within = root): ProjectSource {
   const toProject = (abs: string) => relative(root, abs).split(sep).join("/");
+  let known: string | undefined;
+  /** The project's real path, taken once it exists. */
+  const fence = () => (known ??= realFolder(within));
   return {
     read(path) {
       if (path.split("/").some((part) => part === ".." || part === "")) return undefined;
+      const top = fence();
+      const fd = top ? openInside(top, join(root, path)) : undefined;
+      if (fd === undefined) return undefined;
       try {
-        // A link is followed only while it stays in the project.
-        const file = realpathSync(join(root, path));
-        const base = realpathSync(root);
-        if (!file.startsWith(base.endsWith(sep) ? base : base + sep)) return undefined;
-        return readFileSync(file, "utf8");
+        return readFileSync(fd, "utf8");
       } catch {
         return undefined;
+      } finally {
+        closeSync(fd);
       }
     },
     list(dir) {
       const out: string[] = [];
+      const top = fence();
+      const start = realFolder(join(root, dir));
+      if (!top || !start || !under(top, start)) return out;
       const walk = (abs: string) => {
         let entries: import("node:fs").Dirent[];
         try {
