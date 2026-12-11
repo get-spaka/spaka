@@ -217,11 +217,6 @@ After slices 2 and 4, which it needs: the CLI on disk and signed in.
 - **In the conversation**, the CLI's own `generate_image` shows as Spaka's image generation, with its prompt.
 - **Real check with Matt's sign-in.** A pottery studio's website, asked for a generated risograph illustration, got `media/hero-wheel-risograph.webp` in 127 s, with its alternative text and "Antigravity" as how it was made.
 
-**As built** (slice 7): [the proposals](https://claude.ai/artifact/5kWZjBJZ3pYaSBpr85oyyo), six screens of two to three versions each, light and dark. Matt picked:
-- B for the welcome: the account is "Google AI" (Q803);
-- A for each of the other screens (Q804-Q807);
-- A made draggable for the order of the accounts (Q808).
-
 ### 7. The visual proposals
 
 As AGENTS.md asks, one page of two to four versions per screen, in the app's look, light and dark:
@@ -233,6 +228,13 @@ As AGENTS.md asks, one page of two to four versions per screen, in the app's loo
 - the order of the accounts and its default (Q802).
 
 Matt picks; each choice gets its Q number.
+
+**As built** (slice 7): [the proposals](https://claude.ai/artifact/5kWZjBJZ3pYaSBpr85oyyo), six screens of two to three versions each, light and dark. Matt picked:
+- B for the welcome: the account is "Google AI" (Q803);
+- A for each of the other screens (Q804-Q807);
+- A made draggable for the order of the accounts (Q808).
+
+The sign-in ended keeps the bar Claude and ChatGPT have, as the proposals showed in all three versions; only the quota's is new.
 
 ### 8. The screens
 

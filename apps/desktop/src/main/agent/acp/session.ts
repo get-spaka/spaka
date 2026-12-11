@@ -833,6 +833,11 @@ export function canonical(u: Loose): string | undefined {
   const mcp = /^MCP Tool\s+([A-Za-z_]+)$/.exec(String(u?.title ?? "").trim());
   if (mcp?.[1]) return spakaToolName(mcp[1]);
   if (typeof u?.name === "string" && OWN_TOOLS[u.name]) return OWN_TOOLS[u.name];
+  // The CLI's own calls come with no name over ACP: their title says it, "Running generate_image".
+  const titled = String(u?.title ?? "")
+    .replace(/^(Run|Running)\s+/, "")
+    .trim();
+  if (OWN_TOOLS[titled]) return OWN_TOOLS[titled];
   switch (u?.kind) {
     case "edit":
       return "Write";

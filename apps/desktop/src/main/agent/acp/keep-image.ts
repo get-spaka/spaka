@@ -3,15 +3,18 @@
 // made, as Spaka's generate_image does (Q423-Q429). The CLI saves its images
 // in its own place (`.gemini/antigravity-cli/brain/<session>/`); only a file
 // there is taken, never one of the maker's elsewhere.
-import { readFileSync, statSync } from "node:fs";
+import { readFile, stat } from "node:fs/promises";
 import { join, sep } from "node:path";
+import { fileURLToPath } from "node:url";
 import { z } from "zod";
-import { addImage } from "../../media/library";
+import { addImage, MAX_WIDTH } from "../../media/library";
 import type { SpakaToolDef } from "../spaka-tools";
 import { real } from "./spawn";
 
 /** The largest image taken: the CLI's are about 0.6 MB. */
 const MAX_BYTES = 25 * 1024 * 1024;
+/** The most pixels decoded: a file small on disk may unfold into gigabytes. */
+const MAX_PIXELS = 50_000_000;
 
 /** How generated images are said to be made, in the media library and the credits. */
 export const AGY_IMAGE_MODEL = "Antigravity";
@@ -35,19 +38,25 @@ export function keepImageTool(home: string, root: string, now = () => new Date()
     },
     run: async (input: { path: string; prompt: string; name: string; alt: string }) => {
       const brain = real(join(home, ".gemini", "antigravity-cli", "brain"));
-      const file = real(input.path.replace(/^file:\/\//, ""));
-      if (!file.startsWith(brain + sep))
-        return text("keep_image takes only an image your own generate_image saved: give the path it answered with.");
-      let size: number;
+      let file: string;
       try {
-        size = statSync(file).size;
+        file = real(input.path.startsWith("file:") ? fileURLToPath(input.path) : input.path);
       } catch {
         return text(`${input.path} does not exist.`);
       }
-      if (size > MAX_BYTES) return text("This file is too large for an image.");
+      if (!file.startsWith(brain + sep))
+        return text("keep_image takes only an image your own generate_image saved: give the path it answered with.");
+      // A file only: a folder or a pipe there is no image, and a pipe would never end its read.
+      const info = await stat(file).catch(() => undefined);
+      if (!info) return text(`${input.path} does not exist.`);
+      if (!info.isFile()) return text("This is not an image file: give the path generate_image saved.");
+      if (info.size > MAX_BYTES) return text("This file is too large for an image.");
       try {
         const sharp = (await import("sharp")).default;
-        const webp = await sharp(readFileSync(file), { failOn: "error" }).webp({ quality: 85 }).toBuffer();
+        const webp = await sharp(await readFile(file), { failOn: "error", limitInputPixels: MAX_PIXELS })
+          .resize({ width: MAX_WIDTH, withoutEnlargement: true })
+          .webp({ quality: 85 })
+          .toBuffer();
         const added = await addImage(root, input.name || "generated", webp, {
           alt: input.alt ?? "",
           generated: { model: AGY_IMAGE_MODEL, prompt: input.prompt?.trim() ?? "", date: now().toISOString() },

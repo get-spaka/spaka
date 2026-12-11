@@ -1299,7 +1299,6 @@ test("the CLI's own generate_image shows as Spaka's image generation, with its p
   const u = {
     title: "Running generate_image",
     kind: "other",
-    name: "generate_image",
     rawInput: { prompt: "A bowl", image_name: "bowl", aspect_ratio: "4:3" },
   };
   expect(canonical(u)).toBe("mcp__spaka__generate_image");

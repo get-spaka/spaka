@@ -13,6 +13,7 @@ import {
   FIND_BLOCKS_TOOL,
   FIND_IMAGES_TOOL,
   GENERATE_IMAGE_TOOL,
+  KEEP_IMAGE_TOOL,
   LOOK_TOOL,
   REMOVE_PACKAGE_TOOL,
   RESET_DATABASE_TOOL,
@@ -186,6 +187,8 @@ export function activityLabel(name: string, input: Record<string, unknown>, proj
       return en.activity.runTask(typeof input.name === "string" && input.name ? input.name : undefined);
     case SAVE_PALETTE_TOOL:
       return en.activity.savePalette(typeof input.name === "string" && input.name ? input.name : undefined);
+    case KEEP_IMAGE_TOOL:
+      return en.activity.addImage(typeof input.name === "string" && input.name ? input.name : undefined);
     case USE_IMAGE_TOOL: {
       const images: { name?: unknown }[] = Array.isArray(input.images) ? input.images : [];
       if (images.length > 1) return en.activity.addImages(images.length);
@@ -274,6 +277,7 @@ export function activityDetail(name: string, input: Record<string, unknown>): st
     case LOOK_TOOL:
     case USE_BLOCK_TOOL:
     case USE_IMAGE_TOOL:
+    case KEEP_IMAGE_TOOL:
       return undefined;
     case FIND_BLOCKS_TOOL: {
       const sections = Array.isArray(input.sections) ? input.sections : [];

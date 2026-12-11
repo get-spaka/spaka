@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { keepImageTool } from "./keep-image";
 
@@ -58,4 +59,16 @@ test("a file that is not an image, or is missing, says so", async () => {
   writeFileSync(join(brain, "notes.png"), "not an image");
   expect(await said(join(brain, "notes.png"))).toContain("not an image Spaka can use");
   expect(await said(join(brain, "gone.png"))).toContain("does not exist");
+});
+
+test("a file:// address, its spaces written %20, is the file it names", async () => {
+  const folder = join(brain, "Application Support");
+  mkdirSync(folder);
+  writeFileSync(join(folder, "t.png"), await png());
+  expect(await said(pathToFileURL(join(folder, "t.png")).href)).toContain("/media/texture.webp");
+});
+
+test("a folder in the CLI's place is no image", async () => {
+  mkdirSync(join(brain, "folder.png"));
+  expect(await said(join(brain, "folder.png"))).toContain("not an image file");
 });

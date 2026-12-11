@@ -111,6 +111,9 @@ These instructions name tools as Spaka's other agents have them. Yours stand for
  * adds each to media/.
  */
 const ANTIGRAVITY_OWN_IMAGES = ANTIGRAVITY_TOOLS.replace(
+  "use_image, generate_image and the others",
+  "use_image, keep_image and the others",
+).replace(
   "Do not make images with a tool of your own: use Spaka's find_images and use_image, or its generate_image when it has one.",
   "Spaka has no generate_image for this website: when the site's style calls for a generated image rather than a free photo from find_images (an illustration, a texture or pattern, a background, a scene of mood, or a subject no free photo shows well; never a real person, a logo or text inside the image), make it with your own generate_image, one at a time, at most four a turn, then give the file it saved to Spaka's keep_image, which adds it to media/ and answers with its address. Never write an image into the project yourself.",
 );
