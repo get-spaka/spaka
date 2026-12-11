@@ -76,7 +76,7 @@ import { acceleratorOf, type Command } from "../shared/shortcuts";
 import { en as t } from "../shared/strings/en";
 import { AgyAccount } from "./agent/acp/account";
 import { Agent, projectNameFrom } from "./agent/agent";
-import { ensureAgy } from "./agent/antigravity-cli";
+import { agyProgram, ensureAgy } from "./agent/antigravity-cli";
 import { AgentAuth } from "./agent/auth";
 import { claudeModelName, claudeReplacement } from "./agent/claude-models";
 import { agentBinary, appBundle, cleanEnv, nodeLauncher, withPathFirst } from "./agent/confinement";
@@ -946,6 +946,7 @@ async function main() {
       args: [],
     }),
     sandbox: true,
+    installed: () => (!!process.env.SPAKA_AGY && process.env.SPAKA_AGY !== "1") || existsSync(agyProgram(userData)),
     changed: () => agent && ipc.emit("agent:status", agent.status()),
     log: (line) => log("antigravity", line),
   });

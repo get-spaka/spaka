@@ -18,6 +18,9 @@ const agy = {
   },
   asking: false,
   quotaUsedUp: usage,
+  signIn: async () => true,
+  signOut: async () => {},
+  close: () => {},
 } as unknown as AgyAccount & { quotaUsedUp: () => Promise<boolean> };
 
 let statuses: AgentStatus[];
@@ -124,7 +127,6 @@ test("a /usage that fails keeps the quota and tries again after a while", async 
 });
 
 test("a sign-in that finished clears the account's trouble; signing out too", async () => {
-  const signedIn = Object.assign(agy, { signIn: async () => true, signOut: async () => {} });
   const a = agent();
   turn(a, "denied");
   expect(trouble(a)).toBe("ended");
@@ -133,5 +135,4 @@ test("a sign-in that finished clears the account's trouble; signing out too", as
   turn(a, "denied");
   await a.signOutAntigravity();
   expect(trouble(a)).toBeUndefined();
-  expect(signedIn).toBe(agy);
 });

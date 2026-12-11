@@ -29,13 +29,22 @@ export type AgyLoginOptions = {
   home: string;
   changed: () => void;
   log?: (line: string) => void;
+  /** How long `agy logout` may take; 15 s unless said. */
+  logoutTimeoutMs?: number;
 };
 
-const GOOGLE_PAGE = /https:\/\/accounts\.google\.com\/\S+/;
+/** Google's page, whole: followed by the end of its line. */
+const GOOGLE_PAGE = /https:\/\/accounts\.google\.com\/\S+(?=\s)/;
+
+/** How long `agy logout` may take (it may try to reach Google) before it is ended. */
+const LOGOUT_TIMEOUT = 15_000;
+
+type Attempt = { cancelled: boolean; child?: ChildProcessWithoutNullStreams; done?: Promise<boolean> };
 
 export class AgyLogin {
-  private child: ChildProcessWithoutNullStreams | undefined;
-  private cancelled = false;
+  /** The sign-in under way, from its first moment (the CLI may still be downloading). */
+  private attempt: Attempt | undefined;
+  private logout: ChildProcessWithoutNullStreams | undefined;
   private current: AgyLoginState = { signingIn: false };
 
   constructor(private readonly o: AgyLoginOptions) {}
@@ -44,24 +53,40 @@ export class AgyLogin {
     return this.current;
   }
 
-  /** Signs in; true once the CLI says it is done. A second call while one runs waits for it. */
-  async signIn({ code = false }: { code?: boolean } = {}): Promise<boolean> {
-    if (this.child) return false;
-    this.cancelled = false;
+  /** Signs in; true once the CLI says it is done. A second call while one runs waits for that one. */
+  signIn({ code = false }: { code?: boolean } = {}): Promise<boolean> {
+    if (this.attempt?.done) return this.attempt.done;
+    const attempt: Attempt = { cancelled: false };
+    this.attempt = attempt;
+    attempt.done = this.run(attempt, code).finally(() => {
+      if (this.attempt === attempt) this.attempt = undefined;
+    });
+    return attempt.done;
+  }
+
+  private async run(attempt: Attempt, code: boolean): Promise<boolean> {
+    const mine = () => this.attempt === attempt;
     this.set({ signingIn: true });
     let child: ChildProcessWithoutNullStreams;
     try {
-      child = await this.run(code ? ["login", "--no-browser"] : ["login"]);
+      child = await this.spawn(code ? ["login", "--no-browser"] : ["login"]);
     } catch (e) {
-      this.set({ signingIn: false, failed: (e as Error).message });
+      if (mine() && !attempt.cancelled) this.set({ signingIn: false, failed: (e as Error).message });
       return false;
     }
-    this.child = child;
+    // Cancelled while the CLI was being fetched: it is not started for nothing.
+    if (attempt.cancelled) {
+      child.kill();
+      return false;
+    }
+    attempt.child = child;
+    child.stdin.on("error", () => {});
     let output = "";
     const read = (chunk: Buffer) => {
       output += chunk.toString();
       const url = GOOGLE_PAGE.exec(output)?.[0];
-      if (url && url !== this.current.url) this.set({ ...this.current, url, ...(code ? { awaitingCode: true } : {}) });
+      if (mine() && url && url !== this.current.url)
+        this.set({ ...this.current, url, ...(code ? { awaitingCode: true } : {}) });
     };
     child.stdout.on("data", read);
     child.stderr.on("data", read);
@@ -72,39 +97,61 @@ export class AgyLogin {
       });
       child.on("close", (c) => resolve(c));
     });
-    this.child = undefined;
-    const ok = exit === 0 && !this.cancelled;
-    const failed = ok || this.cancelled ? undefined : lastError(output);
-    this.o.log?.(`login ${ok ? "done" : this.cancelled ? "cancelled" : `failed: ${failed}`}`);
-    this.set({ signingIn: false, ...(failed ? { failed } : {}) });
+    // Done is done, even if Cancel came a moment after Google's answer.
+    const ok = exit === 0;
+    const failed = ok || attempt.cancelled ? undefined : lastError(output);
+    this.o.log?.(`login ${ok ? "done" : attempt.cancelled ? "cancelled" : `failed: ${failed}`}`);
+    if (mine() || ok) this.set({ signingIn: false, ...(failed ? { failed } : {}) });
     return ok;
   }
 
   /** The code Google's page showed, for `--no-browser`. */
   submitCode(code: string) {
-    if (!this.child || !this.current.awaitingCode) return;
-    this.child.stdin.write(`${code.trim()}\n`);
+    const child = this.attempt?.child;
+    if (!child || !this.current.awaitingCode) return;
+    child.stdin.write(`${code.trim()}\n`);
     this.set({ ...this.current, awaitingCode: false });
   }
 
+  /** Cancels the sign-in under way, at once: another may start right after. */
   cancel() {
-    if (!this.child) return;
-    this.cancelled = true;
-    this.child.kill();
+    const attempt = this.attempt;
+    if (!attempt) return;
+    attempt.cancelled = true;
+    attempt.child?.kill();
+    this.attempt = undefined;
+    this.set({ signingIn: false });
   }
 
-  /** Signs out: the CLI clears its token. */
+  /** Ends whatever runs: the app quits. */
+  close() {
+    this.cancel();
+    this.logout?.kill();
+  }
+
+  /** Signs out: the CLI clears its token, given a moment to tell Google. */
   async signOut(): Promise<void> {
     this.cancel();
-    const child = await this.run(["logout"]);
+    const child = await this.spawn(["logout"]);
+    this.logout = child;
+    child.stdin.on("error", () => {});
     child.stdin.end();
     await new Promise<void>((resolve) => {
-      child.on("error", () => resolve());
-      child.on("close", () => resolve());
+      const timer = setTimeout(() => {
+        child.kill();
+        resolve();
+      }, this.o.logoutTimeoutMs ?? LOGOUT_TIMEOUT);
+      const end = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+      child.on("error", end);
+      child.on("close", end);
     });
+    this.logout = undefined;
   }
 
-  private async run(argv: string[]) {
+  private async spawn(argv: string[]) {
     const { cmd, args } = await this.o.command();
     mkdirSync(this.o.home, { recursive: true });
     // Its home on every system: HOME, and USERPROFILE on Windows.

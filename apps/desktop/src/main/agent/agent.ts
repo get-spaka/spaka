@@ -551,6 +551,8 @@ export class Agent {
     const agy = this.o.agy;
     if (!agy) return;
     if (await agy.signIn({ code })) {
+      // An idle CLI started on the sign-in that ended starts again on the new one.
+      await this.closeAcp({ busy: false });
       this.clearAgyQuota();
       this.troubles.set("antigravity", undefined);
       this.o.emitStatus(this.status());
@@ -565,17 +567,27 @@ export class Agent {
     this.o.agy?.cancelSignIn();
   }
 
+  /** Closes Antigravity's sessions: the idle ones, and with `busy` those working too, stopped first. */
+  private async closeAcp({ busy }: { busy: boolean }) {
+    for (const [id, s] of this.sessions) {
+      if (!(s instanceof AcpSession)) continue;
+      if (s.busy) {
+        if (!busy) continue;
+        await s.stop();
+      }
+      s.close();
+      this.sessions.delete(id);
+    }
+  }
+
   /** Signed out of Antigravity: its sessions end with it, and its trouble goes. */
   async signOutAntigravity() {
     const agy = this.o.agy;
     if (!agy) return;
-    for (const [id, s] of this.sessions) {
-      if (!(s instanceof AcpSession)) continue;
-      if (s.busy) await s.stop();
-      s.close();
-      this.sessions.delete(id);
-    }
+    await this.closeAcp({ busy: true });
     await agy.signOut();
+    // A message sent while the CLI signed out started one more.
+    await this.closeAcp({ busy: true });
     this.clearAgyQuota();
     this.troubles.set("antigravity", undefined);
     this.o.emitStatus(this.status());
@@ -613,6 +625,8 @@ export class Agent {
     for (const session of this.sessions.values()) session.close();
     this.sessions.clear();
     this.o.auth.cancelSignIn();
+    // A sign-in left in the browser must not finish behind Spaka's back.
+    this.o.agy?.close();
   }
 
   /** The agent's instructions changed (the reply style): idle agents start again with them. */
@@ -655,6 +669,7 @@ export class Agent {
           ...this.o.acp,
           onPlan: (plan) => agy?.notePlan(plan),
           onQuota: () => this.agyQuota(),
+          ...(agy ? { signedIn: () => agy.connected() } : {}),
         },
         handlers,
       );

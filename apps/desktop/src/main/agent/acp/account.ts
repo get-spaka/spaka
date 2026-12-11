@@ -22,6 +22,8 @@ export type AgyAccountOptions = {
   /** Spaka's copy of the CLI, downloaded the first time, its progress told. */
   command: (onProgress: (progress: AgyDownload) => void) => Promise<{ cmd: string; args: string[] }>;
   sandbox: boolean;
+  /** Whether the CLI is on disk already: signing out downloads nothing. */
+  installed?: () => boolean;
   /** Told when anything the screens show changes. */
   changed: () => void;
   log?: (line: string) => void;
@@ -32,6 +34,8 @@ export class AgyAccount {
   private told = 0;
   private usage: Promise<boolean> | undefined;
   private readonly login: AgyLogin;
+  /** Counts the sign-outs: what a `/usage` begun before one says is not kept. */
+  private era = 0;
   private kept: Kept;
   private readonly keptFile: string;
 
@@ -58,10 +62,16 @@ export class AgyAccount {
     this.login.cancel();
   }
 
+  /** Ends what runs: the app quits. */
+  close() {
+    this.login.close();
+  }
+
   /** Signed out: the CLI clears its token, and the plan is forgotten with it. */
   async signOut() {
     try {
-      await this.login.signOut();
+      if (this.o.installed?.() ?? true) await this.login.signOut();
+      else this.login.cancel();
     } catch (e) {
       this.o.log?.(`logout: ${(e as Error).message}`);
     }
@@ -136,6 +146,7 @@ export class AgyAccount {
 
   private async askUsage(): Promise<boolean> {
     this.keep({ ...this.kept, quotaUntil: undefined });
+    const era = this.era;
     let reset: UsageReset = { usedUp: true };
     try {
       const { text, plan } = await agyOneShot({
@@ -148,11 +159,13 @@ export class AgyAccount {
         log: this.o.log,
       });
       reset = usageReset(text);
-      this.notePlan(plan);
+      if (era === this.era) this.notePlan(plan);
     } catch (e) {
       // No answer: the CLI's words stand, with no time known.
       this.o.log?.(`usage: ${(e as Error).message}`);
     }
+    // Signed out meanwhile: nothing of it is kept.
+    if (era !== this.era) return false;
     if (reset.usedUp) this.keep({ ...this.kept, quotaUntil: reset.until });
     return reset.usedUp;
   }
@@ -164,6 +177,7 @@ export class AgyAccount {
 
   /** Signed out: the plan is forgotten with the sign-in. */
   forget() {
+    this.era++;
     this.keep({});
   }
 

@@ -136,3 +136,17 @@ test("signing out forgets the token and the plan, even when the CLI cannot run",
   expect(a.connected()).toBe(false);
   expect(a.status().plan).toBeUndefined();
 });
+
+test("a /usage begun before a sign-out keeps nothing of what it says", async () => {
+  const script: FakeScript = {
+    plan: "Google AI Pro",
+    turns: [[{ update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: USAGE } } }]],
+  };
+  writeFileSync(process.env.FAKE_ACP_SCRIPT as string, JSON.stringify(script));
+  const a = account();
+  const asked = a.quotaUsedUp();
+  a.forget();
+  expect(await asked).toBe(false);
+  expect(a.status()).not.toHaveProperty("plan");
+  expect(a.status()).not.toHaveProperty("quotaUntil");
+});

@@ -1207,3 +1207,37 @@ test("the plan's name from the session, and what a failed turn says of the accou
   expect(events.at(-1)).toMatchObject({ type: "turn-end", status: "done" });
   expect(outcomes).toEqual(["denied", "ok"]);
 });
+
+test("with no sign-in in Spaka's place, the CLI is not started: the turn says the account is needed", async () => {
+  script({ turns: [[]] });
+  let items: ConversationItem[] = [];
+  const events: ConversationEvent[] = [];
+  let ended: (() => void) | undefined;
+  const s = new AcpSession(
+    project,
+    dataDir,
+    {
+      command: () => ({ cmd: process.execPath, args: [agentFile] }),
+      home,
+      kit: () => ({ tools, checks }),
+      instructions: () => "",
+      sandbox: false,
+      readable: [],
+      signedIn: () => false,
+    },
+    {
+      onConversation: (e) => {
+        events.push(e);
+        items = applyEvent(items, e);
+        if (e.type === "turn-end") ended?.();
+      },
+    },
+  );
+  open.push(s);
+  await new Promise<void>((resolve) => {
+    ended = resolve;
+    s.send("Bonjour");
+  });
+  expect(events.at(-1)).toMatchObject({ type: "turn-end", status: "failed", error: en.errors.accountNeeded });
+  expect(received("initialize")).toEqual([]);
+});
