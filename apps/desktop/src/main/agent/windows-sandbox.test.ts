@@ -358,6 +358,8 @@ describe.skipIf(process.platform !== "win32")("the confinement, on Windows", () 
         self_modules: "yes",
       });
       expect(launcher.exitCode).toBeNull();
+      // Refused, not gone: the maker's PowerShell still runs.
+      expect(other.exitCode).toBeNull();
     } finally {
       launcher.kill();
       other.kill();

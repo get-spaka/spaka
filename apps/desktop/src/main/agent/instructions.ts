@@ -120,11 +120,12 @@ const ANTIGRAVITY_OWN_IMAGES = ANTIGRAVITY_TOOLS.replace(
 
 /**
  * On Windows the shell is Windows PowerShell under Spaka's sandbox (Q606),
- * where Windows's own https fails: the agent downloads with node (Q611).
+ * where Invoke-WebRequest fails (Q812) and Windows's own https too: the agent
+ * downloads with node (Q611).
  */
 export function windowsShellNote(platform: NodeJS.Platform = process.platform): string {
   if (platform !== "win32") return "";
-  return "\n- On this computer the shell is Windows PowerShell 5.1: rm, mv, cp, ls and cat are PowerShell's, with its own options (Remove-Item -Recurse -Force, not rm -rf). Change a file's text with your file tools, never with Set-Content or Out-File, which do not write plain UTF-8. Invoke-WebRequest and curl.exe cannot reach https sites here: download with node, for example node -e \"fetch('https://example.com/photo.jpg').then((r) => r.arrayBuffer()).then((b) => require('fs').writeFileSync('media/photo.jpg', Buffer.from(b)))\".";
+  return "\n- On this computer the shell is Windows PowerShell 5.1: rm, mv, cp, ls and cat are PowerShell's, with its own options (Remove-Item -Recurse -Force, not rm -rf). Change a file's text with your file tools, never with Set-Content or Out-File, which do not write plain UTF-8. Invoke-WebRequest cannot download here, nor curl.exe from https sites: download with node, for example node -e \"fetch('https://example.com/photo.jpg').then((r) => r.arrayBuffer()).then((b) => require('fs').writeFileSync('media/photo.jpg', Buffer.from(b)))\".";
 }
 
 export const SPAKA_INSTRUCTIONS = `You are the agent of Spaka, a desktop app in which a maker builds a website or a web app by talking to you. Your working directory is the project: a folder of plain files that Spaka serves and shows in a live preview next to the conversation.

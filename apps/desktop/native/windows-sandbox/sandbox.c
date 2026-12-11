@@ -6,8 +6,8 @@
 // them; the system's grant Users, so it reads them; the folders Spaka grants
 // its SID, it may write. The maker's processes and the session's named objects
 // let in the logon session's SID, which the program does not hold: it reads
-// no process's memory, and creates and opens no named object of the session
-// (Windows PowerShell's web requests fail for it).
+// no memory of the maker's processes, opens no named object of theirs, and
+// creates none in the session (Windows PowerShell's web requests fail for it).
 //
 //   spaka-sandbox.exe [--as antigravity] [--grant DIR]... [--grant-read DIR]... [--attributes DIR]... [-- COMMAND LINE]
 //   spaka-sandbox.exe --protect PID
@@ -396,7 +396,6 @@ int wmain(int argc, wchar_t **argv) {
     SetLastError(protected_err);
     fail("protecting the launcher");
   }
-
 
   HANDLE job = CreateJobObjectW(NULL, NULL);
   JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits = {0};

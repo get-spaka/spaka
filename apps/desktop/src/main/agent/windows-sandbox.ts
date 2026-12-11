@@ -94,9 +94,10 @@ export function grant(sandbox: WindowsSandbox, grants: Grants, as?: SandboxIdent
  * Closes an unconfined process of Spaka's to the confined programs (Q811):
  * its access list and its threads', and those of all it starts from then on,
  * let in the maker and the system alone. The maker's default access list lets
- * the logon session's SID, which every confined program holds, read a
- * process's memory, where Spaka's main process keeps the providers' keys and
- * the git tokens. Throws with what the launcher said when it failed.
+ * the logon session's SID read a process's memory, where Spaka's main process
+ * keeps the providers' keys and the git tokens: since Q812 the confined token
+ * no longer holds it, and this is a second lock. Throws with what the launcher
+ * said when it failed.
  */
 export function protectProcess(sandbox: WindowsSandbox, pid: number = process.pid): void {
   try {

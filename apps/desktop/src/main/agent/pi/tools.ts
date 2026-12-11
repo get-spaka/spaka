@@ -436,7 +436,7 @@ export function piFileTools({ root, readable, family, shell, search, summarize }
       label: shellToolName(shell.place),
       description: `${
         shell.place.windows
-          ? "Runs a Windows PowerShell 5.1 command in the project folder, in Spaka's sandbox: it may write in the project and the temporary folder only. Over https, download with node, since Invoke-WebRequest and curl.exe cannot there."
+          ? "Runs a Windows PowerShell 5.1 command in the project folder, in Spaka's sandbox: it may write in the project and the temporary folder only. Invoke-WebRequest cannot download here, nor curl.exe over https: download with node."
           : "Runs a shell command (bash) in the project folder, in Spaka's sandbox: it may write in the project and the temporary folder only."
       } For what the file tools cannot do, such as deleting or moving files. It stops after \`timeout\` milliseconds (2 minutes by default, 10 at most).`,
       parameters: fileSchema(
