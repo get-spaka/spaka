@@ -8,8 +8,10 @@
 // folder, then moved there whole.
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { createWriteStream, existsSync, mkdirSync, renameSync, rmSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { createWriteStream, existsSync, mkdirSync, readdirSync, renameSync, rmSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
+import { Readable, Transform } from "node:stream";
+import { pipeline } from "node:stream/promises";
 import pinned from "./antigravity-cli.json";
 
 export const AGY_VERSION = pinned.version;
@@ -41,8 +43,8 @@ export type AgyOptions = {
   onProgress?: (progress: AgyDownload) => void;
   /** Unpacks the archive into a folder: the system's `tar`, which reads Windows' zip too. */
   unpack?: (archive: string, into: string) => Promise<void>;
-  /** On macOS, the team that signed the program, or undefined when it is not validly signed. */
-  signedBy?: (program: string) => Promise<string | undefined>;
+  /** On macOS, whether the program is validly signed by Google's team. */
+  signedByGoogle?: (program: string) => Promise<boolean>;
 };
 
 const downloads = new Map<string, Promise<string>>();
@@ -64,6 +66,7 @@ async function download(program: string, options: AgyOptions): Promise<string> {
   const pin = options.pin ?? pinnedFor(platform, arch);
   if (!pin) throw new Error(`Google makes no Antigravity CLI for this system (${platform}-${arch}).`);
   const dir = dirname(program);
+  sweepPartials(dir);
   const partial = `${dir}.partial-${process.pid}-${Date.now()}`;
   mkdirSync(partial, { recursive: true });
   try {
@@ -73,28 +76,73 @@ async function download(program: string, options: AgyOptions): Promise<string> {
       throw new Error(
         `The Antigravity CLI downloaded from ${pin.url} is not the one this release of Spaka expects: it was not kept.`,
       );
-    await (options.unpack ?? untar)(archive, partial);
+    await (options.unpack ?? ((a, into) => untar(a, into, platform)))(archive, partial);
     rmSync(archive, { force: true });
     const name = platform === "win32" ? "antigravity.exe" : "antigravity";
     if (!existsSync(join(partial, name))) throw new Error(`${pin.url} holds no ${name}.`);
-    if (platform === "darwin") {
-      const team = await (options.signedBy ?? codesignTeam)(join(partial, name));
-      if (team !== pinned.macTeam)
-        throw new Error("The Antigravity CLI downloaded is not signed by Google: it was not kept.");
-    }
-    try {
-      renameSync(partial, dir);
-    } catch (error) {
-      // Another download got there first: its copy is the same.
-      if (!existsSync(program)) throw error;
-    }
+    if (platform === "darwin" && !(await (options.signedByGoogle ?? signedByGoogle)(join(partial, name))))
+      throw new Error("The Antigravity CLI downloaded is not signed by Google: it was not kept.");
+    await moveInto(partial, dir, program);
     return program;
   } finally {
     rmSync(partial, { recursive: true, force: true });
   }
 }
 
-/** Streams the archive to a file, telling its progress; its sha256. */
+/**
+ * The checked copy moved into its folder. Another download that got there
+ * first left the same copy. A folder there without its program (an antivirus
+ * took it) is set aside and replaced. Windows may refuse a moment while an
+ * antivirus reads the new program: tried again.
+ */
+async function moveInto(partial: string, dir: string, program: string) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      renameSync(partial, dir);
+      return;
+    } catch (error) {
+      if (existsSync(program)) return;
+      if (existsSync(dir)) {
+        const stale = `${dir}.stale-${process.pid}-${Date.now()}`;
+        renameSync(dir, stale);
+        rmSync(stale, { recursive: true, force: true });
+        continue;
+      }
+      if ((error as NodeJS.ErrnoException).code !== "EPERM" || attempt >= 5) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 200 * (attempt + 1)));
+    }
+  }
+}
+
+/** The folders of downloads that an app quit or crashed during, with their archives: removed. */
+function sweepPartials(dir: string) {
+  const parent = dirname(dir);
+  const prefix = `${basename(dir)}.partial-`;
+  let names: string[] = [];
+  try {
+    names = readdirSync(parent);
+  } catch {
+    return;
+  }
+  for (const name of names) {
+    if (!name.startsWith(prefix)) continue;
+    const pid = Number(name.slice(prefix.length).split("-")[0]);
+    // This app's own are under way (one per version, which the prefix names); another app's, if it runs.
+    if (pid === process.pid || alive(pid)) continue;
+    rmSync(join(parent, name), { recursive: true, force: true });
+  }
+}
+
+function alive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "EPERM";
+  }
+}
+
+/** Streams the archive to a file, telling its progress; its sha256. Larger than the pin's size, it is cut short. */
 async function fetchTo(
   get: typeof fetch,
   pin: Pinned,
@@ -106,44 +154,49 @@ async function fetchTo(
     throw new Error(`The Antigravity CLI could not be downloaded: ${pin.url} answered ${response.status}.`);
   const total = Number(response.headers.get("content-length")) || pin.size;
   const hash = createHash("sha256");
-  const out = createWriteStream(file);
   let received = 0;
-  try {
-    const reader = response.body.getReader();
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      hash.update(value);
-      received += value.length;
-      if (!out.write(value)) await new Promise((resolve) => out.once("drain", resolve));
+  const tap = new Transform({
+    transform(chunk: Buffer, _encoding, done) {
+      received += chunk.length;
+      if (received > pin.size) return done(new Error(`${pin.url} sent more than the pinned archive's size.`));
+      hash.update(chunk);
       onProgress?.({ received, total });
-    }
-  } finally {
-    await new Promise<void>((resolve, reject) =>
-      out.end((error?: Error | null) => (error ? reject(error) : resolve())),
-    );
-  }
+      done(null, chunk);
+    },
+  });
+  // An error anywhere (the connection, the disk) ends all three and rejects.
+  await pipeline(
+    Readable.fromWeb(response.body as Parameters<typeof Readable.fromWeb>[0]),
+    tap,
+    createWriteStream(file),
+  );
   return hash.digest("hex");
 }
 
-function untar(archive: string, into: string): Promise<void> {
+/** The system's own tar, never one of a PATH's (Git's GNU tar reads no zip): Windows' reads its zip. */
+function tarProgram(platform: NodeJS.Platform): string {
+  if (platform === "win32") return join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe");
+  return platform === "darwin" ? "/usr/bin/tar" : "tar";
+}
+
+function untar(archive: string, into: string, platform: NodeJS.Platform): Promise<void> {
   return new Promise((resolve, reject) =>
-    execFile("tar", ["-xf", archive, "-C", into], { windowsHide: true, timeout: 300_000 }, (error, _out, err) =>
-      error
-        ? reject(new Error(`The Antigravity CLI could not be unpacked: ${String(err).trim() || error.message}`))
-        : resolve(),
+    execFile(
+      tarProgram(platform),
+      ["-xf", archive, "-C", into],
+      { windowsHide: true, timeout: 300_000 },
+      (error, _out, err) =>
+        error
+          ? reject(new Error(`The Antigravity CLI could not be unpacked: ${String(err).trim() || error.message}`))
+          : resolve(),
     ),
   );
 }
 
-/** The team that signed a macOS program, if its signature holds. */
-function codesignTeam(program: string): Promise<string | undefined> {
+/** Whether a macOS program's signature holds and is by a certificate of Google's team, Apple's anchored. */
+function signedByGoogle(program: string): Promise<boolean> {
+  const requirement = `anchor apple generic and certificate leaf[subject.OU] = "${pinned.macTeam}"`;
   return new Promise((resolve) =>
-    execFile("/usr/bin/codesign", ["--verify", "--strict", program], (error) => {
-      if (error) return resolve(undefined);
-      execFile("/usr/bin/codesign", ["-dv", program], (failed, _out, err) =>
-        resolve(failed ? undefined : /^TeamIdentifier=(\S+)$/m.exec(String(err))?.[1]),
-      );
-    }),
+    execFile("/usr/bin/codesign", ["--verify", "--strict", `-R=${requirement}`, program], (error) => resolve(!error)),
   );
 }

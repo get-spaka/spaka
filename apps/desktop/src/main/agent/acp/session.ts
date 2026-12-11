@@ -8,7 +8,7 @@
 // call that writes it is known.
 import { spawn } from "node:child_process";
 import { appendFileSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { z } from "zod";
 import type { AgentQuestion, ConversationEvent, QuestionAnswer } from "../../../shared/conversation";
 import type { AgentMode, Effort, ProjectInfo } from "../../../shared/ipc";
@@ -863,7 +863,11 @@ function pathOf(u: Loose): string | undefined {
 
 export function fieldsOf(name: string, u: Loose, root: string): Record<string, string> | undefined {
   const args = argsOf(u);
-  const rel = (p: string) => relative(real(root), real(isAbsolute(p) ? p : resolve(root, p)));
+  // The project's paths as Spaka's preview and checks name them, with "/" on Windows too.
+  const rel = (p: string) =>
+    relative(real(root), real(isAbsolute(p) ? p : resolve(root, p)))
+      .split(sep)
+      .join("/");
   const diff = (u?.content ?? []).find((x: Loose) => x?.type === "diff" && typeof x.newText === "string");
   const path = args.Path ?? args.AbsolutePath ?? u?.locations?.[0]?.path ?? diff?.path;
   if (name === "Write") {

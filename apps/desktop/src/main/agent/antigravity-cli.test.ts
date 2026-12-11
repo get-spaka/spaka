@@ -103,11 +103,11 @@ test("a download cut halfway leaves nothing, and the next try starts again", asy
 test("on macOS, a program not signed by Google's team is refused", async () => {
   const pin: Pinned = { url: URL, sha256: sha(archive), size: archive.length };
   const mac = { platform: "darwin" as const, arch: "arm64", pin, fetch: serve(archive) as typeof fetch };
-  await expect(ensureAgy(data(), { ...mac, signedBy: async () => "SOMEONEELSE" })).rejects.toThrow(
+  await expect(ensureAgy(data(), { ...mac, signedByGoogle: async () => false })).rejects.toThrow(
     "not signed by Google",
   );
   expect(existsSync(agyProgram(data(), "darwin"))).toBe(false);
-  expect(await ensureAgy(data(), { ...mac, signedBy: async () => "EQHXZ8M8AV" })).toBe(agyProgram(data(), "darwin"));
+  expect(await ensureAgy(data(), { ...mac, signedByGoogle: async () => true })).toBe(agyProgram(data(), "darwin"));
 });
 
 test("an answer other than 200 says so", async () => {
@@ -120,4 +120,37 @@ test("Google makes none for this system: said plainly", async () => {
   await expect(ensureAgy(data(), { platform: "freebsd", arch: "x64" })).rejects.toThrow(
     "no Antigravity CLI for this system",
   );
+});
+
+test("a disk that fails while writing rejects at once, and the next try starts again", async () => {
+  const pin: Pinned = { url: URL, sha256: sha(archive), size: archive.length };
+  // The tools folder is a file: the copy cannot be written.
+  mkdirSync(data(), { recursive: true });
+  writeFileSync(join(data(), "tools"), "");
+  await expect(ensureAgy(data(), { ...linux, pin, fetch: serve(archive) as typeof fetch })).rejects.toThrow();
+  rmSync(join(data(), "tools"));
+  expect(await ensureAgy(data(), { ...linux, pin, fetch: serve(archive) as typeof fetch })).toBe(
+    agyProgram(data(), "linux"),
+  );
+});
+
+test("a body larger than the pinned archive is cut short", async () => {
+  const pin: Pinned = { url: URL, sha256: sha(archive), size: archive.length - 1 };
+  await expect(ensureAgy(data(), { ...linux, pin, fetch: serve(archive) as typeof fetch })).rejects.toThrow(
+    "more than the pinned archive's size",
+  );
+});
+
+test("what an app that quit mid-download left is swept; a folder without its program is replaced", async () => {
+  const pin: Pinned = { url: URL, sha256: sha(archive), size: archive.length };
+  const tools = join(data(), "tools");
+  // A process id that cannot be running.
+  const left = join(tools, `antigravity-${AGY_VERSION}.partial-999999999-1`);
+  mkdirSync(left, { recursive: true });
+  writeFileSync(join(left, "agy.tar.gz"), "half");
+  // Its folder there, its program taken away.
+  mkdirSync(join(tools, `antigravity-${AGY_VERSION}`), { recursive: true });
+  const program = await ensureAgy(data(), { ...linux, pin, fetch: serve(archive) as typeof fetch });
+  expect(readFileSync(program, "utf8")).toContain("echo agy");
+  expect(readdirSync(tools)).toEqual([`antigravity-${AGY_VERSION}`]);
 });

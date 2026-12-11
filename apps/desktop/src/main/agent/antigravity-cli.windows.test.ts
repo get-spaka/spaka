@@ -3,7 +3,7 @@
 // spaka-sandbox.exe (ADR 0019) beside the same run unconfined. What it
 // answers is printed for the plan's findings. It downloads about 95 MB, so it
 // runs only when SPAKA_AGY_WINDOWS_PROBE is set.
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -13,8 +13,7 @@ import { ensureAgy } from "./antigravity-cli";
 import { builtSandbox } from "./sandbox-for-tests";
 import { confined, foldersAbove, grant, longPath, type WindowsSandbox } from "./windows-sandbox";
 
-// Run once on the Windows CI for the plan's findings; set back to the variable alone before merging.
-const probe = process.platform === "win32" && (!!process.env.SPAKA_AGY_WINDOWS_PROBE || !!process.env.CI);
+const probe = process.platform === "win32" && !!process.env.SPAKA_AGY_WINDOWS_PROBE;
 
 describe.runIf(probe)("the Antigravity CLI on Windows (slice 2's first try)", () => {
   let base: string;
@@ -77,12 +76,12 @@ describe.runIf(probe)("the Antigravity CLI on Windows (slice 2's first try)", ()
           clientCapabilities: { elicitation: { form: {} } },
           clientInfo: { name: "Spaka", version: "1" },
         }),
-        60_000,
+        30_000,
       );
       result.initialize = { ms: Date.now() - t0, agentInfo: init.agentInfo, authMethods: init.authMethods };
       const t1 = Date.now();
       try {
-        const created = await timed(conn.request("session/new", { cwd: project, mcpServers: [] }), 60_000);
+        const created = await timed(conn.request("session/new", { cwd: project, mcpServers: [] }), 30_000);
         result.sessionNew = { ms: Date.now() - t1, created };
       } catch (e) {
         result.sessionNew = { ms: Date.now() - t1, error: (e as Error).message };
@@ -90,6 +89,8 @@ describe.runIf(probe)("the Antigravity CLI on Windows (slice 2's first try)", ()
     } catch (e) {
       result.error = (e as Error).message;
     } finally {
+      // Unconfined, its helpers too (confined, the launcher's job ends them all).
+      if (!confine && child.pid) spawnSync("taskkill", ["/T", "/F", "/PID", String(child.pid)], { windowsHide: true });
       conn.close();
       await Promise.race([conn.exited, new Promise((r) => setTimeout(r, 5000))]);
     }
