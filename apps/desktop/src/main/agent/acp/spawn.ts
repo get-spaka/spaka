@@ -69,6 +69,17 @@ export function ensureHome(home: string) {
     throw new Error(`Antigravity's folder in Spaka's data (${home}) is not a folder: it was not started.`);
 }
 
+/** The sandbox profile the CLI runs under on macOS. */
+export function agyProfile(o: Pick<AgySpawn, "cmd" | "cwd" | "home" | "readable">): string {
+  return confinedProfile({
+    readable: [o.cwd, o.home, dirname(o.cmd), dirname(real(o.cmd)), ...(o.readable ?? [])],
+    // Its terminal opens a pseudo-terminal (spike 6: "failed to create PTY" without it).
+    writable: [o.cwd, o.home, "/private/tmp", "/private/var/folders", "/tmp", "/dev/ptmx"],
+    // The website's installed packages: Spaka alone writes them (ADR 0013).
+    readOnly: [join(real(o.cwd), "node_modules")],
+  });
+}
+
 export async function spawnAgy(o: AgySpawn): Promise<ChildProcessWithoutNullStreams> {
   if (sandboxMissing(o)) throw new Error(NO_SANDBOX);
   ensureHome(o.home);
@@ -95,20 +106,6 @@ export async function spawnAgy(o: AgySpawn): Promise<ChildProcessWithoutNullStre
     });
     return spawn(file, fileArgs, { cwd: o.cwd, env, stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
   }
-  const [file, fileArgs] = o.sandbox
-    ? [
-        "/usr/bin/sandbox-exec",
-        [
-          "-p",
-          confinedProfile({
-            readable: [o.cwd, o.home, dirname(o.cmd), dirname(real(o.cmd)), ...(o.readable ?? [])],
-            // Its terminal opens a pseudo-terminal (spike 6: "failed to create PTY" without it).
-            writable: [o.cwd, o.home, "/private/tmp", "/private/var/folders", "/tmp", "/dev/ptmx"],
-          }),
-          o.cmd,
-          ...argv,
-        ],
-      ]
-    : [o.cmd, argv];
+  const [file, fileArgs] = o.sandbox ? ["/usr/bin/sandbox-exec", ["-p", agyProfile(o), o.cmd, ...argv]] : [o.cmd, argv];
   return spawn(file, fileArgs, { cwd: o.cwd, env, stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
 }
