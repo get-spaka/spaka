@@ -6,7 +6,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { blobId, errorKind, type GitEngine, GitSyncError, type Identity, isSshAddress } from "./engine";
-import { pushFailure } from "./iso-git";
 import { openEngine } from "./open";
 import { syncedFiles } from "./synced";
 import { findGit, withoutRepositoryEnv } from "./system-git";
@@ -353,13 +352,5 @@ test("a failure's kind: out of reach first, then an HTTP status as a number of i
     errorKind("Control socket connect(/tmp/ssh-x): Connection refused\ngit@github.com: Permission denied (publickey)."),
   ).toBe("refused");
   expect(errorKind("Failed to connect to github.com port 443: Permission denied")).toBe("unreachable");
-});
-
-test("a push the host cut off stops, since the fetch before it reached the host; a refused one still reads as refused", () => {
-  const dropped = Object.assign(new Error("write EPIPE"), { code: "EPIPE" });
-  expect(pushFailure(dropped)).toMatchObject({ kind: "failed", message: expect.stringMatching(/too large/) });
-  expect(pushFailure(new Error("socket hang up")).kind).toBe("failed");
-  expect(
-    pushFailure(Object.assign(new Error("connect ECONNREFUSED 127.0.0.1:49401"), { code: "ECONNREFUSED" })).kind,
-  ).toBe("unreachable");
+  expect(errorKind("Connection timeout after 403 ms")).toBe("unreachable");
 });

@@ -164,7 +164,7 @@ export function errorKind(text: string): GitSyncErrorKind {
   )
     return "refused";
   if (
-    /could not resolve host|connection refused|timed out|network is unreachable|failed to connect|couldn't connect to server|socket hang up|ENOTFOUND|ECONNREFUSED|ECONNRESET|ECONNABORTED|ETIMEDOUT|EHOSTUNREACH|ENETUNREACH|EPIPE|EAI_AGAIN/i.test(
+    /could not resolve host|connection refused|timed out|timeout|network is unreachable|failed to connect|couldn't connect to server|socket hang up|ENOTFOUND|ECONNREFUSED|ECONNRESET|ECONNABORTED|ETIMEDOUT|EHOSTUNREACH|ENETUNREACH|EPIPE|EAI_AGAIN/i.test(
       text,
     )
   )

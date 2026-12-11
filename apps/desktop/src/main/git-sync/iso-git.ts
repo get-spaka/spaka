@@ -283,24 +283,9 @@ export class IsoGit implements GitEngine {
           reason: "refused",
           message: words(error.message.replace(/^One or more branches were not updated:\s*/i, "")),
         };
-      throw pushFailure(error);
+      throw translate(error);
     }
   }
-}
-
-/**
- * A push that failed. The fetch before it reached the host, so a connection it
- * closed while the commits were on their way is no network gone: a host does
- * that to a push too large for it, and sending it again would never end. It stops.
- */
-export function pushFailure(error: unknown): GitSyncError {
-  const said = error instanceof Error ? `${(error as { code?: string }).code ?? ""} ${error.message}` : String(error);
-  if (/ECONNRESET|ECONNABORTED|EPIPE|socket hang up/i.test(said))
-    return new GitSyncError(
-      "failed",
-      "The repository's host closed the connection while Spaka sent the commits, as a host does with a push too large for it.",
-    );
-  return translate(error);
 }
 
 const sshWithoutGit = "This is an SSH address, and there's no git on this computer to reach it with.";
