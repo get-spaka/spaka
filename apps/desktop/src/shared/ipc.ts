@@ -499,6 +499,8 @@ export type AccountTrouble = "ended" | "refused" | "unreachable" | "quota";
 
 /** Antigravity's account as the screens show it (Q789-Q802). */
 export type AntigravityStatus = {
+  /** Offered on this system: macOS until its Windows sandbox is built (plan antigravity.md, slice 9). */
+  available: boolean;
   /** Google's sign-in under way in the maker's browser, the page to open if it did not open, or how it failed. */
   signingIn: boolean;
   signInUrl?: string;
@@ -1146,6 +1148,8 @@ export type Invokes = {
   "agent:antigravity-sign-in": (code?: boolean) => void;
   "agent:antigravity-code": (code: string) => void;
   "agent:antigravity-cancel": () => void;
+  /** Google's sign-in page, opened again in the maker's browser (Q805). */
+  "agent:antigravity-open-page": () => void;
   "agent:antigravity-sign-out": () => AgentStatus;
   "spaka:account": () => SpakaAccountState;
   /** Sends the e-mail with the link; the account's event says when it is confirmed (Q576). */
@@ -1525,6 +1529,11 @@ export const channels = {
     "agent:chatgpt-sign-in",
     "agent:chatgpt-cancel",
     "agent:chatgpt-sign-out",
+    "agent:antigravity-sign-in",
+    "agent:antigravity-code",
+    "agent:antigravity-cancel",
+    "agent:antigravity-sign-out",
+    "agent:antigravity-open-page",
     "spaka:account",
     "spaka:sign-in",
     "spaka:cancel-sign-in",

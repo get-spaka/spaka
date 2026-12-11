@@ -481,7 +481,7 @@ export class Agent {
       },
       ...(vertexGcloud ? { vertexGcloud: { project: vertexGcloud.project, signedIn: vertexGcloud.signedIn } } : {}),
       chatgpt: { signingIn: !!chatgpt?.signingIn, ...(chatgpt?.failed ? { failed: chatgpt.failed } : {}) },
-      antigravity: agy?.status() ?? { signingIn: false, version: AGY_VERSION },
+      antigravity: agy?.status() ?? { available: false, signingIn: false, version: AGY_VERSION },
       models,
       ...withTrouble(this.troubles.of(connectedTo)),
     };

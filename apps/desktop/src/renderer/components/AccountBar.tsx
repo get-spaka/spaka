@@ -1,8 +1,10 @@
 import { Loader2, TriangleAlert } from "lucide-react";
 import { type AgentStatus, accountConnected, accountOf } from "../../shared/ipc";
 import { spaka } from "../lib/bridge";
+import { quotaTime } from "../lib/quota";
 import { t } from "../lib/strings";
 import { cn } from "../lib/utils";
+import { AgyCancel, agyBusy, agyLine } from "./AgySignIn";
 import { Button } from "./ui/button";
 
 /** Whether the model's account is not connected or has trouble: the bar shows. */
@@ -34,13 +36,16 @@ export function AccountBar({
   const name = t.accounts.names[account];
   const waiting =
     (account === "claude" && status.auth === "signing-in") || (account === "chatgpt" && status.chatgpt.signingIn);
+  const agy = account === "antigravity" && agyBusy(status);
   const gcloud = account === "vertex" && !!status.vertexGcloud && trouble === "ended";
   const settings = () => void spaka.invoke("settings:open", "agent");
   const check = () => void spaka.invoke("agent:check-accounts");
   const signInAgain = () =>
     void (account === "chatgpt"
       ? spaka.invoke("agent:chatgpt-sign-in")
-      : spaka.invoke("agent:sign-in", status.method?.includes("console") ? "console" : "claudeai"));
+      : account === "antigravity"
+        ? spaka.invoke("agent:antigravity-sign-in")
+        : spaka.invoke("agent:sign-in", status.method?.includes("console") ? "console" : "claudeai"));
 
   let text: string;
   let action: { label: string; tip: string; run: () => void } | undefined;
@@ -53,6 +58,10 @@ export function AccountBar({
   } else if (trouble === "refused") {
     text = `${tr.bar.refused(name)} ${tr.bar.orOther}`;
     action = { label: tr.replaceKey, tip: tr.replaceKeyBarTip, run: settings };
+  } else if (trouble === "quota") {
+    // Q807: the hour it comes back, and no button: the bar goes by itself then.
+    const time = quotaTime(status.antigravity.quotaUntil);
+    text = `${time ? tr.bar.quota(time) : tr.bar.quotaNow} ${tr.bar.orOther}`;
   } else if (gcloud) {
     text = tr.bar.endedGcloud;
     action = { label: tr.checkAgain, tip: tr.checkAgainTip, run: check };
@@ -60,7 +69,7 @@ export function AccountBar({
     text = `${tr.bar.ended(name)} ${tr.bar.orOther}`;
     // Claude on a key, or Vertex AI on its express key, is fixed in the settings.
     action =
-      account === "claude" || account === "chatgpt"
+      account === "claude" || account === "chatgpt" || account === "antigravity"
         ? { label: tr.signInAgain, tip: tr.signInAgainTip(name), run: signInAgain }
         : { label: tr.connect, tip: tr.connectTip, run: settings };
   }
@@ -76,7 +85,13 @@ export function AccountBar({
         className,
       )}
     >
-      {waiting ? (
+      {agy ? (
+        <>
+          <Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" />
+          <span className="flex-1">{status.antigravity.download ? agyLine(status) : t.signIn.waiting}</span>
+          <AgyCancel status={status} />
+        </>
+      ) : waiting ? (
         <>
           <Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" />
           <span className="flex-1">{t.signIn.waiting}</span>

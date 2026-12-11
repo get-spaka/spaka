@@ -946,6 +946,8 @@ async function main() {
       args: [],
     }),
     sandbox: true,
+    // Its sandbox is macOS's for now: on Windows it waits for slice 9 of the plan.
+    available: process.platform === "darwin",
     installed: () => (!!process.env.SPAKA_AGY && process.env.SPAKA_AGY !== "1") || existsSync(agyProgram(userData)),
     changed: () => agent && ipc.emit("agent:status", agent.status()),
     log: (line) => log("antigravity", line),
@@ -2847,10 +2849,15 @@ async function main() {
     return agent.status();
   });
   ipc.handle("agent:antigravity-sign-in", (code) => {
-    if (!env.background) void agent.signInAntigravity(!!code);
+    // In the background the CLI's sign-in would open a browser, except a check's fake of it.
+    if (!env.background || process.env.SPAKA_AGY_FAKE_LOGIN === "1") void agent.signInAntigravity(!!code);
   });
   ipc.handle("agent:antigravity-code", (code) => agent.antigravityCode(code));
   ipc.handle("agent:antigravity-cancel", () => agent.cancelAntigravity());
+  ipc.handle("agent:antigravity-open-page", () => {
+    const url = agy.status().signInUrl;
+    if (url?.startsWith("https://accounts.google.com/") && !env.background) void shell.openExternal(url);
+  });
   ipc.handle("agent:antigravity-sign-out", async () => {
     await agent.signOutAntigravity();
     return agent.status();

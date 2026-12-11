@@ -1,7 +1,9 @@
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
 import { type LaunchedApp, launchApp, SLOW } from "./app.ts";
+import { writeFakeAgy } from "./fixtures/fake-agy.ts";
 
 // The welcome screen at first launch (Q769-Q772): with no account it shows the
 // three steps beside the AI providers, with no way past it but connecting an
@@ -28,8 +30,8 @@ describe("the welcome screen", () => {
     }
   };
   // A fresh installation: Claude's binary is asked whether it is signed in, which a replayed agent skips.
-  const fresh = async () => {
-    launched = await launchApp({ welcome: true, env: { SPAKA_AGENT_REPLAY: "" } });
+  const fresh = async (env: Record<string, string> = {}) => {
+    launched = await launchApp({ welcome: true, env: { SPAKA_AGENT_REPLAY: "", ...env } });
     await until(async () => (await invoke("agent:status")).auth === "signed-out", 30_000);
     await launched.window.getByTestId("welcome").waitFor();
     return launched.window;
@@ -40,7 +42,7 @@ describe("the welcome screen", () => {
   });
 
   test(
-    "with no account it lists the seven providers in two lists, and cannot be skipped (Q771, Q782)",
+    "with no account it lists the eight providers in two lists, and cannot be skipped (Q771, Q782, Q803)",
     async () => {
       const w = await fresh();
       const listed = (group: string) =>
@@ -49,7 +51,14 @@ describe("the welcome screen", () => {
           .locator(`[data-group="${group}"]`)
           .locator(":scope > div > [data-testid]")
           .evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")));
-      expect(await listed("plan")).toEqual(["welcome-claude", "welcome-chatgpt"]);
+      // Google AI only on macOS until its Windows sandbox (plan antigravity.md, slice 9).
+      const mac = process.platform === "darwin";
+      expect(await listed("plan")).toEqual([
+        "welcome-claude",
+        "welcome-chatgpt",
+        ...(mac ? ["welcome-antigravity"] : []),
+      ]);
+      if (mac) expect(await w.getByTestId("welcome-antigravity").textContent()).toContain("Google AI");
       expect(await listed("key")).toEqual([
         "welcome-openai",
         "welcome-gemini",
@@ -83,6 +92,34 @@ describe("the welcome screen", () => {
       await invoke("agent:set-key", "gemini", null);
       await w.getByTestId("accounts-panel").waitFor();
       expect(await w.getByTestId("welcome").count()).toBe(0);
+    },
+    90_000 * SLOW,
+  );
+
+  // Q805: Google AI's sign-in stays in its row, with a fake of the CLI's own
+  // `login`: waiting for the browser, then a code instead, which connects it.
+  test.skipIf(process.platform !== "darwin")(
+    "Google AI signs in in its row, with a code instead of the browser (Q805)",
+    async () => {
+      const dir = mkdtempSync(join(tmpdir(), "spaka-fake-agy-"));
+      try {
+        const w = await fresh({ SPAKA_AGY: writeFakeAgy(dir), SPAKA_AGY_FAKE_LOGIN: "1" });
+        const row = w.getByTestId("welcome-antigravity");
+        await w.getByTestId("welcome-antigravity-open").click();
+        await w.getByTestId("welcome-antigravity-open-page").waitFor();
+        expect(await row.textContent()).toContain("Finish signing in in your browser");
+        await w.getByTestId("welcome-antigravity-use-code").click();
+        await w.getByTestId("welcome-antigravity-code").waitFor();
+        expect(await row.textContent()).toContain("paste the code it shows");
+        await w.getByTestId("welcome-antigravity-code").fill("good");
+        await w.getByTestId("welcome-antigravity-continue").click();
+        await until(async () => (await invoke("agent:status")).accounts.antigravity === true);
+        await until(async () => (await w.getByTestId("welcome").count()) === 0);
+      } finally {
+        await launched?.close();
+        launched = undefined;
+        rmSync(dir, { recursive: true, force: true });
+      }
     },
     90_000 * SLOW,
   );

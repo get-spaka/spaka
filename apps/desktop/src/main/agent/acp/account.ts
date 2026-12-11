@@ -26,6 +26,8 @@ export const besideHome = (home: string, name: string, ...rest: string[]) =>
 type Kept = { plan?: string; quotaUntil?: number };
 
 export type AgyAccountOptions = {
+  /** Offered on this system: on macOS only until slice 9 brings its Windows sandbox. */
+  available?: boolean;
   /** Antigravity's own place in Spaka's data: its home. */
   home: string;
   /** Spaka's copy of the CLI, downloaded the first time, its progress told. */
@@ -108,6 +110,7 @@ export class AgyAccount {
   status(): AntigravityStatus {
     const login = this.login.state();
     return {
+      available: this.o.available ?? true,
       signingIn: login.signingIn,
       ...(login.url ? { signInUrl: login.url } : {}),
       ...(login.awaitingCode ? { awaitingCode: true } : {}),
