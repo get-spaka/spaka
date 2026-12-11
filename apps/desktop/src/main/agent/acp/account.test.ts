@@ -246,3 +246,20 @@ test("a run's folder left by an app that quit is swept by the next run; one goin
   await account().name("gemini-4-hydrogen", "", "Une boulangerie", 30_000);
   expect(readdirSync(names)).toEqual(["run-now"]);
 });
+
+test("past its time while the CLI was fetched: no CLI started afterward, its folder gone", async () => {
+  writeFileSync(
+    process.env.FAKE_ACP_SCRIPT as string,
+    JSON.stringify({ turns: [[chunk("Trop tard")]] } satisfies FakeScript),
+  );
+  const slow = new AgyAccount({
+    home,
+    command: () => new Promise((r) => setTimeout(() => r({ cmd: process.execPath, args: [agentFile] }), 150)),
+    sandbox: false,
+    changed: () => {},
+  });
+  await expect(slow.name("gemini-4-hydrogen", "", "Une boulangerie", 20)).rejects.toThrow("took too long");
+  await new Promise((r) => setTimeout(r, 400));
+  expect(readFileSync(process.env.FAKE_ACP_LOG as string, "utf8")).toBe("");
+  expect(readdirSync(join(home, "spaka-names"))).toEqual([]);
+});

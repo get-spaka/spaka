@@ -34,15 +34,24 @@ export type OneShotAnswer = { text: string; stopReason: string; plan?: string };
 /** A run's folder older than this was left by an app that quit during it. */
 const STALE_MS = 10 * 60_000;
 
+/** The folders of the runs going on now: never swept, even after the computer slept. */
+const live = new Set<string>();
+
 /** Removes the folders of runs an app quit during; never one of a run going on now. */
 function sweep(parent: string) {
+  let names: string[];
   try {
-    for (const name of readdirSync(parent)) {
-      if (!name.startsWith("run-")) continue;
-      const path = join(parent, name);
+    names = readdirSync(parent);
+  } catch {
+    return;
+  }
+  for (const name of names) {
+    const path = join(parent, name);
+    if (!name.startsWith("run-") || live.has(path)) continue;
+    try {
       if (Date.now() - statSync(path).mtimeMs > STALE_MS) rmSync(path, { recursive: true, force: true });
-    }
-  } catch {}
+    } catch {}
+  }
 }
 
 export async function agyOneShot(o: OneShot): Promise<OneShotAnswer> {
@@ -53,6 +62,7 @@ export async function agyOneShot(o: OneShot): Promise<OneShotAnswer> {
   mkdirSync(o.dir, { recursive: true });
   sweep(o.dir);
   const dir = mkdtempSync(join(o.dir, "run-"));
+  live.add(dir);
   let settled = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   // The time given covers fetching the CLI too.
@@ -75,6 +85,7 @@ export async function agyOneShot(o: OneShot): Promise<OneShotAnswer> {
       clearTimeout(grace);
       if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
     }
+    live.delete(dir);
     // A folder the CLI still holds stays, swept by a later run; the answer stands.
     try {
       rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
