@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "vitest";
-import { blobId, type GitEngine, GitSyncError, type Identity, isSshAddress } from "./engine";
+import { blobId, errorKind, type GitEngine, GitSyncError, type Identity, isSshAddress } from "./engine";
 import { openEngine } from "./open";
 import { syncedFiles } from "./synced";
 import { findGit, withoutRepositoryEnv } from "./system-git";
@@ -314,4 +314,43 @@ describe("isomorphic-git, signing in", () => {
       openEngine({ gitDir, workTree: project, url: "git@github.com:camille/bakery.git", git: null }),
     ).toThrow(expect.objectContaining({ kind: "ssh-without-git" }));
   });
+});
+
+test("a failure's kind: out of reach first, then an HTTP status as a number of its own, never inside a port or an address", () => {
+  expect(errorKind("connect ECONNREFUSED 127.0.0.1:49401")).toBe("unreachable");
+  expect(errorKind("connect ECONNREFUSED 127.0.0.1:49403")).toBe("unreachable");
+  expect(errorKind("connect ECONNREFUSED 127.0.0.1:49404")).toBe("unreachable");
+  expect(errorKind("connect ETIMEDOUT 2606:50c0:8000::404:443")).toBe("unreachable");
+  expect(errorKind("fatal: unable to access 'https://github.com/a/b/': The requested URL returned error: 403")).toBe(
+    "refused",
+  );
+  expect(errorKind("HTTP Basic: Access denied. 401 Unauthorized")).toBe("refused");
+  expect(errorKind("The requested URL returned error: 404")).toBe("not-found");
+  expect(errorKind("The requested URL returned error: 403.")).toBe("refused");
+  expect(errorKind("connect ECONNREFUSED 10.0.0.1:401")).toBe("unreachable");
+  expect(
+    errorKind(
+      "fatal: unable to access 'http://127.0.0.1:49401/site.git/': Failed to connect to 127.0.0.1 port 49401 after 0 ms: Couldn't connect to server",
+    ),
+  ).toBe("unreachable");
+  expect(errorKind("Failed to connect to github.com port 443 after 403 ms: Couldn't connect to server")).toBe(
+    "unreachable",
+  );
+  expect(errorKind("ECONNRESET socket hang up")).toBe("unreachable");
+  expect(errorKind("connect EHOSTUNREACH 192.168.1.20:443")).toBe("unreachable");
+  expect(errorKind("remote: 403: Forbidden")).toBe("refused");
+  expect(errorKind("Received HTTP code 403 from proxy after CONNECT")).toBe("refused");
+  expect(errorKind("fatal: repository 'https://github.com/a/b.git/' not found")).toBe("not-found");
+  expect(errorKind("unable to access 'http://git.lan:403/site.git/': The requested URL returned error: 500")).toBe(
+    "failed",
+  );
+  expect(errorKind("connect ECONNREFUSED [fd00::404]:80 then 500")).toBe("unreachable");
+  expect(errorKind("unable to access 'http://[fd00::404]/site.git/': The requested URL returned error: 500")).toBe(
+    "failed",
+  );
+  expect(
+    errorKind("Control socket connect(/tmp/ssh-x): Connection refused\ngit@github.com: Permission denied (publickey)."),
+  ).toBe("refused");
+  expect(errorKind("Failed to connect to github.com port 443: Permission denied")).toBe("unreachable");
+  expect(errorKind("Connection timeout after 403 ms")).toBe("unreachable");
 });
