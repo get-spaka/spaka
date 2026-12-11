@@ -156,6 +156,7 @@ describe.skipIf(process.platform !== "win32")("the confinement, on Windows", () 
     "t diag_mutex_local { $m = New-Object Threading.Mutex($false, 'Local\\spaka-probe'); $m.Dispose() }",
     "t diag_event_global { $e = New-Object Threading.EventWaitHandle($false, 'AutoReset', 'Global\\spaka-probe'); $e.Dispose() }",
     "t diag_mutex_unnamed { $m = New-Object Threading.Mutex($false); $m.Dispose() }",
+    "t diag_mutex_reopen { $m = New-Object Threading.Mutex($false, 'Local\\spaka-probe2'); $o = [Threading.Mutex]::OpenExisting('Local\\spaka-probe2'); $o.Dispose(); $m.Dispose() }",
   ].join("\n");
 
   test("PowerShell writes only where granted, and reads none of the maker's files", async () => {

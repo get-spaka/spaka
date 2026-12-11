@@ -39,6 +39,9 @@
 #include <stdlib.h>
 #include <tlhelp32.h>
 #include <wchar.h>
+#include <winternl.h>
+
+NTSTATUS NTAPI NtOpenDirectoryObject(PHANDLE, ACCESS_MASK, POBJECT_ATTRIBUTES);
 
 #define MAX_DIRS 64
 #define FAILED_TO_START 125
@@ -233,6 +236,41 @@ static DWORD protect(DWORD pid) {
   return err;
 }
 
+// experiment: lets `sid` create objects in the session's named objects, by an
+// entry no object made there inherits.
+static DWORD grant_named_objects(PSID sid) {
+  DWORD session = 0;
+  if (!ProcessIdToSessionId(GetCurrentProcessId(), &session)) return GetLastError();
+  if (!session) return 0;
+  wchar_t path[64];
+  swprintf(path, 64, L"\\Sessions\\%lu\\BaseNamedObjects", session);
+  UNICODE_STRING name;
+  RtlInitUnicodeString(&name, path);
+  OBJECT_ATTRIBUTES oa;
+  InitializeObjectAttributes(&oa, &name, OBJ_CASE_INSENSITIVE, NULL, NULL);
+  HANDLE dir;
+  NTSTATUS status = NtOpenDirectoryObject(&dir, READ_CONTROL | WRITE_DAC, &oa);
+  if (status < 0) return RtlNtStatusToDosError(status);
+  PACL old = NULL, acl = NULL;
+  PSECURITY_DESCRIPTOR sd = NULL;
+  DWORD err = GetSecurityInfo(dir, SE_KERNEL_OBJECT, DACL_SECURITY_INFORMATION, NULL, NULL, &old, NULL, &sd);
+  if (!err && !has_entry(old, sid, 0xF, 0)) {
+    EXPLICIT_ACCESSW ea = {0};
+    ea.grfAccessPermissions = 0xF;
+    ea.grfAccessMode = GRANT_ACCESS;
+    ea.grfInheritance = NO_INHERITANCE;
+    ea.Trustee.TrusteeForm = TRUSTEE_IS_SID;
+    ea.Trustee.TrusteeType = TRUSTEE_IS_UNKNOWN;
+    ea.Trustee.ptstrName = (LPWSTR)sid;
+    err = SetEntriesInAclW(1, &ea, old, &acl);
+    if (!err) err = SetSecurityInfo(dir, SE_KERNEL_OBJECT, DACL_SECURITY_INFORMATION, NULL, NULL, acl, NULL);
+  }
+  LocalFree(acl);
+  LocalFree(sd);
+  CloseHandle(dir);
+  return err;
+}
+
 // The restricted version of this process's token.
 static HANDLE restricted_token(void) {
   HANDLE token;
@@ -394,6 +432,9 @@ int wmain(int argc, wchar_t **argv) {
     SetLastError(protected_err);
     fail("protecting the launcher");
   }
+
+  DWORD named_err = grant_named_objects(sid_of(own_sid));
+  if (named_err) fwprintf(stderr, L"spaka-sandbox: experiment: granting named objects failed (%lu)\n", named_err);
 
   HANDLE job = CreateJobObjectW(NULL, NULL);
   JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits = {0};
