@@ -158,11 +158,15 @@ describe.each(engines)("%s", (_, git) => {
 
   test.skipIf(!git)("opened from its repository: a path that steps out of the folder is not written", async () => {
     const g = (input: string | undefined, ...args: string[]) =>
-      execFileSync("git", ["--git-dir", bare(), ...args], {
-        input,
-        encoding: "utf8",
-        env: withoutRepositoryEnv(process.env),
-      }).trim();
+      execFileSync(
+        "git",
+        ["-c", "user.name=Léa Martin", "-c", "user.email=lea@example.com", "--git-dir", bare(), ...args],
+        {
+          input,
+          encoding: "utf8",
+          env: withoutRepositoryEnv(process.env),
+        },
+      ).trim();
     const blob = (text: string) => g(text, "hash-object", "-w", "--stdin");
     const tree = (...entries: string[]) => g(`${entries.join("\n")}\n`, "mktree");
     const inner = tree(`100644 blob ${blob("x\n")}\tescaped.txt`);
