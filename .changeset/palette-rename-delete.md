@@ -1,5 +1,5 @@
 ---
-"@spaka/desktop": minor
+"@spaka/desktop": patch
 ---
 
 feat(theme): rename and delete a website's own palettes

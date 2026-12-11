@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { appFiles, coversApp, firstLine, problem } from "./changeset-check.ts";
+import { appBump, appFiles, coversApp, firstLine, problem } from "./changeset-check.ts";
 
 test("the app's files are its code, scripts, dependencies and packages, not its tests (Q757)", () => {
   expect(
@@ -50,4 +50,21 @@ test("every changeset a pull request adds is checked, even with no app files", (
   expect(problem(["M\tdocs/plans/changesets.md", "A\t.changeset/kind-owls.md"], read)).toMatch(
     /^\.changeset\/kind-owls\.md: .*"the" is no verb/,
   );
+});
+
+test("in pre-release mode a changeset releases the app as a patch, never a minor (Q813)", () => {
+  expect(appBump('---\n"@spaka/desktop": minor\n---\n\nfeat: x\n')).toBe("minor");
+  expect(appBump("---\n---\n")).toBeUndefined();
+  const files = (pre: boolean, bump: string) => (path: string) =>
+    path === ".changeset/pre.json"
+      ? pre
+        ? '{"mode":"pre","tag":"rc"}'
+        : undefined
+      : path === ".changeset/kind-owls.md"
+        ? `---\n"@spaka/desktop": ${bump}\n---\n\nfeat: add x\n`
+        : undefined;
+  const lines = ["M\tapps/desktop/src/main/index.ts", "A\t.changeset/kind-owls.md"];
+  expect(problem(lines, files(true, "minor"))).toMatch(/kind-owls\.md: a minor changeset[\s\S]*Q813/);
+  expect(problem(lines, files(true, "patch"))).toBeUndefined();
+  expect(problem(lines, files(false, "minor"))).toBeUndefined();
 });

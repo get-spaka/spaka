@@ -1,5 +1,5 @@
 ---
-"@spaka/desktop": minor
+"@spaka/desktop": patch
 ---
 
 feat(agent): show google ai on the welcome screen and in the accounts, with the order for new websites

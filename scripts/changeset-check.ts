@@ -9,6 +9,9 @@
 // (changeset-release/main), which takes the changesets away, needs none.
 // Each changeset it adds starts with a Conventional Commits line whose subject
 // starts with a verb in the imperative (Q759): that line goes into CHANGELOG.md.
+// While the app is in pre-release mode (.changeset/pre.json), a changeset
+// releases it as a patch: a minor one would bring the next candidate past the
+// version the candidates try, 0.2.1 (Q813).
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { header } from "./imperative.mjs";
@@ -38,6 +41,12 @@ export function firstLine(text: string): string | undefined {
   return line ? header(line) : undefined;
 }
 
+/** The bump a changeset gives the app, if it names it. */
+export function appBump(text: string): string | undefined {
+  const front = text.match(/^---\r?\n([\s\S]*?)^---/m)?.[1] ?? "";
+  return front.match(/^\s*["']?@spaka\/desktop["']?\s*:\s*["']?(\w+)/m)?.[1];
+}
+
 /** What is wrong with the change, or nothing. */
 export function problem(lines: string[], read: (path: string) => string | undefined): string | undefined {
   const files = lines.map((line) => line.split("\t")).filter((parts) => parts.length >= 2);
@@ -45,9 +54,15 @@ export function problem(lines: string[], read: (path: string) => string | undefi
     .filter(([status]) => status!.toUpperCase().startsWith("A"))
     .map((parts) => parts.at(-1)!)
     .filter((path) => /^\.changeset\/[^/]+\.md$/.test(path) && path !== ".changeset/README.md");
+  const pre = read(".changeset/pre.json") !== undefined;
   const wrong = added.flatMap((path) => {
-    const found = firstLine(read(path) ?? "");
-    return found ? [`${path}: ${found}`] : [];
+    const text = read(path) ?? "";
+    const found = firstLine(text);
+    if (found) return [`${path}: ${found}`];
+    const bump = appBump(text);
+    if (pre && bump && bump !== "patch")
+      return [`${path}: a ${bump} changeset while the app's candidates try 0.2.1; make it a patch (Q813).`];
+    return [];
   });
   if (wrong.length > 0) return wrong.join("\n");
   const changed = appFiles(files.map((parts) => parts.at(-1)!));

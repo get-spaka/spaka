@@ -1,6 +1,6 @@
 # Changesets
 
-A pull request that changes the app carries a changeset (Q757, [ADR 0024](../docs/adr/0024-versions-and-changelogs-are-made-by-changesets.md)). `pnpm changeset` writes one here: choose `@spaka/desktop` and the bump (patch for a fix, minor for something new; major waits for 1.0), then write it as below. A change no release brings (a refactor, a test) takes an empty one: `pnpm changeset --empty`. CI's check "Changeset" asks for it.
+A pull request that changes the app carries a changeset (Q757, [ADR 0024](../docs/adr/0024-versions-and-changelogs-are-made-by-changesets.md)). `pnpm changeset` writes one here: choose `@spaka/desktop` and the bump (patch for a fix, minor for something new; major waits for 1.0; until 0.2.1 is published, patch for everything, Q813), then write it as below. A change no release brings (a refactor, a test) takes an empty one: `pnpm changeset --empty`. CI's check "Changeset" asks for it.
 
 ```md
 ---

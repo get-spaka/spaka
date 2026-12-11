@@ -1,5 +1,5 @@
 ---
-"@spaka/desktop": minor
+"@spaka/desktop": patch
 ---
 
 feat(agent): offer google ai on windows, under spaka's sandbox
