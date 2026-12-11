@@ -74,7 +74,7 @@ static BOOL has_entry(PACL acl, PSID sid, DWORD mask, BYTE inherit) {
 // opened itself, never through a junction or a link put in its place (a
 // confined program may write where a website's folder is): one is refused.
 static DWORD grant_tree(const wchar_t *path, PSID sid, DWORD mask) {
-  HANDLE dir = CreateFileW(path, READ_CONTROL, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
+  HANDLE dir = CreateFileW(path, READ_CONTROL | WRITE_DAC, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
                            OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, NULL);
   if (dir == INVALID_HANDLE_VALUE) return GetLastError();
   // A junction or a link (a name surrogate) is refused; OneDrive's placeholders,
@@ -101,16 +101,6 @@ static DWORD grant_tree(const wchar_t *path, PSID sid, DWORD mask) {
     CloseHandle(dir);
     return 0;
   }
-  // The same folder opened again to change its list, never its path again.
-  HANDLE writable = ReOpenFile(dir, READ_CONTROL | WRITE_DAC, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-                               FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT);
-  CloseHandle(dir);
-  if (writable == INVALID_HANDLE_VALUE) {
-    err = GetLastError();
-    LocalFree(sd);
-    return err;
-  }
-  dir = writable;
   EXPLICIT_ACCESSW ea = {0};
   ea.grfAccessPermissions = mask;
   ea.grfAccessMode = GRANT_ACCESS;
