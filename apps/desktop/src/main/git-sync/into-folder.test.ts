@@ -6,6 +6,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -28,10 +29,11 @@ test("a commit's path is written only when it stays in the folder", () => {
     expect(writablePath(path), path).toBe(true);
   for (const path of ["", "../x", "a/../../x", "./x", "a//b", "/etc/x", "C:/x", ".git/config", "a/.GIT/x", ".git./x"])
     expect(writablePath(path), path).toBe(false);
-  // A backslash is part of a name on macOS and Linux, a separator on Windows.
-  expect(writablePath("pages/a\\b.liquid", false)).toBe(true);
-  for (const path of ["a\\..\\x", "pages/a\\b.liquid", "GIT~1/config", ".git /x"])
+  // A backslash is a separator to Windows and to Spaka's walks of the folder; a colon names a stream on Windows.
+  for (const path of ["a\\..\\x", "pages/a\\b.liquid"]) expect(writablePath(path, false), path).toBe(false);
+  for (const path of ["GIT~1/config", ".git /x", ".git::$INDEX_ALLOCATION/hooks/x", "a:b"])
     expect(writablePath(path, true), path).toBe(false);
+  expect(writablePath("notes/a:b", false)).toBe(true);
   expect(writeIntoFolder(root, "media/new/photo.txt", Buffer.from("x"))).toBe(true);
   expect(readFileSync(join(root, "media/new/photo.txt"), "utf8")).toBe("x");
   expect(writeIntoFolder(root, "a/../../escaped.txt", Buffer.from("x"))).toBe(false);
@@ -60,6 +62,12 @@ test("never through a link: one on the way leading out is refused, one at the pa
   expect(writeIntoFolder(root, "pages/shared.liquid", Buffer.from("new"))).toBe(true);
   expect(readFileSync(join(dir, "shared.txt"), "utf8")).toBe("keep");
   expect(readFileSync(join(root, "pages/shared.liquid"), "utf8")).toBe("new");
+  // A file replaced keeps its mode.
+  if (process.platform !== "win32") {
+    writeFileSync(join(root, "run.sh"), "old", { mode: 0o755 });
+    writeIntoFolder(root, "run.sh", Buffer.from("new"));
+    expect(statSync(join(root, "run.sh")).mode & 0o777).toBe(0o755);
+  }
   // A link that stays in the folder leads where it says.
   symlinkSync(join(root, "pages"), join(root, "inside"));
   expect(writeIntoFolder(root, "inside/contact.liquid", Buffer.from("c"))).toBe(true);

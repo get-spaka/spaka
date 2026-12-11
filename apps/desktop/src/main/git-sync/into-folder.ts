@@ -14,10 +14,13 @@ const gitStep = (step: string) => {
 
 /** Whether a path a commit lists is one Spaka writes in the folder: relative, with `/`, and no step out of it. */
 export function writablePath(path: string, windows = process.platform === "win32"): boolean {
-  if (!path || path.startsWith("/") || /^[A-Za-z]:/.test(path)) return false;
-  // A backslash is a name's own character elsewhere, a separator on Windows.
-  if (windows && path.includes("\\")) return false;
-  return path.split("/").every((step) => step !== "" && step !== "." && step !== ".." && !gitStep(step));
+  // A backslash is a separator to Spaka's own walks of the folder (and to Windows), so never a name's.
+  if (!path || path.includes("\\") || path.startsWith("/") || /^[A-Za-z]:/.test(path)) return false;
+  return path
+    .split("/")
+    .every(
+      (step) => step !== "" && step !== "." && step !== ".." && !gitStep(step) && !(windows && step.includes(":")),
+    );
 }
 
 const present = (path: string) => {
@@ -55,11 +58,36 @@ export function writeIntoFolder(root: string, path: string, content: Buffer): bo
   if (!within(top, realpathSync(dirname(file)))) return false;
   const next = join(dirname(file), `.spaka-sync-${randomBytes(6).toString("hex")}`);
   try {
-    writeFileSync(next, content, { flag: "wx" });
-    renameSync(next, file);
+    writeFileSync(next, content, { flag: "wx", mode: modeOf(file) });
+    patiently(() => renameSync(next, file));
   } catch (e) {
-    rmSync(next, { force: true });
+    try {
+      patiently(() => rmSync(next, { force: true }));
+    } catch {}
     throw e;
   }
   return true;
+}
+
+/** The mode of the regular file at `path`, kept when it is replaced; the usual one for a new file. */
+function modeOf(path: string): number {
+  try {
+    const stat = lstatSync(path);
+    if (stat.isFile()) return stat.mode & 0o777;
+  } catch {}
+  return 0o666;
+}
+
+/** Windows holds a file a moment after it is written (its antivirus, its indexer): tried again a few times. */
+function patiently(act: () => void) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      act();
+      return;
+    } catch (e) {
+      const code = (e as NodeJS.ErrnoException).code;
+      if (attempt >= 5 || !["EPERM", "EACCES", "EBUSY"].includes(code ?? "") || process.platform !== "win32") throw e;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50 * (attempt + 1));
+    }
+  }
 }
