@@ -68,12 +68,6 @@ describe("the launcher's arguments", () => {
   });
 });
 
-// experiment
-const BNO_PS1 =
-  '$src = @"\nusing System; using System.Runtime.InteropServices;\npublic static class B {\n  [StructLayout(LayoutKind.Sequential)] public struct US { public ushort Length; public ushort MaximumLength; public IntPtr Buffer; }\n  [StructLayout(LayoutKind.Sequential)] public struct OA { public int Length; public IntPtr RootDirectory; public IntPtr ObjectName; public uint Attributes; public IntPtr SecurityDescriptor; public IntPtr SecurityQualityOfService; }\n  [DllImport("ntdll.dll")] public static extern int NtOpenDirectoryObject(out IntPtr h, uint access, ref OA oa);\n  [DllImport("ntdll.dll")] public static extern int NtClose(IntPtr h);\n  [DllImport("advapi32.dll")] public static extern uint GetSecurityInfo(IntPtr h, int type, uint info, IntPtr o, IntPtr g, IntPtr d, IntPtr s, out IntPtr sd);\n  [DllImport("advapi32.dll", CharSet=CharSet.Unicode)] public static extern bool ConvertSecurityDescriptorToStringSecurityDescriptorW(IntPtr sd, uint rev, uint info, out IntPtr s, IntPtr len);\n  public static string Probe(string path, uint access) {\n    var us = new US(); us.Buffer = Marshal.StringToHGlobalUni(path); us.Length = (ushort)(path.Length * 2); us.MaximumLength = (ushort)(us.Length + 2);\n    IntPtr pus = Marshal.AllocHGlobal(Marshal.SizeOf(us)); Marshal.StructureToPtr(us, pus, false);\n    var oa = new OA(); oa.Length = Marshal.SizeOf(oa); oa.ObjectName = pus; oa.Attributes = 0x40;\n    IntPtr h; int st = NtOpenDirectoryObject(out h, access, ref oa);\n    if (st != 0) return "open 0x" + access.ToString("x") + " status 0x" + st.ToString("x");\n    string r = "open 0x" + access.ToString("x") + " ok";\n    IntPtr sd; uint e = GetSecurityInfo(h, 6, 4 | 1, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, out sd);\n    if (e == 0) { IntPtr s; ConvertSecurityDescriptorToStringSecurityDescriptorW(sd, 1, 4 | 1, out s, IntPtr.Zero); r += " " + Marshal.PtrToStringUni(s); } else r += " sd err " + e;\n    NtClose(h); return r;\n  }\n}\n"@\nAdd-Type -TypeDefinition $src\n$s = (Get-Process -Id $PID).SessionId\n$p = "\\Sessions\\$s\\BaseNamedObjects"\n"bno_path=" + $p\n"bno_read=" + [B]::Probe($p, 0x20000)\n"bno_writedac=" + [B]::Probe($p, 0x40000)\n"bno_global_read=" + [B]::Probe("\\BaseNamedObjects", 0x20000)\n';
-const WINSTA_PS1 =
-  '$src = @"\nusing System; using System.Runtime.InteropServices; using System.Text;\npublic static class W {\n  [DllImport("user32.dll")] public static extern IntPtr GetProcessWindowStation();\n  [DllImport("user32.dll")] public static extern IntPtr GetThreadDesktop(uint t);\n  [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();\n  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern bool GetUserObjectInformationW(IntPtr h, int i, StringBuilder b, int n, out int need);\n  [DllImport("advapi32.dll")] public static extern uint GetSecurityInfo(IntPtr h, int type, uint info, IntPtr o, IntPtr g, IntPtr d, IntPtr s, out IntPtr sd);\n  [DllImport("advapi32.dll", CharSet=CharSet.Unicode)] public static extern bool ConvertSecurityDescriptorToStringSecurityDescriptorW(IntPtr sd, uint rev, uint info, out IntPtr s, IntPtr len);\n  public static string Name(IntPtr h) { var b = new StringBuilder(256); int n; GetUserObjectInformationW(h, 2, b, 512, out n); return b.ToString(); }\n  public static string Sddl(IntPtr h) { IntPtr sd; uint e = GetSecurityInfo(h, 7, 4, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, out sd); if (e != 0) return "err " + e; IntPtr s; ConvertSecurityDescriptorToStringSecurityDescriptorW(sd, 1, 4, out s, IntPtr.Zero); return Marshal.PtrToStringUni(s); }\n}\n"@\nAdd-Type -TypeDefinition $src\n$ws = [W]::GetProcessWindowStation(); $d = [W]::GetThreadDesktop([W]::GetCurrentThreadId())\n"session=" + (Get-Process -Id $PID).SessionId\n"winsta=" + [W]::Name($ws) + " " + [W]::Sddl($ws)\n"desktop=" + [W]::Name($d) + " " + [W]::Sddl($d)\nwhoami /groups /fo csv | Select-String -Pattern "Logon|Mandatory"\n';
-
 type Probe = Record<string, string>;
 
 /** Its `name=yes` and `name=no` lines. */
@@ -147,16 +141,8 @@ describe.skipIf(process.platform !== "win32")("the confinement, on Windows", () 
     "t read_registry { Get-ItemProperty -Path HKCU:\\Environment }",
     "t write_registry { Set-ItemProperty -Path HKCU:\\Environment -Name SpakaProbe -Value a }",
     "t http { Invoke-WebRequest -UseBasicParsing http://example.com }",
-    // experiment: why http fails without the logon session's SID
-    "try { Invoke-WebRequest -UseBasicParsing http://example.com | Out-Null } catch { 'diag_iwr: ' + $_.Exception.ToString() }",
-    "t diag_dns { [Net.Dns]::GetHostAddresses('example.com') }",
-    "t diag_noproxy { $r = [Net.WebRequest]::Create('http://example.com'); $r.Proxy = $null; $r.GetResponse().Close() }",
-    "t diag_tcp { $c = New-Object Net.Sockets.TcpClient('example.com', 80); $c.Close() }",
-    "t diag_curl { curl.exe -s -o NUL http://example.com; if ($LASTEXITCODE) { throw 'curl' } }",
-    "t diag_mutex_local { $m = New-Object Threading.Mutex($false, 'Local\\spaka-probe'); $m.Dispose() }",
-    "t diag_event_global { $e = New-Object Threading.EventWaitHandle($false, 'AutoReset', 'Global\\spaka-probe'); $e.Dispose() }",
-    "t diag_mutex_unnamed { $m = New-Object Threading.Mutex($false); $m.Dispose() }",
-    "t diag_mutex_reopen { $m = New-Object Threading.Mutex($false, 'Local\\spaka-probe2'); $o = [Threading.Mutex]::OpenExisting('Local\\spaka-probe2'); $o.Dispose(); $m.Dispose() }",
+    // A mutex of its own, named: the session's named objects let it create one (Q812).
+    "t named_mutex { $m = New-Object Threading.Mutex($false, 'Local\\spaka-probe'); $m.Dispose() }",
   ].join("\n");
 
   test("PowerShell writes only where granted, and reads none of the maker's files", async () => {
@@ -180,6 +166,7 @@ describe.skipIf(process.platform !== "win32")("the confinement, on Windows", () 
       read_registry: "yes",
       write_registry: "no",
       http: "yes",
+      named_mutex: "yes",
     });
     expect(code).toBe(0);
   }, 60_000);
@@ -295,14 +282,15 @@ describe.skipIf(process.platform !== "win32")("the confinement, on Windows", () 
     }
   }, 120_000);
 
-  // Q811: a confined program can't read the memory of Spaka's unconfined
-  // processes: its main process (this test's Node stands in for it), which holds
-  // the providers' keys and the git tokens, closed as the app closes its own at
-  // start-up, and a launcher, which closes its own. The maker's default access
-  // list let the logon session's SID, which confined programs hold, read them
+  // Q811, Q812: a confined program can't read the memory of the maker's
+  // processes: Spaka's main process (this test's Node stands in for it), which
+  // holds the providers' keys and the git tokens, closed as the app closes its
+  // own at start-up; a launcher, which closes its own; and any other program of
+  // theirs, their browser for one. The maker's default access list lets the
+  // logon session's SID read them, which the confined token no longer holds
   // (Get-Process's modules are read from the process's memory; its start time
-  // asks for querying it, which the logon session's SID was granted too).
-  test("a confined program can't read the memory of Spaka's unconfined processes", async () => {
+  // asks for querying it, which that SID is granted too).
+  test("a confined program can't read the memory of the maker's processes", async () => {
     const pidFile = join(granted, "sleeper-pid.txt");
     const [file, args] = confined(sandbox, windowsPowerShell(), [
       "-NoProfile",
@@ -360,24 +348,6 @@ describe.skipIf(process.platform !== "win32")("the confinement, on Windows", () 
       other.kill();
     }
   }, 120_000);
-
-  // experiment: the window station and desktop this runner gives, and their access lists.
-  test("diag: window station and desktop", () => {
-    writeFileSync(join(granted, "winsta.ps1"), WINSTA_PS1);
-    const out = execFileSync(
-      windowsPowerShell(),
-      ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", join(granted, "winsta.ps1")],
-      { encoding: "utf8" },
-    );
-    console.log(`DIAG_WINSTA\n${out}`);
-    writeFileSync(join(granted, "bno.ps1"), BNO_PS1);
-    const bno = execFileSync(
-      windowsPowerShell(),
-      ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", join(granted, "bno.ps1")],
-      { encoding: "utf8" },
-    );
-    console.log(`DIAG_BNO\n${bno}`);
-  }, 60_000);
 
   // A confined program may put a junction where a website's folder was: granting
   // that folder is refused, and the folder it leads to is left as it was.
