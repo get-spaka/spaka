@@ -43,6 +43,8 @@ export type AcpDeps = {
   onPlan?: (plan: string) => void;
   /** The plan's quota is used up (Q801). */
   onQuota?: () => void;
+  /** Whether Spaka's place holds a sign-in: with none, the CLI is not started for nothing. */
+  signedIn?: () => boolean;
 };
 
 export { ACP_ARGS, ACP_ENV } from "./spawn";
@@ -216,6 +218,8 @@ export class AcpSession implements AgentRunner {
     // Q795: --dangerously-skip-permissions is only safe inside Spaka's sandbox.
     if (this.deps.sandbox && !sandboxAvailable())
       throw new Error("Antigravity needs Spaka's sandbox, which this computer lacks.");
+    // As the CLI says it (1.5.28), so that the account's trouble follows (Q776).
+    if (this.deps.signedIn && !this.deps.signedIn()) throw new Error("Authentication required");
     mkdirSync(this.deps.home, { recursive: true });
     mkdirSync(this.dataDir, { recursive: true });
     const kit = this.deps.kit(this.project);
@@ -279,16 +283,10 @@ export class AcpSession implements AgentRunner {
       }
     }
     if (!sessionId) {
-      let created: { sessionId: string; _meta?: unknown };
-      try {
-        created = await step(conn.request<{ sessionId: string }>("session/new", params));
-      } catch (e) {
-        if (!alive()) throw e;
-        // Not signed in: Google's own sign-in, in the maker's browser (slice 4 shows it).
-        this.log(`session/new: ${(e as Error).message}; signing in`);
-        await step(conn.request("authenticate", { methodId: "oauth-personal" }));
-        created = await step(conn.request<{ sessionId: string }>("session/new", params));
-      }
+      // Not signed in, or its sign-in ended ("Authentication required"): the turn fails and the
+      // account's trouble says so (Q776); the maker signs in again from Spaka's screens (acp/login.ts),
+      // never in the middle of a message.
+      const created = await step(conn.request<{ sessionId: string; _meta?: unknown }>("session/new", params));
       sessionId = created.sessionId;
       this.notePlan(created);
       this.save(sessionId);
@@ -677,7 +675,7 @@ export class AcpSession implements AgentRunner {
     this.planWaits.cancelAll();
     this.mcp?.abortAll();
     if (this.sessionId && this.conn) this.conn.notify("session/cancel", { sessionId: this.sessionId });
-    // Still starting, perhaps waiting on Google's sign-in: the start is given up.
+    // Still starting: the start is given up.
     else this.close();
   }
 
@@ -694,7 +692,7 @@ export class AcpSession implements AgentRunner {
     this.planWaits.settle(cardId, decision);
   }
 
-  // While the CLI starts (perhaps waiting on Google's sign-in), its start applies the model it reads then.
+  // While the CLI starts, its start applies the model it reads then.
   async setModel(model: string) {
     this.project = { ...this.project, model };
     await this.applyModel();

@@ -493,13 +493,13 @@ test("after a restart the conversation is resumed; started over, a new one begin
   expect(received("session/new")).toHaveLength(3);
 });
 
-test("not signed in: Google's sign-in, then the session", async () => {
+test("not signed in: the turn fails and says so, with no sign-in opened in the middle of a message", async () => {
   script({ signedOut: true, turns: [[]] });
   const { turn, events } = session();
   await turn("Bonjour");
-  expect(received("authenticate")).toEqual([{ methodId: "oauth-personal" }]);
-  expect(received("session/new")).toHaveLength(2);
-  expect(events.at(-1)).toMatchObject({ type: "turn-end", status: "done" });
+  expect(received("authenticate")).toEqual([]);
+  expect(received("session/prompt")).toEqual([]);
+  expect(events.at(-1)).toMatchObject({ type: "turn-end", status: "failed", error: en.errors.accountNeeded });
 });
 
 test("plan mode is the CLI's own", async () => {
@@ -533,11 +533,11 @@ test("the names of the CLI's calls and their output, as spike 6 recorded them", 
   );
 });
 
-test("Stop while the CLI waits on Google's sign-in: the start is given up, nothing is sent, the turn ends as stopped", async () => {
-  script({ signedOut: true, signInHangs: true, turns: [[]] });
+test("Stop while the CLI starts its session: the start is given up, nothing is sent, the turn ends as stopped", async () => {
+  script({ newHangs: true, turns: [[]] });
   const { s, turn, events, until } = session();
   const done = turn("Bonjour");
-  await until(() => received("authenticate").length === 1);
+  await until(() => received("session/new").length === 1);
   await s.stop();
   await done;
   expect(received("session/prompt")).toEqual([]);
@@ -643,15 +643,14 @@ test("a call whose path comes later, outside the website, is never shown; a path
   );
 });
 
-test("a message sent right after Stop during the sign-in is not ended by the start given up", async () => {
+test("a message sent right after Stop during the start is not ended by the start given up", async () => {
   script({
-    signedOut: true,
-    signInHangs: true,
+    newHangs: true,
     turns: [[{ update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "Bonjour" } } }]],
   });
   const { s, turn, events, until } = session();
   const first = turn("Bonjour");
-  await until(() => received("authenticate").length === 1);
+  await until(() => received("session/new").length === 1);
   await s.stop();
   await first;
   await turn("Encore");
@@ -1207,4 +1206,49 @@ test("the plan's name from the session, and what a failed turn says of the accou
   await turn("Encore");
   expect(events.at(-1)).toMatchObject({ type: "turn-end", status: "done" });
   expect(outcomes).toEqual(["denied", "ok"]);
+});
+
+test("with no sign-in in Spaka's place, the CLI is not started: the turn says the account is needed", async () => {
+  script({ turns: [[]] });
+  let items: ConversationItem[] = [];
+  const events: ConversationEvent[] = [];
+  let ended: (() => void) | undefined;
+  const s = new AcpSession(
+    project,
+    dataDir,
+    {
+      command: () => ({ cmd: process.execPath, args: [agentFile] }),
+      home,
+      kit: () => ({ tools, checks }),
+      instructions: () => "",
+      sandbox: false,
+      readable: [],
+      signedIn: () => false,
+    },
+    {
+      onConversation: (e) => {
+        events.push(e);
+        items = applyEvent(items, e);
+        if (e.type === "turn-end") ended?.();
+      },
+    },
+  );
+  open.push(s);
+  await new Promise<void>((resolve) => {
+    ended = resolve;
+    s.send("Bonjour");
+  });
+  expect(events.at(-1)).toMatchObject({ type: "turn-end", status: "failed", error: en.errors.accountNeeded });
+  expect(received("initialize")).toEqual([]);
+});
+
+test("a session closed then started again (after a sign-in) runs a new CLI and resumes its conversation", async () => {
+  script({ resumable: ["s-new"], turns: [[], []] });
+  const { s, turn } = session();
+  await turn("Bonjour");
+  s.close();
+  s.start();
+  await turn("Encore");
+  expect(received("initialize")).toHaveLength(2);
+  expect(received("session/resume")).toMatchObject([{ sessionId: "s-new" }]);
 });

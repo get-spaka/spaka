@@ -2,15 +2,15 @@
 
 Decisions Q789-Q802 (`docs/v2.0-decisions.md`, section "Antigravity on a Google AI subscription"). Spike 6's report: `docs/spikes/antigravity.md`; its code on the branch `spike/antigravity`, not merged.
 
-## Status (2026-12-11): slices 0 to 3 built
+## Status (2026-12-11): slices 0 to 4 built
 
 | Slice | Done | Commits |
 |---|---|---|
 | 0. The session in the app | 2026-12-10 | #185 (6eb6f77a) |
 | 1. Questions, plans and checks | 2026-12-11 | #186 (e2dc1556) |
 | 2. Spaka's copy of the CLI, and a first try on Windows | 2026-12-11 | #187 (ecf559fc) |
-| 3. The account, its models, its state | 2026-12-11 | this branch's pull request |
-| 4. Signing in and out | | |
+| 3. The account, its models, its state | 2026-12-11 | #188 (62478324) |
+| 4. Signing in and out | 2026-12-11 | this branch's pull request |
 | 5. The names | | |
 | 6. Antigravity's own images | | |
 | 7. The visual proposals | | |
@@ -161,6 +161,26 @@ The logic only; what the maker sees waits for slice 8.
 - **Its state:** `agy login --status` in Spaka's place (0 when signed in).
 - **Signing out:** `agy logout` in Spaka's place.
 - A free Google account (with no AI plan) gets the message the CLI sends.
+
+**As built** (slice 4, `acp/login.ts`):
+
+- **Signing in** runs the CLI's own `login` in Spaka's place for it, outside a website's sandbox: it runs no tool, and it must open the browser and hear Google's answer on localhost.
+  - `agy login` opens Google's page itself and prints its address. Spaka keeps the address for the maker (`signInUrl`), in case the browser did not open.
+  - The command ends once the browser has come back to it, and the account is then connected.
+  - Signing in can be cancelled.
+- **With no browser coming back** to this computer: `agy login --no-browser`.
+  - It prints Google's address, with a redirect to antigravity.google, whose page shows a code.
+  - Spaka sets `awaitingCode` and passes on the code the maker gives it (`agent:antigravity-code`).
+  - A wrong code fails in the CLI's words.
+- ACP's `authenticate` is no longer called. A session that is not signed in, or whose sign-in ended, fails its turn with the account's trouble, `ended` (Q776). The maker signs in again from Spaka's screens, never in the middle of a message.
+- **Signing out** runs `agy logout`, removes the token file even if the CLI could not run, and forgets the plan's name. Antigravity's sessions are stopped and closed.
+- `agy login --status` is not used: the token file says as much, without starting the CLI.
+- **IPC:** `agent:antigravity-sign-in` (with or without a code), `-code`, `-cancel`, `-sign-out`.
+- **Checked by hand on the CLI 1.5.28**, with the `open` command intercepted so that no browser opened:
+  - the printed text of `login` and `login --no-browser`;
+  - the localhost and antigravity.google redirects;
+  - `login --status` (exit 1 signed out, 0 signed in).
+- **Left for slice 11 with Matt:** a whole sign-in in the browser, and a free Google account's message.
 
 ### 5. The names (Q799)
 

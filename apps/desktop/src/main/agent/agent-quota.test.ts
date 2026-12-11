@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { AgentStatus } from "../../shared/ipc";
 import type { AgyAccount } from "./acp/account";
+import { AcpSession } from "./acp/session";
 import { Agent, type AgentOptions } from "./agent";
 
 let quotaUntil: number | undefined;
@@ -18,12 +19,18 @@ const agy = {
   },
   asking: false,
   quotaUsedUp: usage,
+  signIn: async () => true,
+  signOut: async () => {},
+  close: () => {
+    closed++;
+  },
 } as unknown as AgyAccount & { quotaUsedUp: () => Promise<boolean> };
 
 let statuses: AgentStatus[];
+let closed = 0;
 const agent = () =>
   new Agent({
-    auth: { hasApiKey: false, env: () => ({}) },
+    auth: { hasApiKey: false, env: () => ({}), cancelSignIn: () => {} },
     session: {},
     agy,
     dataFor: () => "",
@@ -121,4 +128,43 @@ test("a /usage that fails keeps the quota and tries again after a while", async 
   expect(trouble(a)).toBe("quota");
   await vi.advanceTimersByTimeAsync(11 * 60_000);
   expect(trouble(a)).toBeUndefined();
+});
+
+test("a sign-in that finished clears the account's trouble; signing out too", async () => {
+  const a = agent();
+  turn(a, "denied");
+  expect(trouble(a)).toBe("ended");
+  await a.signInAntigravity();
+  expect(trouble(a)).toBeUndefined();
+  turn(a, "denied");
+  await a.signOutAntigravity();
+  expect(trouble(a)).toBeUndefined();
+});
+
+test("the app quitting ends a sign-in under way", () => {
+  closed = 0;
+  agent().close();
+  expect(closed).toBe(1);
+});
+
+test("a sign-in starts the idle Antigravity sessions again, each the same session on its own project", async () => {
+  const calls: string[] = [];
+  const fake = (name: string, busy = false) =>
+    Object.create(AcpSession.prototype, {
+      busy: { value: busy },
+      close: { value: () => calls.push(`close ${name}`) },
+      start: { value: () => calls.push(`start ${name}`) },
+    }) as AcpSession;
+  const a = agent();
+  // biome-ignore lint/suspicious/noExplicitAny: the agent's private state
+  const inner = a as any;
+  const shown = fake("shown");
+  const other = fake("other");
+  inner.current = { id: "p1" };
+  inner.sessions.set("p1", shown);
+  inner.sessions.set("p2", other);
+  inner.sessions.set("p3", fake("working", true));
+  await a.signInAntigravity();
+  expect(calls).toEqual(["close shown", "start shown", "close other"]);
+  expect(inner.sessions.get("p1")).toBe(shown);
 });

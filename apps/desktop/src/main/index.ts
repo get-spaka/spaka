@@ -76,7 +76,7 @@ import { acceleratorOf, type Command } from "../shared/shortcuts";
 import { en as t } from "../shared/strings/en";
 import { AgyAccount } from "./agent/acp/account";
 import { Agent, projectNameFrom } from "./agent/agent";
-import { ensureAgy } from "./agent/antigravity-cli";
+import { agyProgram, ensureAgy } from "./agent/antigravity-cli";
 import { AgentAuth } from "./agent/auth";
 import { claudeModelName, claudeReplacement } from "./agent/claude-models";
 import { agentBinary, appBundle, cleanEnv, nodeLauncher, withPathFirst } from "./agent/confinement";
@@ -946,6 +946,7 @@ async function main() {
       args: [],
     }),
     sandbox: true,
+    installed: () => (!!process.env.SPAKA_AGY && process.env.SPAKA_AGY !== "1") || existsSync(agyProgram(userData)),
     changed: () => agent && ipc.emit("agent:status", agent.status()),
     log: (line) => log("antigravity", line),
   });
@@ -2842,6 +2843,15 @@ async function main() {
   ipc.handle("agent:chatgpt-cancel", () => agent.cancelChatGPT());
   ipc.handle("agent:chatgpt-sign-out", async () => {
     await agent.signOutChatGPT();
+    return agent.status();
+  });
+  ipc.handle("agent:antigravity-sign-in", (code) => {
+    if (!env.background) void agent.signInAntigravity(!!code);
+  });
+  ipc.handle("agent:antigravity-code", (code) => agent.antigravityCode(code));
+  ipc.handle("agent:antigravity-cancel", () => agent.cancelAntigravity());
+  ipc.handle("agent:antigravity-sign-out", async () => {
+    await agent.signOutAntigravity();
     return agent.status();
   });
   ipc.handle("agent:set-model", async (model) => {

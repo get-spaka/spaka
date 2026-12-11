@@ -546,6 +546,64 @@ export class Agent {
     await this.o.pi?.accounts.signOutChatGPT();
   }
 
+  /** Antigravity's Google sign-in (slice 4); a sign-in that finished clears its trouble. */
+  async signInAntigravity(code = false) {
+    const agy = this.o.agy;
+    if (!agy) return;
+    if (await agy.signIn({ code })) {
+      // An idle CLI started on the sign-in that ended starts again on the new one.
+      this.restartAcp();
+      this.clearAgyQuota();
+      this.troubles.set("antigravity", undefined);
+      this.o.emitStatus(this.status());
+    }
+  }
+
+  antigravityCode(code: string) {
+    this.o.agy?.submitCode(code);
+  }
+
+  cancelAntigravity() {
+    this.o.agy?.cancelSignIn();
+  }
+
+  /**
+   * Antigravity's idle sessions start their CLI again, as `restartIdle` does: the
+   * website shown at once, the others at their next message, each on its own
+   * project (its model, mode and effort as they are now). After a sign-out,
+   * none is left: the next message starts its CLI.
+   */
+  private restartAcp() {
+    for (const [id, s] of this.sessions)
+      if (s instanceof AcpSession && !s.busy) {
+        s.close();
+        if (id === this.current?.id) s.start();
+      }
+  }
+
+  /** Closes all of Antigravity's sessions, those working stopped first. */
+  private async closeAcp() {
+    for (const [id, s] of [...this.sessions]) {
+      if (!(s instanceof AcpSession)) continue;
+      if (s.busy) await s.stop();
+      s.close();
+      this.sessions.delete(id);
+    }
+  }
+
+  /** Signed out of Antigravity: its sessions end with it, and its trouble goes. */
+  async signOutAntigravity() {
+    const agy = this.o.agy;
+    if (!agy) return;
+    await this.closeAcp();
+    await agy.signOut();
+    // A message sent while the CLI signed out started one more.
+    await this.closeAcp();
+    this.clearAgyQuota();
+    this.troubles.set("antigravity", undefined);
+    this.o.emitStatus(this.status());
+  }
+
   /** Asks the binary whether it is signed in, then tells the interface. */
   async checkSignIn() {
     this.authState = await this.o.auth.status();
@@ -578,6 +636,8 @@ export class Agent {
     for (const session of this.sessions.values()) session.close();
     this.sessions.clear();
     this.o.auth.cancelSignIn();
+    // A sign-in left in the browser must not finish behind Spaka's back.
+    this.o.agy?.close();
   }
 
   /** The agent's instructions changed (the reply style): idle agents start again with them. */
@@ -620,6 +680,7 @@ export class Agent {
           ...this.o.acp,
           onPlan: (plan) => agy?.notePlan(plan),
           onQuota: () => this.agyQuota(),
+          ...(agy ? { signedIn: () => agy.connected() } : {}),
         },
         handlers,
       );
