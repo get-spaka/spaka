@@ -1,7 +1,8 @@
 // Signing in to Antigravity and out (slice 4), with the CLI's own commands in
-// Spaka's place for it (Q796), never inside a website's sandbox: they run no
-// tool, and the sign-in must open the maker's browser and hear Google's answer
-// on localhost.
+// Spaka's place for it (Q796), under the sandbox its sessions run in, its home
+// as their folder: the sessions write in that home, links included, which an
+// unconfined login or logout would follow out of it. The sandbox lets the
+// sign-in open the maker's browser and hear Google's answer on localhost.
 //
 // - `agy login` opens Google's page itself and prints its address, which
 //   Spaka keeps for the maker if the browser did not open; it ends once the
@@ -185,11 +186,11 @@ export class AgyLogin {
   private async spawn(argv: string[]): Promise<ChildProcessWithoutNullStreams>;
   private async spawn(argv: string[], wanted: () => boolean): Promise<ChildProcessWithoutNullStreams | undefined>;
   private async spawn(argv: string[], wanted = () => true) {
-    const { cmd, args } = await this.o.command();
-    if (!wanted()) return undefined;
-    // Q795: the CLI runs nowhere outside Spaka's sandbox, its sign-in included.
+    // Q795: the CLI runs nowhere outside Spaka's sandbox, its sign-in included; nothing is downloaded for nothing.
     if (this.o.sandbox && !sandboxAvailable())
       throw new Error("Antigravity needs Spaka's sandbox, which this computer lacks.");
+    const { cmd, args } = await this.o.command();
+    if (!wanted()) return undefined;
     return spawnAgy({
       cmd,
       args: [...args, ...argv],

@@ -215,12 +215,13 @@ async function until(ok: () => boolean) {
 }
 
 // Under Spaka's sandbox, as its sessions: a link they made in its home leads nowhere.
-test.runIf(sandboxAvailable() && __dirname.startsWith("/Users/"))(
+test.runIf(sandboxAvailable())(
   "signing in runs under Spaka's sandbox: a link in its home to the maker's own .gemini gets no token",
   async () => {
     process.env.FAKE_LOGIN_MODE = "ok";
-    // A folder of the maker's: under /Users, as this checkout is, which the sandbox denies.
-    const makers = mkdtempSync(join(__dirname, ".makers-gemini-"));
+    // A folder of the maker's, as the sandbox sees one: outside the folders it lets write
+    // (/var/tmp is neither /private/tmp nor /private/var/folders), removed after.
+    const makers = mkdtempSync("/var/tmp/spaka-makers-gemini-");
     try {
       mkdirSync(home, { recursive: true });
       symlinkSync(makers, join(home, ".gemini"));
