@@ -66,6 +66,8 @@ A key a module needs (a payment service's secret key, an e-mail service's key) i
 
 The tag runs the module's `load` with its arguments (values or Liquid variables, `params.city`) and puts its result under the module's name, for the rest of the page. A `load` that fails leaves it empty and the page still shows: write the page so that an empty result reads well (`{% if weather %}…{% endif %}`).
 
+What `load` and an action return is printed as it is. Text that came from a visitor (a form's field, a row your module wrote from one, `params`) goes through `| escape` wherever it is printed, attributes included: `{{ answer.name | escape }}`, `value="{{ search.q | escape }}"`. Records from `data.list` are already made safe for the page, as templates see them: never escape them again.
+
 A form posts to the action like this, its problems and answer swapped in place as with a datasource's form:
 
 ```liquid
