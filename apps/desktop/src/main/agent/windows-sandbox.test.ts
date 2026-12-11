@@ -4,7 +4,7 @@
 // maker's files nor their folder, reading their registry but never writing
 // it; the network and Node's IPC working.
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, win32 } from "node:path";
@@ -18,6 +18,7 @@ import {
   longPath,
   standInEnv,
   type WindowsSandbox,
+  windowsConfine,
   windowsPowerShell,
   windowsSandbox,
 } from "./windows-sandbox";
@@ -360,4 +361,42 @@ fetch("https://example.com").then((res) => { r.https = res.ok ? "yes" : "no"; },
       listed,
     ).toHaveLength(1);
   }, 60_000);
+});
+
+// windowsConfine's grants, with a stand-in launcher that notes each grant and
+// fails one folder's: a run waits for the grant of a folder another call began,
+// fails with it, and the folder is asked again the next time.
+describe.skipIf(process.platform === "win32")("the confinement's grants, with a stand-in launcher", () => {
+  test("a run waits for a folder's grant another began, fails with it, and it is asked again", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "spaka-grants-"));
+    try {
+      const log = join(dir, "log");
+      const launcher = join(dir, "spaka-sandbox.exe");
+      writeFileSync(
+        launcher,
+        `#!/bin/sh\necho "$*" >> "${log}"\nsleep 0.2\ncase "$*" in *bad*) [ -f "${dir}/ok" ] || { echo "granting bad failed" >&2; exit 1; } ;; esac\nexit 0\n`,
+      );
+      chmodSync(launcher, 0o755);
+      const confine = windowsConfine({ launcher, shellDir: dir }, "/nowhere", {}, "antigravity");
+      const first = confine("prog", [], { write: ["/x/bad"] });
+      const second = confine("prog", [], { write: ["/x/bad"] });
+      await expect(first).rejects.toThrow("granting bad failed");
+      await expect(second).rejects.toThrow("granting bad failed");
+      // Asked once for both; the next run asks again, and this time it is granted.
+      expect(readFileSync(log, "utf8").trim().split("\n")).toHaveLength(1);
+      writeFileSync(join(dir, "ok"), "");
+      expect(await confine("prog", ["a"], { write: ["/x/bad"] })).toEqual([
+        launcher,
+        ["--as", "antigravity", "--", "prog", "a"],
+      ]);
+      const lines = readFileSync(log, "utf8").trim().split("\n");
+      expect(lines).toHaveLength(2);
+      expect(lines[1]).toBe("--as antigravity --grant /x/bad");
+      // Granted now: asked no more.
+      await confine("prog", [], { write: ["/x/bad"] });
+      expect(readFileSync(log, "utf8").trim().split("\n")).toHaveLength(2);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
