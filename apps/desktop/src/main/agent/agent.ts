@@ -148,12 +148,19 @@ export class Agent {
     if (!agy) return;
     this.troubles.set("antigravity", "quota");
     clearTimeout(this.quotaTimer);
-    void agy.quotaUsedUp().then((usedUp) => {
-      if (this.troubles.get("antigravity") !== "quota") return;
-      // A limit of a moment, with every limit of the plan left: nothing to wait for.
-      if (!usedUp) this.clearAgyQuota();
-      else this.armQuota();
-    });
+    void agy
+      .quotaUsedUp()
+      .then((usedUp) => {
+        // Cleared meanwhile (a turn done): the time it gave is not kept, nor brought back at the next launch.
+        if (this.troubles.get("antigravity") !== "quota") return agy.clearQuota();
+        // A limit of a moment, with every limit of the plan left: nothing to wait for.
+        if (!usedUp) this.clearAgyQuota();
+        else this.armQuota();
+      })
+      .catch((e) => {
+        log("agent", "antigravity usage failed", { error: errorText(e) });
+        if (this.troubles.get("antigravity") === "quota") this.armQuota();
+      });
   }
 
   /** The quota's trouble goes at its time; with no time known, after a while, so that the next message tells. */

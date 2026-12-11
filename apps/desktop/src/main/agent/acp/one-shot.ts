@@ -52,8 +52,11 @@ export async function agyOneShot(o: OneShot): Promise<OneShotAnswer> {
   } finally {
     clearTimeout(timer);
     conn.close();
-    // A CLI that does not end when asked is ended.
-    if (child.exitCode === null) child.kill("SIGKILL");
+    // A CLI that does not end when asked, within a moment to write its files, is ended.
+    let grace: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([conn.exited, new Promise((r) => (grace = setTimeout(r, 2_000)))]);
+    clearTimeout(grace);
+    if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
   }
 
   async function talk(): Promise<OneShotAnswer> {

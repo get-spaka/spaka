@@ -6,6 +6,10 @@ import { Agent, type AgentOptions } from "./agent";
 
 let quotaUntil: number | undefined;
 let usedUp: boolean;
+const usage = async () => {
+  if (usedUp) quotaUntil = Date.now() + 60 * 60_000;
+  return usedUp;
+};
 const agy = {
   connected: () => true,
   status: () => ({ signingIn: false, version: "1.5.28", ...(quotaUntil ? { quotaUntil } : {}) }),
@@ -13,11 +17,8 @@ const agy = {
     quotaUntil = undefined;
   },
   asking: false,
-  quotaUsedUp: async () => {
-    if (usedUp) quotaUntil = Date.now() + 60 * 60_000;
-    return usedUp;
-  },
-} as unknown as AgyAccount;
+  quotaUsedUp: usage,
+} as unknown as AgyAccount & { quotaUsedUp: () => Promise<boolean> };
 
 let statuses: AgentStatus[];
 const agent = () =>
@@ -40,6 +41,7 @@ beforeEach(() => {
   quotaUntil = undefined;
   usedUp = true;
   statuses = [];
+  agy.quotaUsedUp = usage;
 });
 afterEach(() => vi.useRealTimers());
 
@@ -89,4 +91,34 @@ test("a turn done clears the quota; a refused sign-in is an ended sign-in, not a
   expect(quotaUntil).toBeUndefined();
   turn(a, "denied");
   expect(trouble(a)).toBe("ended");
+});
+
+test("a /usage answer that comes after the quota was cleared keeps no time, and none comes back at the next launch", async () => {
+  let answer: (usedUp: boolean) => void = () => {};
+  agy.quotaUsedUp = () =>
+    new Promise<boolean>((resolve) => {
+      answer = (u) => {
+        quotaUntil = Date.now() + 5 * 60 * 60_000;
+        resolve(u);
+      };
+    });
+  const a = agent();
+  quota(a);
+  turn(a, "ok");
+  answer(true);
+  await vi.advanceTimersByTimeAsync(0);
+  expect(quotaUntil).toBeUndefined();
+  expect(trouble(agent())).toBeUndefined();
+});
+
+test("a /usage that fails keeps the quota and tries again after a while", async () => {
+  agy.quotaUsedUp = async () => {
+    throw new Error("no window");
+  };
+  const a = agent();
+  quota(a);
+  await vi.advanceTimersByTimeAsync(0);
+  expect(trouble(a)).toBe("quota");
+  await vi.advanceTimersByTimeAsync(11 * 60_000);
+  expect(trouble(a)).toBeUndefined();
 });
