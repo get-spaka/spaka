@@ -4,10 +4,11 @@
 // is what a session last said of it (`_meta.antigravity.tier`), kept beside.
 // A plan's quota used up is its own trouble (Q801), with the time Google
 // gives for its return in `/usage`, kept until then.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { AntigravityStatus } from "../../../shared/ipc";
 import { AGY_VERSION, type AgyDownload } from "../antigravity-cli";
+import { AgyLogin } from "./login";
 import { agyOneShot } from "./one-shot";
 
 /** Where the CLI keeps its sign-in under its home, with its token in a file. */
@@ -30,12 +31,43 @@ export class AgyAccount {
   private download: AgyDownload | undefined;
   private told = 0;
   private usage: Promise<boolean> | undefined;
+  private readonly login: AgyLogin;
   private kept: Kept;
   private readonly keptFile: string;
 
   constructor(private readonly o: AgyAccountOptions) {
     this.keptFile = join(o.home, "spaka-account.json");
     this.kept = readKept(this.keptFile);
+    this.login = new AgyLogin({ command: () => this.command(), home: o.home, changed: o.changed, log: o.log });
+  }
+
+  /**
+   * Google's sign-in (slice 4): in the maker's browser, which comes back to the
+   * CLI on this computer; or, with `code`, a code Google's page shows, given
+   * with `submitCode`. True once signed in.
+   */
+  signIn(options: { code?: boolean } = {}): Promise<boolean> {
+    return this.login.signIn(options);
+  }
+
+  submitCode(code: string) {
+    this.login.submitCode(code);
+  }
+
+  cancelSignIn() {
+    this.login.cancel();
+  }
+
+  /** Signed out: the CLI clears its token, and the plan is forgotten with it. */
+  async signOut() {
+    try {
+      await this.login.signOut();
+    } catch (e) {
+      this.o.log?.(`logout: ${(e as Error).message}`);
+    }
+    // The token goes even if the CLI could not run.
+    rmSync(tokenFile(this.o.home), { force: true });
+    this.forget();
   }
 
   get home() {
@@ -47,8 +79,12 @@ export class AgyAccount {
   }
 
   status(): AntigravityStatus {
+    const login = this.login.state();
     return {
-      signingIn: false,
+      signingIn: login.signingIn,
+      ...(login.url ? { signInUrl: login.url } : {}),
+      ...(login.awaitingCode ? { awaitingCode: true } : {}),
+      ...(login.failed ? { failed: login.failed } : {}),
       version: AGY_VERSION,
       ...(this.download ? { download: this.download } : {}),
       ...(this.kept.plan ? { plan: this.kept.plan } : {}),

@@ -22,10 +22,10 @@ export type FakeStep =
   | { fail: string };
 
 export type FakeScript = {
-  /** session/new refuses until `authenticate` was called. */
+  /** session/new refuses: no sign-in in Spaka's place, or one that ended. */
   signedOut?: boolean;
-  /** The first `authenticate` never answers: the maker leaves Google's sign-in unfinished; a later start signs in. */
-  signInHangs?: boolean;
+  /** The first session/new never answers: a start that takes its time. */
+  newHangs?: boolean;
   /** `session/set_mode` answers after this many milliseconds. */
   slowModeMs?: number;
   /** The model is refused. */
@@ -82,9 +82,10 @@ createInterface({ input: process.stdin }).on("line", async (line) => {
   const fail = (code, message) => send({ jsonrpc: "2.0", id: msg.id, error: { code, message } });
   switch (msg.method) {
     case "initialize": return ok({ protocolVersion: 1, agentCapabilities: { loadSession: true, sessionCapabilities: { resume: {} }, mcpCapabilities: { http: true } }, authMethods: [{ id: "oauth-personal", name: "Log in with Google" }] });
-    case "authenticate": if (script.signInHangs && count("authenticate") === 1) return; signedIn = true; return ok({});
+    case "authenticate": signedIn = true; return ok({});
     case "session/new":
       if (!signedIn) return fail(-32000, "Authentication required");
+      if (script.newHangs && count("session/new") === 1) return;
       cwd = msg.params.cwd; mcpUrl = msg.params.mcpServers?.[0]?.url; sessionId = "s-new";
       return ok({ sessionId, ...tier });
     case "session/resume":

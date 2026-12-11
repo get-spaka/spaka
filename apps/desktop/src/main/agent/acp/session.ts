@@ -279,16 +279,10 @@ export class AcpSession implements AgentRunner {
       }
     }
     if (!sessionId) {
-      let created: { sessionId: string; _meta?: unknown };
-      try {
-        created = await step(conn.request<{ sessionId: string }>("session/new", params));
-      } catch (e) {
-        if (!alive()) throw e;
-        // Not signed in: Google's own sign-in, in the maker's browser (slice 4 shows it).
-        this.log(`session/new: ${(e as Error).message}; signing in`);
-        await step(conn.request("authenticate", { methodId: "oauth-personal" }));
-        created = await step(conn.request<{ sessionId: string }>("session/new", params));
-      }
+      // Not signed in, or its sign-in ended ("Authentication required"): the turn fails and the
+      // account's trouble says so (Q776); the maker signs in again from Spaka's screens (acp/login.ts),
+      // never in the middle of a message.
+      const created = await step(conn.request<{ sessionId: string; _meta?: unknown }>("session/new", params));
       sessionId = created.sessionId;
       this.notePlan(created);
       this.save(sessionId);

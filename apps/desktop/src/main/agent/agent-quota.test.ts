@@ -122,3 +122,16 @@ test("a /usage that fails keeps the quota and tries again after a while", async 
   await vi.advanceTimersByTimeAsync(11 * 60_000);
   expect(trouble(a)).toBeUndefined();
 });
+
+test("a sign-in that finished clears the account's trouble; signing out too", async () => {
+  const signedIn = Object.assign(agy, { signIn: async () => true, signOut: async () => {} });
+  const a = agent();
+  turn(a, "denied");
+  expect(trouble(a)).toBe("ended");
+  await a.signInAntigravity();
+  expect(trouble(a)).toBeUndefined();
+  turn(a, "denied");
+  await a.signOutAntigravity();
+  expect(trouble(a)).toBeUndefined();
+  expect(signedIn).toBe(agy);
+});

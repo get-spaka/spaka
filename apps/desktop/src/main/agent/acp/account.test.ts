@@ -121,3 +121,18 @@ test("its models (Q797): Neon by default, Carbon at three efforts", () => {
   expect(choices.find((c) => c.default)?.id).toBe("antigravity/gemini-4-neon");
   expect(choices.find((c) => c.id.endsWith("carbon"))?.efforts).toEqual(["low", "medium", "high"]);
 });
+
+test("signing out forgets the token and the plan, even when the CLI cannot run", async () => {
+  mkdirSync(join(home, ".gemini", "antigravity-cli"), { recursive: true });
+  writeFileSync(tokenFile(home), "{}");
+  const a = new AgyAccount({
+    home,
+    command: async () => ({ cmd: join(dir, "no-such-agy"), args: [] }),
+    sandbox: false,
+    changed: () => {},
+  });
+  a.notePlan("Google AI Pro");
+  await a.signOut();
+  expect(a.connected()).toBe(false);
+  expect(a.status().plan).toBeUndefined();
+});

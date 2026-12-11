@@ -502,6 +502,8 @@ export type AntigravityStatus = {
   /** Google's sign-in under way in the maker's browser, the page to open if it did not open, or how it failed. */
   signingIn: boolean;
   signInUrl?: string;
+  /** Signing in with a code: Google's page shows one, which the maker gives Spaka. */
+  awaitingCode?: boolean;
   failed?: string;
   /** Spaka's copy of the CLI being downloaded the first time (Q800). */
   download?: { received: number; total: number };
@@ -1140,6 +1142,11 @@ export type Invokes = {
   "agent:chatgpt-sign-in": () => void;
   "agent:chatgpt-cancel": () => void;
   "agent:chatgpt-sign-out": () => AgentStatus;
+  /** Antigravity's Google sign-in (Q789-Q802): in the browser, or with `code`, the code Google's page shows. */
+  "agent:antigravity-sign-in": (code?: boolean) => void;
+  "agent:antigravity-code": (code: string) => void;
+  "agent:antigravity-cancel": () => void;
+  "agent:antigravity-sign-out": () => AgentStatus;
   "spaka:account": () => SpakaAccountState;
   /** Sends the e-mail with the link; the account's event says when it is confirmed (Q576). */
   "spaka:sign-in": (email: string) => SpakaAccountState;

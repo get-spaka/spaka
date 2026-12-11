@@ -2844,6 +2844,15 @@ async function main() {
     await agent.signOutChatGPT();
     return agent.status();
   });
+  ipc.handle("agent:antigravity-sign-in", (code) => {
+    if (!env.background) void agent.signInAntigravity(!!code);
+  });
+  ipc.handle("agent:antigravity-code", (code) => agent.antigravityCode(code));
+  ipc.handle("agent:antigravity-cancel", () => agent.cancelAntigravity());
+  ipc.handle("agent:antigravity-sign-out", async () => {
+    await agent.signOutAntigravity();
+    return agent.status();
+  });
   ipc.handle("agent:set-model", async (model) => {
     if (!current) throw new Error("No project is open.");
     const project = changed(projects.update(current.id, { model }));

@@ -546,6 +546,41 @@ export class Agent {
     await this.o.pi?.accounts.signOutChatGPT();
   }
 
+  /** Antigravity's Google sign-in (slice 4); a sign-in that finished clears its trouble. */
+  async signInAntigravity(code = false) {
+    const agy = this.o.agy;
+    if (!agy) return;
+    if (await agy.signIn({ code })) {
+      this.clearAgyQuota();
+      this.troubles.set("antigravity", undefined);
+      this.o.emitStatus(this.status());
+    }
+  }
+
+  antigravityCode(code: string) {
+    this.o.agy?.submitCode(code);
+  }
+
+  cancelAntigravity() {
+    this.o.agy?.cancelSignIn();
+  }
+
+  /** Signed out of Antigravity: its sessions end with it, and its trouble goes. */
+  async signOutAntigravity() {
+    const agy = this.o.agy;
+    if (!agy) return;
+    for (const [id, s] of this.sessions) {
+      if (!(s instanceof AcpSession)) continue;
+      if (s.busy) await s.stop();
+      s.close();
+      this.sessions.delete(id);
+    }
+    await agy.signOut();
+    this.clearAgyQuota();
+    this.troubles.set("antigravity", undefined);
+    this.o.emitStatus(this.status());
+  }
+
   /** Asks the binary whether it is signed in, then tells the interface. */
   async checkSignIn() {
     this.authState = await this.o.auth.status();
