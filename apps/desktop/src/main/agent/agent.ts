@@ -220,6 +220,17 @@ export class Agent {
     const signal = AbortSignal.timeout(NAMING_TIMEOUT);
     try {
       if (this.o.nameWith) return nameFromReply(await this.o.nameWith(model, description));
+      // Q799: Antigravity's models name websites through its CLI.
+      if (accountOf(model) === "antigravity") {
+        if (!this.o.agy) return undefined;
+        const reply = await this.o.agy.name(
+          model.slice("antigravity/".length),
+          NAMING_INSTRUCTIONS,
+          description,
+          NAMING_TIMEOUT,
+        );
+        return nameFromReply(reply);
+      }
       const { account, model: id } = parseModelId(model);
       if (account === "claude") {
         const abortController = new AbortController();

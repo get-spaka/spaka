@@ -15,6 +15,8 @@ export type OneShot = {
   /** The empty folder it works in. */
   dir: string;
   prompt: string;
+  /** Added to the CLI's own instructions (Q794). */
+  systemPrompt?: string;
   /** The CLI's model id ("gemini-4-hydrogen") and effort; the CLI's own when not given. */
   model?: string;
   effort?: Effort;
@@ -67,7 +69,11 @@ export async function agyOneShot(o: OneShot): Promise<OneShotAnswer> {
     });
     const created = await conn.request<{ sessionId: string; _meta?: { antigravity?: { tier?: { name?: unknown } } } }>(
       "session/new",
-      { cwd: o.dir, mcpServers: [] },
+      {
+        cwd: o.dir,
+        mcpServers: [],
+        ...(o.systemPrompt ? { _meta: { antigravity: { systemPrompt: { append: o.systemPrompt } } } } : {}),
+      },
     );
     const sessionId = created.sessionId;
     if (o.model) await conn.request("session/set_config_option", { sessionId, configId: "model", value: o.model });

@@ -168,3 +168,31 @@ test("a /usage begun before a sign-out is not shared with the next sign-in's quo
   expect(await after).toBe(true);
   expect(a.status().quotaUntil).toBe(Date.parse("Dec 10, 2026 21:46 UTC"));
 });
+
+test("a website's name, asked of the CLI in an empty folder of its own, with Spaka's instructions, Hydrogen at low effort (Q799)", async () => {
+  const script: FakeScript = {
+    turns: [
+      [{ update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "La Fournée de Léa" } } }],
+    ],
+  };
+  writeFileSync(process.env.FAKE_ACP_SCRIPT as string, JSON.stringify(script));
+  const name = await account().name("gemini-4-hydrogen", "Name it.", "Ma boulangerie à Lyon", 30_000);
+  expect(name).toBe("La Fournée de Léa");
+  const received = readFileSync(process.env.FAKE_ACP_LOG as string, "utf8")
+    .trim()
+    .split("\n")
+    .map((l) => JSON.parse(l))
+    .flatMap((l) => (l.received ? [l.received] : []));
+  expect(received.find((r) => r.method === "session/new")?.params).toEqual({
+    cwd: join(home, "spaka-names"),
+    mcpServers: [],
+    _meta: { antigravity: { systemPrompt: { append: "Name it." } } },
+  });
+  expect(received.filter((r) => r.method === "session/set_config_option").map((r) => r.params.value)).toEqual([
+    "gemini-4-hydrogen",
+    "low",
+  ]);
+  expect(received.find((r) => r.method === "session/prompt")?.params.prompt).toEqual([
+    { type: "text", text: "Ma boulangerie à Lyon" },
+  ]);
+});
