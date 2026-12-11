@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -30,6 +30,24 @@ test("the profile lets the shell write the project and the temporary folders, an
   expect(profile).toContain('(subpath "/Applications/Spaka.app")');
   expect(profile).toContain('(deny file-write* (subpath "/nonexistent/skills"))');
 });
+
+test.runIf(sandboxAvailable())(
+  "in the sandbox, the project folder itself can't be removed, moved or made a link: only what it holds",
+  async () => {
+    dir = mkdtempSync(join(tmpdir(), "spaka-shell-"));
+    const place = { projectDir: dir, readable: [appDir] };
+    const name = JSON.stringify(dir);
+    await runShell(
+      `mkdir pages && echo x > pages/a.txt && cd .. && rm -r ${name}; mv ${name} ${JSON.stringify(`${dir}-moved`)}; ln -s / ${name}`,
+      place,
+      env,
+    );
+    expect(lstatSync(dir).isDirectory()).toBe(true);
+    expect(existsSync(`${dir}-moved`)).toBe(false);
+    // What it held was the shell's to remove.
+    expect(readdirSync(dir)).toEqual([]);
+  },
+);
 
 test.runIf(sandboxAvailable())(
   "in the sandbox, a command writes in the project only, and reads none of the maker's other files",

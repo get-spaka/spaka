@@ -89,6 +89,12 @@ export function confinedProfile({ readable, writable, readOnly = [], executables
     "(allow default)",
     "(deny file-write*)",
     `(allow file-write* ${writable.map((dir) => `(subpath ${quote(real(dir))})`).join(" ")} (literal "/dev/null") (literal "/dev/zero") (regex #"^/dev/tty") (regex #"^/dev/fd/") (literal "/dev/dtracehelper"))`,
+    // The writable folders themselves stay: never removed, moved or made a link to
+    // elsewhere, which the next profile, made from their paths, would then open.
+    `(deny file-write* ${writable
+      .filter((dir) => !dir.startsWith("/dev/"))
+      .map((dir) => `(literal ${quote(real(dir))})`)
+      .join(" ")})`,
     ...readOnly.map((dir) => `(deny file-write* (subpath ${quote(real(dir))}))`),
     '(deny file-read* (subpath "/Users") (subpath "/Volumes"))',
     `(allow file-read* (literal "/Users") ${readHere.map((dir) => `(subpath ${quote(dir)})`).join(" ")})`,
