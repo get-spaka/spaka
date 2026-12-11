@@ -86,8 +86,17 @@ export function useHistory(projectId: string | undefined) {
 const NO_STATUS: AgentStatus = {
   auth: "unknown",
   hasApiKey: false,
-  accounts: { chatgpt: false, openai: false, gemini: false, vertex: false, openrouter: false, mistral: false },
+  accounts: {
+    chatgpt: false,
+    antigravity: false,
+    openai: false,
+    gemini: false,
+    vertex: false,
+    openrouter: false,
+    mistral: false,
+  },
   chatgpt: { signingIn: false },
+  antigravity: { signingIn: false, version: "" },
   models: [],
 };
 

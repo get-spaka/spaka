@@ -1158,3 +1158,53 @@ test("an edit named by its location, then its arguments, or by a diff alone: sho
     expect.objectContaining({ file_path: "pages/index.liquid", old_string: "Bonjour" }),
   ]);
 });
+
+test("the plan's name from the session, and what a failed turn says of the account: its quota, its sign-in", async () => {
+  script({
+    plan: "Google AI Pro",
+    turns: [[{ fail: "Quota exhausted for Gemini Models" }], [{ fail: "401 Unauthorized" }], []],
+  });
+  const plans: string[] = [];
+  let quotas = 0;
+  const outcomes: string[] = [];
+  let items: ConversationItem[] = [];
+  const events: ConversationEvent[] = [];
+  let ended: (() => void) | undefined;
+  const s = new AcpSession(
+    project,
+    dataDir,
+    {
+      command: () => ({ cmd: process.execPath, args: [agentFile] }),
+      home,
+      kit: () => ({ tools, checks }),
+      instructions: () => "",
+      sandbox: false,
+      readable: [],
+      onPlan: (p) => plans.push(p),
+      onQuota: () => quotas++,
+    },
+    {
+      onConversation: (e) => {
+        events.push(e);
+        items = applyEvent(items, e);
+        if (e.type === "turn-end") ended?.();
+      },
+      onAccount: (_account, outcome) => outcomes.push(outcome),
+    },
+  );
+  open.push(s);
+  const turn = (text: string) =>
+    new Promise<void>((resolve) => {
+      ended = resolve;
+      s.send(text);
+    });
+  await turn("Un site");
+  expect(plans).toEqual(["Google AI Pro"]);
+  expect(quotas).toBe(1);
+  expect(events.at(-1)).toMatchObject({ type: "turn-end", status: "failed", error: en.errors.agyQuota });
+  await turn("Encore");
+  expect(events.at(-1)).toMatchObject({ type: "turn-end", status: "failed", error: en.errors.accountNeeded });
+  await turn("Encore");
+  expect(events.at(-1)).toMatchObject({ type: "turn-end", status: "done" });
+  expect(outcomes).toEqual(["denied", "ok"]);
+});

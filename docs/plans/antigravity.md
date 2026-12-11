@@ -2,14 +2,14 @@
 
 Decisions Q789-Q802 (`docs/v2.0-decisions.md`, section "Antigravity on a Google AI subscription"). Spike 6's report: `docs/spikes/antigravity.md`; its code on the branch `spike/antigravity`, not merged.
 
-## Status (2026-12-11): slices 0 to 2 built
+## Status (2026-12-11): slices 0 to 3 built
 
 | Slice | Done | Commits |
 |---|---|---|
 | 0. The session in the app | 2026-12-10 | #185 (6eb6f77a) |
 | 1. Questions, plans and checks | 2026-12-11 | #186 (e2dc1556) |
-| 2. Spaka's copy of the CLI, and a first try on Windows | 2026-12-11 | this branch's pull request |
-| 3. The account, its models, its state | | |
+| 2. Spaka's copy of the CLI, and a first try on Windows | 2026-12-11 | #187 (ecf559fc) |
+| 3. The account, its models, its state | 2026-12-11 | this branch's pull request |
 | 4. Signing in and out | | |
 | 5. The names | | |
 | 6. Antigravity's own images | | |
@@ -139,6 +139,18 @@ The logic only; what the maker sees waits for slice 8.
 - **The plan's name** (`Google AI Pro`, `Ultra`): the spike read it only in the registry server's `authenticate` answer, which a kept token no longer calls. Its source with the CLI is to be found: `/usage`, `agy login --status`, or kept from the first sign-in.
 - **The order of the accounts** (Q802): a new website takes the first connected account of an order the maker sets, kept in Spaka's settings. The default order comes with the proposals (slice 7).
 - **Tests**: `models.test.ts`, the troubles, the order.
+
+**As built** (slice 3):
+
+- The models are in `agent/acp/models.json` (`acp/models.ts`), beside the session they run on.
+- The account is `acp/account.ts`: connected when the CLI's token file is in Spaka's place for it (`.gemini/antigravity-cli/antigravity-oauth-token`, Q795); its plan's name and its quota's return time kept beside it in `spaka-account.json`, the plan forgotten with the sign-out.
+- **The plan's name** was found in every `session/new` and `session/resume` answer, `_meta.antigravity.tier.name` ("Google AI Pro"): the session tells the account at each start.
+- **The quota:** the CLI holds the words "Quota exhausted" and "Quota limit reached". A turn refused with them (or `RESOURCE_EXHAUSTED`, 429) is the `quota` trouble, with its own message to the maker (`errors.agyQuota`), and the account asks `/usage` in a session of its own, in an empty folder (`acp/one-shot.ts`), for the time the Gemini models' limit at 0% comes back. Until then the account cannot work; at that time the trouble goes by itself, and with no time known, at the next check of the accounts.
+- A sign-in refused is `denied`, the provider not answering `no-answer`, as for the other accounts (`outcomeOf`).
+- Starting the CLI under the sandbox moved to `acp/spawn.ts`, for the session, `/usage` and the names (slice 5).
+- **The order** is `accountOrder` in the app's settings, each account once; `status.models` follows it, so a new website takes the first connected account's default (`usableModel`). Empty, it is Spaka's order, Antigravity after ChatGPT, until the proposals (slice 7).
+- `SPAKA_AGY` is no longer needed: a website on an Antigravity model uses Spaka's copy of the CLI; `SPAKA_AGY` still names another CLI for a developer.
+- Real check with Matt's sign-in (`e2e`, not committed): the three models listed, a website built on Hydrogen in 73 s, the plan named "Google AI Pro" afterward.
 
 ### 4. Signing in and out
 

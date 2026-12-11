@@ -53,7 +53,10 @@ export const piModelId = (account: PiAccount, id: string) => `${account}/${id}`;
  */
 export function parseModelId(id: string): { account: "claude"; model: string } | { account: PiAccount; model: string } {
   const account = accountOf(id);
-  return account === "claude" ? { account, model: id } : { account, model: id.slice(account.length + 1) };
+  // Antigravity's models run on its own CLI (acp/), never on this harness.
+  return account === "claude" || account === "antigravity"
+    ? { account: "claude", model: id }
+    : { account, model: id.slice(account.length + 1) };
 }
 
 /**

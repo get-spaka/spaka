@@ -69,6 +69,7 @@ describe("the accounts", () => {
     const status = await invoke("agent:status");
     expect(status.accounts).toEqual({
       chatgpt: false,
+      antigravity: false,
       openai: false,
       gemini: true,
       vertex: false,

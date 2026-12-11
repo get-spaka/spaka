@@ -412,6 +412,8 @@ export const en = {
       "The model of this website or app could not reach Vertex AI: the Google Cloud sign-in made with gcloud has ended, or does not give access to the project. Run gcloud auth application-default login in a terminal, then send your message again.",
     noAnswer: "Spaka couldn't reach the AI provider. Check your internet connection, then send your message again.",
     agentStopped: "The agent stopped before finishing. You can send your message again.",
+    agyQuota:
+      "Your Google AI plan has used up its quota for now. It comes back later; meanwhile, pick a model of another account below.",
     agentLimit: "The agent stopped: it reached the limit of steps for one message.",
     notIsolated: "The agent did not start in Spaka's isolated setup, so it was stopped.",
   },
@@ -480,6 +482,7 @@ export const en = {
     providers: {
       claude: "Anthropic",
       chatgpt: "OpenAI",
+      antigravity: "Google",
       openai: "OpenAI",
       gemini: "Google",
       vertex: "Google Cloud",
@@ -540,6 +543,7 @@ export const en = {
     names: {
       claude: "Claude",
       chatgpt: "ChatGPT",
+      antigravity: "Antigravity",
       openai: "OpenAI",
       gemini: "Gemini",
       vertex: "Vertex AI",

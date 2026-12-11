@@ -74,6 +74,7 @@ import {
 } from "../shared/ipc";
 import { acceleratorOf, type Command } from "../shared/shortcuts";
 import { en as t } from "../shared/strings/en";
+import { AgyAccount } from "./agent/acp/account";
 import { Agent, projectNameFrom } from "./agent/agent";
 import { ensureAgy } from "./agent/antigravity-cli";
 import { AgentAuth } from "./agent/auth";
@@ -933,6 +934,21 @@ async function main() {
   /** Which of Spaka's tools a website's agent is given: changed, its session starts again with them. */
   const toolsKey = (project: { id: string; model?: string }) =>
     [imageModelOf(project) && "images", gitSync.settings(project.id) && "git"].filter(Boolean).join(",");
+  // Antigravity's own place in Spaka's data: its settings, its sign-in, its conversations (Q796).
+  const agyHome = process.env.SPAKA_AGY_HOME || join(userData, "antigravity");
+  const agy = new AgyAccount({
+    home: agyHome,
+    command: async (onProgress) => ({
+      cmd:
+        process.env.SPAKA_AGY && process.env.SPAKA_AGY !== "1"
+          ? process.env.SPAKA_AGY
+          : await ensureAgy(userData, { onProgress }),
+      args: [],
+    }),
+    sandbox: true,
+    changed: () => agent && ipc.emit("agent:status", agent.status()),
+    log: (line) => log("antigravity", line),
+  });
   agent = new Agent({
     auth,
     session: {
@@ -977,26 +993,19 @@ async function main() {
         },
       },
     },
-    // Antigravity over ACP (Q789-Q799). Until Spaka lists the account
-    // (docs/plans/antigravity.md, slice 3), only when SPAKA_AGY is set: "1" for
-    // Spaka's pinned copy of the CLI (Q800), downloaded at first use, or a CLI's path.
-    ...(process.env.SPAKA_AGY
-      ? {
-          acp: {
-            command: async () => ({
-              cmd: process.env.SPAKA_AGY === "1" ? await ensureAgy(userData) : (process.env.SPAKA_AGY as string),
-              args: [],
-            }),
-            home: process.env.SPAKA_AGY_HOME || join(userData, "antigravity"),
-            kit: kitFor,
-            instructions: (family, listed, search) =>
-              instructionsFor(settings.get().replyStyle, family, listed, search),
-            skills,
-            sandbox: true,
-            readable: launcher.readable,
-          },
-        }
-      : {}),
+    // Antigravity over ACP on the maker's Google AI plan (Q789-Q802). SPAKA_AGY names
+    // another CLI to run, for a developer; Spaka's pinned copy otherwise (Q800).
+    acp: {
+      command: () => agy.command(),
+      home: agyHome,
+      kit: kitFor,
+      instructions: (family, listed, search) => instructionsFor(settings.get().replyStyle, family, listed, search),
+      skills,
+      sandbox: true,
+      readable: launcher.readable,
+    },
+    agy,
+    accountOrder: () => settings.get().accountOrder,
     modelsFile: join(userData, "claude-models.json"),
     dataFor: (id) => projects.dataFor(id),
     emitConversation: (projectId, event, seq) => {
@@ -1350,6 +1359,8 @@ async function main() {
     if (next.appearance !== before.appearance) nativeTheme.themeSource = next.appearance;
     // The agent's instructions say how it writes to the maker: idle agents start again with the new style.
     if (next.replyStyle !== before.replyStyle) agent.instructionsChanged();
+    // The models follow the order of the accounts (Q802).
+    if (next.accountOrder.join() !== before.accountOrder.join()) ipc.emit("agent:status", agent.status());
     ipc.emit("settings:changed", next);
     return next;
   });

@@ -17,7 +17,9 @@ export type FakeStep =
   /** Waits for session/cancel, then ends the turn as cancelled. */
   | { waitCancel: true }
   /** The process ends in the middle of the turn. */
-  | { exit: number };
+  | { exit: number }
+  /** The prompt fails with this error, as the CLI answers one Google refused. */
+  | { fail: string };
 
 export type FakeScript = {
   /** session/new refuses until `authenticate` was called. */
@@ -30,6 +32,8 @@ export type FakeScript = {
   modelRefused?: boolean;
   /** The ids session/resume accepts. */
   resumable?: string[];
+  /** The plan the sessions name, as `_meta.antigravity.tier.name`. */
+  plan?: string;
   turns: FakeStep[][];
 };
 
@@ -52,6 +56,7 @@ log({ start: { argv: process.argv.slice(2), env: { HOME: process.env.HOME, AGY_C
 const send = (o) => process.stdout.write(JSON.stringify(o) + "\n");
 let signedIn = !script.signedOut, nextId = 1000, cancelled, onCancel, cwd, mcpUrl, sessionId;
 const waiting = new Map();
+const tier = script.plan ? { _meta: { antigravity: { tier: { name: script.plan, id: "g1-pro-tier" } } } } : {};
 const ask = (method, params) => new Promise((resolve) => { const id = nextId++; waiting.set(id, resolve); send({ jsonrpc: "2.0", id, method, params }); });
 async function play(steps) {
   for (const step of steps) {
@@ -65,6 +70,7 @@ async function play(steps) {
     }
     else if (step.waitCancel) { if (!cancelled) await new Promise((r) => { onCancel = r; }); return "cancelled"; }
     else if (step.exit !== undefined) process.exit(step.exit);
+    else if (step.fail !== undefined) return { error: step.fail };
   }
   return "end_turn";
 }
@@ -80,11 +86,11 @@ createInterface({ input: process.stdin }).on("line", async (line) => {
     case "session/new":
       if (!signedIn) return fail(-32000, "Authentication required");
       cwd = msg.params.cwd; mcpUrl = msg.params.mcpServers?.[0]?.url; sessionId = "s-new";
-      return ok({ sessionId });
+      return ok({ sessionId, ...tier });
     case "session/resume":
       if (!(script.resumable ?? []).includes(msg.params.sessionId)) return fail(-32002, "Resource not found");
       cwd = msg.params.cwd; mcpUrl = msg.params.mcpServers?.[0]?.url; sessionId = msg.params.sessionId;
-      return ok({});
+      return ok({ ...tier });
     case "session/set_config_option": if (script.modelRefused && msg.params.configId === "model") return fail(-32602, "Unknown model " + msg.params.value); return ok({});
     case "session/set_mode": if (script.slowModeMs) await new Promise((r) => setTimeout(r, script.slowModeMs)); return ok({});
     case "session/cancel": cancelled = true; if (onCancel) onCancel(); return;
@@ -93,6 +99,7 @@ createInterface({ input: process.stdin }).on("line", async (line) => {
       const turn = count("session/prompt") - 1;
       cancelled = false;
       const stopReason = await play(script.turns[turn] ?? []);
+      if (stopReason.error) return fail(-32603, stopReason.error);
       return ok({ stopReason });
     }
     default: if (msg.id !== undefined) fail(-32601, "Method not found: " + msg.method);

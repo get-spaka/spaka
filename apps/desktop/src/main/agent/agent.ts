@@ -25,6 +25,7 @@ import {
   type Effort,
   type KeyAccount,
   type ModelChoice,
+  orderedAccounts,
   type ProjectInfo,
   type SignInMethod,
 } from "../../shared/ipc";
@@ -40,7 +41,10 @@ import {
   type TurnOutcome,
   troubleOf,
 } from "./account-trouble";
+import type { AgyAccount } from "./acp/account";
+import { agyChoices } from "./acp/models";
 import { type AcpDeps, AcpSession, isAntigravity } from "./acp/session";
+import { AGY_VERSION } from "./antigravity-cli";
 import type { AgentAuth, AuthState } from "./auth";
 import { CLAUDE_MODELS, claudeChoices } from "./claude-models";
 import { handoverNote } from "./handover";
@@ -67,6 +71,10 @@ export type AgentOptions = {
   };
   /** Google's Antigravity CLI over ACP, on the maker's Google sign-in (Q789-Q799). */
   acp?: AcpDeps;
+  /** Antigravity's account: connected, its plan, its quota (Q796-Q801). */
+  agy?: AgyAccount;
+  /** The maker's order of the accounts, for a new website (Q802). */
+  accountOrder?: () => readonly AgentAccount[];
   /** Where the models Claude offers are kept between launches. */
   modelsFile?: string;
   dataFor: (projectId: string) => string;
@@ -86,6 +94,9 @@ export type AgentOptions = {
 /** How long a website's name may take before the one from the first sentence is kept. */
 const NAMING_TIMEOUT = 30_000;
 
+/** How long a quota used up with no return time known blocks Antigravity's account (Q801). */
+const QUOTA_UNKNOWN_MS = 10 * 60_000;
+
 /** The troubles in the status only when there are some. */
 function withTrouble(trouble: AgentStatus["trouble"]) {
   return trouble ? { trouble } : {};
@@ -101,6 +112,7 @@ export class Agent {
   private current: ProjectInfo | undefined;
   private authState: AuthState | undefined;
   /** What went wrong with the accounts (Q776). */
+  private quotaTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly troubles = new AccountTroubles(() => this.o.emitStatus(this.status()));
   /** ChatGPT's sign-in was under way at the last change of the accounts. */
   private chatgptSigningIn = false;
@@ -122,6 +134,49 @@ export class Agent {
           return listed ? [{ ...m, name: listed.name }] : [];
         });
     } catch {}
+    // A quota used up when Spaka quit stays so until its time (Q801); one past is forgotten.
+    const until = o.agy?.status().quotaUntil;
+    if (until && until > Date.now()) {
+      this.troubles.set("antigravity", "quota");
+      this.armQuota();
+    } else o.agy?.clearQuota();
+  }
+
+  /** Antigravity's quota used up (Q801): its trouble, and when it comes back, asked of `/usage`. */
+  private agyQuota() {
+    const agy = this.o.agy;
+    if (!agy) return;
+    this.troubles.set("antigravity", "quota");
+    clearTimeout(this.quotaTimer);
+    void agy
+      .quotaUsedUp()
+      .then((usedUp) => {
+        // Cleared meanwhile (a turn done): the time it gave is not kept, nor brought back at the next launch.
+        if (this.troubles.get("antigravity") !== "quota") return agy.clearQuota();
+        // A limit of a moment, with every limit of the plan left: nothing to wait for.
+        if (!usedUp) this.clearAgyQuota();
+        else this.armQuota();
+      })
+      .catch((e) => {
+        log("agent", "antigravity usage failed", { error: errorText(e) });
+        if (this.troubles.get("antigravity") === "quota") this.armQuota();
+      });
+  }
+
+  /** The quota's trouble goes at its time; with no time known, after a while, so that the next message tells. */
+  private armQuota() {
+    clearTimeout(this.quotaTimer);
+    const until = this.o.agy?.status().quotaUntil;
+    const wait = until ? until - Date.now() : QUOTA_UNKNOWN_MS;
+    this.quotaTimer = setTimeout(() => this.clearAgyQuota(), Math.min(Math.max(0, wait), 2 ** 31 - 1));
+    this.quotaTimer.unref?.();
+  }
+
+  private clearAgyQuota() {
+    clearTimeout(this.quotaTimer);
+    this.quotaTimer = undefined;
+    this.o.agy?.clearQuota();
+    if (this.troubles.get("antigravity") === "quota") this.troubles.set("antigravity", undefined);
   }
 
   /** The project shown; its agent starts now so that the first message does not wait. */
@@ -380,6 +435,17 @@ export class Agent {
     const connected = this.o.pi?.accounts.connected() ?? [];
     const chatgpt = this.o.pi?.accounts.chatgptState();
     const vertexGcloud = this.o.pi?.accounts.vertexGcloud();
+    const agy = this.o.agy;
+    const agyConnected = !!agy?.connected();
+    const connectedTo = (a: AgentAccount) =>
+      a === "claude" ? this.authState?.loggedIn !== false : a === "antigravity" ? agyConnected : connected.includes(a);
+    // The models in the maker's order of the accounts (Q802): a new website takes the first connected.
+    const order = orderedAccounts(this.o.accountOrder?.() ?? []);
+    const models = [
+      ...(this.authState?.loggedIn !== false ? this.claudeModels : []),
+      ...piChoices(connected),
+      ...(agyConnected ? agyChoices() : []),
+    ].sort((a, b) => order.indexOf(a.account) - order.indexOf(b.account));
     return {
       auth: auth.signingIn
         ? "signing-in"
@@ -394,6 +460,7 @@ export class Agent {
       signInFailed: auth.signInFailed || undefined,
       accounts: {
         chatgpt: connected.includes("chatgpt"),
+        antigravity: agyConnected,
         openai: connected.includes("openai"),
         gemini: connected.includes("gemini"),
         vertex: connected.includes("vertex"),
@@ -402,10 +469,9 @@ export class Agent {
       },
       ...(vertexGcloud ? { vertexGcloud: { project: vertexGcloud.project, signedIn: vertexGcloud.signedIn } } : {}),
       chatgpt: { signingIn: !!chatgpt?.signingIn, ...(chatgpt?.failed ? { failed: chatgpt.failed } : {}) },
-      models: [...(this.authState?.loggedIn !== false ? this.claudeModels : []), ...piChoices(connected)],
-      ...withTrouble(
-        this.troubles.of((a) => (a === "claude" ? this.authState?.loggedIn !== false : connected.includes(a))),
-      ),
+      antigravity: agy?.status() ?? { signingIn: false, version: AGY_VERSION },
+      models,
+      ...withTrouble(this.troubles.of(connectedTo)),
     };
   }
 
@@ -416,6 +482,10 @@ export class Agent {
    */
   async checkAccounts({ signIn = true } = {}) {
     this.troubles.forgetUnreachable();
+    // A quota whose return time is unknown may be back: the next message tells.
+    const agy = this.o.agy;
+    if (this.troubles.get("antigravity") === "quota" && agy && !agy.asking && !agy.status().quotaUntil)
+      this.clearAgyQuota();
     // gcloud's sign-in, made again in a terminal, is tried by the next message.
     if (this.troubles.get("vertex") === "ended" && this.o.pi?.accounts.vertexGcloud()?.signedIn)
       this.troubles.set("vertex", undefined);
@@ -443,7 +513,11 @@ export class Agent {
     const onKey =
       account === "claude"
         ? this.o.auth.hasApiKey
-        : account !== "chatgpt" && (account !== "vertex" || !!this.o.pi?.accounts.hasVertexKey());
+        : account !== "chatgpt" &&
+          account !== "antigravity" &&
+          (account !== "vertex" || !!this.o.pi?.accounts.hasVertexKey());
+    // A turn done on Antigravity: its quota is back.
+    if (account === "antigravity" && outcome === "ok") this.clearAgyQuota();
     this.troubles.set(account, troubleOf(outcome, onKey));
   }
 
@@ -538,7 +612,17 @@ export class Agent {
     };
     const pi = this.o.pi;
     if (isAntigravity(project.model) && this.o.acp) {
-      session = new AcpSession(project, this.o.dataFor(id), this.o.acp, handlers);
+      const agy = this.o.agy;
+      session = new AcpSession(
+        project,
+        this.o.dataFor(id),
+        {
+          ...this.o.acp,
+          onPlan: (plan) => agy?.notePlan(plan),
+          onQuota: () => this.agyQuota(),
+        },
+        handlers,
+      );
       this.sessions.set(id, session);
       return session;
     }

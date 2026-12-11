@@ -16,6 +16,8 @@ export const NAMING_DEFAULTS: Record<AgentAccount, string> = {
   vertex: "vertex/gemini-3.8-flash",
   openai: "openai/gpt-6.1-terra",
   chatgpt: "chatgpt/gpt-6.1-terra",
+  // Q799: Hydrogen at low names the websites of Antigravity's account.
+  antigravity: "antigravity/gemini-4-hydrogen",
   openrouter: "openrouter/openai/gpt-6.1-terra",
   mistral: "mistral/mistral-small-2603",
 };
@@ -25,6 +27,8 @@ export const NAMING_DEFAULTS: Record<AgentAccount, string> = {
  * each of their accounts that names without being on offer (Mistral Small 4).
  */
 export function namingOffered(models: { id: string; account: AgentAccount }[]): string[] {
+  // Antigravity names websites once slice 5 asks its CLI (Q799); until then, none of its models.
+  models = models.filter((m) => m.account !== "antigravity");
   const ids = models.map((m) => m.id);
   const small = [...new Set(models.map((m) => NAMING_DEFAULTS[m.account]))].filter((id) => !ids.includes(id));
   return [...ids, ...small];
