@@ -61,7 +61,7 @@ type Attempt = {
 };
 
 /** Ends a process and, on Windows, the processes it started (as pi/shell.ts does). */
-function end(child: ChildProcessWithoutNullStreams) {
+export function end(child: ChildProcessWithoutNullStreams) {
   // Ended already: its pid may be another process's by now.
   if (child.exitCode !== null || child.signalCode !== null) return;
   if (process.platform === "win32" && child.pid)

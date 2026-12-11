@@ -14,7 +14,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { builtSandbox } from "../sandbox-for-tests";
 import { windowsConfine } from "../windows-sandbox";
-import { AgyAccount, besideHome, tokenFile, usageReset } from "./account";
+import { AgyAccount, besideHome, readUsage, tokenFile, usageReset } from "./account";
 import { FAKE_AGENT, type FakeScript, type FakeStep } from "./fake-agent";
 import { agyChoices } from "./models";
 
@@ -95,6 +95,36 @@ test("when the quota comes back, from agy usage: the latest of the Gemini models
   // The Claude group's limit empty is not the Gemini models'.
   expect(usageReset(usage(0.92, 0.4, 0))).toEqual({ usedUp: false });
   expect(usageReset({})).toEqual({ usedUp: true });
+  // A crumb left counts as nothing.
+  expect(usageReset(usage(0.92, 0.0002))).toEqual({ usedUp: true, until: Date.parse("2026-12-10T21:46:00Z") });
+});
+
+test("a limit the CLI prints with no fraction (a field holding nothing is left out) is used up, if it has a reset time", () => {
+  const omitted = usage(0.92, 0);
+  const five = omitted.command.data.groups[0]?.buckets[1] as { remaining_fraction?: number };
+  delete five.remaining_fraction;
+  expect(usageReset(omitted)).toEqual({ usedUp: true, until: Date.parse("2026-12-10T21:46:00Z") });
+  // Neither a fraction nor a time: untouched, as the CLI prints a limit nothing used.
+  const untouched = usage(0.92, 0.5);
+  const b = untouched.command.data.groups[0]?.buckets[1] as { remaining_fraction?: number; reset_time?: string };
+  delete b.remaining_fraction;
+  delete b.reset_time;
+  expect(usageReset(untouched)).toEqual({ usedUp: false });
+});
+
+test("agy usage's JSON is its last line that is one: a notice printed before it is not", async () => {
+  const notice = join(dir, "notice-agy.cjs");
+  writeFileSync(
+    notice,
+    `process.stdout.write("A new version is out.\\n" + ${JSON.stringify(JSON.stringify(USAGE))} + "\\n");`,
+  );
+  mkdirSync(home, { recursive: true });
+  const read = await readUsage({
+    command: async () => ({ cmd: process.execPath, args: [notice] }),
+    home,
+    sandbox: false,
+  });
+  expect(usageReset(read)).toEqual({ usedUp: true, until: Date.parse("2026-12-10T21:46:00Z") });
 });
 
 test("the quota used up: its return time asked of the CLI's usage, no model's turn; kept until then", async () => {

@@ -9,7 +9,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import type { AntigravityStatus } from "../../../shared/ipc";
 import { AGY_VERSION, type AgyDownload } from "../antigravity-cli";
 import { ownFile } from "./brain-file";
-import { AgyLogin } from "./login";
+import { AgyLogin, end } from "./login";
 import { agyOneShot } from "./one-shot";
 import { type AgyCommand, type AgyWindows, spawnAgy } from "./spawn";
 
@@ -291,11 +291,14 @@ export async function readUsage(o: {
   child.stdin.end();
   let out = "";
   let err = "";
-  child.stdout.on("data", (d) => (out += d));
-  child.stderr.on("data", (d) => (err += d));
+  child.stdout.setEncoding("utf8");
+  child.stderr.setEncoding("utf8");
+  child.stdout.on("data", (d: string) => (out += d));
+  child.stderr.on("data", (d: string) => (err += d));
   const code = await new Promise<number | null>((resolve, reject) => {
     const timer = setTimeout(() => {
-      child.kill();
+      // On Windows, the launcher and the CLI under it.
+      end(child);
       reject(new Error("Antigravity took too long to give its usage."));
     }, o.timeoutMs ?? 30_000);
     child.on("error", (e) => {
@@ -308,23 +311,37 @@ export async function readUsage(o: {
     });
   });
   if (code !== 0) throw new Error(`agy usage ended with ${code}: ${(err || out).trim().slice(-300)}`);
-  return JSON.parse(out) as AgyUsage;
+  // Its JSON, the last line that is one: a notice the CLI might print before it is not.
+  const json = out
+    .split(/\r?\n/)
+    .reverse()
+    .find((l) => l.trimStart().startsWith("{"));
+  if (!json) throw new Error(`agy usage printed no JSON: ${out.trim().slice(-300)}`);
+  return JSON.parse(json) as AgyUsage;
 }
+
+/** Below this fraction left, a limit counts as used up: Google may keep a crumb while it refuses turns. */
+const EMPTY = 0.001;
 
 /**
  * Whether the Gemini models' quota is used up and when it comes back: the
  * latest reset of their limits with nothing left. None empty: not used up. No
  * limit read: used up, as the CLI said, with no time.
+ *
+ * The CLI leaves out a field that holds nothing (a limit untouched has no
+ * reset time): a limit with a reset time and no fraction is taken as used
+ * up, one with neither as untouched.
  */
 export function usageReset(usage: AgyUsage): UsageReset {
-  const group = usage.command?.data?.groups?.find((g) => /gemini/i.test(g.name ?? ""));
-  const limits = (group?.buckets ?? []).flatMap((b) =>
-    typeof b.remaining_fraction === "number"
-      ? [{ left: b.remaining_fraction, at: Date.parse(b.reset_time ?? "") }]
-      : [],
+  const group = usage.command?.data?.groups?.find(
+    (g) => /gemini/i.test(g.name ?? "") || (g.buckets ?? []).some((b) => /^gemini-/.test(b.id ?? "")),
   );
+  const limits = (group?.buckets ?? []).flatMap((b) => {
+    const left = typeof b.remaining_fraction === "number" ? b.remaining_fraction : b.reset_time ? 0 : undefined;
+    return left === undefined ? [] : [{ left, at: Date.parse(b.reset_time ?? "") }];
+  });
   if (!limits.length) return { usedUp: true };
-  const empty = limits.filter((l) => l.left <= 0).map((l) => l.at);
+  const empty = limits.filter((l) => l.left < EMPTY).map((l) => l.at);
   if (!empty.length) return { usedUp: false };
   const known = empty.filter((at) => !Number.isNaN(at));
   return known.length ? { usedUp: true, until: Math.max(...known) } : { usedUp: true };
