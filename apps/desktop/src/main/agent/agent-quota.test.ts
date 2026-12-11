@@ -20,13 +20,16 @@ const agy = {
   quotaUsedUp: usage,
   signIn: async () => true,
   signOut: async () => {},
-  close: () => {},
+  close: () => {
+    closed++;
+  },
 } as unknown as AgyAccount & { quotaUsedUp: () => Promise<boolean> };
 
 let statuses: AgentStatus[];
+let closed = 0;
 const agent = () =>
   new Agent({
-    auth: { hasApiKey: false, env: () => ({}) },
+    auth: { hasApiKey: false, env: () => ({}), cancelSignIn: () => {} },
     session: {},
     agy,
     dataFor: () => "",
@@ -135,4 +138,10 @@ test("a sign-in that finished clears the account's trouble; signing out too", as
   turn(a, "denied");
   await a.signOutAntigravity();
   expect(trouble(a)).toBeUndefined();
+});
+
+test("the app quitting ends a sign-in under way", () => {
+  closed = 0;
+  agent().close();
+  expect(closed).toBe(1);
 });

@@ -138,10 +138,12 @@ export class AgyAccount {
    * `/usage` shows every limit of the Gemini models left.
    */
   quotaUsedUp(): Promise<boolean> {
-    this.usage ??= this.askUsage().finally(() => {
-      this.usage = undefined;
+    if (this.usage) return this.usage;
+    const usage: Promise<boolean> = this.askUsage().finally(() => {
+      if (this.usage === usage) this.usage = undefined;
     });
-    return this.usage;
+    this.usage = usage;
+    return usage;
   }
 
   private async askUsage(): Promise<boolean> {
@@ -178,6 +180,8 @@ export class AgyAccount {
   /** Signed out: the plan is forgotten with the sign-in. */
   forget() {
     this.era++;
+    // A /usage begun before is not the next sign-in's.
+    this.usage = undefined;
     this.keep({});
   }
 

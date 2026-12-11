@@ -39,12 +39,20 @@ const GOOGLE_PAGE = /https:\/\/accounts\.google\.com\/\S+(?=\s)/;
 /** How long `agy logout` may take (it may try to reach Google) before it is ended. */
 const LOGOUT_TIMEOUT = 15_000;
 
-type Attempt = { cancelled: boolean; child?: ChildProcessWithoutNullStreams; done?: Promise<boolean> };
+type Attempt = { code: boolean; cancelled: boolean; child?: ChildProcessWithoutNullStreams; done?: Promise<boolean> };
+
+/** Ends a process and, on Windows, the processes it started (as pi/shell.ts does). */
+function end(child: ChildProcessWithoutNullStreams) {
+  if (process.platform === "win32" && child.pid)
+    spawn("taskkill", ["/pid", String(child.pid), "/T", "/F"], { windowsHide: true }).on("error", () => {});
+  else child.kill();
+}
 
 export class AgyLogin {
   /** The sign-in under way, from its first moment (the CLI may still be downloading). */
   private attempt: Attempt | undefined;
   private logout: ChildProcessWithoutNullStreams | undefined;
+  private signingOut: Promise<void> | undefined;
   private current: AgyLoginState = { signingIn: false };
 
   constructor(private readonly o: AgyLoginOptions) {}
@@ -53,10 +61,15 @@ export class AgyLogin {
     return this.current;
   }
 
-  /** Signs in; true once the CLI says it is done. A second call while one runs waits for that one. */
+  /**
+   * Signs in; true once the CLI says it is done. A second call of the same kind
+   * while one runs waits for that one; of the other kind (a code instead of the
+   * browser), it takes its place.
+   */
   signIn({ code = false }: { code?: boolean } = {}): Promise<boolean> {
-    if (this.attempt?.done) return this.attempt.done;
-    const attempt: Attempt = { cancelled: false };
+    if (this.attempt?.done && this.attempt.code === code) return this.attempt.done;
+    this.cancel();
+    const attempt: Attempt = { code, cancelled: false };
     this.attempt = attempt;
     attempt.done = this.run(attempt, code).finally(() => {
       if (this.attempt === attempt) this.attempt = undefined;
@@ -67,6 +80,9 @@ export class AgyLogin {
   private async run(attempt: Attempt, code: boolean): Promise<boolean> {
     const mine = () => this.attempt === attempt;
     this.set({ signingIn: true });
+    // A sign-out still under way would clear the new sign-in's token: it ends first.
+    await this.signingOut;
+    if (attempt.cancelled) return false;
     let child: ChildProcessWithoutNullStreams;
     try {
       child = await this.spawn(code ? ["login", "--no-browser"] : ["login"]);
@@ -76,7 +92,7 @@ export class AgyLogin {
     }
     // Cancelled while the CLI was being fetched: it is not started for nothing.
     if (attempt.cancelled) {
-      child.kill();
+      end(child);
       return false;
     }
     attempt.child = child;
@@ -101,7 +117,8 @@ export class AgyLogin {
     const ok = exit === 0;
     const failed = ok || attempt.cancelled ? undefined : lastError(output);
     this.o.log?.(`login ${ok ? "done" : attempt.cancelled ? "cancelled" : `failed: ${failed}`}`);
-    if (mine() || ok) this.set({ signingIn: false, ...(failed ? { failed } : {}) });
+    // A sign-in given up tells its end only if no other has begun since.
+    if (mine() || (ok && !this.attempt)) this.set({ signingIn: false, ...(failed ? { failed } : {}) });
     return ok;
   }
 
@@ -118,7 +135,7 @@ export class AgyLogin {
     const attempt = this.attempt;
     if (!attempt) return;
     attempt.cancelled = true;
-    attempt.child?.kill();
+    if (attempt.child) end(attempt.child);
     this.attempt = undefined;
     this.set({ signingIn: false });
   }
@@ -126,27 +143,37 @@ export class AgyLogin {
   /** Ends whatever runs: the app quits. */
   close() {
     this.cancel();
-    this.logout?.kill();
+    if (this.logout) end(this.logout);
   }
 
   /** Signs out: the CLI clears its token, given a moment to tell Google. */
-  async signOut(): Promise<void> {
+  signOut(): Promise<void> {
     this.cancel();
+    // A failure told before is no longer the account's.
+    this.set({ signingIn: false });
+    const out = this.runLogout().finally(() => {
+      if (this.signingOut === out) this.signingOut = undefined;
+    });
+    this.signingOut = out;
+    return out;
+  }
+
+  private async runLogout(): Promise<void> {
     const child = await this.spawn(["logout"]);
     this.logout = child;
     child.stdin.on("error", () => {});
     child.stdin.end();
     await new Promise<void>((resolve) => {
       const timer = setTimeout(() => {
-        child.kill();
+        end(child);
         resolve();
       }, this.o.logoutTimeoutMs ?? LOGOUT_TIMEOUT);
-      const end = () => {
+      const done = () => {
         clearTimeout(timer);
         resolve();
       };
-      child.on("error", end);
-      child.on("close", end);
+      child.on("error", done);
+      child.on("close", done);
     });
     this.logout = undefined;
   }

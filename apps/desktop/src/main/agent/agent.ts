@@ -569,7 +569,8 @@ export class Agent {
 
   /** Closes Antigravity's sessions: the idle ones, and with `busy` those working too, stopped first. */
   private async closeAcp({ busy }: { busy: boolean }) {
-    for (const [id, s] of this.sessions) {
+    // The sessions there now: one started again below is not closed in turn.
+    for (const [id, s] of [...this.sessions]) {
       if (!(s instanceof AcpSession)) continue;
       if (s.busy) {
         if (!busy) continue;
@@ -577,6 +578,8 @@ export class Agent {
       }
       s.close();
       this.sessions.delete(id);
+      // The website shown starts its CLI again ahead of the next message, as at its opening.
+      if (!busy && id === this.current?.id) this.session(this.current).start();
     }
   }
 

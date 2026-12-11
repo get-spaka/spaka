@@ -150,3 +150,21 @@ test("a /usage begun before a sign-out keeps nothing of what it says", async () 
   expect(a.status()).not.toHaveProperty("plan");
   expect(a.status()).not.toHaveProperty("quotaUntil");
 });
+
+test("a /usage begun before a sign-out is not shared with the next sign-in's quota", async () => {
+  const script: FakeScript = {
+    turns: [
+      [{ update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: USAGE } } }],
+      [{ update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: USAGE } } }],
+    ],
+  };
+  writeFileSync(process.env.FAKE_ACP_SCRIPT as string, JSON.stringify(script));
+  const a = account();
+  const before = a.quotaUsedUp();
+  a.forget();
+  const after = a.quotaUsedUp();
+  expect(after).not.toBe(before);
+  expect(await before).toBe(false);
+  expect(await after).toBe(true);
+  expect(a.status().quotaUntil).toBe(Date.parse("Dec 10, 2026 21:46 UTC"));
+});

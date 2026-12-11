@@ -15,7 +15,7 @@ appendFileSync(process.env.FAKE_LOGIN_LOG, JSON.stringify(process.argv.slice(2))
 const argv = process.argv.slice(2);
 const page = "https://accounts.google.com/o/oauth2/auth?client_id=x&redirect_uri=";
 const signIn = () => { mkdirSync(join(token, ".."), { recursive: true }); writeFileSync(token, "{}"); process.exit(0); };
-if (argv[0] === "logout") { if (mode === "logoutHangs") setInterval(() => {}, 1000); else { rmSync(token, { force: true }); console.log("Signed out."); process.exit(0); } }
+if (argv[0] === "logout") { if (mode === "logoutHangs") setInterval(() => {}, 1000); else setTimeout(() => { rmSync(token, { force: true }); console.log("Signed out."); process.exit(0); }, mode === "logoutSlow" ? 300 : 0); }
 else 
 if (argv.includes("--no-browser")) {
   console.log("Open this URL in a browser to sign in with Google:\n\n  " + page + "https%3A%2F%2Fantigravity.google%2Foauth-callback&state=s\n");
@@ -113,19 +113,20 @@ test("signing out: the CLI clears its token", async () => {
 test("a second sign-in while one runs waits for it: one CLI, one browser", async () => {
   process.env.FAKE_LOGIN_MODE = "ok";
   l = login();
-  const [a, b] = await Promise.all([l.signIn(), l.signIn({ code: true })]);
+  const [a, b] = await Promise.all([l.signIn(), l.signIn()]);
   expect([a, b]).toEqual([true, true]);
   expect(calls()).toEqual([["login"]]);
 });
 
 test("Cancel while the CLI is still being fetched: it is not started afterward", async () => {
   process.env.FAKE_LOGIN_MODE = "ok";
-  let fetched: () => void = () => {};
+  let fetched: (() => void) | undefined;
   l = login(() => new Promise((r) => (fetched = () => r({ cmd: process.execPath, args: [fake] }))));
   const pending = l.signIn();
+  await until(() => !!fetched);
   l.cancel();
   expect(l.state().signingIn).toBe(false);
-  fetched();
+  fetched?.();
   expect(await pending).toBe(false);
   await new Promise((r) => setTimeout(r, 300));
   expect(existsSync(process.env.FAKE_LOGIN_LOG as string)).toBe(false);
@@ -152,6 +153,38 @@ test("a logout that hangs is ended after its time", async () => {
   const t0 = Date.now();
   await l.signOut();
   expect(Date.now() - t0).toBeLessThan(3000);
+});
+
+test("a sign-in with a code while the browser's runs takes its place", async () => {
+  process.env.FAKE_LOGIN_MODE = "hang";
+  l = login();
+  const browser = l.signIn();
+  await until(() => !!l.state().url);
+  const withCode = l.signIn({ code: true });
+  await until(() => !!l.state().awaitingCode);
+  l.submitCode("good");
+  expect(await withCode).toBe(true);
+  expect(await browser).toBe(false);
+});
+
+test("a sign-in right after Sign out waits for it: the new token is not cleared", async () => {
+  process.env.FAKE_LOGIN_MODE = "logoutSlow";
+  l = login();
+  const out = l.signOut();
+  process.env.FAKE_LOGIN_MODE = "ok";
+  expect(await l.signIn()).toBe(true);
+  await out;
+  expect(existsSync(tokenFile(home))).toBe(true);
+  expect(calls()).toEqual([["logout"], ["login"]]);
+});
+
+test("Sign out forgets a failure told before", async () => {
+  process.env.FAKE_LOGIN_MODE = "refused";
+  l = login();
+  await l.signIn();
+  expect(l.state().failed).toBeTruthy();
+  await l.signOut();
+  expect(l.state()).toEqual({ signingIn: false });
 });
 
 async function until(ok: () => boolean) {
