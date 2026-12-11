@@ -76,7 +76,8 @@ async function download(program: string, options: AgyOptions): Promise<string> {
       throw new Error(
         `The Antigravity CLI downloaded from ${pin.url} is not the one this release of Spaka expects: it was not kept.`,
       );
-    await (options.unpack ?? ((a, into) => untar(a, into, platform)))(archive, partial);
+    // The tar of the system Spaka runs on, whichever system's archive it is.
+    await (options.unpack ?? ((a, into) => untar(a, into, process.platform)))(archive, partial);
     rmSync(archive, { force: true });
     const name = platform === "win32" ? "antigravity.exe" : "antigravity";
     if (!existsSync(join(partial, name))) throw new Error(`${pin.url} holds no ${name}.`);
