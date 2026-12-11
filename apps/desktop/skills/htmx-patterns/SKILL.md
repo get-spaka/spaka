@@ -78,7 +78,7 @@ The fragment returns the next `<li>` elements and, when there are more, a new bu
 <div id="results" hx-get="/fragments/menu-search" hx-trigger="load"></div>
 ```
 
-The fragment reads `params.q`, and prints it, if it does, as `{{ params.q | escape }}`: a visitor wrote it. A static export serves each fragment once, without parameters: a filtered list or tabs driven by parameters work in the preview and with server exports, not on a static host. When the maker plans to publish statically, prefer plain HTML (all tabs in the page, shown and hidden with daisyUI's radio tabs or a details element).
+The fragment reads `params.q`; where it prints it, it writes `{{ params.q | escape }}`: a visitor wrote it. A static export serves each fragment once, without parameters: a filtered list or tabs driven by parameters work in the preview and with server exports, not on a static host. When the maker plans to publish statically, prefer plain HTML (all tabs in the page, shown and hidden with daisyUI's radio tabs or a details element).
 
 ## A form
 
