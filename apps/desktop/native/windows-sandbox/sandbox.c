@@ -5,7 +5,9 @@
 // maker's files grant none of them, so the program neither reads nor writes
 // them; the system's grant Users, so it reads them; the folders Spaka grants
 // its SID, it may write. The maker's processes and the session's named objects
-// let in the logon session's SID, so the program opens none of them.
+// let in the logon session's SID, which the program does not hold: it reads
+// no process's memory, and creates and opens no named object of the session
+// (Windows PowerShell's web requests fail for it).
 //
 //   spaka-sandbox.exe [--as antigravity] [--grant DIR]... [--grant-read DIR]... [--attributes DIR]... [-- COMMAND LINE]
 //   spaka-sandbox.exe --protect PID
@@ -22,11 +24,6 @@
 // access list lets the logon session's SID read a process's memory, which
 // the confined token no longer holds (Q812): this is a second lock. The
 // launcher closes its own process so too.
-//
-// Before it starts a program, it lets its SID create objects in the session's
-// named objects (Q812), by an entry no object made there inherits: what the
-// program makes there it holds, but neither it nor any other confined program
-// opens an object there by its name.
 //
 // The command line after " -- " is passed to CreateProcess as it was
 // written. The standard handles and the C runtime's handle block (which
@@ -47,9 +44,6 @@
 #include <stdlib.h>
 #include <tlhelp32.h>
 #include <wchar.h>
-#include <winternl.h>
-
-NTSTATUS NTAPI NtOpenDirectoryObject(PHANDLE, ACCESS_MASK, POBJECT_ATTRIBUTES);
 
 #define MAX_DIRS 64
 #define FAILED_TO_START 125
@@ -244,46 +238,6 @@ static DWORD protect(DWORD pid) {
   return err;
 }
 
-// Lets `sid` create objects in the session's named objects (Q812), by an entry
-// no object made there inherits: the objects made there inherit the logon
-// session's SID, the maker and the system, so a confined program holds what it
-// made, and opens nothing there by its name. The session's directory lets in
-// the logon session's SID, which the confined token does not hold: without it,
-// Windows PowerShell's web requests fail (rasapi32.dll does not start), and
-// any program that names a mutex or an event.
-static DWORD grant_named_objects(PSID sid) {
-  DWORD session = 0;
-  if (!ProcessIdToSessionId(GetCurrentProcessId(), &session)) return GetLastError();
-  if (!session) return 0;
-  wchar_t path[64];
-  swprintf(path, 64, L"\\Sessions\\%lu\\BaseNamedObjects", session);
-  UNICODE_STRING name;
-  RtlInitUnicodeString(&name, path);
-  OBJECT_ATTRIBUTES oa;
-  InitializeObjectAttributes(&oa, &name, OBJ_CASE_INSENSITIVE, NULL, NULL);
-  HANDLE dir;
-  NTSTATUS status = NtOpenDirectoryObject(&dir, READ_CONTROL | WRITE_DAC, &oa);
-  if (status < 0) return RtlNtStatusToDosError(status);
-  PACL old = NULL, acl = NULL;
-  PSECURITY_DESCRIPTOR sd = NULL;
-  DWORD err = GetSecurityInfo(dir, SE_KERNEL_OBJECT, DACL_SECURITY_INFORMATION, NULL, NULL, &old, NULL, &sd);
-  if (!err && !has_entry(old, sid, 0xF, 0)) {
-    EXPLICIT_ACCESSW ea = {0};
-    ea.grfAccessPermissions = 0xF;
-    ea.grfAccessMode = GRANT_ACCESS;
-    ea.grfInheritance = NO_INHERITANCE;
-    ea.Trustee.TrusteeForm = TRUSTEE_IS_SID;
-    ea.Trustee.TrusteeType = TRUSTEE_IS_UNKNOWN;
-    ea.Trustee.ptstrName = (LPWSTR)sid;
-    err = SetEntriesInAclW(1, &ea, old, &acl);
-    if (!err) err = SetSecurityInfo(dir, SE_KERNEL_OBJECT, DACL_SECURITY_INFORMATION, NULL, NULL, acl, NULL);
-  }
-  LocalFree(acl);
-  LocalFree(sd);
-  CloseHandle(dir);
-  return err;
-}
-
 // The restricted version of this process's token.
 static HANDLE restricted_token(void) {
   HANDLE token;
@@ -443,8 +397,6 @@ int wmain(int argc, wchar_t **argv) {
     fail("protecting the launcher");
   }
 
-  // Where the maker may not change it, the program names no object: it runs all the same.
-  grant_named_objects(sid_of(own_sid));
 
   HANDLE job = CreateJobObjectW(NULL, NULL);
   JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits = {0};

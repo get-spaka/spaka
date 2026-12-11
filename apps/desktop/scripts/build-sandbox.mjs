@@ -60,7 +60,6 @@ execFileSync(
     exe,
     source,
     "-ladvapi32",
-    "-lntdll",
   ],
   { stdio: "inherit" },
 );

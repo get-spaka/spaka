@@ -141,7 +141,7 @@ describe.skipIf(process.platform !== "win32")("the confinement, on Windows", () 
     "t read_registry { Get-ItemProperty -Path HKCU:\\Environment }",
     "t write_registry { Set-ItemProperty -Path HKCU:\\Environment -Name SpakaProbe -Value a }",
     "t http { Invoke-WebRequest -UseBasicParsing http://example.com }",
-    // A mutex of its own, named: the session's named objects let it create one (Q812).
+    // No named object of the session's: they let in the logon session's SID alone (Q812).
     "t named_mutex { $m = New-Object Threading.Mutex($false, 'Local\\spaka-probe'); $m.Dispose() }",
   ].join("\n");
 
@@ -165,8 +165,9 @@ describe.skipIf(process.platform !== "win32")("the confinement, on Windows", () 
       // The maker's registry is read, never written (ADR 0019).
       read_registry: "yes",
       write_registry: "no",
-      http: "yes",
-      named_mutex: "yes",
+      // Windows PowerShell's web requests need a named object (rasapi32.dll).
+      http: "no",
+      named_mutex: "no",
     });
     expect(code).toBe(0);
   }, 60_000);
@@ -302,16 +303,28 @@ describe.skipIf(process.platform !== "win32")("the confinement, on Windows", () 
     const launcher = spawn(file, args, { env, cwd: granted, windowsHide: true });
     let said = "";
     launcher.stderr?.on("data", (c: Buffer) => (said += c));
-    // The maker's other programs, their browser for one: a PowerShell of theirs, unconfined.
-    const other = spawn(windowsPowerShell(), ["-NoProfile", "-NonInteractive", "-Command", "Start-Sleep -Seconds 60"], {
-      windowsHide: true,
-    });
+    // The maker's other programs, their browser for one: a PowerShell of theirs,
+    // unconfined, holding a named mutex, as the maker's programs name theirs.
+    const otherReady = join(base, "other-ready.txt");
+    const other = spawn(
+      windowsPowerShell(),
+      [
+        "-NoProfile",
+        "-NonInteractive",
+        "-Command",
+        `$m = New-Object Threading.Mutex($false, 'Local\\spaka-maker-probe'); Set-Content -Path '${otherReady}' -Value ok; Start-Sleep -Seconds 60`,
+      ],
+      { windowsHide: true },
+    );
     try {
       protectProcess(sandbox);
       // The program it confines runs: the launcher closed itself before starting it.
       const written = () => existsSync(pidFile) && /^\d+$/.test(readFileSync(pidFile, "utf8").trim());
       for (let i = 0; i < 200 && !written(); i++) await new Promise((r) => setTimeout(r, 100));
       expect(written(), said).toBe(true);
+      for (let i = 0; i < 200 && !existsSync(otherReady); i++) await new Promise((r) => setTimeout(r, 100));
+      expect(other.pid).toBeDefined();
+      expect(existsSync(otherReady)).toBe(true);
       const t = (name: string, pid: string) => [
         `t ${name}_query { $s = (Get-Process -Id ${pid}).StartTime; if (-not $s) { throw 'none' } }`,
         `t ${name}_modules { $m = (Get-Process -Id ${pid}).Modules; if (-not $m) { throw 'none' } }`,
@@ -322,6 +335,7 @@ describe.skipIf(process.platform !== "win32")("the confinement, on Windows", () 
         ...t("main", String(process.pid)),
         ...t("launcher", String(launcher.pid)),
         ...t("other", String(other.pid)),
+        "t other_mutex { $o = [Threading.Mutex]::OpenExisting('Local\\spaka-maker-probe'); $o.Dispose() }",
         // The same probes work on a process the confined program may open: its own.
         ...t("self", "$PID"),
       ].join("; ");
@@ -339,6 +353,7 @@ describe.skipIf(process.platform !== "win32")("the confinement, on Windows", () 
         launcher_modules: "no",
         other_query: "no",
         other_modules: "no",
+        other_mutex: "no",
         self_query: "yes",
         self_modules: "yes",
       });
