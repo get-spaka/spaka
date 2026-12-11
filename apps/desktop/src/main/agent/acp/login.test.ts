@@ -254,3 +254,20 @@ test.runIf(process.platform === "darwin")("a home that is a link which can't be 
     execFileSync("/usr/bin/chflags", ["-h", "nouchg", home]);
   }
 });
+
+// Q795: where there is no sandbox (Linux, Windows until slice 9), nothing is downloaded for a sign-in refused.
+test.runIf(!sandboxAvailable())("with no sandbox, signing in is refused before the CLI is downloaded", async () => {
+  let fetched = false;
+  l = new AgyLogin({
+    command: async () => {
+      fetched = true;
+      return { cmd: process.execPath, args: [fake] };
+    },
+    home,
+    sandbox: true,
+    changed: () => states.push(l.state()),
+  });
+  expect(await l.signIn()).toBe(false);
+  expect(fetched).toBe(false);
+  expect(l.state().failed).toMatch(/sandbox/);
+});
