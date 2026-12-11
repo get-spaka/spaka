@@ -1,11 +1,20 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { applyEvent, type ConversationEvent, type ConversationItem } from "../../../shared/conversation";
 import type { ProjectInfo } from "../../../shared/ipc";
 import { en } from "../../../shared/strings/en";
-import { PLAN_APPROVED } from "../questions";
+import { PLAN_APPROVED, PLAN_REFUSED } from "../questions";
 import type { SpakaTools } from "../spaka-tools";
 import type { AgentEvent } from "../stream";
 import type { TurnChecks } from "../turn-checks";
@@ -910,13 +919,23 @@ test("Spaka's checks: a note on Antigravity's own write and the checks before st
   expect(events.at(-1)).toMatchObject({ type: "turn-end", status: "done" });
 });
 
-test("a plan from a prompt before is not this one's", () => {
+test("a plan from a prompt before is not this one's", async () => {
   const sessionDir = join(home, ".gemini/antigravity-cli/brain/s1");
   mkdirSync(sessionDir, { recursive: true });
   writeFileSync(join(sessionDir, "implementation_plan.md"), "Old plan");
-  expect(readPlan(home, "s1", Date.now() + 5000)).toBeUndefined();
-  expect(readPlan(home, "s1", Date.now() - 5000)).toBe("Old plan");
-  expect(readPlan(home, "other", 0)).toBeUndefined();
+  expect(await readPlan(home, "s1", Date.now() + 5000)).toBeUndefined();
+  expect(await readPlan(home, "s1", Date.now() - 5000)).toBe("Old plan");
+  expect(await readPlan(home, "other", 0)).toBeUndefined();
+});
+
+// Making a link needs rights Windows gives few.
+test.skipIf(process.platform === "win32")("a plan that is a link to a file of the maker's is not read", async () => {
+  const secret = join(project.path, "..", "secret.txt");
+  writeFileSync(secret, "not for the card");
+  const sessionDir = join(home, ".gemini/antigravity-cli/brain/s2");
+  mkdirSync(sessionDir, { recursive: true });
+  symlinkSync(secret, join(sessionDir, "implementation_plan.md"));
+  expect(await readPlan(home, "s2", 0)).toBeUndefined();
 });
 
 test("after Build, the checks run in the same turn; a write's arguments seen early are those checked; the checks run at every stop, sent back twice at most", async () => {
@@ -1251,4 +1270,88 @@ test("a session closed then started again (after a sign-in) runs a new CLI and r
   await turn("Encore");
   expect(received("initialize")).toHaveLength(2);
   expect(received("session/resume")).toMatchObject([{ sessionId: "s-new" }]);
+});
+
+test("with no generate_image of Spaka's, an image the CLI's own made is brought into media/ by keep_image (Q798)", async () => {
+  const sharp = (await import("sharp")).default;
+  const saved = join(home, ".gemini", "antigravity-cli", "brain", "s-new", "bowl_1.jpg");
+  mkdirSync(join(saved, ".."), { recursive: true });
+  writeFileSync(
+    saved,
+    await sharp({ create: { width: 40, height: 30, channels: 3, background: "#c96" } })
+      .jpeg()
+      .toBuffer(),
+  );
+  script({
+    turns: [
+      [
+        {
+          update: {
+            sessionUpdate: "tool_call",
+            toolCallId: "g1",
+            title: "Running generate_image",
+            kind: "other",
+            status: "in_progress",
+            rawInput: { prompt: "A ceramic bowl", image_name: "bowl", aspect_ratio: "4:3" },
+          },
+        },
+        {
+          mcp: {
+            tool: "keep_image",
+            arguments: { path: saved, prompt: "A ceramic bowl", name: "bowl", alt: "Un bol en céramique" },
+          },
+        },
+      ],
+    ],
+  });
+  const { turn } = session();
+  await turn("Un site");
+  expect(answered("tools/call")[0]).toMatchObject({ content: [{ text: expect.stringContaining("/media/bowl.webp") }] });
+  const info = JSON.parse(readFileSync(join(project.path, "media", "bowl.json"), "utf8"));
+  expect(info).toMatchObject({
+    alt: "Un bol en céramique",
+    generated: { model: "Antigravity", prompt: "A ceramic bowl" },
+  });
+});
+
+test("the CLI's own generate_image shows as Spaka's image generation, with its prompt", () => {
+  const u = {
+    title: "Running generate_image",
+    kind: "other",
+    rawInput: { prompt: "A bowl", image_name: "bowl", aspect_ratio: "4:3" },
+  };
+  expect(canonical(u)).toBe("mcp__spaka__generate_image");
+  expect(fieldsOf("mcp__spaka__generate_image", u, "/site")).toEqual({ prompt: "A bowl", name: "bowl", aspect: "4:3" });
+  expect(
+    fieldsOf("mcp__spaka__generate_image", { args: { Prompt: "A bowl", ImageName: "b", AspectRatio: "3:4" } }, "/site"),
+  ).toEqual({ prompt: "A bowl", name: "b", aspect: "3:4" });
+});
+
+test("in plan mode, keep_image is refused and nothing goes into media/ (Q436)", async () => {
+  const sharp = (await import("sharp")).default;
+  const saved = join(home, ".gemini", "antigravity-cli", "brain", "s-new", "bowl_1.png");
+  mkdirSync(join(saved, ".."), { recursive: true });
+  writeFileSync(
+    saved,
+    await sharp({ create: { width: 4, height: 3, channels: 3, background: "#c96" } })
+      .png()
+      .toBuffer(),
+  );
+  script({
+    turns: [
+      [{ mcp: { tool: "keep_image", arguments: { path: saved, prompt: "A bowl", name: "bowl", alt: "Un bol" } } }],
+    ],
+  });
+  const { s, turn } = session();
+  await s.setMode("plan");
+  await turn("Un plan");
+  expect(answered("tools/call")[0]).toMatchObject({ isError: true, content: [{ text: PLAN_REFUSED }] });
+  expect(existsSync(join(project.path, "media", "bowl.webp"))).toBe(false);
+});
+
+test("only the CLI's image tool is known by its title: its other tools keep their kind's name", () => {
+  expect(canonical({ title: "Running generate_image", kind: "other" })).toBe("mcp__spaka__generate_image");
+  expect(canonical({ title: "list_dir", kind: "read" })).toBe("Read");
+  expect(canonical({ title: "Running edit_file", kind: "edit" })).toBe("Write");
+  expect(canonical({ title: "File pages/x", kind: "edit" })).toBe("Write");
 });

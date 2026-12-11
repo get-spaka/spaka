@@ -29,6 +29,8 @@ export const USE_IMAGE_TOOL = spakaToolName("use_image");
 export const USE_BLOCK_TOOL = spakaToolName("use_block");
 export const PAGES_TOOL = spakaToolName(PAGES_TOOL_NAME);
 export const GENERATE_IMAGE_TOOL = spakaToolName("generate_image");
+/** Antigravity's own image brought into media/ (Q798). */
+export const KEEP_IMAGE_TOOL = spakaToolName("keep_image");
 export const ADD_PACKAGE_TOOL = spakaToolName("add_package");
 export const REMOVE_PACKAGE_TOOL = spakaToolName("remove_package");
 export const ASK_SECRET_TOOL = spakaToolName("ask_secret");

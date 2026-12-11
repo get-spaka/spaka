@@ -6,7 +6,7 @@
 // events the conversation and the live preview already follow (stream.ts).
 // The CLI writes each file whole (Q790): the preview shows it as soon as the
 // call that writes it is known.
-import { appendFileSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { z } from "zod";
 import type { AgentQuestion, ConversationEvent, QuestionAnswer } from "../../../shared/conversation";
@@ -20,11 +20,15 @@ import { sandboxAvailable } from "../pi/shell";
 import { ASK_TOOL, PLAN_APPROVED, PLAN_REFUSED, PLAN_WRITERS, Waits } from "../questions";
 import type { AgentKit, AgentRunner, PlanDecision } from "../runner";
 import type { SessionDeps, SessionHandlers } from "../session";
-import { spakaToolName, spakaTools } from "../spaka-tools";
+import { GENERATE_IMAGE_TOOL, spakaToolName, spakaTools } from "../spaka-tools";
 import type { AgentEvent } from "../stream";
+import { readBrainFile } from "./brain-file";
 import { type AcpConnection, connect, rpcError } from "./connection";
+import { keepImageTool } from "./keep-image";
 import { type McpHttp, type McpTool, serveMcp } from "./mcp-http";
-import { real, spawnAgy } from "./spawn";
+import { ensureHome, real, spawnAgy } from "./spawn";
+
+const hasGenerateImage = (kit: AgentKit) => spakaTools(kit.tools).some((d) => d.name === "generate_image");
 
 export type AcpDeps = {
   /** The CLI to run, before the ACP arguments Spaka adds: Spaka's pinned copy (Q800), downloaded at first use. */
@@ -32,7 +36,7 @@ export type AcpDeps = {
   /** Antigravity's own place in Spaka's data: its settings, its sign-in and its conversations (Q796). */
   home: string;
   kit(project: ProjectInfo): AgentKit;
-  instructions(family: InstructionsFamily, skills: SkillListing[], search: boolean): string;
+  instructions(family: InstructionsFamily, skills: SkillListing[], search: boolean, ownImages?: boolean): string;
   skills?: SessionDeps["skills"];
   /** Antigravity's whole process under Spaka's sandbox profile, on macOS (Q795). */
   sandbox: boolean;
@@ -91,7 +95,7 @@ const SEND_BACKS = 2;
 export function acpPlanMessage(text: string): string {
   return [
     "[Spaka: plan mode. The maker wants a plan before you build. Write nothing in the project until they approve it.",
-    "Read what helps: the project's files, the gallery with find_blocks and find_images. When a choice is the maker's and costly to guess, ask it.",
+    "Read what helps: the project's files, the gallery with find_blocks and find_images. Make no image before they approve. When a choice is the maker's and costly to guess, ask it.",
     "Then write your implementation plan for the maker, who reads no code, in their language: the pages and their sections, each named by what it shows (no addresses, file names, block ids or datasources), the style (colors, fonts, mood), and what you will invent because the maker did not say it.",
     "Once they approve it, you build it.]",
     "",
@@ -109,17 +113,17 @@ export function acpPlanChanges(words: string, note?: string): string {
  * (`brain/<session>/implementation_plan.md`), its links to files read as
  * their names. An older plan, from a prompt before, is not this one's.
  */
-export function readPlan(home: string, sessionId: string, since: number): string | undefined {
+export async function readPlan(home: string, sessionId: string, since: number): Promise<string | undefined> {
   const file = join(home, ".gemini", "antigravity-cli", "brain", sessionId, "implementation_plan.md");
-  try {
-    if (statSync(file).mtimeMs < since - 1000) return undefined;
-    const text = readFileSync(file, "utf8")
-      .replace(/\[([^\]]*)\]\(file:\/\/[^)]*\)/g, "$1")
-      .trim();
-    return text || undefined;
-  } catch {
-    return undefined;
-  }
+  // Read as keep_image reads: no link on its path to a file of the maker's elsewhere.
+  const read = await readBrainFile(home, file, 1024 * 1024).catch(() => undefined);
+  if (!read) return undefined;
+  if ("problem" in read || read.mtimeMs < since - 1000) return undefined;
+  const text = read.bytes
+    .toString("utf8")
+    .replace(/\[([^\]]*)\]\(file:\/\/[^)]*\)/g, "$1")
+    .trim();
+  return text || undefined;
 }
 
 /** The calls whose line and preview wait for their file's path: one outside the website is Antigravity's own, not shown. */
@@ -220,7 +224,7 @@ export class AcpSession implements AgentRunner {
       throw new Error("Antigravity needs Spaka's sandbox, which this computer lacks.");
     // As the CLI says it (1.5.28), so that the account's trouble follows (Q776).
     if (this.deps.signedIn && !this.deps.signedIn()) throw new Error("Authentication required");
-    mkdirSync(this.deps.home, { recursive: true });
+    ensureHome(this.deps.home);
     mkdirSync(this.dataDir, { recursive: true });
     const kit = this.deps.kit(this.project);
     this.kit = kit;
@@ -265,7 +269,9 @@ export class AcpSession implements AgentRunner {
       mcpServers: [{ type: "http", name: "spaka", url: mcp.url, headers: [] }],
       _meta: {
         antigravity: {
-          systemPrompt: { append: this.deps.instructions("antigravity", skills?.listing ?? [], true) },
+          systemPrompt: {
+            append: this.deps.instructions("antigravity", skills?.listing ?? [], true, !hasGenerateImage(kit)),
+          },
           // The CLI loads a client's MCP tools on demand since 1.5.26; Spaka's are wanted from the start (Q795).
           forceAllToolsEager: true,
         },
@@ -343,7 +349,11 @@ export class AcpSession implements AgentRunner {
 
   /** Spaka's tools as an MCP server's (Q792). Its questions are Antigravity's own, through the elicitation. */
   private mcpTools(kit: AgentKit): McpTool[] {
-    return spakaTools(kit.tools).map((def) => ({
+    // No generate_image of Spaka's: the CLI's own makes images, and keep_image brings them in (Q798).
+    const defs = hasGenerateImage(kit)
+      ? spakaTools(kit.tools)
+      : [...spakaTools(kit.tools), keepImageTool(this.deps.home, this.project.path)];
+    return defs.map((def) => ({
       name: def.name,
       description: def.description,
       inputSchema: z.toJSONSchema(z.object(def.shape), { io: "input" }) as object,
@@ -501,7 +511,7 @@ export class AcpSession implements AgentRunner {
 
   /** Antigravity's plan, written this turn in its own place, on Spaka's card; the maker's Build or changes. */
   private async planned(): Promise<string | undefined> {
-    const text = this.sessionId ? readPlan(this.deps.home, this.sessionId, this.promptStart) : undefined;
+    const text = this.sessionId ? await readPlan(this.deps.home, this.sessionId, this.promptStart) : undefined;
     // No plan: it asked something in words, or answered a question; the turn ends.
     if (!text) return undefined;
     const id = newId();
@@ -811,6 +821,8 @@ const OWN_TOOLS: Record<string, string> = {
   search_web: "WebSearch",
   read_url_content: "WebFetch",
   ask_question: ASK_TOOL,
+  // Its own image tool (Q798), shown as Spaka's image generation.
+  generate_image: GENERATE_IMAGE_TOOL,
 };
 
 /** The app's name for a call: Spaka's own through MCP, the CLI's own as Write, Edit, Read, Bash…, or as it says. */
@@ -822,6 +834,9 @@ export function canonical(u: Loose): string | undefined {
   const mcp = /^MCP Tool\s+([A-Za-z_]+)$/.exec(String(u?.title ?? "").trim());
   if (mcp?.[1]) return spakaToolName(mcp[1]);
   if (typeof u?.name === "string" && OWN_TOOLS[u.name]) return OWN_TOOLS[u.name];
+  // The CLI's own image tool comes with no name over ACP: its title says it, "Running generate_image".
+  // Its other tools keep their kind's name, which the preview and the activity know them by.
+  if (/^(?:Run|Running)\s+generate_image$/.test(String(u?.title ?? "").trim())) return GENERATE_IMAGE_TOOL;
   switch (u?.kind) {
     case "edit":
       return "Write";
@@ -874,6 +889,17 @@ export function fieldsOf(name: string, u: Loose, root: string): Record<string, s
     return { file_path: rel(path) };
   }
   if (name === "Read") return path ? { file_path: rel(path) } : undefined;
+  if (name === GENERATE_IMAGE_TOOL) {
+    const prompt = args.Prompt ?? args.prompt;
+    if (typeof prompt !== "string") return undefined;
+    const imageName = args.ImageName ?? args.image_name;
+    const aspect = args.AspectRatio ?? args.aspect_ratio;
+    return {
+      prompt,
+      ...(typeof imageName === "string" ? { name: imageName } : {}),
+      ...(typeof aspect === "string" ? { aspect } : {}),
+    };
+  }
   if (name === "Bash") {
     const command = args.CommandLine ?? args.command;
     return typeof command === "string" ? { command } : undefined;

@@ -10,8 +10,9 @@ import { modelChoices, projectNameFrom } from "./agent";
 import { findSignInUrl, parseAuthStatus } from "./auth";
 import { ruleDir } from "./confinement";
 import { instructionsFor, SPAKA_INSTRUCTIONS } from "./instructions";
-import { ASK_TOOL, NOT_ANSWERED, PLAN_INSTRUCTIONS, PLAN_REFUSED, PLAN_TOOL } from "./questions";
+import { ASK_TOOL, NOT_ANSWERED, PLAN_INSTRUCTIONS, PLAN_REFUSED, PLAN_TOOL, PLAN_WRITERS } from "./questions";
 import { AgentSession, DENY_MESSAGE, isolationProblem, type SessionDeps, TOOLS } from "./session";
+import { KEEP_IMAGE_TOOL } from "./spaka-tools";
 
 // A stand-in for the SDK's query(): each message the session sends gets the
 // next scripted turn; the test sees the options the session passed.
@@ -820,4 +821,13 @@ test("a mode chosen while the agent works takes effect when its turn ends (Q436)
   });
   await ended;
   await vi.waitFor(() => expect(modes()).toEqual([{ permissionMode: "plan" }]));
+});
+
+test("with no generate_image of Spaka's, Antigravity makes its own images and keeps them with keep_image (Q798)", () => {
+  const own = instructionsFor("short", "antigravity", [], true, true);
+  expect(own).toContain("Spaka's keep_image");
+  expect(own).toContain("use_image, keep_image and the others");
+  expect(own).not.toContain("Do not make images with a tool of your own");
+  expect(instructionsFor("short", "antigravity")).toContain("Do not make images with a tool of your own");
+  expect(PLAN_WRITERS.has(KEEP_IMAGE_TOOL)).toBe(true);
 });

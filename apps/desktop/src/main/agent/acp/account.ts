@@ -5,14 +5,23 @@
 // A plan's quota used up is its own trouble (Q801), with the time Google
 // gives for its return in `/usage`, kept until then.
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import type { AntigravityStatus } from "../../../shared/ipc";
 import { AGY_VERSION, type AgyDownload } from "../antigravity-cli";
+import { ownFile } from "./brain-file";
 import { AgyLogin } from "./login";
 import { agyOneShot } from "./one-shot";
 
 /** Where the CLI keeps its sign-in under its home, with its token in a file. */
 export const tokenFile = (home: string) => join(home, ".gemini", "antigravity-cli", "antigravity-oauth-token");
+
+/**
+ * Spaka's own files and folders for the CLI, beside its home in Spaka's data
+ * ("antigravity-account.json", "antigravity-runs/names"): out of the CLI's
+ * reach, which writes in its home, links included.
+ */
+export const besideHome = (home: string, name: string, ...rest: string[]) =>
+  join(dirname(resolve(home)), `${basename(resolve(home))}-${name}`, ...rest);
 
 type Kept = { plan?: string; quotaUntil?: number };
 
@@ -40,9 +49,16 @@ export class AgyAccount {
   private readonly keptFile: string;
 
   constructor(private readonly o: AgyAccountOptions) {
-    this.keptFile = join(o.home, "spaka-account.json");
+    // Beside its home, not in it: the CLI writes in its home, links too, and Spaka writes this file.
+    this.keptFile = besideHome(o.home, "account.json");
     this.kept = readKept(this.keptFile);
-    this.login = new AgyLogin({ command: () => this.command(), home: o.home, changed: o.changed, log: o.log });
+    this.login = new AgyLogin({
+      command: () => this.command(),
+      home: o.home,
+      sandbox: o.sandbox,
+      changed: o.changed,
+      log: o.log,
+    });
   }
 
   /**
@@ -76,7 +92,8 @@ export class AgyAccount {
       this.o.log?.(`logout: ${(e as Error).message}`);
     }
     // The token goes even if the CLI could not run.
-    rmSync(tokenFile(this.o.home), { force: true });
+    // Its own token only: never one a link in its home leads to.
+    if (ownFile(this.o.home, tokenFile(this.o.home))) rmSync(tokenFile(this.o.home), { force: true });
     this.forget();
   }
 
@@ -85,7 +102,7 @@ export class AgyAccount {
   }
 
   connected(): boolean {
-    return existsSync(tokenFile(this.o.home));
+    return existsSync(tokenFile(this.o.home)) && ownFile(this.o.home, tokenFile(this.o.home));
   }
 
   status(): AntigravityStatus {
@@ -139,7 +156,7 @@ export class AgyAccount {
       command: () => this.command(),
       home: this.o.home,
       sandbox: this.o.sandbox,
-      dir: join(this.o.home, "spaka-names"),
+      dir: besideHome(this.o.home, "runs", "names"),
       prompt: description,
       systemPrompt: instructions,
       model,
@@ -179,7 +196,7 @@ export class AgyAccount {
         command: () => this.command(),
         home: this.o.home,
         sandbox: this.o.sandbox,
-        dir: join(this.o.home, "spaka-usage"),
+        dir: besideHome(this.o.home, "runs", "usage"),
         prompt: "/usage",
         timeoutMs: 30_000,
         log: this.o.log,

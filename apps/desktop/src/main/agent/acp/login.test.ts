@@ -1,9 +1,12 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
+import { sandboxAvailable } from "../pi/shell";
 import { tokenFile } from "./account";
 import { AgyLogin, type AgyLoginState } from "./login";
+import { ensureHome } from "./spawn";
 
 // A fake of the CLI's `login`, `login --no-browser` and `logout`, as 1.5.28 prints them.
 const FAKE_LOGIN = String.raw`
@@ -210,3 +213,61 @@ async function until(ok: () => boolean) {
   for (let i = 0; i < 100 && !ok(); i++) await new Promise((r) => setTimeout(r, 50));
   expect(ok()).toBe(true);
 }
+
+// Under Spaka's sandbox, as its sessions: a link they made in its home leads nowhere.
+test.runIf(sandboxAvailable())(
+  "signing in runs under Spaka's sandbox: a link in its home to the maker's own .gemini gets no token",
+  async () => {
+    process.env.FAKE_LOGIN_MODE = "ok";
+    // A folder of the maker's, as the sandbox sees one: outside the folders it lets write
+    // (/var/tmp is neither /private/tmp nor /private/var/folders), removed after.
+    const makers = mkdtempSync("/var/tmp/spaka-makers-gemini-");
+    try {
+      mkdirSync(home, { recursive: true });
+      symlinkSync(makers, join(home, ".gemini"));
+      l = new AgyLogin({
+        command: async () => ({ cmd: process.execPath, args: [fake] }),
+        home,
+        sandbox: true,
+        changed: () => states.push(l.state()),
+      });
+      expect(await l.signIn()).toBe(false);
+      expect(existsSync(join(makers, "antigravity-cli", "antigravity-oauth-token"))).toBe(false);
+      // The same sign-in, with its own .gemini: done.
+      rmSync(join(home, ".gemini"));
+      expect(await l.signIn()).toBe(true);
+      expect(existsSync(tokenFile(home))).toBe(true);
+    } finally {
+      rmSync(makers, { recursive: true, force: true });
+    }
+  },
+);
+
+test.runIf(process.platform === "darwin")("a home that is a link which can't be removed starts nothing", () => {
+  const target = join(dir, "elsewhere");
+  mkdirSync(target);
+  symlinkSync(target, home);
+  execFileSync("/usr/bin/chflags", ["-h", "uchg", home]);
+  try {
+    expect(() => ensureHome(home)).toThrow(/is not a folder/);
+  } finally {
+    execFileSync("/usr/bin/chflags", ["-h", "nouchg", home]);
+  }
+});
+
+// Q795: where there is no sandbox (Linux, Windows until slice 9), nothing is downloaded for a sign-in refused.
+test.runIf(!sandboxAvailable())("with no sandbox, signing in is refused before the CLI is downloaded", async () => {
+  let fetched = false;
+  l = new AgyLogin({
+    command: async () => {
+      fetched = true;
+      return { cmd: process.execPath, args: [fake] };
+    },
+    home,
+    sandbox: true,
+    changed: () => states.push(l.state()),
+  });
+  expect(await l.signIn()).toBe(false);
+  expect(fetched).toBe(false);
+  expect(l.state().failed).toMatch(/sandbox/);
+});

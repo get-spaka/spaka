@@ -1,7 +1,8 @@
 // Signing in to Antigravity and out (slice 4), with the CLI's own commands in
-// Spaka's place for it (Q796), never inside a website's sandbox: they run no
-// tool, and the sign-in must open the maker's browser and hear Google's answer
-// on localhost.
+// Spaka's place for it (Q796), under the sandbox its sessions run in, its home
+// as their folder: the sessions write in that home, links included, which an
+// unconfined login or logout would follow out of it. The sandbox lets the
+// sign-in open the maker's browser and hear Google's answer on localhost.
 //
 // - `agy login` opens Google's page itself and prints its address, which
 //   Spaka keeps for the maker if the browser did not open; it ends once the
@@ -11,8 +12,8 @@
 //   standard input. For a browser that cannot come back to this computer.
 // - `agy logout` clears the token.
 import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
-import { ACP_ENV } from "./spawn";
+import { sandboxAvailable } from "../pi/shell";
+import { spawnAgy } from "./spawn";
 
 export type AgyLoginState = {
   signingIn: boolean;
@@ -29,6 +30,11 @@ export type AgyLoginOptions = {
   home: string;
   changed: () => void;
   log?: (line: string) => void;
+  /**
+   * Under Spaka's sandbox, as its sessions are: they write in its home, links
+   * included, which `login` and `logout` would otherwise follow out of it.
+   */
+  sandbox?: boolean;
   /** How long `agy logout` may take; 15 s unless said. */
   logoutTimeoutMs?: number;
 };
@@ -180,16 +186,18 @@ export class AgyLogin {
   private async spawn(argv: string[]): Promise<ChildProcessWithoutNullStreams>;
   private async spawn(argv: string[], wanted: () => boolean): Promise<ChildProcessWithoutNullStreams | undefined>;
   private async spawn(argv: string[], wanted = () => true) {
+    // Q795: the CLI runs nowhere outside Spaka's sandbox, its sign-in included; nothing is downloaded for nothing.
+    if (this.o.sandbox && !sandboxAvailable())
+      throw new Error("Antigravity needs Spaka's sandbox, which this computer lacks.");
     const { cmd, args } = await this.o.command();
     if (!wanted()) return undefined;
-    mkdirSync(this.o.home, { recursive: true });
-    // Its home on every system: HOME, and USERPROFILE on Windows.
-    const env = { ...process.env, HOME: this.o.home, USERPROFILE: this.o.home, ...ACP_ENV } as Record<string, string>;
-    return spawn(cmd, [...args, ...argv], {
+    return spawnAgy({
+      cmd,
+      args: [...args, ...argv],
       cwd: this.o.home,
-      env,
-      stdio: ["pipe", "pipe", "pipe"],
-      windowsHide: true,
+      home: this.o.home,
+      sandbox: !!this.o.sandbox,
+      acp: false,
     });
   }
 

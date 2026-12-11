@@ -1,8 +1,18 @@
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
-import { AgyAccount, tokenFile, usageReset } from "./account";
+import { AgyAccount, besideHome, tokenFile, usageReset } from "./account";
 import { FAKE_AGENT, type FakeScript, type FakeStep } from "./fake-agent";
 import { agyChoices } from "./models";
 
@@ -184,7 +194,7 @@ test("a website's name, asked of the CLI in an empty folder of its own, with Spa
     .map((l) => JSON.parse(l))
     .flatMap((l) => (l.received ? [l.received] : []));
   expect(received.find((r) => r.method === "session/new")?.params).toEqual({
-    cwd: expect.stringContaining(join(home, "spaka-names", "run-")),
+    cwd: expect.stringContaining(join(besideHome(home, "runs", "names"), "run-")),
     mcpServers: [],
     _meta: { antigravity: { systemPrompt: { append: "Name it." } } },
   });
@@ -214,7 +224,7 @@ test("a name is what the CLI says after its last tool call, in a folder of its o
   };
   writeFileSync(process.env.FAKE_ACP_SCRIPT as string, JSON.stringify(script));
   expect(await account().name("gemini-4-hydrogen", "", "Une boulangerie", 30_000)).toBe("La Fournée de Léa");
-  expect(readdirSync(join(home, "spaka-names"))).toEqual([]);
+  expect(readdirSync(besideHome(home, "runs", "names"))).toEqual([]);
 });
 
 test("a turn cut short gives no name; nor does a CLI not downloaded yet", async () => {
@@ -238,7 +248,7 @@ test("a run's folder left by an app that quit is swept by the next run; one goin
     process.env.FAKE_ACP_SCRIPT as string,
     JSON.stringify({ turns: [[chunk("La Fournée")]] } satisfies FakeScript),
   );
-  const names = join(home, "spaka-names");
+  const names = besideHome(home, "runs", "names");
   mkdirSync(join(names, "run-old"), { recursive: true });
   mkdirSync(join(names, "run-now"), { recursive: true });
   const long = new Date(Date.now() - 60 * 60_000);
@@ -261,5 +271,27 @@ test("past its time while the CLI was fetched: no CLI started afterward, its fol
   await expect(slow.name("gemini-4-hydrogen", "", "Une boulangerie", 20)).rejects.toThrow("took too long");
   await new Promise((r) => setTimeout(r, 400));
   expect(readFileSync(process.env.FAKE_ACP_LOG as string, "utf8")).toBe("");
-  expect(readdirSync(join(home, "spaka-names"))).toEqual([]);
+  expect(readdirSync(besideHome(home, "runs", "names"))).toEqual([]);
 });
+
+test("Spaka's own file for the account is beside the CLI's home, out of its reach", () => {
+  account().notePlan("Google AI Pro");
+  expect(JSON.parse(readFileSync(join(dir, "home-account.json"), "utf8"))).toEqual({ plan: "Google AI Pro" });
+  expect(existsSync(join(home, "spaka-account.json"))).toBe(false);
+});
+
+// Making a link needs rights Windows gives few.
+test.skipIf(process.platform === "win32")(
+  "a token a link in the home leads to is not the account's, and signing out leaves it",
+  async () => {
+    const makers = join(dir, "makers-gemini");
+    mkdirSync(join(makers, "antigravity-cli"), { recursive: true });
+    writeFileSync(join(makers, "antigravity-cli", "antigravity-oauth-token"), "{}");
+    mkdirSync(home, { recursive: true });
+    symlinkSync(makers, join(home, ".gemini"));
+    const a = account();
+    expect(a.connected()).toBe(false);
+    await a.signOut();
+    expect(existsSync(join(makers, "antigravity-cli", "antigravity-oauth-token"))).toBe(true);
+  },
+);
