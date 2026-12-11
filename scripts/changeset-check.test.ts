@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { appBump, appFiles, coversApp, firstLine, problem } from "./changeset-check.ts";
+import { appBump, appFiles, coversApp, firstLine, overshoot, problem } from "./changeset-check.ts";
 
 test("the app's files are its code, scripts, dependencies and packages, not its tests (Q757)", () => {
   expect(
@@ -52,19 +52,36 @@ test("every changeset a pull request adds is checked, even with no app files", (
   );
 });
 
-test("in pre-release mode a changeset releases the app as a patch, never a minor (Q813)", () => {
+test("in pre-release mode no changeset brings the candidates past the version they try (Q813)", () => {
   expect(appBump('---\n"@spaka/desktop": minor\n---\n\nfeat: x\n')).toBe("minor");
+  expect(appBump("---\r\n'@spaka/desktop': major\r\n---\r\n")).toBe("major");
   expect(appBump("---\n---\n")).toBeUndefined();
-  const files = (pre: boolean, bump: string) => (path: string) =>
-    path === ".changeset/pre.json"
-      ? pre
-        ? '{"mode":"pre","tag":"rc"}'
-        : undefined
-      : path === ".changeset/kind-owls.md"
-        ? `---\n"@spaka/desktop": ${bump}\n---\n\nfeat: add x\n`
-        : undefined;
+  expect(overshoot("minor", "0.2.1-rc.0")).toMatch(/past 0\.2\.1[\s\S]*Q813/);
+  expect(overshoot("major", "0.3.0-rc.0")).toMatch(/past 0\.3\.0/);
+  expect(overshoot("minor", "0.3.0-rc.0")).toBeUndefined();
+  expect(overshoot("major", "1.0.0-rc.0")).toBeUndefined();
+  expect(overshoot("patch", "0.2.1-rc.0")).toBeUndefined();
+  expect(overshoot("none", "0.2.1-rc.0")).toBeUndefined();
+  expect(overshoot("minor", "0.2.1")).toBeUndefined();
+  const files =
+    (pre: boolean, bump: string, first = "feat: add x") =>
+    (path: string) =>
+      path === ".changeset/pre.json"
+        ? pre
+          ? '{"mode":"pre","tag":"rc"}'
+          : undefined
+        : path === "apps/desktop/package.json"
+          ? '{"version":"0.2.1-rc.0"}'
+          : path === ".changeset/kind-owls.md"
+            ? `---\n"@spaka/desktop": ${bump}\n---\n\n${first}\n`
+            : undefined;
   const lines = ["M\tapps/desktop/src/main/index.ts", "A\t.changeset/kind-owls.md"];
   expect(problem(lines, files(true, "minor"))).toMatch(/kind-owls\.md: a minor changeset[\s\S]*Q813/);
   expect(problem(lines, files(true, "patch"))).toBeUndefined();
   expect(problem(lines, files(false, "minor"))).toBeUndefined();
+  expect(problem(["modified\t.changeset/kind-owls.md"], files(true, "minor"))).toMatch(/a minor changeset/);
+  expect(problem(["R100\t.changeset/old.md\t.changeset/kind-owls.md"], files(true, "minor"))).toMatch(/a minor/);
+  expect(problem(["D\t.changeset/kind-owls.md"], files(true, "minor"))).toBeUndefined();
+  const both = problem(lines, files(true, "minor", "feat: adds x"));
+  expect(both).toMatch(/imperative[\s\S]*a minor changeset/);
 });

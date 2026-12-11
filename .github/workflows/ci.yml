@@ -117,9 +117,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          # The app's package.json too: its version says how far a candidate may go (Q813).
           sparse-checkout: |
-            .changeset
-            scripts
+            /.changeset/
+            /scripts/
+            /apps/desktop/package.json
+          sparse-checkout-cone-mode: false
       - uses: actions/setup-node@v7
         with:
           node-version: 24
