@@ -5,12 +5,13 @@
 // push the repository refuses, sends the project's version to `spaka-sync`
 // and the project takes the repository's (Q728). A file too large for the
 // host stops the sync, naming it (Q729). One thing at a time, in order.
-import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { readFileSync, rmSync, statSync } from "node:fs";
+import { join } from "node:path";
 import type { GitSyncStatus } from "../../shared/ipc";
 import type { Snapshot } from "../history/history";
 import { blobId, checkBranch, type GitEngine, GitSyncError, type Identity } from "./engine";
 import { type GitSync, type GitSyncSettings, spakaFor } from "./git-sync";
+import { writablePath, writeIntoFolder } from "./into-folder";
 import { syncedFiles } from "./synced";
 
 export type SyncerDeps = {
@@ -378,6 +379,7 @@ export class Syncer {
         changed.push(path);
       }
     for (const [path, id] of theirs) {
+      if (!writablePath(path)) continue;
       let now: string | undefined;
       try {
         now = blobId(readFileSync(join(root, path)));
@@ -385,9 +387,7 @@ export class Syncer {
       if (now === id) continue;
       const content = await engine.read(commit, path);
       if (!content) continue;
-      mkdirSync(dirname(join(root, path)), { recursive: true });
-      writeFileSync(join(root, path), content);
-      changed.push(path);
+      if (writeIntoFolder(root, path, content)) changed.push(path);
     }
     return changed;
   }
