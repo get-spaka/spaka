@@ -4,7 +4,7 @@
 export const en = {
   "meta.title": "Spaka · Your website or app, built by the AI you already pay for",
   "meta.description":
-    "Spaka is a free app for Mac and Windows. Describe your website or app, and its agent builds it with your Claude or ChatGPT plan. Publish in one click.",
+    "Spaka is a free app for Mac and Windows. Describe your website or app, and its agent builds it with your Claude, ChatGPT or Google AI plan. Publish in one click.",
   "lang.name": "English",
   skip: "Skip to content",
   "nav.label": "Main",
@@ -26,7 +26,7 @@ export const en = {
   "hero.title2": "built by the AI you already pay for.",
   "hero.title3": "Free and open source.",
   "hero.lead":
-    "Spaka is a free app for Mac and Windows, and it sells no AI credits. Describe what you need, a florist's website or a booking page, and its agent builds it with your Claude or ChatGPT plan. Change anything in the page, then publish in one click.",
+    "Spaka is a free app for Mac and Windows, and it sells no AI credits. Describe what you need, a florist's website or a booking page, and its agent builds it with your Claude, ChatGPT or Google AI plan. Change anything in the page, then publish in one click.",
   "hero.code": "View the code",
   "hero.pillSoon": "Spaka 0.2.1 is almost here",
   "hero.pillSoonLink": "See what's in it",

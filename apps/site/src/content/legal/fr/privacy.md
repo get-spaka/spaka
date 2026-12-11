@@ -26,7 +26,7 @@ Ce que vous écrivez à l'agent, les fichiers qu'il lit pour vous répondre et s
 
 Vos clés et vos connexions restent sur votre ordinateur, chiffrées par votre système: le trousseau sur macOS, votre compte Windows sur Windows.
 
-Google AI passe par Antigravity, le programme de Google, qui tourne sur votre ordinateur et échange avec Google sous votre compte. Sa connexion est conservée par Antigravity dans un fichier à lui des données de Spaka sur votre ordinateur, pas dans le trousseau de votre système, et les autres agents de Spaka ne peuvent pas le lire. Se déconnecter de Google AI dans Spaka l'efface.
+Google AI passe par Antigravity, le programme de Google, qui tourne sur votre ordinateur et échange avec Google sous votre compte. Sa connexion est conservée par Antigravity dans un fichier à lui, parmi les données de Spaka sur votre ordinateur, pas dans le trousseau de votre système, et les autres agents de Spaka ne peuvent pas le lire. Se déconnecter de Google AI dans Spaka l'efface.
 
 ### Statistiques anonymes
 

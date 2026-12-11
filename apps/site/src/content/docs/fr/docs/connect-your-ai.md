@@ -41,7 +41,7 @@ Spaka ne voit jamais votre mot de passe. Si vous utilisez déjà Claude ailleurs
 Google AI passe par Antigravity, l'agent de Google, que Spaka télécharge chez Google la première fois et fait tourner pour vous. Il ne travaille que sur vos sites et vos apps, avec la même protection que les autres agents de Spaka.
 
 1. Cliquez sur **Sign in…** dans la ligne **Google AI**, sur l'écran d'accueil ou dans **Settings › Accounts**.
-2. La première fois, la ligne affiche « Getting Google's Antigravity, 12 of 95 MB… » pendant que Spaka le télécharge, environ 95 Mo. **Cancel** arrête le téléchargement.
+2. La première fois, la ligne affiche « Getting Google's Antigravity, 12 of 89 MB… » pendant que Spaka le télécharge, environ 90 Mo. **Cancel** arrête le téléchargement.
 3. La page de connexion de Google s'ouvre dans votre navigateur. Connectez-vous-y avec le compte Google de votre abonnement, puis revenez dans Spaka. La ligne affiche **Finish signing in in your browser…** pendant ce temps, avec **Open Google's page again** au cas où vous l'auriez fermée.
 
 Si votre navigateur ne peut pas revenir vers cet ordinateur (il est sur un autre ordinateur, ou un réglage de votre entreprise l'en empêche), cliquez sur **Use a code instead**:
@@ -50,9 +50,9 @@ Si votre navigateur ne peut pas revenir vers cet ordinateur (il est sur un autre
 2. Connectez-vous-y. La page de Google affiche alors un code.
 3. Collez-le dans le champ **Paste the code**, et cliquez sur **Continue**.
 
-Si Google refuse le code, la ligne affiche « Google didn't take that code. Sign in again for a new one. »
+Si Google refuse le code, Spaka affiche « Google didn't take that code. Sign in again for a new one. », sous **Connect your AI** sur l'écran d'accueil, dans la ligne dans les paramètres.
 
-Une fois connecté, la ligne affiche le nom de votre abonnement, par exemple **Google AI Pro**, après le premier message envoyé avec.
+Après votre premier message avec Google AI, la ligne affiche le nom de votre abonnement, par exemple **Google AI Pro**.
 
 ## Connecter ou changer de compte dans les paramètres
 
@@ -84,7 +84,7 @@ Si vous faites passer un site ou une app d'un modèle Claude à celui d'un autre
 Également sous **For new websites and apps**:
 
 - **Model for names**: un petit modèle d'IA nomme chaque nouveau site ou nouvelle app d'après votre description. **Automatic** prend le petit modèle d'IA de son compte.
-- **Model for images**: l'agent peut générer des images quand un compte Gemini, Vertex AI, OpenAI ou OpenRouter est connecté, quel que soit le modèle d'IA qui construit votre site ou votre app. Votre fournisseur vous facture chaque image. Un abonnement ChatGPT, un compte Claude ou une clé Mistral AI ne génère pas d'images: sans l'un des quatre autres, l'agent n'utilise que des photos sous licence libre. Sur OpenRouter, GPT Image 2 ne sait pas faire une image à partir d'autres images: l'agent demande alors celle-là à Nano Banana 2.1, sur la même clé. Quand Google AI construit votre site ou votre app et qu'aucun de ces quatre comptes n'est connecté, l'agent fait ses images avec l'outil d'Antigravity, sur votre abonnement Google AI.
+- **Model for images**: l'agent peut générer des images quand un compte Gemini, Vertex AI, OpenAI ou OpenRouter est connecté, quel que soit le modèle d'IA qui construit votre site ou votre app. Votre fournisseur vous facture chaque image. Un abonnement ChatGPT, un compte Claude ou une clé Mistral AI ne génère pas d'images. Sans l'un des quatre autres, l'agent n'utilise que des photos sous licence libre, sauf si c'est Google AI qui construit votre site ou votre app: il fait alors ses images avec l'outil d'images d'Antigravity, sur votre abonnement Google AI. Sur OpenRouter, GPT Image 2 ne sait pas faire une image à partir d'autres images: l'agent demande alors celle-là à Nano Banana 2.1, sur la même clé.
 
 ## Quand un compte ne fonctionne plus
 

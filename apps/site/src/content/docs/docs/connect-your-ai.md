@@ -41,7 +41,7 @@ Spaka never sees your password. If you already use Claude elsewhere on this comp
 Google AI works through Antigravity, Google's own agent, which Spaka downloads from Google the first time and runs for you. It works only on your websites and apps, under the same protection as Spaka's other agents.
 
 1. Click **Sign in…** on the **Google AI** row, on the welcome screen or in **Settings › Accounts**.
-2. The first time, the row says "Getting Google's Antigravity, 12 of 95 MB…" while Spaka downloads it, about 95 MB. **Cancel** stops the download.
+2. The first time, the row says "Getting Google's Antigravity, 12 of 89 MB…" while Spaka downloads it, about 90 MB. **Cancel** stops the download.
 3. Google's sign-in page opens in your browser. Sign in there with the Google account of your plan, then come back to Spaka. The row says **Finish signing in in your browser…** meanwhile, with **Open Google's page again** in case you closed it.
 
 If your browser can't come back to this computer (it's on another computer, or a company setting blocks it), click **Use a code instead**:
@@ -50,9 +50,9 @@ If your browser can't come back to this computer (it's on another computer, or a
 2. Sign in there. Google's page then shows a code.
 3. Paste it in the **Paste the code** field, and click **Continue**.
 
-If Google refuses the code, the row says "Google didn't take that code. Sign in again for a new one."
+If Google refuses the code, Spaka says "Google didn't take that code. Sign in again for a new one.", under **Connect your AI** on the welcome screen, in the row in the settings.
 
-Once you're signed in, the row shows your plan's name, such as **Google AI Pro**, after the first message on it.
+After your first message with Google AI, the row shows your plan's name, such as **Google AI Pro**.
 
 ## Connect or change accounts in the settings
 
@@ -84,7 +84,7 @@ If you move a website or app from a Claude model to another provider's, or back,
 Also under **For new websites and apps**:
 
 - **Model for names**: a small model names each new website or app from your description. **Automatic** takes the small model of its account.
-- **Model for images**: the agent can generate images when a Gemini, Vertex AI, OpenAI or OpenRouter account is connected, whatever model builds your website or app. Your provider charges you for each image. A ChatGPT plan, a Claude account or a Mistral AI key does not generate images: without one of the other four, the agent uses openly licensed photos only. On OpenRouter, GPT Image 2 can't make an image from other images, so the agent asks Nano Banana 2.1 on the same key for that one. When Google AI builds your website or app and none of those four accounts is connected, the agent makes its images with Antigravity's own, on your Google AI plan.
+- **Model for images**: the agent can generate images when a Gemini, Vertex AI, OpenAI or OpenRouter account is connected, whatever model builds your website or app. Your provider charges you for each image. A ChatGPT plan, a Claude account or a Mistral AI key does not generate images. Without one of the other four, the agent uses openly licensed photos only, unless Google AI builds your website or app: then it makes its images with Antigravity's image tool, on your Google AI plan. On OpenRouter, GPT Image 2 can't make an image from other images, so the agent asks Nano Banana 2.1 on the same key for that one.
 
 ## When an account stops working
 

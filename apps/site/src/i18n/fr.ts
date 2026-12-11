@@ -6,7 +6,7 @@ import type { Words } from "./en";
 export const fr: Words = {
   "meta.title": "Spaka · Votre site ou votre app, avec l'IA que vous payez déjà",
   "meta.description":
-    "Spaka, app gratuite pour Mac et Windows: décrivez votre site ou votre app, son agent le construit avec votre abonnement Claude ou ChatGPT. Publiez en un clic.",
+    "Spaka, app gratuite pour Mac et Windows: décrivez votre site ou votre app, son agent le construit avec votre abonnement Claude, ChatGPT ou Google AI. Publiez en un clic.",
   "lang.name": "Français",
   skip: "Aller au contenu",
   "nav.label": "Principale",
@@ -28,7 +28,7 @@ export const fr: Words = {
   "hero.title2": "avec l'IA que vous payez déjà.",
   "hero.title3": "Gratuit et open source.",
   "hero.lead":
-    "Spaka est une app gratuite pour Mac et Windows, qui ne vend aucun crédit d'IA. Décrivez ce qu'il vous faut, le site d'une fleuriste ou une page de réservation: son agent le construit avec votre abonnement Claude ou ChatGPT. Modifiez ce que vous voulez dans la page, puis publiez en un clic.",
+    "Spaka est une app gratuite pour Mac et Windows, qui ne vend aucun crédit d'IA. Décrivez ce qu'il vous faut, le site d'une fleuriste ou une page de réservation: son agent le construit avec votre abonnement Claude, ChatGPT ou Google AI. Modifiez ce que vous voulez dans la page, puis publiez en un clic.",
   "hero.code": "Voir le code",
   "hero.pillSoon": "Spaka 0.2.1 arrive bientôt",
   "hero.pillSoonLink": "Voir les nouveautés",
