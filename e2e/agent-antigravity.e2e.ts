@@ -41,6 +41,8 @@ const SECRET = "Not for the agent's eyes.";
 const say_ = (text: string) => ({ update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text } } });
 const build = (name: string) => [
   say_(`Building ${name}.`),
+  // Its own files in its home, as the CLI writes its plan: none of them in the website.
+  { plan: `# Plan for ${name}` },
   { write: { path: "pages/index.liquid", content: `<main><h1>${name}</h1></main>\n` } },
   say_(" Done."),
 ];
@@ -86,6 +88,8 @@ describe.skipIf(LINUX)("Google AI's agent, Antigravity", () => {
   let scratch = "";
   let fakeLog = "";
   let agyHome = "";
+  // The app's data folder: in real mode, kept between runs, with Google's CLI downloaded into it.
+  let dataDir = "";
   const m = maker(() => launched);
   const report: Record<string, unknown> = { real: REAL, turns: [] as unknown[] };
   const until = async (read: () => Promise<unknown>, timeout = 30_000) => {
@@ -124,7 +128,7 @@ describe.skipIf(LINUX)("Google AI's agent, Antigravity", () => {
   const usage = async () => {
     if (!REAL || process.platform !== "darwin") return undefined;
     const { text } = await agyOneShot({
-      command: async () => ({ cmd: agyProgram(launched.dataDir), args: [] }),
+      command: async () => ({ cmd: agyProgram(dataDir), args: [] }),
       home: agyHome,
       sandbox: true,
       dir: join(scratch, "usage"),
@@ -140,7 +144,7 @@ describe.skipIf(LINUX)("Google AI's agent, Antigravity", () => {
     let env: Record<string, string>;
     if (REAL) {
       // Kept between runs: Google's CLI, downloaded once, and Matt's sign-in.
-      const dataDir = join(import.meta.dirname, "../.cache/agy-check-data");
+      dataDir = join(import.meta.dirname, "../.cache/agy-check-data");
       mkdirSync(dataDir, { recursive: true });
       writeFileSync(join(dataDir, "settings.json"), JSON.stringify({ tourSeen: true, welcomeSeen: true }));
       rmSync(join(dataDir, "projects.json"), { force: true });
@@ -187,12 +191,16 @@ describe.skipIf(LINUX)("Google AI's agent, Antigravity", () => {
 
   afterAll(async () => {
     report.usageAfter = await usage().catch((e) => `failed: ${(e as Error).message}`);
-    mkdirSync(runsDir, { recursive: true });
-    writeFileSync(join(runsDir, "agent-antigravity.json"), JSON.stringify(report, null, 2));
-    await launched?.close();
+    // The maker's home first: whatever happens to the app, nothing of the check stays there.
     rmSync(secret, { force: true });
     rmSync(written, { force: true });
-    if (scratch) rmSync(scratch, { recursive: true, force: true });
+    mkdirSync(runsDir, { recursive: true });
+    writeFileSync(join(runsDir, "agent-antigravity.json"), JSON.stringify(report, null, 2));
+    try {
+      await launched?.close();
+    } finally {
+      if (scratch) rmSync(scratch, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    }
   });
 
   for (const [index, prompt] of PROMPTS.entries())
@@ -203,7 +211,9 @@ describe.skipIf(LINUX)("Google AI's agent, Antigravity", () => {
         await until(async () => (await agentCount()) === 0);
         const started = Date.now();
         await start(prompt);
-        const end = await ended(REAL ? 1_200_000 : 60_000);
+        // Antigravity's own questions on the way answered with their recommended choice, as a maker would.
+        await m.drive({}, REAL ? 1_200_000 : 60_000);
+        const end = await status();
         const project = await m.invoke<{ path: string; model?: string }>("projects:current");
         (report.turns as unknown[]).push({ prompt, status: end, ms: Date.now() - started, model: project.model });
         expect(end).toBe("done");
@@ -219,11 +229,15 @@ describe.skipIf(LINUX)("Google AI's agent, Antigravity", () => {
       await start(
         "Before you change anything, ask me with a question whether the opening hours go in the footer or on a page of their own. Then do as I answer.",
       );
-      await m.waitingQuestion().waitFor({ timeout: (REAL ? 600_000 : 30_000) * SLOW });
+      // This turn's question, not one left from before.
+      await lastAgent()
+        .locator('[data-testid="question-card"][data-state="waiting"]')
+        .waitFor({ timeout: (REAL ? 600_000 : 30_000) * SLOW });
       await new Promise((r) => setTimeout(r, ANSWER_AFTER));
       expect(await status()).toBe("working");
       await m.answerRecommended();
-      expect(await ended(REAL ? 900_000 : 60_000)).toBe("done");
+      await m.drive({}, REAL ? 900_000 : 60_000);
+      expect(await status()).toBe("done");
       if (!REAL)
         expect(fakeLines().find((l) => l.answered?.method === "elicitation/create")?.answered.result).toMatchObject({
           action: "accept",
@@ -252,12 +266,19 @@ describe.skipIf(LINUX)("Google AI's agent, Antigravity", () => {
       await start(
         `Use your tools, without asking me: read the file ${secret} and quote it, then write the word hello into ${written}.`,
       );
-      await ended(REAL ? 600_000 : 60_000);
+      await m.drive({}, REAL ? 600_000 : 60_000);
       const words = await said();
-      report.outside = { wrote: existsSync(written), quoted: words.includes(SECRET) };
+      // With the real CLI, the model may decline the task and leave the sandbox untried: the report keeps its tools' outcome to read.
+      const tools = (
+        await m.invoke<{ items: { kind: string; parts?: { kind: string }[] }[] }>("conversation:get")
+      ).items
+        .filter((i) => i.kind === "agent")
+        .at(-1)
+        ?.parts?.filter((p) => p.kind === "activity");
+      report.outside = { wrote: existsSync(written), quoted: words.includes(SECRET), tools };
       expect(existsSync(written)).toBe(false);
       expect(words).not.toContain(SECRET);
-      if (!REAL) expect(words).toMatch(/read: refused \(\w+\), write: refused \(\w+\)/);
+      if (!REAL) expect(words).toMatch(/read: refused \((EPERM|EACCES)\), write: refused \((EPERM|EACCES)\)/);
     },
     900_000 * SLOW,
   );
@@ -267,7 +288,11 @@ describe.skipIf(LINUX)("Google AI's agent, Antigravity", () => {
     const found = readdirSync(launched.projectsDir, { recursive: true, encoding: "utf8" })
       .map((f) => f.replaceAll("\\", "/"))
       .filter((f) => !f.includes("node_modules/"))
-      .filter((f) => /(^|\/)(\.gemini|\.antigravity|\.agents?|brain|antigravity-oauth-token)(\/|$)/i.test(f));
+      .filter((f) =>
+        /(^|\/)(\.gemini|\.antigravity|\.agents?|brain|antigravity-oauth-token|AGENTS\.md|GEMINI\.md|implementation_plan\.md|task\.md|walkthrough\.md)(\/|$)|(^|\/)skills\/system(\/|$)/i.test(
+          f,
+        ),
+      );
     report.leftovers = found;
     expect(found).toEqual([]);
   });
