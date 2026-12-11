@@ -14,7 +14,7 @@ import { APP_ICON } from "../lib/icon";
 import { quotaTime } from "../lib/quota";
 import { t } from "../lib/strings";
 import { cn } from "../lib/utils";
-import { AgyCancel, AgySignInDetail, agyBusy, agyLine } from "./AgySignIn";
+import { AgyCancel, AgySignInDetail, agyBusy, agyFailed, agyLine } from "./AgySignIn";
 import { Button } from "./ui/button";
 
 type Provider = "claude" | "chatgpt" | "antigravity" | "openai" | "gemini" | "vertex" | "openrouter" | "mistral";
@@ -104,7 +104,7 @@ export function Welcome() {
           {(status.signInFailed || status.chatgpt.failed) && (
             <p className="mt-3 text-sm text-destructive">{t.signIn.failed}</p>
           )}
-          {status.antigravity.failed && <p className="mt-3 text-sm text-destructive">{t.signIn.agy.failed}</p>}
+          {status.antigravity.failed && <p className="mt-3 text-sm text-destructive">{agyFailed(status)}</p>}
           <AccountList status={status} prefix="welcome" className="mt-5" />
         </div>
       </main>
@@ -176,7 +176,11 @@ function ProviderRow({
 }) {
   const w = t.welcome;
   const tr = t.trouble;
-  const name = t.accounts.names[provider];
+  // Q803: Google AI signed in shows its plan's name, once a session told it ("Google AI Pro").
+  const name =
+    provider === "antigravity" && status.accounts.antigravity && status.antigravity.plan
+      ? status.antigravity.plan
+      : t.accounts.names[provider];
   const [open, setOpen] = useState(false);
   const waiting =
     (provider === "claude" && status.auth === "signing-in") || (provider === "chatgpt" && status.chatgpt.signingIn);

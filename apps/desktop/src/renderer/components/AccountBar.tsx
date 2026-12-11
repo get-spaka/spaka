@@ -4,7 +4,7 @@ import { spaka } from "../lib/bridge";
 import { quotaTime } from "../lib/quota";
 import { t } from "../lib/strings";
 import { cn } from "../lib/utils";
-import { AgyCancel, agyBusy, agyLine } from "./AgySignIn";
+import { AgyCancel, AgySignInDetail, agyBusy, agyLine } from "./AgySignIn";
 import { Button } from "./ui/button";
 
 /** Whether the model's account is not connected or has trouble: the bar shows. */
@@ -86,11 +86,15 @@ export function AccountBar({
       )}
     >
       {agy ? (
-        <>
-          <Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" />
-          <span className="flex-1">{status.antigravity.download ? agyLine(status) : t.signIn.waiting}</span>
-          <AgyCancel status={status} />
-        </>
+        // Signing in again: the same detail as in its row (Q805), Google's page or a code.
+        <div className="flex flex-1 flex-col gap-1">
+          <div className="flex items-center gap-2.5">
+            <Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" />
+            <span className="flex-1">{agyLine(status)}</span>
+            <AgyCancel status={status} />
+          </div>
+          <AgySignInDetail status={status} prefix="bar" className="pl-[1.625rem]" />
+        </div>
       ) : waiting ? (
         <>
           <Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" />

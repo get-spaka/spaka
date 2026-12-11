@@ -506,7 +506,11 @@ export type AntigravityStatus = {
   signInUrl?: string;
   /** Signing in with a code: Google's page shows one, which the maker gives Spaka. */
   awaitingCode?: boolean;
+  /** The code given, the CLI checking it with Google. */
+  checkingCode?: boolean;
   failed?: string;
+  /** It failed on the code given. */
+  codeRefused?: boolean;
   /** Spaka's copy of the CLI being downloaded the first time (Q800). */
   download?: { received: number; total: number };
   /** The CLI's version Spaka runs. */

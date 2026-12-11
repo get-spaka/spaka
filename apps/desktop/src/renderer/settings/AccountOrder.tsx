@@ -1,5 +1,5 @@
 import { GripVertical } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { type AgentAccount, type AgentStatus, accountConnected, orderedAccounts } from "../../shared/ipc";
 import { Tip } from "../components/ui/tip";
 import { spaka } from "../lib/bridge";
@@ -18,6 +18,19 @@ export function AccountOrder({ status, order }: { status: AgentStatus; order: re
   const connected = orderedAccounts(order).filter((account) => accountConnected(status, account));
   const [dragged, setDragged] = useState<AgentAccount>();
   const [over, setOver] = useState<AgentAccount>();
+  // Moved with the keys: its handle keeps the focus once the list is drawn again, and its place is said.
+  const handles = useRef(new Map<AgentAccount, HTMLButtonElement>());
+  // The account moved with the keys and the place it goes to, until the list shows it there.
+  const [keyed, setKeyed] = useState<{ account: AgentAccount; at: number }>();
+  const [said, setSaid] = useState("");
+  const hint = useId();
+  const arrived = keyed && connected.indexOf(keyed.account) === keyed.at ? keyed : undefined;
+  useEffect(() => {
+    if (!arrived) return;
+    handles.current.get(arrived.account)?.focus();
+    setSaid(a.orderMoved(t.accounts.names[arrived.account], arrived.at + 1, connected.length));
+    setKeyed(undefined);
+  }, [arrived, connected.length, a]);
   if (connected.length < 2) return null;
   const save = (next: AgentAccount[]) => void spaka.invoke("settings:set", { accountOrder: reorder(order, next) });
   const model = (account: AgentAccount) => {
@@ -31,7 +44,9 @@ export function AccountOrder({ status, order }: { status: AgentStatus; order: re
           const name = t.accounts.names[account];
           const shift = (by: -1 | 1) => {
             const to = connected[index + by];
-            if (to) save(moved(connected, account, to));
+            if (!to) return;
+            setKeyed({ account, at: index + by });
+            save(moved(connected, account, to));
           };
           return (
             <li
@@ -69,6 +84,11 @@ export function AccountOrder({ status, order }: { status: AgentStatus; order: re
                 <button
                   type="button"
                   aria-label={a.orderHandle(name)}
+                  aria-describedby={hint}
+                  ref={(el) => {
+                    if (el) handles.current.set(account, el);
+                    else handles.current.delete(account);
+                  }}
                   data-testid="account-order-handle"
                   onKeyDown={(e) => {
                     if (e.key === "ArrowUp" || e.key === "ArrowDown") {
@@ -90,6 +110,12 @@ export function AccountOrder({ status, order }: { status: AgentStatus; order: re
           );
         })}
       </ol>
+      <span id={hint} className="sr-only">
+        {a.orderDrag}
+      </span>
+      <span aria-live="polite" className="sr-only" data-testid="account-order-said">
+        {said}
+      </span>
     </Group>
   );
 }

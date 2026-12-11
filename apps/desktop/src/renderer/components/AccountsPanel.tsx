@@ -2,6 +2,7 @@ import { AGENT_ACCOUNTS, type AgentStatus, accountConnected } from "../../shared
 import { quotaTime } from "../lib/quota";
 import { t } from "../lib/strings";
 import { cn } from "../lib/utils";
+import { agyFailed } from "./AgySignIn";
 import { ExpandSidebarButton } from "./UpdateNote";
 import { AccountList } from "./Welcome";
 
@@ -26,7 +27,10 @@ export function AccountsPanel({
     const trouble = status.trouble?.[a];
     return accountConnected(status, a) && (trouble === "ended" || trouble === "refused");
   });
-  const one = broken.length === 1 ? broken[0] : undefined;
+  // Google AI's quota used up beside another account's trouble: none works right now (Q807).
+  const quotaToo =
+    !!broken.length && accountConnected(status, "antigravity") && status.trouble?.antigravity === "quota";
+  const one = broken.length === 1 && !quotaToo ? broken[0] : undefined;
   const name = one && t.accounts.names[one];
   const refused = one && status.trouble?.[one] === "refused";
   // Google AI's plan with its quota used up (Q807), its only account: it comes back at its time.
@@ -57,7 +61,7 @@ export function AccountsPanel({
           {(status.signInFailed || status.chatgpt.failed) && (
             <p className="mt-3 text-sm text-destructive">{t.signIn.failed}</p>
           )}
-          {status.antigravity.failed && <p className="mt-3 text-sm text-destructive">{t.signIn.agy.failed}</p>}
+          {status.antigravity.failed && <p className="mt-3 text-sm text-destructive">{agyFailed(status)}</p>}
           <AccountList status={status} prefix="accounts" className="mt-5" heading="h2" />
           {foot && <p className="mt-3 text-[13px] text-muted-foreground">{foot}</p>}
         </div>

@@ -34,7 +34,7 @@ import {
 } from "../../shared/ipc";
 import { COMPONENTS, SPAKA_SITE } from "../../shared/open-source";
 import { searchSettings } from "../../shared/settings-search";
-import { AgyCancel, AgySignInDetail, agyBusy, agyLine } from "../components/AgySignIn";
+import { AgyCancel, AgySignInDetail, agyBusy, agyFailed, agyLine } from "../components/AgySignIn";
 import { Button } from "../components/ui/button";
 import { Tip } from "../components/ui/tip";
 import {
@@ -50,6 +50,7 @@ import {
 import { spaka } from "../lib/bridge";
 import { CLOSE_BUTTON, CLOSE_CROSS, TILES } from "../lib/colors";
 import { APP_ICON } from "../lib/icon";
+import { quotaTime } from "../lib/quota";
 import { t } from "../lib/strings";
 import { cn } from "../lib/utils";
 import { AccountOrder } from "./AccountOrder";
@@ -487,25 +488,53 @@ function AntigravityGroup({ status }: { status: AgentStatus }) {
   const agy = status.antigravity;
   const on = status.accounts.antigravity;
   const busy = agyBusy(status);
+  // Signed in, its trouble said in its row: the bar over the message box offers to sign in again.
+  const trouble = on ? status.trouble?.antigravity : undefined;
+  const troubleLine =
+    trouble === "quota"
+      ? t.trouble.note.quota(quotaTime(agy.quotaUntil))
+      : trouble === "ended"
+        ? t.trouble.note.ended
+        : undefined;
   return (
     <Group title={a.antigravity} testid="settings-antigravity">
       <Row
         id="antigravity"
         label={on ? (agy.plan ?? a.antigravityPlan) : a.antigravity}
-        detail={busy ? agyLine(status) : on ? a.antigravityOn : agy.failed ? t.signIn.agy.failed : a.antigravityOff}
+        detail={
+          busy
+            ? agyLine(status)
+            : on
+              ? (troubleLine ?? a.antigravityOn)
+              : agy.failed
+                ? agyFailed(status)
+                : a.antigravityOff
+        }
       >
-        {on ? (
-          <Push
-            testid="antigravity-sign-out"
-            tip={a.signOutAntigravityTip}
-            onClick={() => void spaka.invoke("agent:antigravity-sign-out")}
-          >
-            {a.signOut}
-          </Push>
-        ) : busy ? (
+        {/* A sign-in under way, signed in or not (signing in again after it ended), can be cancelled. */}
+        {busy ? (
           <span className="flex items-center gap-2">
             <Loader2 className="size-3.5 animate-spin text-muted-foreground" />
             <AgyCancel status={status} testid="antigravity-cancel" />
+          </span>
+        ) : on ? (
+          <span className="flex items-center gap-2">
+            {trouble === "ended" && (
+              <Push
+                testid="antigravity-sign-in-again"
+                tip={t.trouble.signInAgainTip(t.accounts.names.antigravity)}
+                onClick={() => void spaka.invoke("agent:antigravity-sign-in")}
+              >
+                {t.trouble.signInAgain}
+              </Push>
+            )}
+            <Push
+              testid="antigravity-sign-out"
+              tip={a.signOutAntigravityTip}
+              onClick={() => void spaka.invoke("agent:antigravity-sign-out")}
+            >
+              {a.signOut}
+            </Push>
           </span>
         ) : (
           <Push
@@ -517,7 +546,7 @@ function AntigravityGroup({ status }: { status: AgentStatus }) {
           </Push>
         )}
       </Row>
-      {busy && !on && <AgySignInDetail status={status} prefix="settings" className="px-3 pb-2.5" />}
+      {busy && <AgySignInDetail status={status} prefix="settings" className="px-3 pb-2.5" />}
       <Row
         id="antigravity-cli"
         label={a.antigravityCli(agy.version)}

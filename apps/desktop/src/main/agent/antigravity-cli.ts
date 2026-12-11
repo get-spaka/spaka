@@ -41,27 +41,59 @@ export type AgyOptions = {
   /** The archive to take, instead of the pin's for the system (tests). */
   pin?: Pinned;
   onProgress?: (progress: AgyDownload) => void;
+  /**
+   * This caller no longer waits: the download stops once no caller waits for it
+   * (a sign-in cancelled while a website's session still waits lets it go on).
+   */
+  signal?: AbortSignal;
   /** Unpacks the archive into a folder: the system's `tar`, which reads Windows' zip too. */
   unpack?: (archive: string, into: string) => Promise<void>;
   /** On macOS, whether the program is validly signed by Google's team. */
   signedByGoogle?: (program: string) => Promise<boolean>;
 };
 
-const downloads = new Map<string, Promise<string>>();
+type Pending = { done: Promise<string>; stop: AbortController; waiting: number };
+const downloads = new Map<string, Pending>();
 
 /** Spaka's copy of the CLI, downloaded and checked if it is not there yet; its path. */
 export function ensureAgy(dataDir: string, options: AgyOptions = {}): Promise<string> {
   const program = agyProgram(dataDir, options.platform);
   if (existsSync(program)) return Promise.resolve(program);
+  const { signal } = options;
+  if (signal?.aborted) return Promise.reject(stopped());
   let pending = downloads.get(program);
   if (!pending) {
-    pending = download(program, options).finally(() => downloads.delete(program));
+    const stop = new AbortController();
+    const made: Pending = {
+      done: download(program, options, stop.signal).finally(() => {
+        if (downloads.get(program) === made) downloads.delete(program);
+      }),
+      stop,
+      waiting: 0,
+    };
+    pending = made;
     downloads.set(program, pending);
   }
-  return pending;
+  const mine = pending;
+  mine.waiting++;
+  if (!signal) return mine.done;
+  return new Promise((resolve, reject) => {
+    const leave = () => {
+      reject(stopped());
+      // The last one waiting gone, the download stops; the next call starts another.
+      if (--mine.waiting === 0) {
+        mine.stop.abort();
+        if (downloads.get(program) === mine) downloads.delete(program);
+      }
+    };
+    signal.addEventListener("abort", leave, { once: true });
+    mine.done.then(resolve, reject).finally(() => signal.removeEventListener("abort", leave));
+  });
 }
 
-async function download(program: string, options: AgyOptions): Promise<string> {
+const stopped = () => Object.assign(new Error("The Antigravity CLI's download was stopped."), { name: "AbortError" });
+
+async function download(program: string, options: AgyOptions, signal: AbortSignal): Promise<string> {
   const { fetch: get = fetch, platform = process.platform, arch = process.arch } = options;
   const pin = options.pin ?? pinnedFor(platform, arch);
   if (!pin) throw new Error(`Google makes no Antigravity CLI for this system (${platform}-${arch}).`);
@@ -71,7 +103,8 @@ async function download(program: string, options: AgyOptions): Promise<string> {
   mkdirSync(partial, { recursive: true });
   try {
     const archive = join(partial, pin.url.endsWith(".zip") ? "agy.zip" : "agy.tar.gz");
-    const sha256 = await fetchTo(get, pin, archive, options.onProgress);
+    const sha256 = await fetchTo(get, pin, archive, options.onProgress, signal);
+    signal.throwIfAborted();
     if (sha256 !== pin.sha256)
       throw new Error(
         `The Antigravity CLI downloaded from ${pin.url} is not the one this release of Spaka expects: it was not kept.`,
@@ -153,8 +186,9 @@ async function fetchTo(
   pin: Pinned,
   file: string,
   onProgress?: (progress: AgyDownload) => void,
+  signal?: AbortSignal,
 ): Promise<string> {
-  const response = await get(pin.url);
+  const response = await get(pin.url, { signal });
   if (!response.ok || !response.body)
     throw new Error(`The Antigravity CLI could not be downloaded: ${pin.url} answered ${response.status}.`);
   const total = Number(response.headers.get("content-length")) || pin.size;
@@ -174,6 +208,7 @@ async function fetchTo(
     Readable.fromWeb(response.body as Parameters<typeof Readable.fromWeb>[0]),
     tap,
     createWriteStream(file),
+    { signal },
   );
   return hash.digest("hex");
 }

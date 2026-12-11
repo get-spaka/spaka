@@ -21,12 +21,17 @@ export type AgyLoginState = {
   url?: string;
   /** The CLI waits for the code Google's page shows. */
   awaitingCode?: boolean;
+  /** The code given, the CLI checking it with Google. */
+  checkingCode?: boolean;
   /** How it failed, in the CLI's words. */
   failed?: string;
+  /** It failed on the code given: Google's page gives another. */
+  codeRefused?: boolean;
 };
 
 export type AgyLoginOptions = {
-  command: () => Promise<{ cmd: string; args: string[] }>;
+  /** The CLI to run, downloaded the first time; `signal` stops a download a cancelled sign-in waited for. */
+  command: (signal?: AbortSignal) => Promise<{ cmd: string; args: string[] }>;
   home: string;
   changed: () => void;
   log?: (line: string) => void;
@@ -45,7 +50,14 @@ const GOOGLE_PAGE = /https:\/\/accounts\.google\.com\/\S+(?=\s)/;
 /** How long `agy logout` may take (it may try to reach Google) before it is ended. */
 const LOGOUT_TIMEOUT = 15_000;
 
-type Attempt = { code: boolean; cancelled: boolean; child?: ChildProcessWithoutNullStreams; done?: Promise<boolean> };
+type Attempt = {
+  code: boolean;
+  cancelled: boolean;
+  /** Stops the CLI's first download, if this sign-in is the last to wait for it. */
+  stop: AbortController;
+  child?: ChildProcessWithoutNullStreams;
+  done?: Promise<boolean>;
+};
 
 /** Ends a process and, on Windows, the processes it started (as pi/shell.ts does). */
 function end(child: ChildProcessWithoutNullStreams) {
@@ -77,7 +89,7 @@ export class AgyLogin {
   signIn({ code = false }: { code?: boolean } = {}): Promise<boolean> {
     if (this.attempt?.done && this.attempt.code === code) return this.attempt.done;
     this.cancel();
-    const attempt: Attempt = { code, cancelled: false };
+    const attempt: Attempt = { code, cancelled: false, stop: new AbortController() };
     this.attempt = attempt;
     attempt.done = this.run(attempt, code).finally(() => {
       if (this.attempt === attempt) this.attempt = undefined;
@@ -94,7 +106,11 @@ export class AgyLogin {
     let child: ChildProcessWithoutNullStreams | undefined;
     try {
       // Cancelled while the CLI was being fetched: it is not started for nothing.
-      child = await this.spawn(code ? ["login", "--no-browser"] : ["login"], () => !attempt.cancelled);
+      child = await this.spawn(
+        code ? ["login", "--no-browser"] : ["login"],
+        () => !attempt.cancelled,
+        attempt.stop.signal,
+      );
     } catch (e) {
       if (mine() && !attempt.cancelled) this.set({ signingIn: false, failed: (e as Error).message });
       return false;
@@ -121,9 +137,11 @@ export class AgyLogin {
     // Done is done, even if Cancel came a moment after Google's answer.
     const ok = exit === 0;
     const failed = ok || attempt.cancelled ? undefined : lastError(output);
+    const codeRefused = !!failed && !!this.current.checkingCode && mine();
     this.o.log?.(`login ${ok ? "done" : attempt.cancelled ? "cancelled" : `failed: ${failed}`}`);
     // A sign-in given up tells its end only if no other has begun since.
-    if (mine() || (ok && !this.attempt)) this.set({ signingIn: false, ...(failed ? { failed } : {}) });
+    if (mine() || (ok && !this.attempt))
+      this.set({ signingIn: false, ...(failed ? { failed } : {}), ...(codeRefused ? { codeRefused } : {}) });
     return ok;
   }
 
@@ -132,7 +150,7 @@ export class AgyLogin {
     const child = this.attempt?.child;
     if (!child || !this.current.awaitingCode) return;
     child.stdin.write(`${code.trim()}\n`);
-    this.set({ ...this.current, awaitingCode: false });
+    this.set({ ...this.current, awaitingCode: false, checkingCode: true });
   }
 
   /** Cancels the sign-in under way, at once: another may start right after. */
@@ -140,6 +158,7 @@ export class AgyLogin {
     const attempt = this.attempt;
     if (!attempt) return;
     attempt.cancelled = true;
+    attempt.stop.abort();
     if (attempt.child) end(attempt.child);
     this.attempt = undefined;
     this.set({ signingIn: false });
@@ -184,12 +203,16 @@ export class AgyLogin {
   }
 
   private async spawn(argv: string[]): Promise<ChildProcessWithoutNullStreams>;
-  private async spawn(argv: string[], wanted: () => boolean): Promise<ChildProcessWithoutNullStreams | undefined>;
-  private async spawn(argv: string[], wanted = () => true) {
+  private async spawn(
+    argv: string[],
+    wanted: () => boolean,
+    signal: AbortSignal,
+  ): Promise<ChildProcessWithoutNullStreams | undefined>;
+  private async spawn(argv: string[], wanted = () => true, signal?: AbortSignal) {
     // Q795: the CLI runs nowhere outside Spaka's sandbox, its sign-in included; nothing is downloaded for nothing.
     if (this.o.sandbox && !sandboxAvailable())
       throw new Error("Antigravity needs Spaka's sandbox, which this computer lacks.");
-    const { cmd, args } = await this.o.command();
+    const { cmd, args } = await this.o.command(signal);
     if (!wanted()) return undefined;
     return spawnAgy({
       cmd,

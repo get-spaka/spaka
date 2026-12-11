@@ -14,10 +14,16 @@ export function agyBusy(status: AgentStatus): boolean {
 
 /** What Google AI's row says while its sign-in is under way, in place of its description. */
 export function agyLine(status: AgentStatus): string {
-  const { download, awaitingCode } = status.antigravity;
+  const { download, awaitingCode, checkingCode } = status.antigravity;
   if (download)
     return t.signIn.agy.download(Math.round(download.received / MB), Math.max(1, Math.round(download.total / MB)));
+  if (checkingCode) return t.signIn.agy.checkingCode;
   return awaitingCode ? t.signIn.agy.codeLead : t.signIn.waiting;
+}
+
+/** How Google AI's last sign-in ended, if it failed: a code refused says so. */
+export function agyFailed(status: AgentStatus): string {
+  return status.antigravity.codeRefused ? t.signIn.agy.codeRefused : t.signIn.agy.failed;
 }
 
 /** Cancel, beside the row's line: the download or the sign-in stops. */
@@ -50,7 +56,7 @@ export function AgySignInDetail({
   className?: string;
 }) {
   const a = t.signIn.agy;
-  const { download, awaitingCode, signInUrl } = status.antigravity;
+  const { download, awaitingCode, checkingCode, signInUrl } = status.antigravity;
   const [code, setCode] = useState("");
   const [copied, setCopied] = useState(false);
   if (download)
@@ -72,6 +78,8 @@ export function AgySignInDetail({
         </div>
       </div>
     );
+  // The code given: nothing to do but wait for Google's answer, or cancel.
+  if (checkingCode) return null;
   const link = "h-auto px-0 text-[13px] text-primary hover:bg-transparent hover:underline";
   if (awaitingCode)
     return (

@@ -464,6 +464,8 @@ export const en = {
       copyAddressTip: "Copy the sign-in page's address, to open it in another browser",
       copied: "Copied",
       failed: "Signing in to Google did not finish. Try again.",
+      checkingCode: "Checking the code with Google…",
+      codeRefused: "Google didn't take that code. Sign in again for a new one.",
     },
   },
   /** An account that no longer works, on the start screen and over the message box (Q774-Q776). */
@@ -480,7 +482,9 @@ export const en = {
     manyLead: "None of your accounts works right now. Fix one, or connect another.",
     quotaTitle: "Your Google AI plan needs a break",
     quotaLead: (time?: string) =>
-      `Its quota is used up${time ? ` until ${time}` : " for now"}. Your websites and their conversations are all here: come back then, or connect another account.`,
+      time
+        ? `Its quota is used up until ${time}. Your websites and their conversations are all here: come back then, or connect another account.`
+        : "Its quota is used up for now. Your websites and their conversations are all here: come back later, or connect another account.",
     note: {
       ended: "Your sign-in has ended. Sign in again to keep working: nothing is lost.",
       endedGcloud:
@@ -1267,7 +1271,7 @@ export const en = {
       antigravityOn: "Signed in with Google. Spaka never sees your password.",
       antigravityCli: (version: string) => `Antigravity CLI ${version}`,
       antigravityCliOn:
-        "Google's own, downloaded by Spaka and checked before it runs. It works only on your websites and apps.",
+        "Google's own, downloaded by Spaka and checked against Google's signature. It works only on your websites and apps.",
       antigravityCliOff: "Spaka downloads it from Google the first time you sign in, about 95 MB.",
       signInAntigravityTip: "Use your Google AI plan: the sign-in opens in your browser",
       signOutAntigravityTip: "Disconnect your Google AI plan from Spaka",
@@ -1277,8 +1281,7 @@ export const en = {
         "A new website or app starts on the model chosen below. If its account isn't connected, it takes the first account here, with its default model.",
       orderDrag: "Drag to change the order, or use the arrow keys",
       orderHandle: (name: string) => `Move ${name}`,
-      orderMoveUp: "Move up",
-      orderMoveDown: "Move down",
+      orderMoved: (name: string, place: number, count: number) => `${name} moved to ${place} of ${count}`,
       keys: "API keys",
       openaiKey: "OpenAI API key",
       openaiKept: "A key from the OpenAI platform is kept, encrypted by the system.",

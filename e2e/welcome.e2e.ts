@@ -99,7 +99,7 @@ describe("the welcome screen", () => {
   // Q805: Google AI's sign-in stays in its row, with a fake of the CLI's own
   // `login`: waiting for the browser, then a code instead, which connects it.
   test.skipIf(process.platform !== "darwin")(
-    "Google AI signs in in its row, with a code instead of the browser (Q805)",
+    "Google AI signs in in its row, with a code instead of the browser (Q805), then their order moved with the keys (Q808)",
     async () => {
       const dir = mkdtempSync(join(tmpdir(), "spaka-fake-agy-"));
       try {
@@ -111,10 +111,44 @@ describe("the welcome screen", () => {
         await w.getByTestId("welcome-antigravity-use-code").click();
         await w.getByTestId("welcome-antigravity-code").waitFor();
         expect(await row.textContent()).toContain("paste the code it shows");
+        // A wrong code first: refused, said as the code's, then a new sign-in for another.
+        await w.getByTestId("welcome-antigravity-code").fill("bad");
+        await w.getByTestId("welcome-antigravity-continue").click();
+        await until(async () =>
+          (await w.getByTestId("welcome").textContent())?.includes("Google didn't take that code"),
+        );
+        await w.getByTestId("welcome-antigravity-open").click();
+        await w.getByTestId("welcome-antigravity-use-code").click();
+        await w.getByTestId("welcome-antigravity-code").waitFor();
         await w.getByTestId("welcome-antigravity-code").fill("good");
         await w.getByTestId("welcome-antigravity-continue").click();
         await until(async () => (await invoke("agent:status")).accounts.antigravity === true);
         await until(async () => (await w.getByTestId("welcome").count()) === 0);
+        // Q808: with a second account, their order atop Accounts; moved with the keys,
+        // the handle keeps its focus and its new place is said.
+        await invoke("agent:set-key", "gemini", STAND_IN);
+        await invoke("settings:open", "agent");
+        const handles = w.getByTestId("account-order-handle");
+        await until(async () => (await handles.count()) === 2);
+        const first = await w.getByTestId("account-order-row").first().getAttribute("data-account");
+        await handles.first().focus();
+        await w.keyboard.press("ArrowDown");
+        await until(
+          async () => (await w.getByTestId("account-order-row").last().getAttribute("data-account")) === first,
+        );
+        await until(async () =>
+          w.evaluate(
+            (account) => document.activeElement?.closest("[data-account]")?.getAttribute("data-account") === account,
+            first,
+          ),
+        );
+        expect(await w.getByTestId("account-order-said").textContent()).toMatch(/moved to 2 of 2/);
+        expect(settings().accountOrder.indexOf(first)).toBeGreaterThan(-1);
+        await w.keyboard.press("ArrowUp");
+        await until(
+          async () => (await w.getByTestId("account-order-row").first().getAttribute("data-account")) === first,
+        );
+        expect(await w.getByTestId("account-order-said").textContent()).toMatch(/moved to 1 of 2/);
       } finally {
         await launched?.close();
         launched = undefined;

@@ -938,11 +938,11 @@ async function main() {
   const agyHome = process.env.SPAKA_AGY_HOME || join(userData, "antigravity");
   const agy = new AgyAccount({
     home: agyHome,
-    command: async (onProgress) => ({
+    command: async (onProgress, signal) => ({
       cmd:
         process.env.SPAKA_AGY && process.env.SPAKA_AGY !== "1"
           ? process.env.SPAKA_AGY
-          : await ensureAgy(userData, { onProgress }),
+          : await ensureAgy(userData, { onProgress, signal }),
       args: [],
     }),
     sandbox: true,
