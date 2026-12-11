@@ -12,8 +12,8 @@ Decisions Q789-Q802 (`docs/v2.0-decisions.md`, section "Antigravity on a Google 
 | 3. The account, its models, its state | 2026-12-11 | #188 (62478324) |
 | 4. Signing in and out | 2026-12-11 | #189 (8b23cef0) |
 | 5. The names | 2026-12-11 | #190 (976077ad) |
-| 6. Antigravity's own images | 2026-12-11 | #191 |
-| 7. The visual proposals | 2026-12-11 | #191 (Q803-Q808) |
+| 6. Antigravity's own images | 2026-12-11 | #191 (a2b54493), with the sandbox's fix #192 (9a6aa9a5) |
+| 7. The visual proposals | 2026-12-11 | #191 (a2b54493; Q803-Q808) |
 | 8. The screens | 2026-12-11 | this branch's pull request |
 | 9. Windows | | |
 | 10. The help, the site, privacy | | |
