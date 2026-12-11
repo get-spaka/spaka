@@ -17,7 +17,7 @@ Decisions Q789-Q802 (`docs/v2.0-decisions.md`, section "Antigravity on a Google 
 | 8. The screens | 2026-12-11 | #193 (8ce270fb) |
 | 9. Windows | 2026-12-11, Matt's try on a PC to come | #194 (c464519e) |
 | 10. The help, the site, privacy | 2026-12-11 (Q810) | #195 (b2991ea2) |
-| 11. The real checks and the release | the check built 2026-12-11; Matt's real run to come | this branch's pull request |
+| 11. The real checks and the release | 2026-12-11, real run passed on Matt's plan; Matt's Windows PC try to come | #196 (a5609ee5), and the quota read with `agy usage --json`: this branch's pull request |
 
 Each pull request that changes the app carries its changeset (AGENTS.md); the one that shows the account to makers carries the `Notes:` paragraph.
 
@@ -135,7 +135,7 @@ The logic only; what the maker sees waits for slice 8.
 - **Troubles:**
   - a sign-in ended or refused is `ended`, as for Claude and ChatGPT (Q776);
   - Google unreachable is `unreachable`;
-  - the quota used up is the new `quota` (Q801), with the time `/usage` gives for its return, kept until that time.
+  - the quota used up is the new `quota` (Q801), with the time `agy usage --json` gives for its return, kept until that time (the CLI's `/usage` reached the model as a message: slice 11).
 - **The plan's name** (`Google AI Pro`, `Ultra`): the spike read it only in the registry server's `authenticate` answer, which a kept token no longer calls. Its source with the CLI is to be found: `/usage`, `agy login --status`, or kept from the first sign-in.
 - **The order of the accounts** (Q802): a new website takes the first connected account of an order the maker sets, kept in Spaka's settings. The default order comes with the proposals (slice 7).
 - **Tests**: `models.test.ts`, the troubles, the order.
@@ -145,9 +145,9 @@ The logic only; what the maker sees waits for slice 8.
 - The models are in `agent/acp/models.json` (`acp/models.ts`), beside the session they run on.
 - The account is `acp/account.ts`: connected when the CLI's token file is in Spaka's place for it (`.gemini/antigravity-cli/antigravity-oauth-token`, Q795); its plan's name and its quota's return time kept beside it in `spaka-account.json`, the plan forgotten with the sign-out.
 - **The plan's name** was found in every `session/new` and `session/resume` answer, `_meta.antigravity.tier.name` ("Google AI Pro"): the session tells the account at each start.
-- **The quota:** the CLI holds the words "Quota exhausted" and "Quota limit reached". A turn refused with them (or `RESOURCE_EXHAUSTED`, 429) is the `quota` trouble, with its own message to the maker (`errors.agyQuota`), and the account asks `/usage` in a session of its own, in an empty folder (`acp/one-shot.ts`), for the time the Gemini models' limit at 0% comes back. Until then the account cannot work; at that time the trouble goes by itself, and with no time known, at the next check of the accounts.
+- **The quota:** the CLI holds the words "Quota exhausted" and "Quota limit reached". A turn refused with them (or `RESOURCE_EXHAUSTED`, 429) is the `quota` trouble, with its own message to the maker (`errors.agyQuota`), and the account asks `agy usage --json` under the sandbox for the time the Gemini models' limit with nothing left comes back (slice 11's real check: the CLI's `/usage`, sent over ACP, reached the model as a message). Until then the account cannot work; at that time the trouble goes by itself, and with no time known, at the next check of the accounts.
 - A sign-in refused is `denied`, the provider not answering `no-answer`, as for the other accounts (`outcomeOf`).
-- Starting the CLI under the sandbox moved to `acp/spawn.ts`, for the session, `/usage` and the names (slice 5).
+- Starting the CLI under the sandbox moved to `acp/spawn.ts`, for the session, the quota (`agy usage --json`) and the names (slice 5).
 - **The order** is `accountOrder` in the app's settings, each account once; `status.models` follows it, so a new website takes the first connected account's default (`usableModel`). Empty, it is Spaka's order, Antigravity after ChatGPT, until the proposals (slice 7).
 - `SPAKA_AGY` is no longer needed: a website on an Antigravity model uses Spaka's copy of the CLI; `SPAKA_AGY` still names another CLI for a developer.
 - Real check with Matt's sign-in (`e2e`, not committed): the three models listed, a website built on Hydrogen in 73 s, the plan named "Google AI Pro" afterward.
@@ -218,7 +218,7 @@ After slices 2 and 4, which it needs: the CLI on disk and signed in.
 - **What Spaka reads and writes of the CLI's.** The CLI writes in its home, links included, and Spaka works outside its sandbox. So Spaka never follows a link there:
   - Its images and its plan are read by `acp/brain-file.ts`. The path is built from the home Spaka made and never followed; on macOS it is opened with `O_NOFOLLOW_ANY`. A hard link is refused, and so is a file larger than its limit.
   - A home made a link is removed (the link only) and made a folder again before the CLI starts (`ensureHome`).
-  - Spaka's own file for the account and the folders of the one-shot runs (names, `/usage`) are beside the home, out of the CLI's reach: `antigravity-account.json`, `antigravity-runs/`.
+  - Spaka's own file for the account and the folders of the one-shot runs (the names) are beside the home, out of the CLI's reach: `antigravity-account.json`, `antigravity-runs/`.
   - A token reached through a link is neither the account's nor removed at sign-out.
   - The sandbox keeps the CLI from removing or replacing its home and the website folder themselves (get-spaka/spaka#192).
 - **Real check with Matt's sign-in.** A pottery studio's website, asked for a generated risograph illustration, got `media/hero-wheel-risograph.webp` in 127 s, with its alternative text and "Antigravity" as how it was made.
@@ -271,7 +271,7 @@ Following slice 2's first try:
 - tried on the Windows CI with the fake agent, and by Matt on a real PC with his sign-in.
 
 As built:
-- `spawnAgy` runs the CLI through `spaka-sandbox.exe` (ADR 0019) with `--as antigravity`: a SID of its own (Q809), which writes its home in Spaka's data, its temporary folder beside it (`TEMP`, `TMP`) and each website it works on, and reads its program's folder, the app's and the skills; `APPDATA` and `LOCALAPPDATA` point under its home. Spaka's other confined programs (Claude's and Pi's PowerShell, the server modules) hold Spaka's SID: they can't read its folder, its Google token among it, nor open its process. They still write in the websites, so code planted there runs as Antigravity when it runs it. The sign-in, the sign-out, the names, `/usage` and the sessions all start it there; with no sandbox, Spaka refuses before downloading anything (`sandboxMissing`).
+- `spawnAgy` runs the CLI through `spaka-sandbox.exe` (ADR 0019) with `--as antigravity`: a SID of its own (Q809), which writes its home in Spaka's data, its temporary folder beside it (`TEMP`, `TMP`) and each website it works on, and reads its program's folder, the app's and the skills; `APPDATA` and `LOCALAPPDATA` point under its home. Spaka's other confined programs (Claude's and Pi's PowerShell, the server modules) hold Spaka's SID: they can't read its folder, its Google token among it, nor open its process. They still write in the websites, so code planted there runs as Antigravity when it runs it. The sign-in, the sign-out, the names, the quota and the sessions all start it there; with no sandbox, Spaka refuses before downloading anything (`sandboxMissing`).
 - Google AI is offered wherever Spaka's sandbox runs the CLI: macOS and Windows, not Linux.
 - Spaka reads the CLI's images and plan under its SID too, through PowerShell: a junction it made to a folder of the maker's leads to files that SID can't read.
 - Checked on the Windows CI: each SID reaches nothing of the other's files, nor Spaka's SID Antigravity's process; a grant walks no junction, and refuses one put in a folder's place; a sign-in and a name, with fakes run by node under the CLI's SID, write its home and nothing beside it; its files read under its SID, none through a junction; the welcome screen's sign-in by code (`e2e/fixtures/fake-agy.ts` is a node script there, `SPAKA_AGY_SCRIPT`).
@@ -294,4 +294,6 @@ As built: Google AI has its own section in "Connect your AI" (the download, the 
   - nothing of Antigravity's left in the website.
 - The time to a done website and the quota used, recorded in the spike's report beside the first rounds.
 
-As built: `e2e/agent-antigravity.e2e.ts` runs on macOS and Windows with the fake of the CLI, under Spaka's sandbox as the real one is. The fake gained two steps for it: an answer to a one-shot request (a website's name), apart from its turns, and a probe that reads one file and writes another as a tool of the CLI's would. The probe's files are in the maker's home, which the sandbox closes to the CLI on both systems. With `SPAKA_REAL_AGY=1`, the same steps run with Google's CLI, signed in once in `.cache/agy-check-data`, where the browser opens the first time. The question waits 200 s for its answer, and Stop comes 20 s into the turn. On macOS the plan's `/usage` is asked before and after. Each turn's time goes to `e2e/.runs/agent-antigravity.json`.
+As built: `e2e/agent-antigravity.e2e.ts` runs on macOS and Windows with the fake of the CLI, under Spaka's sandbox as the real one is. The fake gained two steps for it: an answer to a one-shot request (a website's name), apart from its turns, and a probe that reads one file and writes another as a tool of the CLI's would. The probe's files are in the maker's home, which the sandbox closes to the CLI on both systems. With `SPAKA_REAL_AGY=1`, the same steps run with Google's CLI, signed in once in `.cache/agy-check-data`, where the browser opens the first time. The question waits 200 s for its answer, and Stop comes 20 s into the turn. On macOS the plan's limits are read before and after. Each turn's time goes to `e2e/.runs/agent-antigravity.json`.
+
+The real run, on Matt's plan, passed its seven steps (times and findings in `docs/spikes/antigravity.md`, "The real check, in the app"). It found that the CLI's `/usage` is its terminal interface's alone: over ACP, the model got it as a message, so the app could tell neither when the quota came back nor whether it was used up. Spaka now asks `agy usage --json` under the sandbox, with no model's turn, on macOS and Windows.

@@ -65,7 +65,7 @@ test("a quota used up blocks the account until its time, then goes by itself and
   expect(statuses.length).toBeGreaterThan(told);
 });
 
-test("a limit of a moment, with every limit left in /usage, blocks nothing", async () => {
+test("a limit of a moment, with every limit left in agy usage, blocks nothing", async () => {
   usedUp = false;
   const a = agent();
   quota(a);
@@ -101,7 +101,7 @@ test("a turn done clears the quota; a refused sign-in is an ended sign-in, not a
   expect(trouble(a)).toBe("ended");
 });
 
-test("a /usage answer that comes after the quota was cleared keeps no time, and none comes back at the next launch", async () => {
+test("an agy usage answer that comes after the quota was cleared keeps no time, and none comes back at the next launch", async () => {
   let answer: (usedUp: boolean) => void = () => {};
   agy.quotaUsedUp = () =>
     new Promise<boolean>((resolve) => {
@@ -119,7 +119,7 @@ test("a /usage answer that comes after the quota was cleared keeps no time, and 
   expect(trouble(agent())).toBeUndefined();
 });
 
-test("a /usage that fails keeps the quota and tries again after a while", async () => {
+test("an agy usage that fails keeps the quota and tries again after a while", async () => {
   agy.quotaUsedUp = async () => {
     throw new Error("no window");
   };

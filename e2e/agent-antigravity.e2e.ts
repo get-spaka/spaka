@@ -12,14 +12,13 @@
 // the real one. With SPAKA_REAL_AGY=1, Google's own CLI on Matt's Google AI plan:
 // signed in once in .cache/agy-check-data, the browser opening for it the first
 // time. Writes e2e/.runs/agent-antigravity.json: each turn's time, and with the
-// real CLI the plan's /usage before and after.
+// real CLI the plan's Gemini limits before and after (`agy usage --json`).
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { tokenFile } from "../apps/desktop/src/main/agent/acp/account.ts";
+import { readUsage, tokenFile } from "../apps/desktop/src/main/agent/acp/account.ts";
 import { FAKE_AGENT, type FakeScript } from "../apps/desktop/src/main/agent/acp/fake-agent.ts";
-import { agyOneShot } from "../apps/desktop/src/main/agent/acp/one-shot.ts";
 import { agyProgram } from "../apps/desktop/src/main/agent/antigravity-cli.ts";
 import { type LaunchedApp, LINUX, launchApp, runsDir, SLOW } from "./app.ts";
 import { maker, say } from "./real-maker.ts";
@@ -124,18 +123,15 @@ describe.skipIf(LINUX)("Google AI's agent, Antigravity", () => {
       .split("\n")
       .filter(Boolean)
       .map((l) => JSON.parse(l));
-  /** The plan's /usage, asked of the real CLI under the same sandbox (macOS). */
+  /** The plan's Gemini limits left, asked of the real CLI under the same sandbox (macOS), as the app asks them. */
   const usage = async () => {
     if (!REAL || process.platform !== "darwin") return undefined;
-    const { text } = await agyOneShot({
+    const read = await readUsage({
       command: async () => ({ cmd: agyProgram(dataDir), args: [] }),
       home: agyHome,
       sandbox: true,
-      dir: join(scratch, "usage"),
-      prompt: "/usage",
-      timeoutMs: 60_000,
     });
-    return text;
+    return read.command?.data?.groups?.find((g) => /gemini/i.test(g.name ?? ""))?.buckets;
   };
 
   beforeAll(async () => {

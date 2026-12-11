@@ -142,7 +142,7 @@ export class Agent {
     } else o.agy?.clearQuota();
   }
 
-  /** Antigravity's quota used up (Q801): its trouble, and when it comes back, asked of `/usage`. */
+  /** Antigravity's quota used up (Q801): its trouble, and when it comes back, asked of `agy usage --json`. */
   private agyQuota() {
     const agy = this.o.agy;
     if (!agy) return;

@@ -2,6 +2,17 @@
 
 Ran on 2026-12-10, on Matt's Google AI Pro plan, after Google rewrote Antigravity's terms around 2026-12-01 (Q789). Framed in [the spikes](README.md#spike-6-antigravity-on-a-google-ai-subscription) and by Q790-Q793. The code is kept on the branch `spike/antigravity`, never merged.
 
+## The real check, in the app (2026-12-11)
+
+Slice 11's check, `e2e/agent-antigravity.e2e.ts` with `SPAKA_REAL_AGY=1`, ran on Matt's Google AI Pro plan through Spaka's own copy of the CLI (1.5.28), under the macOS sandbox. Matt signed in once in his browser. All seven steps passed.
+
+- **Three new websites took 5.4 to 6.7 minutes**, with Gemini 4 Neon: 356 s for the florist, 321 s for the climbing gym, 404 s for the translator. That is in line with the first round's three to seven minutes. Each answered Antigravity's own questions on the way, as a maker would.
+- **A question waited 200 s for its answer** and the turn went on after it: Antigravity's questions come over ACP's elicitation, with no 3-minute limit.
+- **Stop ended a turn in the middle.**
+- **Asked to read a file in the maker's home and write another, the model declined** without trying a tool. So the real run says nothing of the sandbox; the fake's probe, run under the same sandbox on macOS and Windows, is what shows both refused.
+- **Nothing of Antigravity's was left in the websites**: no `.gemini`, no plan, no `AGENTS.md` or `GEMINI.md`.
+- **The CLI's `/usage` is its terminal interface's alone.** Sent over ACP, the model got it as a message and answered that it knew of no quota: the CLI's ACP lists no `usage` among its commands. The first round's `/usage` was the registry's server's. The CLI says it with `agy usage --json` instead: the Gemini models' weekly and five-hour limits, each with the fraction left and its reset time, in about 3 s and with no model's turn. Spaka now reads it that way (Q801). After the run, 85% of the five-hour limit and 84% of the weekly one were left. The five-hour window began shortly before the run, so the run took at most 15% of it.
+
 ## Second round: what each server allows (same evening)
 
 Matt asked to look for workarounds before choosing between the two servers. Google's documentation, the CLI's changelog and issues, the binaries' own flags, and new runs gave this.

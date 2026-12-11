@@ -14,7 +14,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { builtSandbox } from "../sandbox-for-tests";
 import { windowsConfine } from "../windows-sandbox";
-import { AgyAccount, besideHome, tokenFile, usageReset } from "./account";
+import { AgyAccount, besideHome, readUsage, tokenFile, usageReset } from "./account";
 import { FAKE_AGENT, type FakeScript, type FakeStep } from "./fake-agent";
 import { agyChoices } from "./models";
 
@@ -40,18 +40,42 @@ const account = (changed = () => {}) =>
     changed,
   });
 
-// As `/usage` answered on Matt's Google AI Pro plan (spike 6).
-const USAGE = `### Session Usage
-- **Session total:** data not available yet
-
-### Quota Limits
-- **Gemini Models**
-  *(Models within this group: Gemini 4 Neon, Gemini 4 Carbon, Gemini 4 Hydrogen)*
-  - **Weekly Limit Remaining:** 92% remaining (resets Dec 17, 2026, 16:46 UTC)
-  - **Five Hour Limit Remaining:** 0% remaining (resets Dec 10, 2026, 21:46 UTC)
-- **Claude and GPT models**
-  *(Models within this group: Claude Opus 5.5, Claude Sonnet 5.5)*
-  - **Weekly Limit Remaining:** 0% remaining (resets Dec 12, 2026, 10:00 UTC)`;
+// As `agy usage --json` printed it on Matt's Google AI Pro plan (CLI 1.5.28, slice 11), the Gemini models' five hours used up.
+const bucket = (id: string, window: string, left: number, reset?: string) => ({
+  id,
+  name: window === "weekly" ? "Weekly Limit Remaining" : "Five Hour Limit Remaining",
+  window,
+  remaining_fraction: left,
+  ...(reset ? { reset_time: reset } : {}),
+});
+const usage = (geminiWeekly: number, gemini5h: number, claude5h = 1) => ({
+  conversation_id: "",
+  status: "SUCCESS",
+  command: {
+    name: "usage",
+    data: {
+      groups: [
+        {
+          name: "Gemini Models",
+          buckets: [
+            bucket("gemini-weekly", "weekly", geminiWeekly, "2026-12-17T16:46:09Z"),
+            bucket("gemini-5h", "5h", gemini5h, "2026-12-10T21:46:00Z"),
+          ],
+        },
+        {
+          name: "Claude and GPT models",
+          buckets: [bucket("3p-weekly", "weekly", 1), bucket("3p-5h", "5h", claude5h, "2026-12-12T10:00:00Z")],
+        },
+      ],
+    },
+  },
+});
+const USAGE = usage(0.92, 0);
+/** How many times the fake was run for its usage. */
+const usageRuns = () =>
+  readFileSync(process.env.FAKE_ACP_LOG as string, "utf8")
+    .split("\n")
+    .filter((l) => l.includes('"start"') && l.includes('"usage"')).length;
 
 test("connected when the CLI's token is in Spaka's place for it; its plan kept across launches, forgotten when signed out", () => {
   const a = account();
@@ -65,41 +89,63 @@ test("connected when the CLI's token is in Spaka's place for it; its plan kept a
   expect(account().status().plan).toBeUndefined();
 });
 
-test("when the quota comes back, from /usage: the latest of the Gemini models' limits at 0%; none at 0% is not used up", () => {
-  expect(usageReset(USAGE)).toEqual({ usedUp: true, until: Date.parse("Dec 10, 2026 21:46 UTC") });
-  const both = USAGE.replace("92% remaining", "0% remaining");
-  expect(usageReset(both)).toEqual({ usedUp: true, until: Date.parse("Dec 17, 2026 16:46 UTC") });
-  // The Claude group's limit at 0% is not the Gemini models'.
-  expect(usageReset(USAGE.replace("0% remaining (resets Dec 10", "40% remaining (resets Dec 10"))).toEqual({
-    usedUp: false,
-  });
-  expect(usageReset("nothing")).toEqual({ usedUp: true });
+test("when the quota comes back, from agy usage: the latest of the Gemini models' limits with nothing left; none empty is not used up", () => {
+  expect(usageReset(USAGE)).toEqual({ usedUp: true, until: Date.parse("2026-12-10T21:46:00Z") });
+  expect(usageReset(usage(0, 0))).toEqual({ usedUp: true, until: Date.parse("2026-12-17T16:46:09Z") });
+  // The Claude group's limit empty is not the Gemini models'.
+  expect(usageReset(usage(0.92, 0.4, 0))).toEqual({ usedUp: false });
+  expect(usageReset({})).toEqual({ usedUp: true });
+  // A crumb left counts as nothing.
+  expect(usageReset(usage(0.92, 0.0002))).toEqual({ usedUp: true, until: Date.parse("2026-12-10T21:46:00Z") });
 });
 
-test("the quota used up: its return time asked of the CLI's /usage, in a session of its own; kept until then", async () => {
-  const script: FakeScript = {
-    plan: "Google AI Pro",
-    turns: [[{ update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: USAGE } } }]],
-  };
+test("a limit the CLI prints with no fraction (a field holding nothing is left out) has none left", () => {
+  const omitted = usage(0.92, 0);
+  const five = omitted.command.data.groups[0]?.buckets[1] as { remaining_fraction?: number };
+  delete five.remaining_fraction;
+  expect(usageReset(omitted)).toEqual({ usedUp: true, until: Date.parse("2026-12-10T21:46:00Z") });
+  // Without its reset time too: used up, with no time known.
+  const bare = usage(0.92, 0.5);
+  const b = bare.command.data.groups[0]?.buckets[1] as { remaining_fraction?: number; reset_time?: string };
+  delete b.remaining_fraction;
+  delete b.reset_time;
+  expect(usageReset(bare)).toEqual({ usedUp: true });
+});
+
+test("agy usage's JSON is its last line that is one: a notice printed before it is not", async () => {
+  const notice = join(dir, "notice-agy.cjs");
+  writeFileSync(
+    notice,
+    `process.stdout.write("A new version is out.\\n" + ${JSON.stringify(JSON.stringify(USAGE))} + "\\n");`,
+  );
+  mkdirSync(home, { recursive: true });
+  const read = await readUsage({
+    command: async () => ({ cmd: process.execPath, args: [notice] }),
+    home,
+    sandbox: false,
+  });
+  expect(usageReset(read)).toEqual({ usedUp: true, until: Date.parse("2026-12-10T21:46:00Z") });
+});
+
+test("the quota used up: its return time asked of the CLI's usage, no model's turn; kept until then", async () => {
+  const script: FakeScript = { usage: USAGE, turns: [] };
   writeFileSync(process.env.FAKE_ACP_SCRIPT as string, JSON.stringify(script));
   let changes = 0;
   const a = account(() => changes++);
-  // Two websites meeting it at once: one /usage.
+  // Two websites meeting it at once: one usage asked.
   const [one, two] = await Promise.all([a.quotaUsedUp(), a.quotaUsedUp()]);
   expect([one, two]).toEqual([true, true]);
-  expect(readFileSync(process.env.FAKE_ACP_LOG as string, "utf8").match(/"session\/new"/g)).toHaveLength(1);
-  expect(a.status()).toMatchObject({ quotaUntil: Date.parse("Dec 10, 2026 21:46 UTC"), plan: "Google AI Pro" });
-  expect(account().status().quotaUntil).toBe(Date.parse("Dec 10, 2026 21:46 UTC"));
+  expect(usageRuns()).toBe(1);
+  expect(readFileSync(process.env.FAKE_ACP_LOG as string, "utf8")).not.toContain('"session/new"');
+  expect(a.status()).toMatchObject({ quotaUntil: Date.parse("2026-12-10T21:46:00Z") });
+  expect(account().status().quotaUntil).toBe(Date.parse("2026-12-10T21:46:00Z"));
   expect(changes).toBeGreaterThan(0);
   a.clearQuota();
   expect(a.status().quotaUntil).toBeUndefined();
 });
 
-test("/usage with every limit left: not used up, no time kept", async () => {
-  const left = USAGE.replace("0% remaining (resets Dec 10", "40% remaining (resets Dec 10");
-  const script: FakeScript = {
-    turns: [[{ update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: left } } }]],
-  };
+test("agy usage with every limit left: not used up, no time kept", async () => {
+  const script: FakeScript = { usage: usage(0.92, 0.4), turns: [] };
   writeFileSync(process.env.FAKE_ACP_SCRIPT as string, JSON.stringify(script));
   const a = account();
   expect(await a.quotaUsedUp()).toBe(false);
@@ -149,11 +195,8 @@ test("signing out forgets the token and the plan, even when the CLI cannot run",
   expect(a.status().plan).toBeUndefined();
 });
 
-test("a /usage begun before a sign-out keeps nothing of what it says", async () => {
-  const script: FakeScript = {
-    plan: "Google AI Pro",
-    turns: [[{ update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: USAGE } } }]],
-  };
+test("a usage begun before a sign-out keeps nothing of what it says", async () => {
+  const script: FakeScript = { usage: USAGE, turns: [] };
   writeFileSync(process.env.FAKE_ACP_SCRIPT as string, JSON.stringify(script));
   const a = account();
   const asked = a.quotaUsedUp();
@@ -163,13 +206,8 @@ test("a /usage begun before a sign-out keeps nothing of what it says", async () 
   expect(a.status()).not.toHaveProperty("quotaUntil");
 });
 
-test("a /usage begun before a sign-out is not shared with the next sign-in's quota", async () => {
-  const script: FakeScript = {
-    turns: [
-      [{ update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: USAGE } } }],
-      [{ update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: USAGE } } }],
-    ],
-  };
+test("a usage begun before a sign-out is not shared with the next sign-in's quota", async () => {
+  const script: FakeScript = { usage: USAGE, turns: [] };
   writeFileSync(process.env.FAKE_ACP_SCRIPT as string, JSON.stringify(script));
   const a = account();
   const before = a.quotaUsedUp();
@@ -315,6 +353,26 @@ test.runIf(process.platform === "win32")(
       changed: () => {},
     });
     expect(await a.name("gemini-4-hydrogen", "Name it.", "Ma boulangerie", 60_000)).toBe("Chez Léa");
+  },
+  120_000,
+);
+
+// The quota, asked of `agy usage --json` under the same restricted token, its home granted.
+test.runIf(process.platform === "win32")(
+  "on Windows, the quota is asked of the CLI under Spaka's sandbox",
+  async () => {
+    writeFileSync(process.env.FAKE_ACP_SCRIPT as string, JSON.stringify({ usage: USAGE, turns: [] }));
+    mkdirSync(home, { recursive: true });
+    process.env.FAKE_ACP_LOG = join(home, "agent.log");
+    const a = new AgyAccount({
+      home,
+      command: async () => ({ cmd: process.execPath, args: [agentFile], readable: [dir] }),
+      sandbox: true,
+      windows: { confine: windowsConfine(builtSandbox(), homedir(), {}, "antigravity"), tmp: join(dir, "tmp") },
+      changed: () => {},
+    });
+    expect(await a.quotaUsedUp()).toBe(true);
+    expect(a.status().quotaUntil).toBe(Date.parse("2026-12-10T21:46:00Z"));
   },
   120_000,
 );

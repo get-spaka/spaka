@@ -46,6 +46,8 @@ export type FakeScript = {
    * a website's name): given, such a prompt answers it, and is not one of `turns`.
    */
   oneShot?: string;
+  /** What `agy usage --json` prints: run with \`usage\`, the fake prints it and ends. */
+  usage?: unknown;
   turns: FakeStep[][];
 };
 
@@ -65,6 +67,7 @@ const log = (o) => appendFileSync(logFile, JSON.stringify(o) + "\n");
 // How many requests of a method the fakes received, across their restarts.
 const count = (method) => readFileSync(logFile, "utf8").split("\n").filter((l) => l.includes('"method":"' + method + '"')).length;
 log({ start: { argv: process.argv.slice(2), env: { HOME: process.env.HOME, AGY_CLI_FORCE_FILE_TOKEN_STORAGE: process.env.AGY_CLI_FORCE_FILE_TOKEN_STORAGE, AGY_CLI_DISABLE_AUTO_UPDATE: process.env.AGY_CLI_DISABLE_AUTO_UPDATE } } });
+if (process.argv.slice(2).includes("usage")) { process.stdout.write(JSON.stringify(script.usage ?? {})); process.exit(0); }
 const send = (o) => process.stdout.write(JSON.stringify(o) + "\n");
 let signedIn = !script.signedOut, nextId = 1000, cancelled, onCancel, cwd, mcpUrl, sessionId;
 const waiting = new Map();
