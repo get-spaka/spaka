@@ -13,7 +13,7 @@ import { execFile } from "node:child_process";
 import { constants, mkdirSync } from "node:fs";
 import { open } from "node:fs/promises";
 import { basename, dirname, join, resolve, sep } from "node:path";
-import { windowsPowerShell } from "../windows-sandbox";
+import { longPath, windowsPowerShell } from "../windows-sandbox";
 import { type AgyWindows, real } from "./spawn";
 
 /** macOS 11's O_NOFOLLOW_ANY, which Node does not name. */
@@ -109,25 +109,29 @@ const READ = [
 ].join("; ");
 
 /** On Windows, the file read under the CLI's own SID (Q809): refused, wherever a junction leads, unless it may read it. */
-async function readConfined(windows: AgyWindows, file: string, maxBytes: number): Promise<BrainRead> {
+async function readConfined(windows: AgyWindows, named: string, maxBytes: number): Promise<BrainRead> {
   mkdirSync(windows.tmp, { recursive: true });
+  // By their long names: PowerShell expands a short one (RUNNER~1) by listing
+  // the folders above, which the CLI's SID may not read.
+  const tmp = longPath(windows.tmp);
+  const file = longPath(named);
   const [program, args] = await windows.confine(
     windowsPowerShell(),
     ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", READ],
-    { write: [windows.tmp] },
+    { write: [tmp] },
   );
   const env = {
     ...process.env,
     SPAKA_BRAIN_FILE: file,
     SPAKA_BRAIN_MAX: String(maxBytes),
-    TEMP: windows.tmp,
-    TMP: windows.tmp,
+    TEMP: tmp,
+    TMP: tmp,
   };
   return new Promise((done) =>
     execFile(
       program,
       args,
-      { cwd: windows.tmp, env, windowsHide: true, timeout: 60_000, maxBuffer: Math.ceil(maxBytes * 1.4) + 1024 },
+      { cwd: tmp, env, windowsHide: true, timeout: 60_000, maxBuffer: Math.ceil(maxBytes * 1.4) + 1024 },
       (error, out, err) => {
         const code = (error as { code?: unknown } | null)?.code;
         if (code === 3) return done({ problem: "missing" });

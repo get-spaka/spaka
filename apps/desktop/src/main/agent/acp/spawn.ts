@@ -9,7 +9,7 @@ import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
 import { lstatSync, mkdirSync, realpathSync, unlinkSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { confinedProfile, sandboxAvailable } from "../pi/shell";
-import type { Confine } from "../windows-sandbox";
+import { type Confine, longPath } from "../windows-sandbox";
 
 export const ACP_ARGS = ["acp", "--dangerously-skip-permissions"];
 export const ACP_ENV = { AGY_CLI_FORCE_FILE_TOKEN_STORAGE: "1", AGY_CLI_DISABLE_AUTO_UPDATE: "true" };
@@ -76,8 +76,11 @@ export async function spawnAgy(o: AgySpawn): Promise<ChildProcessWithoutNullStre
   const env = { ...process.env, HOME: o.home, USERPROFILE: o.home, ...ACP_ENV } as Record<string, string>;
   const argv = [...o.args, ...(o.acp === false ? [] : ACP_ARGS)];
   if (o.sandbox && process.platform === "win32" && o.windows) {
-    const { confine, tmp } = o.windows;
-    mkdirSync(tmp, { recursive: true });
+    // By their long names, as the grants are: a program that expands a short one
+    // (RUNNER~1) lists the folders above, which its SID may not read.
+    mkdirSync(o.windows.tmp, { recursive: true });
+    const tmp = longPath(o.windows.tmp);
+    const { confine } = o.windows;
     // Its temporary files where its token lets it write, and the folders a
     // program keeps its settings and caches in under its home, not the maker's.
     Object.assign(env, {
