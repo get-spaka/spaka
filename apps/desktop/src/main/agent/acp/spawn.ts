@@ -3,8 +3,8 @@
 // file, no update of itself, and the whole process under Spaka's sandbox. On
 // macOS, its profile: it reads its folders and the system's, and writes only in
 // the folder it works in, its home and the temporary folders. On Windows, the
-// restricted token of ADR 0019: it writes only in the folders granted to
-// Spaka's own SID, the folder it works in, its home and the agent's temporary folder.
+// restricted token of ADR 0019 with a SID of its own (Q809): it writes only in
+// the folder it works in, its home and its temporary folder beside it.
 import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
 import { lstatSync, mkdirSync, realpathSync, unlinkSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
@@ -14,7 +14,7 @@ import { type Confine, longPath } from "../windows-sandbox";
 export const ACP_ARGS = ["acp", "--dangerously-skip-permissions"];
 export const ACP_ENV = { AGY_CLI_FORCE_FILE_TOKEN_STORAGE: "1", AGY_CLI_DISABLE_AUTO_UPDATE: "true" };
 
-/** On Windows, Spaka's sandbox (ADR 0019): its confinement, and the agent's temporary folder, granted to it. */
+/** On Windows, Spaka's sandbox (ADR 0019): its confinement under its own SID (Q809), and its temporary folder. */
 export type AgyWindows = { confine: Confine; tmp: string };
 
 /** Whether the CLI cannot run as asked: under Spaka's sandbox, which this computer lacks (Q795). */

@@ -17,9 +17,11 @@ import type { AgyCommand, AgyWindows } from "./spawn";
 export const tokenFile = (home: string) => join(home, ".gemini", "antigravity-cli", "antigravity-oauth-token");
 
 /**
- * Spaka's own files and folders for the CLI, beside its home in Spaka's data
- * ("antigravity-account.json", "antigravity-runs/names"): out of the CLI's
- * reach, which writes in its home, links included.
+ * Files and folders beside the CLI's home in Spaka's data. Spaka's own file
+ * ("antigravity-account.json") is out of the CLI's reach, which writes in its
+ * home, links included. The folders of its runs ("antigravity-runs/names") and
+ * its temporary folder ("antigravity-tmp") are its to write in, one at a time,
+ * and never replaceable by it: their parent is not.
  */
 export const besideHome = (home: string, name: string, ...rest: string[]) =>
   join(dirname(resolve(home)), `${basename(resolve(home))}-${name}`, ...rest);

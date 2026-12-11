@@ -75,7 +75,7 @@ export function grantArgs({ write = [], read = [], attributes = [] }: Grants): s
 }
 
 /**
- * Grants Spaka's SID these folders. A folder that has its entry already is left
+ * Grants Spaka's SID these folders, or with `as`, Antigravity's (Q809). A folder that has its entry already is left
  * as it is; a new one is written down to each file it holds, once (about 1.4 s
  * for 5,000 files). Rejects with what the launcher said when one failed.
  */
@@ -134,6 +134,13 @@ export type Confine = (file: string, args: string[], needs?: Grants) => Promise<
  * agent's temporary folder, the app), and each folder a program needs granted
  * the first time, with the attributes of the folders above it inside `home`.
  */
+/**
+ * The grants under way, one at a time for a launcher whichever SID they are for:
+ * two over the same folder at once would each write down an access list
+ * without the other's entry.
+ */
+const queues = new Map<string, Promise<void>>();
+
 export function windowsConfine(
   sandbox: WindowsSandbox,
   home: string,
@@ -142,7 +149,6 @@ export function windowsConfine(
   as?: SandboxIdentity,
 ): Confine & { ready: Promise<void>; grant: (grants: Grants) => Promise<void> } {
   const granted = new Set<string>();
-  let queue = Promise.resolve();
   const top = longPath(home);
   const ensure = (grants: Grants) => {
     const fresh = (kind: string, dirs: string[] = []) =>
@@ -158,16 +164,19 @@ export function windowsConfine(
       ...read.map((d) => `read:${d.toLowerCase()}`),
       ...attributes.map((d) => `attributes:${d.toLowerCase()}`),
     ];
-    if (!keys.length) return queue;
+    const before = queues.get(sandbox.launcher) ?? Promise.resolve();
+    // All granted already: only the grants under way, whoever's, to wait for.
+    if (!keys.length) return before.catch(() => {});
     for (const key of keys) granted.add(key);
-    queue = queue
+    const mine = before
       .catch(() => {})
       .then(() => grant(sandbox, { write, read, attributes }, as))
       .catch((error: unknown) => {
         for (const key of keys) granted.delete(key);
         throw error;
       });
-    return queue;
+    queues.set(sandbox.launcher, mine);
+    return mine;
   };
   const ready = ensure(always);
   const confine = async (file: string, args: string[], needs: Grants = {}) => {

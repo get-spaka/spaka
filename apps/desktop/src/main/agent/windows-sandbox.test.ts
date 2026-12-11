@@ -4,7 +4,7 @@
 // maker's files nor their folder, reading their registry but never writing
 // it; the network and Node's IPC working.
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, win32 } from "node:path";
@@ -229,6 +229,60 @@ describe.skipIf(process.platform !== "win32")("the confinement, on Windows", () 
       read_through_junction: "no",
     });
   }, 120_000);
+
+  // Q809: a program under Spaka's SID can't open the process of one under
+  // Antigravity's (its memory holds its Google token), whatever they share.
+  test("a program under Spaka's SID can't open the process of one under Antigravity's", async () => {
+    const agy = join(base, "agy-process");
+    mkdirSync(agy);
+    const home = longPath(homedir());
+    await grant(sandbox, { write: [agy], attributes: foldersAbove(agy, home) }, "antigravity");
+    const pidFile = join(agy, "pid.txt");
+    const [file, args] = confined(
+      sandbox,
+      windowsPowerShell(),
+      [
+        "-NoProfile",
+        "-NonInteractive",
+        "-Command",
+        `Set-Content -Path '${pidFile}' -Value $PID; Start-Sleep -Seconds 60`,
+      ],
+      "antigravity",
+    );
+    const sleeper = spawn(file, args, { env: { ...env, TEMP: agy, TMP: agy }, cwd: agy, windowsHide: true });
+    try {
+      for (let i = 0; i < 200 && !existsSync(pidFile); i++) await new Promise((r) => setTimeout(r, 100));
+      const pid = readFileSync(pidFile, "utf8").trim();
+      const probe = [
+        "$ErrorActionPreference = 'Stop'",
+        'function t($n, [scriptblock]$b) { try { $null = & $b; "$n=yes" } catch { "$n=no" } }',
+        "t open_handle { $h = [Diagnostics.Process]::GetProcessById([int]$env:AGY_PID).Handle; if (-not $h) { throw 'none' } }",
+        "t read_modules { $m = (Get-Process -Id ([int]$env:AGY_PID)).Modules; if (-not $m) { throw 'none' } }",
+        "t open_self { $h = [Diagnostics.Process]::GetCurrentProcess().Handle; if (-not $h) { throw 'none' } }",
+      ].join("; ");
+      const [spakaFile, spakaArgs] = confined(sandbox, windowsPowerShell(), [
+        "-NoProfile",
+        "-NonInteractive",
+        "-Command",
+        probe,
+      ]);
+      const out = await run(spakaFile, spakaArgs, { env: { ...env, AGY_PID: pid }, cwd: granted });
+      expect(results(out.out), out.out).toEqual({ open_handle: "no", read_modules: "no", open_self: "yes" });
+    } finally {
+      sleeper.kill();
+    }
+  }, 120_000);
+
+  // A confined program may put a junction where a website's folder was: granting
+  // that folder is refused, and the folder it leads to is left as it was.
+  test("a grant refuses a junction put in a folder's place", async () => {
+    const elsewhere = join(base, "elsewhere");
+    const site = join(base, "site");
+    mkdirSync(elsewhere);
+    execFileSync("cmd.exe", ["/d", "/c", "mklink", "/J", site, elsewhere]);
+    await expect(grant(sandbox, { write: [site] }, "antigravity")).rejects.toThrow();
+    expect(execFileSync("icacls", [elsewhere], { encoding: "utf8" })).not.toContain("462643383-2798");
+  }, 60_000);
 
   test("PowerShell started from inside, through a stand-in, stays confined", async () => {
     const inner =

@@ -109,7 +109,7 @@ const READ = [
 ].join("; ");
 
 /** On Windows, the file read under the CLI's own SID (Q809): refused, wherever a junction leads, unless it may read it. */
-async function readConfined(windows: AgyWindows, named: string, maxBytes: number): Promise<BrainRead> {
+export async function readConfined(windows: AgyWindows, named: string, maxBytes: number): Promise<BrainRead> {
   mkdirSync(windows.tmp, { recursive: true });
   // By their long names: PowerShell expands a short one (RUNNER~1) by listing
   // the folders above, which the CLI's SID may not read.
@@ -142,8 +142,13 @@ async function readConfined(windows: AgyWindows, named: string, maxBytes: number
           console.warn(`Antigravity's file ${file} was not read: ${String(err).trim() || error.message}`);
           return done({ problem: "outside" });
         }
-        const [base64, time] = String(out).trim().split(" ");
-        done({ bytes: Buffer.from(base64 ?? "", "base64"), mtimeMs: Number(time) || 0 });
+        // The bytes, empty for an empty file, then the time after the last space.
+        const text = String(out).trimEnd();
+        const space = text.lastIndexOf(" ");
+        done({
+          bytes: Buffer.from(text.slice(0, Math.max(0, space)), "base64"),
+          mtimeMs: Number(text.slice(space + 1)) || 0,
+        });
       },
     ),
   );

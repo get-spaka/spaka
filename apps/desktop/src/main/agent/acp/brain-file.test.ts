@@ -14,7 +14,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { builtSandbox } from "../sandbox-for-tests";
 import { windowsConfine } from "../windows-sandbox";
-import { openNoLinks, readBrainFile } from "./brain-file";
+import { openNoLinks, readBrainFile, readConfined } from "./brain-file";
 import { ensureHome } from "./spawn";
 
 let dir: string;
@@ -83,6 +83,13 @@ test.runIf(process.platform === "win32")(
     expect("bytes" in own && own.bytes.toString()).toBe("own");
     expect(await readBrainFile(home, join(brain, "s2", "secret.png"), 1000, windows)).toEqual({ problem: "outside" });
     expect(await readBrainFile(home, join(brain, "s1", "none.png"), 1000, windows)).toEqual({ problem: "missing" });
+    // Past the main process's check, as a junction swapped in after it would be:
+    // the CLI's SID reads nothing of the maker's through it.
+    expect("bytes" in (await readConfined(windows, join(brain, "s2", "secret.png"), 1000))).toBe(false);
+    // An empty file is empty.
+    writeFileSync(join(brain, "s1", "empty.md"), "");
+    const empty = await readBrainFile(home, join(brain, "s1", "empty.md"), 1000, windows);
+    expect("bytes" in empty && empty.bytes.length).toBe(0);
   },
   120_000,
 );

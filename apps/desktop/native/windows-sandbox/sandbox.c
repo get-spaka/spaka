@@ -70,14 +70,34 @@ static BOOL has_entry(PACL acl, PSID sid, DWORD mask, BYTE inherit) {
 }
 
 // Grants `sid` the access `mask` on `path` and, inherited, on all it holds:
-// SetNamedSecurityInfo writes it down to each file once.
+// SetSecurityInfo writes it down to each file once. The folder is opened
+// itself, never through a junction or a link put in its place (a confined
+// program may write where a website's folder is): one is refused, as is
+// anything but a folder.
 static DWORD grant_tree(const wchar_t *path, PSID sid, DWORD mask) {
+  HANDLE dir = CreateFileW(path, READ_CONTROL | WRITE_DAC, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
+                           OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, NULL);
+  if (dir == INVALID_HANDLE_VALUE) return GetLastError();
+  BY_HANDLE_FILE_INFORMATION info;
+  if (!GetFileInformationByHandle(dir, &info)) {
+    DWORD err = GetLastError();
+    CloseHandle(dir);
+    return err;
+  }
+  if ((info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) || !(info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) {
+    CloseHandle(dir);
+    return ERROR_CANT_ACCESS_FILE;
+  }
   PACL old = NULL, acl = NULL;
   PSECURITY_DESCRIPTOR sd = NULL;
-  DWORD err = GetNamedSecurityInfoW(path, SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, NULL, NULL, &old, NULL, &sd);
-  if (err) return err;
+  DWORD err = GetSecurityInfo(dir, SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, NULL, NULL, &old, NULL, &sd);
+  if (err) {
+    CloseHandle(dir);
+    return err;
+  }
   if (has_entry(old, sid, mask, OBJECT_INHERIT_ACE | CONTAINER_INHERIT_ACE)) {
     LocalFree(sd);
+    CloseHandle(dir);
     return 0;
   }
   EXPLICIT_ACCESSW ea = {0};
@@ -88,10 +108,10 @@ static DWORD grant_tree(const wchar_t *path, PSID sid, DWORD mask) {
   ea.Trustee.TrusteeType = TRUSTEE_IS_UNKNOWN;
   ea.Trustee.ptstrName = (LPWSTR)sid;
   err = SetEntriesInAclW(1, &ea, old, &acl);
-  if (!err)
-    err = SetNamedSecurityInfoW((LPWSTR)path, SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, NULL, NULL, acl, NULL);
+  if (!err) err = SetSecurityInfo(dir, SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, NULL, NULL, acl, NULL);
   LocalFree(acl);
   LocalFree(sd);
+  CloseHandle(dir);
   return err;
 }
 
@@ -162,11 +182,13 @@ static HANDLE restricted_token(void) {
   HANDLE out;
   if (!CreateRestrictedToken(token, DISABLE_MAX_PRIVILEGE, 1, disabled, 0, NULL, count, restricting, &out))
     fail("CreateRestrictedToken");
-  // What the program creates, the restricting SIDs may open again: its own
-  // process, its pipes. Without it the default DACL lets in the maker alone,
-  // whom the second check does not count.
-  PSID owners[5] = {user, sid_of(L"S-1-5-18"), spaka, logon};
-  DWORD owner_count = logon ? 4 : 3;
+  // What the program creates, its own SID may open again: its own process, its
+  // pipes. Without it the default DACL lets in the maker alone, whom the second
+  // check does not count. Never the logon session's SID, which every confined
+  // program holds: a program under one SID would open another's process and
+  // read its memory, Antigravity's Google token in it (Q809).
+  PSID owners[3] = {user, sid_of(L"S-1-5-18"), spaka};
+  DWORD owner_count = 3;
   DWORD size = sizeof(ACL);
   for (DWORD i = 0; i < owner_count; i++) size += sizeof(ACCESS_ALLOWED_ACE) + GetLengthSid(owners[i]);
   PACL dacl = LocalAlloc(LPTR, size);
