@@ -93,6 +93,20 @@ function place(path: string, root: string, roots: string[]): { abs: string; show
   return undefined;
 }
 
+/** Whether a file found by a search is, once its links are followed, inside one of `roots`. */
+function reaches(abs: string, roots: string[]): boolean {
+  let target: string;
+  try {
+    target = realpathSync(abs);
+  } catch {
+    return false;
+  }
+  return roots.some((r) => {
+    const rel = relative(real(r), target);
+    return !rel.startsWith("..") && !isAbsolute(rel);
+  });
+}
+
 /** A path inside the project as the agent writes it, with forward slashes on every system. */
 const slashed = (path: string) => path.split(sep).join("/");
 
@@ -318,6 +332,7 @@ export function piFileTools({ root, readable, family, shell, search, summarize }
           .filter((p) => !p.split(/[\\/]/).some((part) => SKIPPED.has(part)))
           .flatMap((p) => {
             const abs = join(at.abs, p);
+            if (!reaches(abs, readRoots)) return [];
             try {
               const stat = statSync(abs);
               return stat.isFile() ? [{ path: slashed(p), mtime: stat.mtimeMs }] : [];
@@ -376,6 +391,7 @@ export function piFileTools({ root, readable, family, shell, search, summarize }
             ).map((p) => join(at.abs, p))
           : [at.abs];
         const files = paths
+          .filter((abs) => reaches(abs, readRoots))
           .filter((abs) => !types || types.includes(extname(abs).toLowerCase()))
           .map((abs) => ({ abs, shown: slashed(relative(real(root), abs)) || abs }));
         return answer(grepFiles(files, input));

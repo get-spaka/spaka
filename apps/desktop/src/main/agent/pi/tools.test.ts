@@ -94,6 +94,24 @@ test("Edit replaces a text found once; Glob and Grep search the project", async 
   expect(await call("Grep", { pattern: "\\$&B" })).toBe("Found 1 file\npages/index.liquid");
 });
 
+test("Glob and Grep find nothing outside the project, by their pattern or a link", async () => {
+  const { call } = tools();
+  writeFileSync(join(root, "pages/index.liquid"), "<p>Home</p>\n");
+  const up = "../".repeat(join(root, "pages").split(/[\\/]/).length);
+  const out = `${up}${dir.replace(/^[A-Za-z]:/, "").replace(/^[\\/]/, "")}/secret.txt`.split("\\").join("/");
+  expect(await call("Glob", { pattern: out })).toBe("No file matches.");
+  expect(await call("Grep", { pattern: "yours", glob: out, output_mode: "content" })).toBe("No match.");
+  expect(await call("Glob", { pattern: "../*.txt", path: "pages" })).toBe("No file matches.");
+  symlinkSync(join(dir, "secret.txt"), join(root, "pages/leak.txt"));
+  expect(await call("Grep", { pattern: "yours", output_mode: "content" })).toBe("No match.");
+  expect(await call("Glob", { pattern: "pages/*.txt" })).toBe("No file matches.");
+  // A link that stays in the project is searched as before.
+  symlinkSync(join(root, "pages/index.liquid"), join(root, "pages/home.liquid"));
+  expect(await call("Grep", { pattern: "Home", output_mode: "content" })).toBe(
+    "pages/home.liquid:1:<p>Home</p>\npages/index.liquid:1:<p>Home</p>",
+  );
+});
+
 test("Gemini's Append adds the next part of a long file", async () => {
   const { names, call } = tools("gemini");
   expect(names).toContain("Append");
