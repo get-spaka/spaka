@@ -15,8 +15,8 @@ Decisions Q789-Q802 (`docs/v2.0-decisions.md`, section "Antigravity on a Google 
 | 6. Antigravity's own images | 2026-12-11 | #191 (a2b54493), with the sandbox's fix #192 (9a6aa9a5) |
 | 7. The visual proposals | 2026-12-11 | #191 (a2b54493; Q803-Q808) |
 | 8. The screens | 2026-12-11 | #193 (8ce270fb) |
-| 9. Windows | 2026-12-11, Matt's try on a PC to come | this branch's pull request |
-| 10. The help, the site, privacy | | |
+| 9. Windows | 2026-12-11, Matt's try on a PC to come | #194 (c464519e) |
+| 10. The help, the site, privacy | 2026-12-11 (Q810) | this branch's pull request |
 | 11. The real checks and the release | | |
 
 Each pull request that changes the app carries its changeset (AGENTS.md); the one that shows the account to makers carries the `Notes:` paragraph.
@@ -282,6 +282,8 @@ As built:
 - A guide in the help (the `writing-help` skill): signing in with a Google AI plan, what the quota allows, the CLI Spaka downloads.
 - The account on the site's home and download page, where the accounts are listed.
 - The privacy page: what Spaka keeps (Antigravity's token, in a file in Spaka's data) and what goes to Google.
+
+As built: Google AI has its own section in "Connect your AI" (the download, the browser or the code, the quota's bar, Order for new websites), in both languages, and one line in the questions, the install guide, "Windows and security" and the in-app help. On the home page, the grid has eight tiles in two rows of four (Q810); the download page and the privacy page name Google AI, its token's file and Antigravity's download.
 
 ### 11. The real checks and the release
 

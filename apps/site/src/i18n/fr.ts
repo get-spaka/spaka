@@ -74,9 +74,10 @@ export const fr: Words = {
   "home.ai.eyebrow": "Votre IA",
   "home.ai.title": "Utilisez l'IA que vous payez déjà.",
   "home.ai.lead":
-    "Spaka est gratuit et ne vend aucun crédit d'IA. Connectez-vous avec votre abonnement Claude ou ChatGPT, ou collez une clé d'API d'Anthropic, d'OpenAI ou de Google, puis choisissez le modèle d'IA de chaque site ou app.",
+    "Spaka est gratuit et ne vend aucun crédit d'IA. Connectez-vous avec votre abonnement Claude, ChatGPT ou Google AI, ou collez une clé d'API d'Anthropic, d'OpenAI ou de Google, puis choisissez le modèle d'IA de chaque site ou app.",
   "home.ai.claude": "Votre abonnement Claude ou une clé d'API",
   "home.ai.chatgpt": "Votre abonnement ChatGPT",
+  "home.ai.googleai": "Votre abonnement Google AI",
   "home.ai.openai": "Clé d'API",
   "home.ai.gemini": "Clé d'API",
   "home.ai.vertex": "Projet Google Cloud",
@@ -197,7 +198,7 @@ export const fr: Words = {
     "Les commandes de l'agent tournent dans le bac à sable de Spaka: elles n'écrivent que dans le dossier de vos sites et de vos apps et dans un dossier temporaire, et ne lisent rien d'autre de votre dossier personnel. Contrairement au Mac, l'agent d'un site ou d'une app peut atteindre tous les autres.",
   "downloadPage.needTitle": "Ce qu'il vous faut",
   "downloadPage.need":
-    "Une IA: un abonnement Claude ou une clé d'API, un abonnement ChatGPT, ou une clé OpenAI, Gemini, Vertex AI, OpenRouter ou Mistral AI.",
+    "Une IA: un abonnement Claude ou une clé d'API, un abonnement ChatGPT ou Google AI, ou une clé OpenAI, Gemini, Vertex AI, OpenRouter ou Mistral AI.",
   "downloadPage.stepsTitle": "Trois étapes",
   "downloadPage.step1": "Télécharger",
   "downloadPage.step1Text": "Le .dmg pour macOS, l'installeur pour Windows.",
@@ -205,7 +206,7 @@ export const fr: Words = {
   "downloadPage.step2Text": "Sur Mac, glissez Spaka dans Applications. Sur Windows, lancez l'installeur.",
   "downloadPage.step3": "Connecter votre IA",
   "downloadPage.step3Text":
-    "Connectez-vous avec Claude ou ChatGPT, ou collez une clé, puis décrivez votre premier site ou votre première app.",
+    "Connectez-vous avec Claude, ChatGPT ou Google AI, ou collez une clé, puis décrivez votre premier site ou votre première app.",
   "downloadPage.updates": "Spaka se met à jour tout seul.",
   "downloadPage.source": "Le compiler depuis le code",
   "downloadPage.help": "De l'aide pour l'installer",

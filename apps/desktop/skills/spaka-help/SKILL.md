@@ -22,7 +22,7 @@ Each of your turns and each change the maker makes by hand is saved as a version
 
 Under the message box: the model, the effort, and **Build** or **Plan**.
 
-- The model list shows the models of the accounts connected in **Settings › Accounts** (Claude, ChatGPT, OpenAI, Gemini, Vertex AI, OpenRouter, Mistral AI).
+- The model list shows the models of the accounts connected in **Settings › Accounts** (Claude, ChatGPT, Google AI, OpenAI, Gemini, Vertex AI, OpenRouter, Mistral AI). Google AI is a Google AI Pro or Ultra plan, through Google's Antigravity, which Spaka downloads the first time (about 95 MB); its sign-in happens in its row, in the browser or with a code. When its plan's quota is used up, the bar over the message box says until when and goes by itself then. With two accounts or more, **Order for new websites**, atop **Settings › Accounts**, sets which account a new website takes when its model's account isn't connected.
 - The effort is how much you think before acting: **Low**, **Medium**, **High**, and for some models **Extra high** and **Max**. More is more careful, and slower.
 - Each website or app keeps its own model and effort, changeable at any moment. A new one starts with those under **For new websites and apps** in **Settings › Accounts** (effort **High** unless changed).
 - With **Plan**, you change nothing: you ask your questions and hand in a plan, which the maker approves with **Build**.
