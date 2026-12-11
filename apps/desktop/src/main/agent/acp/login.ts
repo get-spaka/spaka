@@ -85,18 +85,15 @@ export class AgyLogin {
     // A sign-out still under way would clear the new sign-in's token: it ends first.
     await this.signingOut?.catch(() => {});
     if (attempt.cancelled) return false;
-    let child: ChildProcessWithoutNullStreams;
+    let child: ChildProcessWithoutNullStreams | undefined;
     try {
-      child = await this.spawn(code ? ["login", "--no-browser"] : ["login"]);
+      // Cancelled while the CLI was being fetched: it is not started for nothing.
+      child = await this.spawn(code ? ["login", "--no-browser"] : ["login"], () => !attempt.cancelled);
     } catch (e) {
       if (mine() && !attempt.cancelled) this.set({ signingIn: false, failed: (e as Error).message });
       return false;
     }
-    // Cancelled while the CLI was being fetched: it is not started for nothing.
-    if (attempt.cancelled) {
-      end(child);
-      return false;
-    }
+    if (!child) return false;
     attempt.child = child;
     child.stdin.on("error", () => {});
     let output = "";
@@ -180,8 +177,11 @@ export class AgyLogin {
     this.logout = undefined;
   }
 
-  private async spawn(argv: string[]) {
+  private async spawn(argv: string[]): Promise<ChildProcessWithoutNullStreams>;
+  private async spawn(argv: string[], wanted: () => boolean): Promise<ChildProcessWithoutNullStreams | undefined>;
+  private async spawn(argv: string[], wanted = () => true) {
     const { cmd, args } = await this.o.command();
+    if (!wanted()) return undefined;
     mkdirSync(this.o.home, { recursive: true });
     // Its home on every system: HOME, and USERPROFILE on Windows.
     const env = { ...process.env, HOME: this.o.home, USERPROFILE: this.o.home, ...ACP_ENV } as Record<string, string>;
