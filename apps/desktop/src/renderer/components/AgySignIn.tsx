@@ -7,9 +7,13 @@ import { Button } from "./ui/button";
 
 const MB = 1024 * 1024;
 
-/** Google AI's sign-in under way, or the CLI's first download before it (Q805-Q806). */
+/**
+ * Google AI's sign-in under way, the CLI's first download before it included
+ * (Q805-Q806). A download a website's session waits for, with no sign-in, is
+ * not one: Cancel would stop nothing.
+ */
 export function agyBusy(status: AgentStatus): boolean {
-  return status.antigravity.signingIn || !!status.antigravity.download;
+  return status.antigravity.signingIn;
 }
 
 /** What Google AI's row says while its sign-in is under way, in place of its description. */

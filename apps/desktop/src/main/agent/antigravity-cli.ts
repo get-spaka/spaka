@@ -116,6 +116,8 @@ async function download(program: string, options: AgyOptions, signal: AbortSigna
     if (!existsSync(join(partial, name))) throw new Error(`${pin.url} holds no ${name}.`);
     if (platform === "darwin" && !(await (options.signedByGoogle ?? signedByGoogle)(join(partial, name))))
       throw new Error("The Antigravity CLI downloaded is not signed by Google: it was not kept.");
+    // Cancelled while it was unpacked or checked: not installed for nobody.
+    signal.throwIfAborted();
     await moveInto(partial, dir, program);
     return program;
   } finally {

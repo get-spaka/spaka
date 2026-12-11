@@ -123,7 +123,7 @@ export class AgyLogin {
       output += chunk.toString();
       const url = GOOGLE_PAGE.exec(output)?.[0];
       if (mine() && url && url !== this.current.url)
-        this.set({ ...this.current, url, ...(code ? { awaitingCode: true } : {}) });
+        this.set({ ...this.current, url, ...(code ? { awaitingCode: true, checkingCode: false } : {}) });
     };
     child.stdout.on("data", read);
     child.stderr.on("data", read);
@@ -137,7 +137,8 @@ export class AgyLogin {
     // Done is done, even if Cancel came a moment after Google's answer.
     const ok = exit === 0;
     const failed = ok || attempt.cancelled ? undefined : lastError(output);
-    const codeRefused = !!failed && !!this.current.checkingCode && mine();
+    // Refused for its code, in the CLI's words ("invalid authorization code"), not a lost connection.
+    const codeRefused = !!failed && !!this.current.checkingCode && mine() && /code/i.test(failed);
     this.o.log?.(`login ${ok ? "done" : attempt.cancelled ? "cancelled" : `failed: ${failed}`}`);
     // A sign-in given up tells its end only if no other has begun since.
     if (mine() || (ok && !this.attempt))
