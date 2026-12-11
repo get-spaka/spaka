@@ -52,7 +52,13 @@ export class AgyAccount {
     // Beside its home, not in it: the CLI writes in its home, links too, and Spaka writes this file.
     this.keptFile = besideHome(o.home, "account.json");
     this.kept = readKept(this.keptFile);
-    this.login = new AgyLogin({ command: () => this.command(), home: o.home, changed: o.changed, log: o.log });
+    this.login = new AgyLogin({
+      command: () => this.command(),
+      home: o.home,
+      sandbox: o.sandbox,
+      changed: o.changed,
+      log: o.log,
+    });
   }
 
   /**

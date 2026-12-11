@@ -18,6 +18,8 @@ export type AgySpawn = {
   cwd: string;
   home: string;
   sandbox: boolean;
+  /** False for its other commands (login, logout): not its ACP server. */
+  acp?: false;
   /** Folders it may read besides its own. */
   readable?: string[];
 };
@@ -43,13 +45,16 @@ export function ensureHome(home: string) {
     if (lstatSync(home).isSymbolicLink()) unlinkSync(home);
   } catch {}
   mkdirSync(home, { recursive: true });
+  // A link that could not be removed (locked) starts nothing.
+  if (!lstatSync(home).isDirectory())
+    throw new Error(`Antigravity's folder in Spaka's data (${home}) is not a folder: it was not started.`);
 }
 
 export function spawnAgy(o: AgySpawn): ChildProcessWithoutNullStreams {
   ensureHome(o.home);
   // Its home on every system: HOME, and USERPROFILE on Windows, where it keeps its .gemini.
   const env = { ...process.env, HOME: o.home, USERPROFILE: o.home, ...ACP_ENV } as Record<string, string>;
-  const argv = [...o.args, ...ACP_ARGS];
+  const argv = [...o.args, ...(o.acp === false ? [] : ACP_ARGS)];
   const [file, fileArgs] = o.sandbox
     ? [
         "/usr/bin/sandbox-exec",

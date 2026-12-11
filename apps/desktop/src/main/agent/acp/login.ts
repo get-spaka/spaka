@@ -11,7 +11,8 @@
 //   standard input. For a browser that cannot come back to this computer.
 // - `agy logout` clears the token.
 import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
-import { ACP_ENV, ensureHome } from "./spawn";
+import { sandboxAvailable } from "../pi/shell";
+import { spawnAgy } from "./spawn";
 
 export type AgyLoginState = {
   signingIn: boolean;
@@ -28,6 +29,11 @@ export type AgyLoginOptions = {
   home: string;
   changed: () => void;
   log?: (line: string) => void;
+  /**
+   * Under Spaka's sandbox, as its sessions are: they write in its home, links
+   * included, which `login` and `logout` would otherwise follow out of it.
+   */
+  sandbox?: boolean;
   /** How long `agy logout` may take; 15 s unless said. */
   logoutTimeoutMs?: number;
 };
@@ -181,14 +187,16 @@ export class AgyLogin {
   private async spawn(argv: string[], wanted = () => true) {
     const { cmd, args } = await this.o.command();
     if (!wanted()) return undefined;
-    ensureHome(this.o.home);
-    // Its home on every system: HOME, and USERPROFILE on Windows.
-    const env = { ...process.env, HOME: this.o.home, USERPROFILE: this.o.home, ...ACP_ENV } as Record<string, string>;
-    return spawn(cmd, [...args, ...argv], {
+    // Q795: the CLI runs nowhere outside Spaka's sandbox, its sign-in included.
+    if (this.o.sandbox && !sandboxAvailable())
+      throw new Error("Antigravity needs Spaka's sandbox, which this computer lacks.");
+    return spawnAgy({
+      cmd,
+      args: [...args, ...argv],
       cwd: this.o.home,
-      env,
-      stdio: ["pipe", "pipe", "pipe"],
-      windowsHide: true,
+      home: this.o.home,
+      sandbox: !!this.o.sandbox,
+      acp: false,
     });
   }
 
