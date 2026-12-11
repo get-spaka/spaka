@@ -4,4 +4,4 @@
 
 fix(connectors): keep a remote connector's sign-in with the settings it was made with
 
-Notes: When a website's connector changes its sign-in settings, Spaka asks you to sign in to it again.
+Notes: A connector with its own sign-in settings asks you to sign in once more after this update, and again whenever those settings change.

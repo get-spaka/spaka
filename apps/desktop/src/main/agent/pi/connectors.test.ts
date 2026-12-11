@@ -228,10 +228,12 @@ test("a remote connector's kept sign-in belongs to its sign-in settings: other s
   await set.close();
 
   // The same settings: the kept sign-in is renewed where it was given, and connects.
+  const renewals = () => first.tokenRequests.filter((b) => b.includes("refresh-e2e")).length;
+  const before = renewals();
   const again = await connectorsFor({ crm: crm(first.metadata) });
   await again.connect();
   expect(again.status()).toEqual([{ name: "crm", status: "connected" }]);
-  expect(first.tokenRequests.filter((b) => b.includes("refresh-e2e")).length).toBeGreaterThan(0);
+  expect(renewals()).toBeGreaterThan(before);
   await again.close();
 
   // Other settings for the same name and address: nothing kept is used, a sign-in is asked for.
@@ -240,4 +242,18 @@ test("a remote connector's kept sign-in belongs to its sign-in settings: other s
   expect(other.tokenRequests).toEqual([]);
   expect(changed.status()).toEqual([{ name: "crm", status: "needs-auth" }]);
   await changed.close();
+});
+
+test("a remote connector without sign-in settings keeps the sign-in kept before them", async () => {
+  const { url } = await oauthServer();
+  // A sign-in as earlier versions kept it, under the connector's name and address alone.
+  const earlier = new VaultSignIns(join(dir, "sign-ins.bin"), vault);
+  await earlier.load();
+  earlier.store("crm", url).save({ serverUrl: url, tokens: { access_token: "token-e2e", token_type: "Bearer" } });
+  await earlier.saved();
+  expect(await vault.decrypt(readFileSync(join(dir, "sign-ins.bin")))).toContain(`"crm ${url}"`);
+  const set = await connectorsFor({ crm: { type: "http", url } });
+  await set.connect();
+  expect(set.status()).toEqual([{ name: "crm", status: "connected" }]);
+  await set.close();
 });

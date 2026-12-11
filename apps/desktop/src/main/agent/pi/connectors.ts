@@ -85,7 +85,10 @@ export class VaultSignIns {
   }
 }
 
-/** A connector without sign-in settings keeps the key it always had. */
+/**
+ * A connector without sign-in settings keeps the key it always had; with
+ * settings, the key is a JSON array, which a connector's name never starts like.
+ */
 function signInKey(name: string, url: string, settings: McpOAuthSettings) {
   const { clientId, callbackPort, authServerMetadataUrl } = settings;
   const kept = {
@@ -93,7 +96,7 @@ function signInKey(name: string, url: string, settings: McpOAuthSettings) {
     ...(callbackPort ? { callbackPort } : {}),
     ...(authServerMetadataUrl ? { authServerMetadataUrl: authServerMetadataUrl.href } : {}),
   };
-  return Object.keys(kept).length ? `${name} ${url} ${JSON.stringify(kept)}` : `${name} ${url}`;
+  return Object.keys(kept).length ? JSON.stringify([name, url, kept]) : `${name} ${url}`;
 }
 
 type Server = {
