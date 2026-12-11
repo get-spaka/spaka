@@ -16,8 +16,8 @@ Decisions Q789-Q802 (`docs/v2.0-decisions.md`, section "Antigravity on a Google 
 | 7. The visual proposals | 2026-12-11 | #191 (a2b54493; Q803-Q808) |
 | 8. The screens | 2026-12-11 | #193 (8ce270fb) |
 | 9. Windows | 2026-12-11, Matt's try on a PC to come | #194 (c464519e) |
-| 10. The help, the site, privacy | 2026-12-11 (Q810) | this branch's pull request |
-| 11. The real checks and the release | | |
+| 10. The help, the site, privacy | 2026-12-11 (Q810) | #195 (b2991ea2) |
+| 11. The real checks and the release | the check built 2026-12-11; Matt's real run to come | this branch's pull request |
 
 Each pull request that changes the app carries its changeset (AGENTS.md); the one that shows the account to makers carries the `Notes:` paragraph.
 
@@ -293,3 +293,5 @@ As built: Google AI has its own section in "Connect your AI" (the download, the 
   - a read and a write outside the project, both refused by the sandbox;
   - nothing of Antigravity's left in the website.
 - The time to a done website and the quota used, recorded in the spike's report beside the first rounds.
+
+As built: `e2e/agent-antigravity.e2e.ts` runs on macOS and Windows with the fake of the CLI, under Spaka's sandbox as the real one is. The fake gained two steps for it: an answer to a one-shot request (a website's name), apart from its turns, and a probe that reads one file and writes another as a tool of the CLI's would. The probe's files are in the maker's home, which the sandbox closes to the CLI on both systems. With `SPAKA_REAL_AGY=1`, the same steps run with Google's CLI, signed in once in `.cache/agy-check-data`, where the browser opens the first time. The question waits 200 s for its answer, and Stop comes 20 s into the turn. On macOS the plan's `/usage` is asked before and after. Each turn's time goes to `e2e/.runs/agent-antigravity.json`.

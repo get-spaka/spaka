@@ -21,7 +21,12 @@ export type FakeStep =
   /** The prompt fails with this error, as the CLI answers one Google refused. */
   | { fail: string }
   /** The turn ends now, for this reason ("max_tokens", "refusal"). */
-  | { stop: string };
+  | { stop: string }
+  /**
+   * Tries to read one file and write another, as a tool of the CLI's would, and
+   * says how each went in its message: "read: ok" or "read: refused (EPERM)".
+   */
+  | { probe: { read: string; write: string } };
 
 export type FakeScript = {
   /** session/new refuses: no sign-in in Spaka's place, or one that ended. */
@@ -36,6 +41,11 @@ export type FakeScript = {
   resumable?: string[];
   /** The plan the sessions name, as `_meta.antigravity.tier.name`. */
   plan?: string;
+  /**
+   * The answer of a session with none of Spaka's tools (a one-shot request, such as
+   * a website's name): given, such a prompt answers it, and is not one of `turns`.
+   */
+  oneShot?: string;
   turns: FakeStep[][];
 };
 
@@ -74,13 +84,21 @@ async function play(steps) {
     else if (step.exit !== undefined) process.exit(step.exit);
     else if (step.fail !== undefined) return { error: step.fail };
     else if (step.stop !== undefined) return step.stop;
+    else if (step.probe) {
+      const tried = (f) => { try { f(); return "ok"; } catch (e) { return "refused (" + (e.code ?? e.message) + ")"; } };
+      const read = tried(() => readFileSync(step.probe.read));
+      const write = tried(() => writeFileSync(step.probe.write, "written by the agent"));
+      send({ jsonrpc: "2.0", method: "session/update", params: { sessionId, update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "read: " + read + ", write: " + write } } } });
+    }
   }
   return "end_turn";
 }
 createInterface({ input: process.stdin }).on("line", async (line) => {
   const msg = JSON.parse(line);
   if (msg.id !== undefined && !msg.method) { const r = waiting.get(msg.id); waiting.delete(msg.id); return r && r(msg.result ?? { error: msg.error }); }
-  log({ received: { method: msg.method, params: msg.params } });
+  // A one-shot request's prompt is logged apart: not one of the turns.
+  const oneShot = msg.method === "session/prompt" && script.oneShot !== undefined && !mcpUrl;
+  log({ received: { method: oneShot ? "one-shot/prompt" : msg.method, params: msg.params } });
   const ok = (result) => send({ jsonrpc: "2.0", id: msg.id, result });
   const fail = (code, message) => send({ jsonrpc: "2.0", id: msg.id, error: { code, message } });
   switch (msg.method) {
@@ -99,6 +117,10 @@ createInterface({ input: process.stdin }).on("line", async (line) => {
     case "session/set_mode": if (script.slowModeMs) await new Promise((r) => setTimeout(r, script.slowModeMs)); return ok({});
     case "session/cancel": cancelled = true; if (onCancel) onCancel(); return;
     case "session/prompt": {
+      if (oneShot) {
+        send({ jsonrpc: "2.0", method: "session/update", params: { sessionId, update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: script.oneShot } } } });
+        return ok({ stopReason: "end_turn" });
+      }
       // The turns are counted across the fake's restarts, from its log.
       const turn = count("session/prompt") - 1;
       cancelled = false;
