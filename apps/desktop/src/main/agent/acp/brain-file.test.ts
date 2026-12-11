@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import {
   existsSync,
   lstatSync,
@@ -77,6 +78,8 @@ test.runIf(process.platform === "win32")(
     await windows.confine("cmd.exe", [], { write: [home] });
     symlinkSync(outside, join(brain, "s2"), "junction");
     const own = await readBrainFile(home, join(brain, "s1", "own.png"), 1000, windows);
+    if (!("bytes" in own))
+      for (const d of [dir, home, join(dir, "tmp")]) console.warn(execFileSync("icacls", [d], { encoding: "utf8" }));
     expect("bytes" in own && own.bytes.toString()).toBe("own");
     expect(await readBrainFile(home, join(brain, "s2", "secret.png"), 1000, windows)).toEqual({ problem: "outside" });
     expect(await readBrainFile(home, join(brain, "s1", "none.png"), 1000, windows)).toEqual({ problem: "missing" });
