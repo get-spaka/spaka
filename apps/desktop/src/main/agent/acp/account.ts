@@ -3,7 +3,7 @@
 // is in Spaka's own place for it (Q796), kept in a file (Q795). Its plan's name
 // is what a session last said of it (`_meta.antigravity.tier`), kept beside.
 // A plan's quota used up is its own trouble (Q801), with the time Google
-// gives for its return in `/usage`, kept until then.
+// gives for its return in `agy usage --json`, kept until then.
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import type { AntigravityStatus } from "../../../shared/ipc";
@@ -11,7 +11,7 @@ import { AGY_VERSION, type AgyDownload } from "../antigravity-cli";
 import { ownFile } from "./brain-file";
 import { AgyLogin } from "./login";
 import { agyOneShot } from "./one-shot";
-import type { AgyCommand, AgyWindows } from "./spawn";
+import { type AgyCommand, type AgyWindows, spawnAgy } from "./spawn";
 
 /** Where the CLI keeps its sign-in under its home, with its token in a file. */
 export const tokenFile = (home: string) => join(home, ".gemini", "antigravity-cli", "antigravity-oauth-token");
@@ -50,7 +50,7 @@ export class AgyAccount {
   private told = 0;
   private usage: Promise<boolean> | undefined;
   private readonly login: AgyLogin;
-  /** Counts the sign-outs: what a `/usage` begun before one says is not kept. */
+  /** Counts the sign-outs: what a usage begun before one says is not kept. */
   private era = 0;
   private kept: Kept;
   private readonly keptFile: string;
@@ -180,15 +180,15 @@ export class AgyAccount {
     return stopReason === "end_turn" ? text : "";
   }
 
-  /** `/usage` is being asked. */
+  /** `agy usage` is being asked. */
   get asking() {
     return !!this.usage;
   }
 
   /**
    * The quota is used up (Q801): when it comes back, asked of the CLI's
-   * `/usage`, once for every website that met it at the same time. False when
-   * `/usage` shows every limit of the Gemini models left.
+   * `agy usage --json`, once for every website that met it at the same time.
+   * False when it shows every limit of the Gemini models left.
    */
   quotaUsedUp(): Promise<boolean> {
     if (this.usage) return this.usage;
@@ -204,18 +204,7 @@ export class AgyAccount {
     const era = this.era;
     let reset: UsageReset = { usedUp: true };
     try {
-      const { text, plan } = await agyOneShot({
-        command: () => this.command(),
-        home: this.o.home,
-        sandbox: this.o.sandbox,
-        windows: this.o.windows,
-        dir: besideHome(this.o.home, "runs", "usage"),
-        prompt: "/usage",
-        timeoutMs: 30_000,
-        log: this.o.log,
-      });
-      reset = usageReset(text);
-      if (era === this.era) this.notePlan(plan);
+      reset = usageReset(await readUsage({ ...this.o, command: () => this.command() }));
     } catch (e) {
       // No answer: the CLI's words stand, with no time known.
       this.o.log?.(`usage: ${(e as Error).message}`);
@@ -234,7 +223,7 @@ export class AgyAccount {
   /** Signed out: the plan is forgotten with the sign-in. */
   forget() {
     this.era++;
-    // A /usage begun before is not the next sign-in's.
+    // A usage asked before is not the next sign-in's.
     this.usage = undefined;
     this.keep({});
   }
@@ -264,21 +253,79 @@ function readKept(file: string): Kept {
 export type UsageReset = { usedUp: boolean; until?: number };
 
 /**
- * Whether the Gemini models' quota is used up and when it comes back, from
- * `/usage`'s words (spike 6): the latest reset of the limits at 0% remaining.
- * None at 0%: not used up. No limit read: used up, as the CLI said, with no time.
- *
- *     - **Gemini Models**
- *       - **Weekly Limit Remaining:** 92% remaining (resets Dec 17, 2026, 16:46 UTC)
- *       - **Five Hour Limit Remaining:** 0% remaining (resets Dec 10, 2026, 21:46 UTC)
+ * The plan's quota, as `agy usage --json` prints it (CLI 1.5.28): no model's
+ * turn, the CLI asks Google. Its `/usage` is the TUI's alone: sent over ACP, it
+ * reaches the model as a message (slice 11's real check).
  */
-export function usageReset(text: string): UsageReset {
-  const group = /Gemini Models[\s\S]*?(?=\n- \*\*|$)/.exec(text)?.[0] ?? text;
-  const limits = [...group.matchAll(/(\d+)% remaining \(resets ([^)]+)\)/g)].flatMap((m) => {
-    const at = Date.parse((m[2] ?? "").replace(/(\d{4}),/, "$1"));
-    return Number.isNaN(at) ? [] : [{ left: Number(m[1]), at }];
+export type AgyUsage = {
+  command?: {
+    data?: {
+      groups?: {
+        name?: string;
+        buckets?: { id?: string; window?: string; remaining_fraction?: number; reset_time?: string }[];
+      }[];
+    };
+  };
+};
+
+/** Asks the CLI for the plan's quota, under Spaka's sandbox as its sign-in: `agy usage --json`. */
+export async function readUsage(o: {
+  command: () => Promise<AgyCommand>;
+  home: string;
+  sandbox: boolean;
+  windows?: AgyWindows;
+  timeoutMs?: number;
+}): Promise<AgyUsage> {
+  const { cmd, args, readable } = await o.command();
+  const child = await spawnAgy({
+    cmd,
+    args: [...args, "usage", "--json"],
+    cwd: o.home,
+    home: o.home,
+    sandbox: o.sandbox,
+    windows: o.windows,
+    readable,
+    acp: false,
   });
+  child.stdin.on("error", () => {});
+  child.stdin.end();
+  let out = "";
+  let err = "";
+  child.stdout.on("data", (d) => (out += d));
+  child.stderr.on("data", (d) => (err += d));
+  const code = await new Promise<number | null>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      child.kill();
+      reject(new Error("Antigravity took too long to give its usage."));
+    }, o.timeoutMs ?? 30_000);
+    child.on("error", (e) => {
+      clearTimeout(timer);
+      reject(e);
+    });
+    child.on("close", (c) => {
+      clearTimeout(timer);
+      resolve(c);
+    });
+  });
+  if (code !== 0) throw new Error(`agy usage ended with ${code}: ${(err || out).trim().slice(-300)}`);
+  return JSON.parse(out) as AgyUsage;
+}
+
+/**
+ * Whether the Gemini models' quota is used up and when it comes back: the
+ * latest reset of their limits with nothing left. None empty: not used up. No
+ * limit read: used up, as the CLI said, with no time.
+ */
+export function usageReset(usage: AgyUsage): UsageReset {
+  const group = usage.command?.data?.groups?.find((g) => /gemini/i.test(g.name ?? ""));
+  const limits = (group?.buckets ?? []).flatMap((b) =>
+    typeof b.remaining_fraction === "number"
+      ? [{ left: b.remaining_fraction, at: Date.parse(b.reset_time ?? "") }]
+      : [],
+  );
   if (!limits.length) return { usedUp: true };
-  const empty = limits.filter((l) => l.left === 0).map((l) => l.at);
-  return empty.length ? { usedUp: true, until: Math.max(...empty) } : { usedUp: false };
+  const empty = limits.filter((l) => l.left <= 0).map((l) => l.at);
+  if (!empty.length) return { usedUp: false };
+  const known = empty.filter((at) => !Number.isNaN(at));
+  return known.length ? { usedUp: true, until: Math.max(...known) } : { usedUp: true };
 }

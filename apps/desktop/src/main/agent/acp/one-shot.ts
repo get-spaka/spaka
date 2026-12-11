@@ -1,5 +1,5 @@
-// One short use of Antigravity's CLI, apart from any website: its quota
-// (`/usage`, Q801), and later the websites' names (Q799). A session of its
+// One short use of Antigravity's CLI, apart from any website: the websites'
+// names (Q799). A session of its
 // own in an empty folder of Spaka's data, under the sandbox as always, with
 // no MCP server and no tool of Spaka's; closed after the answer.
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync } from "node:fs";
