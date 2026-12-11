@@ -103,12 +103,16 @@ async function moveInto(partial: string, dir: string, program: string) {
     } catch (error) {
       if (existsSync(program)) return;
       if (existsSync(dir)) {
-        const stale = `${dir}.stale-${process.pid}-${Date.now()}`;
+        // Named as a partial download, so that a later download sweeps it if it cannot be removed now.
+        const stale = `${dir}.partial-${process.pid}-stale-${Date.now()}`;
         renameSync(dir, stale);
-        rmSync(stale, { recursive: true, force: true });
+        try {
+          rmSync(stale, { recursive: true, force: true });
+        } catch {}
         continue;
       }
-      if ((error as NodeJS.ErrnoException).code !== "EPERM" || attempt >= 5) throw error;
+      const code = (error as NodeJS.ErrnoException).code;
+      if ((code !== "EPERM" && code !== "EBUSY" && code !== "EACCES") || attempt >= 5) throw error;
       await new Promise((resolve) => setTimeout(resolve, 200 * (attempt + 1)));
     }
   }

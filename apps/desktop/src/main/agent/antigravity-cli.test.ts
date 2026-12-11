@@ -122,13 +122,16 @@ test("Google makes none for this system: said plainly", async () => {
   );
 });
 
-test("a disk that fails while writing rejects at once, and the next try starts again", async () => {
+test("a file that cannot be written mid-download rejects at once, and the next try starts again", async () => {
   const pin: Pinned = { url: URL, sha256: sha(archive), size: archive.length };
-  // The tools folder is a file: the copy cannot be written.
-  mkdirSync(data(), { recursive: true });
-  writeFileSync(join(data(), "tools"), "");
-  await expect(ensureAgy(data(), { ...linux, pin, fetch: serve(archive) as typeof fetch })).rejects.toThrow();
-  rmSync(join(data(), "tools"));
+  // The fetch makes a folder where the archive is to be written: writing it fails (EISDIR).
+  const blocking = async () => {
+    const tools = join(data(), "tools");
+    const partial = readdirSync(tools).find((n) => n.includes(".partial-"));
+    if (partial) mkdirSync(join(tools, partial, "agy.tar.gz"));
+    return serve(archive)();
+  };
+  await expect(ensureAgy(data(), { ...linux, pin, fetch: blocking as typeof fetch })).rejects.toThrow();
   expect(await ensureAgy(data(), { ...linux, pin, fetch: serve(archive) as typeof fetch })).toBe(
     agyProgram(data(), "linux"),
   );
@@ -148,8 +151,9 @@ test("what an app that quit mid-download left is swept; a folder without its pro
   const left = join(tools, `antigravity-${AGY_VERSION}.partial-999999999-1`);
   mkdirSync(left, { recursive: true });
   writeFileSync(join(left, "agy.tar.gz"), "half");
-  // Its folder there, its program taken away.
+  // Its folder there, its program taken away, something else left in it.
   mkdirSync(join(tools, `antigravity-${AGY_VERSION}`), { recursive: true });
+  writeFileSync(join(tools, `antigravity-${AGY_VERSION}`, "keep.txt"), "");
   const program = await ensureAgy(data(), { ...linux, pin, fetch: serve(archive) as typeof fetch });
   expect(readFileSync(program, "utf8")).toContain("echo agy");
   expect(readdirSync(tools)).toEqual([`antigravity-${AGY_VERSION}`]);
