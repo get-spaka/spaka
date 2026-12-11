@@ -4,7 +4,7 @@
 // maker's files nor their folder, reading their registry but never writing
 // it; the network and Node's IPC working.
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, win32 } from "node:path";
@@ -18,6 +18,7 @@ import {
   longPath,
   standInEnv,
   type WindowsSandbox,
+  windowsConfine,
   windowsPowerShell,
   windowsSandbox,
 } from "./windows-sandbox";
@@ -166,6 +167,128 @@ describe.skipIf(process.platform !== "win32")("the confinement, on Windows", () 
     expect(code).toBe(0);
   }, 60_000);
 
+  // Q809: Antigravity's own SID. What one SID is granted, the other can't reach,
+  // and a grant walks no junction: a folder of the maker's one leads to stays theirs.
+  test("Antigravity's SID and Spaka's reach nothing of each other's, and a grant follows no junction", async () => {
+    const agy = join(base, "agy");
+    const tree = join(base, "tree");
+    const maker = join(base, "maker");
+    mkdirSync(agy);
+    mkdirSync(tree);
+    mkdirSync(maker);
+    writeFileSync(join(agy, "token.txt"), "token\n");
+    writeFileSync(join(maker, "own.txt"), "own\n");
+    execFileSync("cmd.exe", ["/d", "/c", "mklink", "/J", join(tree, "j"), maker]);
+    const home = longPath(homedir());
+    await grant(
+      sandbox,
+      { write: [agy, tree], attributes: [...foldersAbove(agy, home), ...foldersAbove(tree, home)] },
+      "antigravity",
+    );
+    const probe = (as?: "antigravity") => {
+      const lines = [
+        "$ErrorActionPreference = 'Stop'",
+        'function t($n, [scriptblock]$b) { try { $null = & $b; "$n=yes" } catch { "$n=no" } }',
+        "t read_agy { Get-Content -Path $env:AGY_TOKEN }",
+        't write_granted { Set-Content -Path "$env:GRANTED\\s.txt" -Value a }',
+        't write_tree { Set-Content -Path "$env:TREE\\w.txt" -Value a }',
+        't write_maker { Set-Content -Path "$env:MAKER\\w.txt" -Value a }',
+        't read_through_junction { Get-Content -Path "$env:TREE\\j\\own.txt" }',
+      ].join("; ");
+      const [file, args] = confined(
+        sandbox,
+        windowsPowerShell(),
+        ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", lines],
+        as,
+      );
+      return run(file, args, {
+        env: {
+          ...env,
+          AGY_TOKEN: join(agy, "token.txt"),
+          TREE: tree,
+          MAKER: maker,
+          TEMP: as ? agy : granted,
+          TMP: as ? agy : granted,
+        },
+        cwd: as ? agy : granted,
+      });
+    };
+    const spaka = await probe();
+    expect(results(spaka.out), spaka.out).toEqual({
+      read_agy: "no",
+      write_granted: "yes",
+      write_tree: "no",
+      write_maker: "no",
+      read_through_junction: "no",
+    });
+    const antigravity = await probe("antigravity");
+    expect(results(antigravity.out), antigravity.out).toEqual({
+      read_agy: "yes",
+      write_granted: "no",
+      write_tree: "yes",
+      write_maker: "no",
+      read_through_junction: "no",
+    });
+  }, 120_000);
+
+  // Q809: a program under Spaka's SID can't open the process of one under
+  // Antigravity's (its memory holds its Google token), whatever they share.
+  test("a program under Spaka's SID can't open the process of one under Antigravity's", async () => {
+    const agy = join(base, "agy-process");
+    mkdirSync(agy);
+    const home = longPath(homedir());
+    await grant(sandbox, { write: [agy], attributes: foldersAbove(agy, home) }, "antigravity");
+    const pidFile = join(agy, "pid.txt");
+    const [file, args] = confined(
+      sandbox,
+      windowsPowerShell(),
+      [
+        "-NoProfile",
+        "-NonInteractive",
+        "-Command",
+        `Set-Content -Path '${pidFile}' -Value $PID; Start-Sleep -Seconds 60`,
+      ],
+      "antigravity",
+    );
+    const sleeper = spawn(file, args, { env: { ...env, TEMP: agy, TMP: agy }, cwd: agy, windowsHide: true });
+    try {
+      const written = () => existsSync(pidFile) && /^\d+$/.test(readFileSync(pidFile, "utf8").trim());
+      for (let i = 0; i < 200 && !written(); i++) await new Promise((r) => setTimeout(r, 100));
+      const pid = readFileSync(pidFile, "utf8").trim();
+      expect(pid).toMatch(/^\d+$/);
+      const probe = [
+        "$ErrorActionPreference = 'Stop'",
+        'function t($n, [scriptblock]$b) { try { $null = & $b; "$n=yes" } catch { "$n=no" } }',
+        "t open_handle { $h = [Diagnostics.Process]::GetProcessById([int]$env:AGY_PID).Handle; if (-not $h) { throw 'none' } }",
+        "t read_modules { $m = (Get-Process -Id ([int]$env:AGY_PID)).Modules; if (-not $m) { throw 'none' } }",
+        "t open_self { $h = [Diagnostics.Process]::GetCurrentProcess().Handle; if (-not $h) { throw 'none' } }",
+      ].join("; ");
+      const [spakaFile, spakaArgs] = confined(sandbox, windowsPowerShell(), [
+        "-NoProfile",
+        "-NonInteractive",
+        "-Command",
+        probe,
+      ]);
+      const out = await run(spakaFile, spakaArgs, { env: { ...env, AGY_PID: pid }, cwd: granted });
+      expect(results(out.out), out.out).toEqual({ open_handle: "no", read_modules: "no", open_self: "yes" });
+      // Refused because of its SID, not because it was gone: it still runs.
+      expect(sleeper.exitCode).toBeNull();
+    } finally {
+      sleeper.kill();
+    }
+  }, 120_000);
+
+  // A confined program may put a junction where a website's folder was: granting
+  // that folder is refused, and the folder it leads to is left as it was.
+  test("a grant refuses a junction put in a folder's place", async () => {
+    const elsewhere = join(base, "elsewhere");
+    const site = join(base, "site");
+    mkdirSync(elsewhere);
+    execFileSync("cmd.exe", ["/d", "/c", "mklink", "/J", site, elsewhere]);
+    await expect(grant(sandbox, { write: [site] }, "antigravity")).rejects.toThrow(/\(1920\)/);
+    expect(execFileSync("icacls", [elsewhere], { encoding: "utf8" })).not.toContain("462643383-2798");
+  }, 60_000);
+
   test("PowerShell started from inside, through a stand-in, stays confined", async () => {
     const inner =
       "$ErrorActionPreference = 'Stop'; try { Set-Content -Path \"$env:OUTSIDE\\inner.txt\" -Value a; 'inner=yes' } catch { 'inner=no' }";
@@ -238,4 +361,42 @@ fetch("https://example.com").then((res) => { r.https = res.ok ? "yes" : "no"; },
       listed,
     ).toHaveLength(1);
   }, 60_000);
+});
+
+// windowsConfine's grants, with a stand-in launcher that notes each grant and
+// fails one folder's: a run waits for the grant of a folder another call began,
+// fails with it, and the folder is asked again the next time.
+describe.skipIf(process.platform === "win32")("the confinement's grants, with a stand-in launcher", () => {
+  test("a run waits for a folder's grant another began, fails with it, and it is asked again", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "spaka-grants-"));
+    try {
+      const log = join(dir, "log");
+      const launcher = join(dir, "spaka-sandbox.exe");
+      writeFileSync(
+        launcher,
+        `#!/bin/sh\necho "$*" >> "${log}"\nsleep 0.2\ncase "$*" in *bad*) [ -f "${dir}/ok" ] || { echo "granting bad failed" >&2; exit 1; } ;; esac\nexit 0\n`,
+      );
+      chmodSync(launcher, 0o755);
+      const confine = windowsConfine({ launcher, shellDir: dir }, "/nowhere", {}, "antigravity");
+      const first = confine("prog", [], { write: ["/x/bad"] });
+      const second = confine("prog", [], { write: ["/x/bad"] });
+      await expect(first).rejects.toThrow("granting bad failed");
+      await expect(second).rejects.toThrow("granting bad failed");
+      // Asked once for both; the next run asks again, and this time it is granted.
+      expect(readFileSync(log, "utf8").trim().split("\n")).toHaveLength(1);
+      writeFileSync(join(dir, "ok"), "");
+      expect(await confine("prog", ["a"], { write: ["/x/bad"] })).toEqual([
+        launcher,
+        ["--as", "antigravity", "--", "prog", "a"],
+      ]);
+      const lines = readFileSync(log, "utf8").trim().split("\n");
+      expect(lines).toHaveLength(2);
+      expect(lines[1]).toBe("--as antigravity --grant /x/bad");
+      // Granted now: asked no more.
+      await confine("prog", [], { write: ["/x/bad"] });
+      expect(readFileSync(log, "utf8").trim().split("\n")).toHaveLength(2);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });

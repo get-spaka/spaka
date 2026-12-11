@@ -11,14 +11,17 @@ import { AGY_VERSION, type AgyDownload } from "../antigravity-cli";
 import { ownFile } from "./brain-file";
 import { AgyLogin } from "./login";
 import { agyOneShot } from "./one-shot";
+import type { AgyCommand, AgyWindows } from "./spawn";
 
 /** Where the CLI keeps its sign-in under its home, with its token in a file. */
 export const tokenFile = (home: string) => join(home, ".gemini", "antigravity-cli", "antigravity-oauth-token");
 
 /**
- * Spaka's own files and folders for the CLI, beside its home in Spaka's data
- * ("antigravity-account.json", "antigravity-runs/names"): out of the CLI's
- * reach, which writes in its home, links included.
+ * Files and folders beside the CLI's home in Spaka's data. Spaka's own file
+ * ("antigravity-account.json") is out of the CLI's reach, which writes in its
+ * home, links included. The folders of its runs ("antigravity-runs/names") and
+ * its temporary folder ("antigravity-tmp") are its to write in, one at a time,
+ * and never replaceable by it: their parent is not.
  */
 export const besideHome = (home: string, name: string, ...rest: string[]) =>
   join(dirname(resolve(home)), `${basename(resolve(home))}-${name}`, ...rest);
@@ -26,16 +29,15 @@ export const besideHome = (home: string, name: string, ...rest: string[]) =>
 type Kept = { plan?: string; quotaUntil?: number };
 
 export type AgyAccountOptions = {
-  /** Offered on this system: on macOS only until slice 9 brings its Windows sandbox. */
+  /** Offered on this system: wherever Spaka's sandbox runs the CLI (macOS, Windows). */
   available?: boolean;
   /** Antigravity's own place in Spaka's data: its home. */
   home: string;
   /** Spaka's copy of the CLI, downloaded the first time, its progress told. */
-  command: (
-    onProgress: (progress: AgyDownload) => void,
-    signal?: AbortSignal,
-  ) => Promise<{ cmd: string; args: string[] }>;
+  command: (onProgress: (progress: AgyDownload) => void, signal?: AbortSignal) => Promise<AgyCommand>;
   sandbox: boolean;
+  /** On Windows, Spaka's sandbox (ADR 0019). */
+  windows?: AgyWindows;
   /** Whether the CLI is on disk already: signing out downloads nothing. */
   installed?: () => boolean;
   /** Told when anything the screens show changes. */
@@ -61,6 +63,7 @@ export class AgyAccount {
       command: (signal) => this.command(signal),
       home: o.home,
       sandbox: o.sandbox,
+      windows: o.windows,
       changed: o.changed,
       log: o.log,
     });
@@ -128,7 +131,7 @@ export class AgyAccount {
   }
 
   /** The CLI to run, Spaka's copy, downloaded the first time with its progress shown (Q800). */
-  async command(signal?: AbortSignal): Promise<{ cmd: string; args: string[] }> {
+  async command(signal?: AbortSignal): Promise<AgyCommand> {
     try {
       return await this.o.command((progress) => {
         this.download = progress;
@@ -164,6 +167,7 @@ export class AgyAccount {
       command: () => this.command(),
       home: this.o.home,
       sandbox: this.o.sandbox,
+      windows: this.o.windows,
       dir: besideHome(this.o.home, "runs", "names"),
       prompt: description,
       systemPrompt: instructions,
@@ -204,6 +208,7 @@ export class AgyAccount {
         command: () => this.command(),
         home: this.o.home,
         sandbox: this.o.sandbox,
+        windows: this.o.windows,
         dir: besideHome(this.o.home, "runs", "usage"),
         prompt: "/usage",
         timeoutMs: 30_000,

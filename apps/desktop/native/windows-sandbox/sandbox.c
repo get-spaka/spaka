@@ -5,7 +5,7 @@
 // of them, so the program neither reads nor writes them; the system's grant
 // Users, so it reads them; the folders Spaka grants its SID, it may write.
 //
-//   spaka-sandbox.exe [--grant DIR]... [--grant-read DIR]... [--attributes DIR]... [-- COMMAND LINE]
+//   spaka-sandbox.exe [--as antigravity] [--grant DIR]... [--grant-read DIR]... [--attributes DIR]... [-- COMMAND LINE]
 //
 // --grant gives Spaka's SID the right to change DIR and all it holds, by an
 // entry its files inherit; --grant-read the right to read and run it;
@@ -38,6 +38,12 @@
 // Spaka's SID, the same on every machine: what it is granted is reached only by
 // a program that holds it, and only with the maker's own rights besides (Q609).
 static const wchar_t *SPAKA_SID = L"S-1-5-21-3141592653-589793238-462643383-2797";
+// Google's Antigravity CLI's own SID (Q809), with --as antigravity, in place of
+// Spaka's for its grants and its token: it keeps a Google token in its folder,
+// which no other confined program, holding Spaka's SID, may read.
+static const wchar_t *ANTIGRAVITY_SID = L"S-1-5-21-3141592653-589793238-462643383-2798";
+// The SID this run grants and confines with.
+static const wchar_t *own_sid = NULL;
 
 static void fail(const char *what) {
   fprintf(stderr, "spaka-sandbox: %s failed (%lu)\n", what, GetLastError());
@@ -64,14 +70,35 @@ static BOOL has_entry(PACL acl, PSID sid, DWORD mask, BYTE inherit) {
 }
 
 // Grants `sid` the access `mask` on `path` and, inherited, on all it holds:
-// SetNamedSecurityInfo writes it down to each file once.
+// SetSecurityInfo writes it down to each file once. The folder (or file) is
+// opened itself, never through a junction or a link put in its place (a
+// confined program may write where a website's folder is): one is refused.
 static DWORD grant_tree(const wchar_t *path, PSID sid, DWORD mask) {
+  HANDLE dir = CreateFileW(path, READ_CONTROL | WRITE_DAC, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
+                           OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, NULL);
+  if (dir == INVALID_HANDLE_VALUE) return GetLastError();
+  // A junction or a link (a name surrogate) is refused; OneDrive's placeholders,
+  // reparse points too, are folders and files of their own and granted.
+  FILE_ATTRIBUTE_TAG_INFO tag;
+  if (!GetFileInformationByHandleEx(dir, FileAttributeTagInfo, &tag, sizeof tag)) {
+    DWORD err = GetLastError();
+    CloseHandle(dir);
+    return err;
+  }
+  if ((tag.FileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) && IsReparseTagNameSurrogate(tag.ReparseTag)) {
+    CloseHandle(dir);
+    return ERROR_CANT_ACCESS_FILE;
+  }
   PACL old = NULL, acl = NULL;
   PSECURITY_DESCRIPTOR sd = NULL;
-  DWORD err = GetNamedSecurityInfoW(path, SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, NULL, NULL, &old, NULL, &sd);
-  if (err) return err;
+  DWORD err = GetSecurityInfo(dir, SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, NULL, NULL, &old, NULL, &sd);
+  if (err) {
+    CloseHandle(dir);
+    return err;
+  }
   if (has_entry(old, sid, mask, OBJECT_INHERIT_ACE | CONTAINER_INHERIT_ACE)) {
     LocalFree(sd);
+    CloseHandle(dir);
     return 0;
   }
   EXPLICIT_ACCESSW ea = {0};
@@ -82,10 +109,10 @@ static DWORD grant_tree(const wchar_t *path, PSID sid, DWORD mask) {
   ea.Trustee.TrusteeType = TRUSTEE_IS_UNKNOWN;
   ea.Trustee.ptstrName = (LPWSTR)sid;
   err = SetEntriesInAclW(1, &ea, old, &acl);
-  if (!err)
-    err = SetNamedSecurityInfoW((LPWSTR)path, SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, NULL, NULL, acl, NULL);
+  if (!err) err = SetSecurityInfo(dir, SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, NULL, NULL, acl, NULL);
   LocalFree(acl);
   LocalFree(sd);
+  CloseHandle(dir);
   return err;
 }
 
@@ -144,7 +171,7 @@ static HANDLE restricted_token(void) {
   PSID logon = NULL;
   for (DWORD i = 0; i < groups->GroupCount; i++)
     if ((groups->Groups[i].Attributes & SE_GROUP_LOGON_ID) == SE_GROUP_LOGON_ID) logon = groups->Groups[i].Sid;
-  PSID spaka = sid_of(SPAKA_SID);
+  PSID spaka = sid_of(own_sid);
   // Users lets in the system's files; Everyone what is open to all; RESTRICTED
   // the maker's registry, read only, which PowerShell and .NET read as they
   // start; the logon session's SID the session's named objects.
@@ -156,11 +183,13 @@ static HANDLE restricted_token(void) {
   HANDLE out;
   if (!CreateRestrictedToken(token, DISABLE_MAX_PRIVILEGE, 1, disabled, 0, NULL, count, restricting, &out))
     fail("CreateRestrictedToken");
-  // What the program creates, the restricting SIDs may open again: its own
-  // process, its pipes. Without it the default DACL lets in the maker alone,
-  // whom the second check does not count.
-  PSID owners[5] = {user, sid_of(L"S-1-5-18"), spaka, logon};
-  DWORD owner_count = logon ? 4 : 3;
+  // What the program creates, its own SID may open again: its own process, its
+  // pipes. Without it the default DACL lets in the maker alone, whom the second
+  // check does not count. Never the logon session's SID, which every confined
+  // program holds: a program under one SID would open another's process and
+  // read its memory, Antigravity's Google token in it (Q809).
+  PSID owners[3] = {user, sid_of(L"S-1-5-18"), spaka};
+  DWORD owner_count = 3;
   DWORD size = sizeof(ACL);
   for (DWORD i = 0; i < owner_count; i++) size += sizeof(ACCESS_ALLOWED_ACE) + GetLengthSid(owners[i]);
   PACL dacl = LocalAlloc(LPTR, size);
@@ -209,10 +238,14 @@ int wmain(int argc, wchar_t **argv) {
   wchar_t *command = stand_in();
   const wchar_t *grants[MAX_DIRS], *reads[MAX_DIRS], *attributes[MAX_DIRS];
   int ngrants = 0, nreads = 0, nattributes = 0;
+  own_sid = SPAKA_SID;
   if (!command) {
     for (int i = 1; i < argc; i++) {
       if (!wcscmp(argv[i], L"--")) break;
-      if (i + 1 < argc && !wcscmp(argv[i], L"--grant") && ngrants < MAX_DIRS) grants[ngrants++] = argv[++i];
+      if (i + 1 < argc && !wcscmp(argv[i], L"--as") && !wcscmp(argv[i + 1], L"antigravity")) {
+        own_sid = ANTIGRAVITY_SID;
+        i++;
+      } else if (i + 1 < argc && !wcscmp(argv[i], L"--grant") && ngrants < MAX_DIRS) grants[ngrants++] = argv[++i];
       else if (i + 1 < argc && !wcscmp(argv[i], L"--grant-read") && nreads < MAX_DIRS) reads[nreads++] = argv[++i];
       else if (i + 1 < argc && !wcscmp(argv[i], L"--attributes") && nattributes < MAX_DIRS)
         attributes[nattributes++] = argv[++i];
@@ -227,7 +260,7 @@ int wmain(int argc, wchar_t **argv) {
 
   int failed = 0;
   if (ngrants || nreads || nattributes) {
-    PSID spaka = sid_of(SPAKA_SID);
+    PSID spaka = sid_of(own_sid);
     DWORD read = FILE_GENERIC_READ | FILE_GENERIC_EXECUTE;
     for (int i = 0; i < ngrants; i++) {
       DWORD err = grant_tree(grants[i], spaka, read | FILE_GENERIC_WRITE | DELETE);

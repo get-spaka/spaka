@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import {
   existsSync,
   lstatSync,
@@ -8,10 +9,12 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
-import { openNoLinks, readBrainFile } from "./brain-file";
+import { builtSandbox } from "../sandbox-for-tests";
+import { windowsConfine } from "../windows-sandbox";
+import { openNoLinks, readBrainFile, readConfined } from "./brain-file";
 import { ensureHome } from "./spawn";
 
 let dir: string;
@@ -59,3 +62,34 @@ test("a file of the CLI's place is read, at most its limit", async () => {
   expect(await readBrainFile(home, file, 100)).toMatchObject({ bytes: Buffer.from("the plan") });
   expect(await readBrainFile(home, file, 3)).toEqual({ problem: "too-large" });
 });
+
+// Slice 9, Q809: on Windows the CLI may make a junction (no right needed); its files
+// are read under its own SID, which reaches nothing of the maker's through one.
+test.runIf(process.platform === "win32")(
+  "on Windows, a file is read under Antigravity's SID: its own, and nothing through a junction",
+  async () => {
+    const outside = join(dir, "maker");
+    mkdirSync(outside);
+    writeFileSync(join(outside, "secret.png"), "the maker's own");
+    const brain = join(home, ".gemini", "antigravity-cli", "brain");
+    writeFileSync(join(brain, "s1", "own.png"), "own");
+    const windows = { confine: windowsConfine(builtSandbox(), homedir(), {}, "antigravity"), tmp: join(dir, "tmp") };
+    // Its home granted, as its first start does; then the junction, made as the CLI would.
+    await windows.confine("cmd.exe", [], { write: [home] });
+    symlinkSync(outside, join(brain, "s2"), "junction");
+    const own = await readBrainFile(home, join(brain, "s1", "own.png"), 1000, windows);
+    if (!("bytes" in own))
+      for (const d of [dir, home, join(dir, "tmp")]) console.warn(execFileSync("icacls", [d], { encoding: "utf8" }));
+    expect("bytes" in own && own.bytes.toString()).toBe("own");
+    expect(await readBrainFile(home, join(brain, "s2", "secret.png"), 1000, windows)).toEqual({ problem: "outside" });
+    expect(await readBrainFile(home, join(brain, "s1", "none.png"), 1000, windows)).toEqual({ problem: "missing" });
+    // Past the main process's check, as a junction swapped in after it would be:
+    // the CLI's SID reads nothing of the maker's through it.
+    expect("bytes" in (await readConfined(windows, join(brain, "s2", "secret.png"), 1000))).toBe(false);
+    // An empty file is empty.
+    writeFileSync(join(brain, "s1", "empty.md"), "");
+    const empty = await readBrainFile(home, join(brain, "s1", "empty.md"), 1000, windows);
+    expect("bytes" in empty && empty.bytes.length).toBe(0);
+  },
+  120_000,
+);

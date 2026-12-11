@@ -499,7 +499,7 @@ export type AccountTrouble = "ended" | "refused" | "unreachable" | "quota";
 
 /** Antigravity's account as the screens show it (Q789-Q802). */
 export type AntigravityStatus = {
-  /** Offered on this system: macOS until its Windows sandbox is built (plan antigravity.md, slice 9). */
+  /** Offered on this system: wherever Spaka's sandbox runs the CLI, macOS and Windows (slice 9). */
   available: boolean;
   /** Google's sign-in under way in the maker's browser, the page to open if it did not open, or how it failed. */
   signingIn: boolean;

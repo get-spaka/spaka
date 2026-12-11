@@ -1,9 +1,11 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { sandboxAvailable } from "../pi/shell";
+import { builtSandbox } from "../sandbox-for-tests";
+import { windowsConfine } from "../windows-sandbox";
 import { tokenFile } from "./account";
 import { AgyLogin, type AgyLoginOptions, type AgyLoginState } from "./login";
 import { ensureHome } from "./spawn";
@@ -288,3 +290,33 @@ test.runIf(!sandboxAvailable())("with no sandbox, signing in is refused before t
   expect(fetched).toBe(false);
   expect(l.state().failed).toMatch(/sandbox/);
 });
+
+// Slice 9: on Windows, under Spaka's restricted token (ADR 0019). The fake signs in
+// within its home; a write anywhere else, beside it in the same temporary folder, is refused.
+test.runIf(process.platform === "win32")(
+  "on Windows, signing in runs under Spaka's sandbox: its home written, nothing beside it",
+  async () => {
+    process.env.FAKE_LOGIN_MODE = "ok";
+    mkdirSync(home, { recursive: true });
+    // Its log where it may write.
+    process.env.FAKE_LOGIN_LOG = join(home, "login.log");
+    const tmp = join(dir, "tmp");
+    const windows = { confine: windowsConfine(builtSandbox(), homedir(), {}, "antigravity"), tmp };
+    l = new AgyLogin({
+      command: async () => ({ cmd: process.execPath, args: [fake], readable: [dir] }),
+      home,
+      sandbox: true,
+      windows,
+      changed: () => states.push(l.state()),
+    });
+    expect(await l.signIn()).toBe(true);
+    expect(existsSync(tokenFile(home))).toBe(true);
+    // Beside its home, not granted: the same fake, asked to write there, can't.
+    process.env.FAKE_LOGIN_LOG = join(dir, "outside.log");
+    expect(await l.signIn()).toBe(false);
+    expect(existsSync(join(dir, "outside.log"))).toBe(false);
+    // Refused by the sandbox, not failed for another reason.
+    expect(l.state().failed).toMatch(/EPERM|operation not permitted|denied/i);
+  },
+  120_000,
+);

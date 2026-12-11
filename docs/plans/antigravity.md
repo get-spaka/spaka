@@ -2,7 +2,7 @@
 
 Decisions Q789-Q802 (`docs/v2.0-decisions.md`, section "Antigravity on a Google AI subscription"). Spike 6's report: `docs/spikes/antigravity.md`; its code on the branch `spike/antigravity`, not merged.
 
-## Status (2026-12-11): slices 0 to 8 built
+## Status (2026-12-11): slices 0 to 9 built, 9 to try on a real PC
 
 | Slice | Done | Commits |
 |---|---|---|
@@ -14,8 +14,8 @@ Decisions Q789-Q802 (`docs/v2.0-decisions.md`, section "Antigravity on a Google 
 | 5. The names | 2026-12-11 | #190 (976077ad) |
 | 6. Antigravity's own images | 2026-12-11 | #191 (a2b54493), with the sandbox's fix #192 (9a6aa9a5) |
 | 7. The visual proposals | 2026-12-11 | #191 (a2b54493; Q803-Q808) |
-| 8. The screens | 2026-12-11 | this branch's pull request |
-| 9. Windows | | |
+| 8. The screens | 2026-12-11 | #193 (8ce270fb) |
+| 9. Windows | 2026-12-11, Matt's try on a PC to come | this branch's pull request |
 | 10. The help, the site, privacy | | |
 | 11. The real checks and the release | | |
 
@@ -269,6 +269,13 @@ Following slice 2's first try:
 - the CLI's Windows build (`.exe`), its sha256 and its signature, in the pin;
 - under Spaka's Windows sandbox, with its own terminal (a pseudo-console) and its paths;
 - tried on the Windows CI with the fake agent, and by Matt on a real PC with his sign-in.
+
+As built:
+- `spawnAgy` runs the CLI through `spaka-sandbox.exe` (ADR 0019) with `--as antigravity`: a SID of its own (Q809), which writes its home in Spaka's data, its temporary folder beside it (`TEMP`, `TMP`) and each website it works on, and reads its program's folder, the app's and the skills; `APPDATA` and `LOCALAPPDATA` point under its home. Spaka's other confined programs (Claude's and Pi's PowerShell, the server modules) hold Spaka's SID: they can't read its folder, its Google token among it, nor open its process. They still write in the websites, so code planted there runs as Antigravity when it runs it. The sign-in, the sign-out, the names, `/usage` and the sessions all start it there; with no sandbox, Spaka refuses before downloading anything (`sandboxMissing`).
+- Google AI is offered wherever Spaka's sandbox runs the CLI: macOS and Windows, not Linux.
+- Spaka reads the CLI's images and plan under its SID too, through PowerShell: a junction it made to a folder of the maker's leads to files that SID can't read.
+- Checked on the Windows CI: each SID reaches nothing of the other's files, nor Spaka's SID Antigravity's process; a grant walks no junction, and refuses one put in a folder's place; a sign-in and a name, with fakes run by node under the CLI's SID, write its home and nothing beside it; its files read under its SID, none through a junction; the welcome screen's sign-in by code (`e2e/fixtures/fake-agy.ts` is a node script there, `SPAKA_AGY_SCRIPT`).
+- Left to Matt's PC, with his sign-in: Google reached from under the token (Schannel fails there, Q611: the CLI must use its own TLS), its token kept in a file, its terminal (a pseudo-console) under the token and its job's limits, and the browser's sign-in.
 
 ### 10. The help, the site, privacy
 

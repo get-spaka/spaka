@@ -354,7 +354,7 @@ body{margin:0;background:#808080;display:flex;gap:16px;padding:16px;width:max-co
   // Google AI, a Google AI plan through Antigravity (Q803-Q808), with a fake of
   // the CLI's sign-in: its row while it signs in, by the browser then by a code;
   // signed in, its section and the accounts' order; its quota used up, the bar.
-  test.skipIf(process.platform !== "darwin")(
+  test.skipIf(process.platform === "linux")(
     "Google AI: its sign-in, its section, the accounts' order, its quota",
     async () => {
       const dir = mkdtempSync(join(tmpdir(), "spaka-screens-agy-"));
@@ -363,7 +363,7 @@ body{margin:0;background:#808080;display:flex;gap:16px;padding:16px;width:max-co
         let launched = await launchApp({
           followAppearance: true,
           welcome: true,
-          env: { SPAKA_AGENT_REPLAY: "", SPAKA_AGY: agy, SPAKA_AGY_FAKE_LOGIN: "1" },
+          env: { SPAKA_AGENT_REPLAY: "", ...agy, SPAKA_AGY_FAKE_LOGIN: "1" },
         });
         let w = launched.window;
         try {
@@ -387,7 +387,7 @@ body{margin:0;background:#808080;display:flex;gap:16px;padding:16px;width:max-co
           join(dir, "home-account.json"),
           JSON.stringify({ plan: "Google AI Pro", quotaUntil: Date.now() + 2 * 3600_000 }),
         );
-        launched = await launchApp({ followAppearance: true, env: { SPAKA_AGY: agy, SPAKA_AGY_HOME: home } });
+        launched = await launchApp({ followAppearance: true, env: { ...agy, SPAKA_AGY_HOME: home } });
         w = launched.window;
         try {
           await w.getByTestId("message-input").waitFor();

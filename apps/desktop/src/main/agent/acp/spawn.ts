@@ -1,15 +1,32 @@
 // Starting Antigravity's CLI as Spaka does for every use of it (Q795): its
 // ACP arguments, its own place in Spaka's data as its home, its token in a
-// file, no update of itself, and on macOS the whole process under Spaka's
-// sandbox profile: it reads its folders and the system's, and writes only in
-// the folder it works in, its home and the temporary folders.
+// file, no update of itself, and the whole process under Spaka's sandbox. On
+// macOS, its profile: it reads its folders and the system's, and writes only in
+// the folder it works in, its home and the temporary folders. On Windows, the
+// restricted token of ADR 0019 with a SID of its own (Q809): it writes only in
+// the folder it works in, its home and its temporary folder beside it.
 import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
 import { lstatSync, mkdirSync, realpathSync, unlinkSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { confinedProfile } from "../pi/shell";
+import { confinedProfile, sandboxAvailable } from "../pi/shell";
+import { type Confine, longPath } from "../windows-sandbox";
 
 export const ACP_ARGS = ["acp", "--dangerously-skip-permissions"];
 export const ACP_ENV = { AGY_CLI_FORCE_FILE_TOKEN_STORAGE: "1", AGY_CLI_DISABLE_AUTO_UPDATE: "true" };
+
+/** On Windows, Spaka's sandbox (ADR 0019): its confinement under its own SID (Q809), and its temporary folder. */
+export type AgyWindows = { confine: Confine; tmp: string };
+
+/** Whether the CLI cannot run as asked: under Spaka's sandbox, which this computer lacks (Q795). */
+export function sandboxMissing(o: { sandbox: boolean; windows?: AgyWindows }): boolean {
+  if (!o.sandbox) return false;
+  return process.platform === "win32" ? !o.windows : !sandboxAvailable();
+}
+
+export const NO_SANDBOX = "Antigravity needs Spaka's sandbox, which this computer lacks.";
+
+/** The CLI to run, and for a stand-in (tests), the folders its script is in. */
+export type AgyCommand = { cmd: string; args: string[]; readable?: string[] };
 
 export type AgySpawn = {
   cmd: string;
@@ -22,6 +39,8 @@ export type AgySpawn = {
   acp?: false;
   /** Folders it may read besides its own. */
   readable?: string[];
+  /** On Windows, Spaka's sandbox: required there with `sandbox`. */
+  windows?: AgyWindows;
 };
 
 /** A path as it really is, its missing end kept: the CLI names /var/folders as /private/var/folders. */
@@ -50,11 +69,32 @@ export function ensureHome(home: string) {
     throw new Error(`Antigravity's folder in Spaka's data (${home}) is not a folder: it was not started.`);
 }
 
-export function spawnAgy(o: AgySpawn): ChildProcessWithoutNullStreams {
+export async function spawnAgy(o: AgySpawn): Promise<ChildProcessWithoutNullStreams> {
+  if (sandboxMissing(o)) throw new Error(NO_SANDBOX);
   ensureHome(o.home);
   // Its home on every system: HOME, and USERPROFILE on Windows, where it keeps its .gemini.
   const env = { ...process.env, HOME: o.home, USERPROFILE: o.home, ...ACP_ENV } as Record<string, string>;
   const argv = [...o.args, ...(o.acp === false ? [] : ACP_ARGS)];
+  if (o.sandbox && process.platform === "win32" && o.windows) {
+    // By their long names, as the grants are: a program that expands a short one
+    // (RUNNER~1) lists the folders above, which its SID may not read.
+    mkdirSync(o.windows.tmp, { recursive: true });
+    const tmp = longPath(o.windows.tmp);
+    const { confine } = o.windows;
+    // Its temporary files where its token lets it write, and the folders a
+    // program keeps its settings and caches in under its home, not the maker's.
+    Object.assign(env, {
+      TEMP: tmp,
+      TMP: tmp,
+      APPDATA: join(o.home, "AppData", "Roaming"),
+      LOCALAPPDATA: join(o.home, "AppData", "Local"),
+    });
+    const [file, fileArgs] = await confine(o.cmd, argv, {
+      write: [o.cwd, o.home, tmp],
+      read: [dirname(o.cmd), ...(o.readable ?? [])],
+    });
+    return spawn(file, fileArgs, { cwd: o.cwd, env, stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
+  }
   const [file, fileArgs] = o.sandbox
     ? [
         "/usr/bin/sandbox-exec",
