@@ -68,6 +68,10 @@ describe("the launcher's arguments", () => {
   });
 });
 
+// experiment
+const WINSTA_PS1 =
+  '$src = @"\nusing System; using System.Runtime.InteropServices; using System.Text;\npublic static class W {\n  [DllImport("user32.dll")] public static extern IntPtr GetProcessWindowStation();\n  [DllImport("user32.dll")] public static extern IntPtr GetThreadDesktop(uint t);\n  [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();\n  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern bool GetUserObjectInformationW(IntPtr h, int i, StringBuilder b, int n, out int need);\n  [DllImport("advapi32.dll")] public static extern uint GetSecurityInfo(IntPtr h, int type, uint info, IntPtr o, IntPtr g, IntPtr d, IntPtr s, out IntPtr sd);\n  [DllImport("advapi32.dll", CharSet=CharSet.Unicode)] public static extern bool ConvertSecurityDescriptorToStringSecurityDescriptorW(IntPtr sd, uint rev, uint info, out IntPtr s, IntPtr len);\n  public static string Name(IntPtr h) { var b = new StringBuilder(256); int n; GetUserObjectInformationW(h, 2, b, 512, out n); return b.ToString(); }\n  public static string Sddl(IntPtr h) { IntPtr sd; uint e = GetSecurityInfo(h, 7, 4, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, out sd); if (e != 0) return "err " + e; IntPtr s; ConvertSecurityDescriptorToStringSecurityDescriptorW(sd, 1, 4, out s, IntPtr.Zero); return Marshal.PtrToStringUni(s); }\n}\n"@\nAdd-Type -TypeDefinition $src\n$ws = [W]::GetProcessWindowStation(); $d = [W]::GetThreadDesktop([W]::GetCurrentThreadId())\n"session=" + (Get-Process -Id $PID).SessionId\n"winsta=" + [W]::Name($ws) + " " + [W]::Sddl($ws)\n"desktop=" + [W]::Name($d) + " " + [W]::Sddl($d)\nwhoami /groups /fo csv | Select-String -Pattern "Logon|Mandatory"\n';
+
 type Probe = Record<string, string>;
 
 /** Its `name=yes` and `name=no` lines. */
@@ -147,6 +151,9 @@ describe.skipIf(process.platform !== "win32")("the confinement, on Windows", () 
     "t diag_noproxy { $r = [Net.WebRequest]::Create('http://example.com'); $r.Proxy = $null; $r.GetResponse().Close() }",
     "t diag_tcp { $c = New-Object Net.Sockets.TcpClient('example.com', 80); $c.Close() }",
     "t diag_curl { curl.exe -s -o NUL http://example.com; if ($LASTEXITCODE) { throw 'curl' } }",
+    "t diag_mutex_local { $m = New-Object Threading.Mutex($false, 'Local\\spaka-probe'); $m.Dispose() }",
+    "t diag_event_global { $e = New-Object Threading.EventWaitHandle($false, 'AutoReset', 'Global\\spaka-probe'); $e.Dispose() }",
+    "t diag_mutex_unnamed { $m = New-Object Threading.Mutex($false); $m.Dispose() }",
   ].join("\n");
 
   test("PowerShell writes only where granted, and reads none of the maker's files", async () => {
@@ -350,6 +357,17 @@ describe.skipIf(process.platform !== "win32")("the confinement, on Windows", () 
       other.kill();
     }
   }, 120_000);
+
+  // experiment: the window station and desktop this runner gives, and their access lists.
+  test("diag: window station and desktop", () => {
+    writeFileSync(join(granted, "winsta.ps1"), WINSTA_PS1);
+    const out = execFileSync(
+      windowsPowerShell(),
+      ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", join(granted, "winsta.ps1")],
+      { encoding: "utf8" },
+    );
+    console.log(`DIAG_WINSTA\n${out}`);
+  }, 60_000);
 
   // A confined program may put a junction where a website's folder was: granting
   // that folder is refused, and the folder it leads to is left as it was.
