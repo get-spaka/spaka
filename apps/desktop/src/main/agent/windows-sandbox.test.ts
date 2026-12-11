@@ -141,6 +141,8 @@ describe.skipIf(process.platform !== "win32")("the confinement, on Windows", () 
     "t read_registry { Get-ItemProperty -Path HKCU:\\Environment }",
     "t write_registry { Set-ItemProperty -Path HKCU:\\Environment -Name SpakaProbe -Value a }",
     "t http { Invoke-WebRequest -UseBasicParsing http://example.com }",
+    // No named object of the session's: they let in the logon session's SID alone (Q812).
+    "t named_mutex { $m = New-Object Threading.Mutex($false, 'Local\\spaka-probe'); $m.Dispose() }",
   ].join("\n");
 
   test("PowerShell writes only where granted, and reads none of the maker's files", async () => {
@@ -163,7 +165,9 @@ describe.skipIf(process.platform !== "win32")("the confinement, on Windows", () 
       // The maker's registry is read, never written (ADR 0019).
       read_registry: "yes",
       write_registry: "no",
-      http: "yes",
+      // Windows PowerShell's web requests need a named object (rasapi32.dll).
+      http: "no",
+      named_mutex: "no",
     });
     expect(code).toBe(0);
   }, 60_000);
@@ -279,14 +283,15 @@ describe.skipIf(process.platform !== "win32")("the confinement, on Windows", () 
     }
   }, 120_000);
 
-  // Q811: a confined program can't read the memory of Spaka's unconfined
-  // processes: its main process (this test's Node stands in for it), which holds
-  // the providers' keys and the git tokens, closed as the app closes its own at
-  // start-up, and a launcher, which closes its own. The maker's default access
-  // list let the logon session's SID, which confined programs hold, read them
+  // Q811, Q812: a confined program can't read the memory of the maker's
+  // processes: Spaka's main process (this test's Node stands in for it), which
+  // holds the providers' keys and the git tokens, closed as the app closes its
+  // own at start-up; a launcher, which closes its own; and any other program of
+  // theirs, their browser for one. The maker's default access list lets the
+  // logon session's SID read them, which the confined token no longer holds
   // (Get-Process's modules are read from the process's memory; its start time
-  // asks for querying it, which the logon session's SID was granted too).
-  test("a confined program can't read the memory of Spaka's unconfined processes", async () => {
+  // asks for querying it, which that SID is granted too).
+  test("a confined program can't read the memory of the maker's processes", async () => {
     const pidFile = join(granted, "sleeper-pid.txt");
     const [file, args] = confined(sandbox, windowsPowerShell(), [
       "-NoProfile",
@@ -298,12 +303,28 @@ describe.skipIf(process.platform !== "win32")("the confinement, on Windows", () 
     const launcher = spawn(file, args, { env, cwd: granted, windowsHide: true });
     let said = "";
     launcher.stderr?.on("data", (c: Buffer) => (said += c));
+    // The maker's other programs, their browser for one: a PowerShell of theirs,
+    // unconfined, holding a named mutex, as the maker's programs name theirs.
+    const otherReady = join(base, "other-ready.txt");
+    const other = spawn(
+      windowsPowerShell(),
+      [
+        "-NoProfile",
+        "-NonInteractive",
+        "-Command",
+        `$m = New-Object Threading.Mutex($false, 'Local\\spaka-maker-probe'); Set-Content -Path '${otherReady}' -Value ok; Start-Sleep -Seconds 60`,
+      ],
+      { windowsHide: true },
+    );
     try {
       protectProcess(sandbox);
       // The program it confines runs: the launcher closed itself before starting it.
       const written = () => existsSync(pidFile) && /^\d+$/.test(readFileSync(pidFile, "utf8").trim());
       for (let i = 0; i < 200 && !written(); i++) await new Promise((r) => setTimeout(r, 100));
       expect(written(), said).toBe(true);
+      for (let i = 0; i < 200 && !existsSync(otherReady); i++) await new Promise((r) => setTimeout(r, 100));
+      expect(other.pid).toBeDefined();
+      expect(existsSync(otherReady)).toBe(true);
       const t = (name: string, pid: string) => [
         `t ${name}_query { $s = (Get-Process -Id ${pid}).StartTime; if (-not $s) { throw 'none' } }`,
         `t ${name}_modules { $m = (Get-Process -Id ${pid}).Modules; if (-not $m) { throw 'none' } }`,
@@ -313,6 +334,8 @@ describe.skipIf(process.platform !== "win32")("the confinement, on Windows", () 
         'function t($n, [scriptblock]$b) { try { $null = & $b; "$n=yes" } catch { "$n=no" } }',
         ...t("main", String(process.pid)),
         ...t("launcher", String(launcher.pid)),
+        ...t("other", String(other.pid)),
+        "t other_mutex { $o = [Threading.Mutex]::OpenExisting('Local\\spaka-maker-probe'); $o.Dispose() }",
         // The same probes work on a process the confined program may open: its own.
         ...t("self", "$PID"),
       ].join("; ");
@@ -328,12 +351,18 @@ describe.skipIf(process.platform !== "win32")("the confinement, on Windows", () 
         main_modules: "no",
         launcher_query: "no",
         launcher_modules: "no",
+        other_query: "no",
+        other_modules: "no",
+        other_mutex: "no",
         self_query: "yes",
         self_modules: "yes",
       });
       expect(launcher.exitCode).toBeNull();
+      // Refused, not gone: the maker's PowerShell still runs.
+      expect(other.exitCode).toBeNull();
     } finally {
       launcher.kill();
+      other.kill();
     }
   }, 120_000);
 

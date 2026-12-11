@@ -1,9 +1,13 @@
 // Spaka's sandbox on Windows (ADR 0019, Q606, Q610): runs one program under a
 // restricted version of the maker's own token, which needs no administrator
 // rights. Every access is checked a second time against a few SIDs: Spaka's
-// own, Everyone, Users and the logon session's. The maker's files grant none
-// of them, so the program neither reads nor writes them; the system's grant
-// Users, so it reads them; the folders Spaka grants its SID, it may write.
+// own, Everyone, Users and RESTRICTED, never the logon session's (Q812). The
+// maker's files grant none of them, so the program neither reads nor writes
+// them; the system's grant Users, so it reads them; the folders Spaka grants
+// its SID, it may write. The maker's processes and the session's named objects
+// let in the logon session's SID, which the program does not hold: it reads
+// no memory of the maker's processes, opens no named object of theirs, and
+// creates none in the session (Windows PowerShell's web requests fail for it).
 //
 //   spaka-sandbox.exe [--as antigravity] [--grant DIR]... [--grant-read DIR]... [--attributes DIR]... [-- COMMAND LINE]
 //   spaka-sandbox.exe --protect PID
@@ -17,8 +21,9 @@
 // --protect closes process PID, Spaka's main process, to the confined
 // programs (Q811): its access list, its threads' and those of what it starts
 // from then on let in the maker and the system alone. The maker's default
-// access list lets the logon session's SID, which every confined program
-// holds, read a process's memory. The launcher closes its own process so too.
+// access list lets the logon session's SID read a process's memory, which
+// the confined token no longer holds (Q812): this is a second lock. The
+// launcher closes its own process so too.
 //
 // The command line after " -- " is passed to CreateProcess as it was
 // written. The standard handles and the C runtime's handle block (which
@@ -238,27 +243,25 @@ static HANDLE restricted_token(void) {
   HANDLE token;
   if (!OpenProcessToken(GetCurrentProcess(), TOKEN_ALL_ACCESS, &token)) fail("OpenProcessToken");
   PSID user = ((TOKEN_USER *)token_info(token, TokenUser))->User.Sid;
-  TOKEN_GROUPS *groups = token_info(token, TokenGroups);
-  PSID logon = NULL;
-  for (DWORD i = 0; i < groups->GroupCount; i++)
-    if ((groups->Groups[i].Attributes & SE_GROUP_LOGON_ID) == SE_GROUP_LOGON_ID) logon = groups->Groups[i].Sid;
   PSID spaka = sid_of(own_sid);
   // Users lets in the system's files; Everyone what is open to all; RESTRICTED
   // the maker's registry, read only, which PowerShell and .NET read as they
-  // start; the logon session's SID the session's named objects.
-  SID_AND_ATTRIBUTES restricting[5] = {
-      {spaka, 0}, {sid_of(L"S-1-1-0"), 0}, {sid_of(L"S-1-5-32-545"), 0}, {sid_of(L"S-1-5-12"), 0}, {logon, 0}};
-  DWORD count = logon ? 5 : 4;
+  // start, and the window station and the desktop, which let it in. Never the
+  // logon session's SID (Q812): every process of the maker's lets it read its
+  // memory, their browser's among them, and every named object of the session
+  // lets it in whole.
+  SID_AND_ATTRIBUTES restricting[4] = {
+      {spaka, 0}, {sid_of(L"S-1-1-0"), 0}, {sid_of(L"S-1-5-32-545"), 0}, {sid_of(L"S-1-5-12"), 0}};
   // An administrator's token, where Windows does not ask before elevating, keeps Administrators deny-only.
   SID_AND_ATTRIBUTES disabled[1] = {{sid_of(L"S-1-5-32-544"), 0}};
   HANDLE out;
-  if (!CreateRestrictedToken(token, DISABLE_MAX_PRIVILEGE, 1, disabled, 0, NULL, count, restricting, &out))
+  if (!CreateRestrictedToken(token, DISABLE_MAX_PRIVILEGE, 1, disabled, 0, NULL, 4, restricting, &out))
     fail("CreateRestrictedToken");
   // What the program creates, its own SID may open again: its own process, its
   // pipes. Without it the default DACL lets in the maker alone, whom the second
-  // check does not count. Never the logon session's SID, which every confined
-  // program holds: a program under one SID would open another's process and
-  // read its memory, Antigravity's Google token in it (Q809).
+  // check does not count. Its own SID alone of Spaka's: a program under one
+  // SID can't open another's process and read its memory, Antigravity's
+  // Google token in it (Q809).
   PSID owners[3] = {user, sid_of(L"S-1-5-18"), spaka};
   TOKEN_DEFAULT_DACL dd = {owners_dacl(owners, 3)};
   if (!SetTokenInformation(out, TokenDefaultDacl, &dd, sizeof dd)) fail("SetTokenInformation");
