@@ -185,12 +185,15 @@ static PACL owners_dacl(PSID *owners, DWORD count) {
 // then on, its threads and the processes it starts, let in the maker and the
 // system alone, never the logon session's SID.
 static DWORD protect(DWORD pid) {
-  HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | READ_CONTROL | WRITE_DAC, FALSE, pid);
+  // This process's own through its pseudo-handle, which its access list does not limit.
+  BOOL self = pid == GetCurrentProcessId();
+  HANDLE process =
+      self ? GetCurrentProcess() : OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | READ_CONTROL | WRITE_DAC, FALSE, pid);
   if (!process) return GetLastError();
   HANDLE token;
   if (!OpenProcessToken(process, TOKEN_QUERY | TOKEN_ADJUST_DEFAULT, &token)) {
     DWORD err = GetLastError();
-    CloseHandle(process);
+    if (!self) CloseHandle(process);
     return err;
   }
   PSID owners[2] = {((TOKEN_USER *)token_info(token, TokenUser))->User.Sid, sid_of(L"S-1-5-18")};
@@ -205,17 +208,21 @@ static DWORD protect(DWORD pid) {
     THREADENTRY32 entry = {sizeof entry};
     for (BOOL more = Thread32First(threads, &entry); more && !err; more = Thread32Next(threads, &entry)) {
       if (entry.th32OwnerProcessID != pid) continue;
-      HANDLE thread = OpenThread(WRITE_DAC, FALSE, entry.th32ThreadID);
-      // One that ended since the snapshot is left.
-      if (!thread) continue;
-      err = SetSecurityInfo(thread, SE_KERNEL_OBJECT, DACL_SECURITY_INFORMATION, NULL, NULL, dacl, NULL);
+      HANDLE thread = OpenThread(WRITE_DAC | THREAD_QUERY_LIMITED_INFORMATION, FALSE, entry.th32ThreadID);
+      // One that ended since the snapshot is left; so is another process's that took its number since.
+      if (!thread) {
+        if (GetLastError() != ERROR_INVALID_PARAMETER) err = GetLastError();
+        continue;
+      }
+      if (GetProcessIdOfThread(thread) == pid)
+        err = SetSecurityInfo(thread, SE_KERNEL_OBJECT, DACL_SECURITY_INFORMATION, NULL, NULL, dacl, NULL);
       CloseHandle(thread);
     }
     CloseHandle(threads);
   }
   LocalFree(dacl);
   CloseHandle(token);
-  CloseHandle(process);
+  if (!self) CloseHandle(process);
   return err;
 }
 

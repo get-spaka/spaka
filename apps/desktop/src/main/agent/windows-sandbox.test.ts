@@ -284,21 +284,26 @@ describe.skipIf(process.platform !== "win32")("the confinement, on Windows", () 
   // the providers' keys and the git tokens, closed as the app closes its own at
   // start-up, and a launcher, which closes its own. The maker's default access
   // list let the logon session's SID, which confined programs hold, read them
-  // (Get-Process's modules are read from the process's memory).
+  // (Get-Process's modules are read from the process's memory; its start time
+  // asks for querying it, which the logon session's SID was granted too).
   test("a confined program can't read the memory of Spaka's unconfined processes", async () => {
+    const pidFile = join(granted, "sleeper-pid.txt");
     const [file, args] = confined(sandbox, windowsPowerShell(), [
       "-NoProfile",
       "-NonInteractive",
       "-Command",
-      "Start-Sleep -Seconds 60",
+      `Set-Content -Path '${pidFile}' -Value $PID; Start-Sleep -Seconds 60`,
     ]);
     // Started before this process is closed: the launcher closes its own.
     const launcher = spawn(file, args, { env, cwd: granted, windowsHide: true });
     try {
       protectProcess(sandbox);
-      await new Promise((r) => setTimeout(r, 2000));
+      // The program it confines runs: the launcher closed itself before starting it.
+      const written = () => existsSync(pidFile) && /^\d+$/.test(readFileSync(pidFile, "utf8").trim());
+      for (let i = 0; i < 200 && !written(); i++) await new Promise((r) => setTimeout(r, 100));
+      expect(written()).toBe(true);
       const t = (name: string, pid: string) => [
-        `t ${name}_handle { $h = [Diagnostics.Process]::GetProcessById(${pid}).Handle; if (-not $h) { throw 'none' } }`,
+        `t ${name}_query { $s = (Get-Process -Id ${pid}).StartTime; if (-not $s) { throw 'none' } }`,
         `t ${name}_modules { $m = (Get-Process -Id ${pid}).Modules; if (-not $m) { throw 'none' } }`,
       ];
       const probe = [
@@ -316,9 +321,9 @@ describe.skipIf(process.platform !== "win32")("the confinement, on Windows", () 
       ]);
       const out = await run(probeFile, probeArgs, { env, cwd: granted });
       expect(results(out.out), out.out).toEqual({
-        main_handle: "no",
+        main_query: "no",
         main_modules: "no",
-        launcher_handle: "no",
+        launcher_query: "no",
         launcher_modules: "no",
         open_self: "yes",
       });
