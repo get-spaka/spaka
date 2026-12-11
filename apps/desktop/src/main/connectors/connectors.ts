@@ -230,7 +230,7 @@ export class Connectors {
    */
   private valuesFor(secrets: Secrets, key: string, def: ConnectorDef): Record<string, string> {
     const values = secrets[key] ?? {};
-    const mark = def.kind === "remote" ? { [ADDRESS]: def.url } : { [LOCAL]: "1" };
+    const mark: Record<string, string> = def.kind === "remote" ? { [ADDRESS]: def.url } : { [LOCAL]: "1" };
     if (values[ADDRESS] === undefined && values[LOCAL] === undefined) {
       if (!Object.keys(values).length) return values;
       secrets[key] = { ...values, ...mark };
