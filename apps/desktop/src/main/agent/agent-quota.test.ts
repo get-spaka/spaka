@@ -6,12 +6,10 @@ import { Agent, type AgentOptions } from "./agent";
 
 let quotaUntil: number | undefined;
 let usedUp: boolean;
-let cleared: number;
 const agy = {
   connected: () => true,
   status: () => ({ signingIn: false, version: "1.5.28", ...(quotaUntil ? { quotaUntil } : {}) }),
   clearQuota: () => {
-    cleared++;
     quotaUntil = undefined;
   },
   asking: false,
@@ -41,7 +39,6 @@ beforeEach(() => {
   vi.useFakeTimers();
   quotaUntil = undefined;
   usedUp = true;
-  cleared = 0;
   statuses = [];
 });
 afterEach(() => vi.useRealTimers());
