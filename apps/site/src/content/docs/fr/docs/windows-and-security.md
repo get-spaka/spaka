@@ -35,8 +35,9 @@ Deux choses diffèrent du Mac:
 
 ## Vos comptes et vos clés
 
-- Spaka ne voit jamais vos mots de passe: vous vous connectez à Claude, à ChatGPT ou à GitHub sur leurs propres pages, dans votre navigateur, et à votre compte Spaka avec un lien envoyé par e-mail.
+- Spaka ne voit jamais vos mots de passe: vous vous connectez à Claude, à ChatGPT, à Google ou à GitHub sur leurs propres pages, dans votre navigateur, et à votre compte Spaka avec un lien envoyé par e-mail.
 - Les clés d'API sont conservées chiffrées sur cet ordinateur, par le système.
+- La connexion de Google AI est conservée par Antigravity de Google, dans son propre dossier des données de Spaka, que les autres agents de Spaka ne peuvent pas lire.
 - L'agent garde sa propre connexion et ses propres conversations, indépendamment de tout Claude que vous utilisez ailleurs, et démarre sans aucun de vos réglages, compétences ou connecteurs Claude.
 
 ## Vos sites et vos apps, et leurs secrets

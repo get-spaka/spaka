@@ -1272,7 +1272,7 @@ export const en = {
       antigravityCli: (version: string) => `Antigravity CLI ${version}`,
       antigravityCliOn:
         "Google's own, downloaded by Spaka and checked against Google's signature. It works only on your websites and apps.",
-      antigravityCliOff: "Spaka downloads it from Google the first time you sign in, about 95 MB.",
+      antigravityCliOff: "Spaka downloads it from Google the first time you sign in, about 90 MB.",
       signInAntigravityTip: "Use your Google AI plan: the sign-in opens in your browser",
       signOutAntigravityTip: "Disconnect your Google AI plan from Spaka",
       /** The accounts' order for new websites (Q808), atop Accounts. */

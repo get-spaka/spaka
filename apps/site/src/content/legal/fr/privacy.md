@@ -22,9 +22,11 @@ Chaque site est un dossier de fichiers sur votre ordinateur. L'app n'en envoie r
 
 ### Votre IA
 
-Ce que vous écrivez à l'agent, les fichiers qu'il lit pour vous répondre et ses recherches sur le web vont au fournisseur d'IA que vous avez connecté: Anthropic pour Claude, OpenAI pour ChatGPT et ses modèles, Google pour Gemini et Vertex AI, Mistral AI pour ses modèles. Par OpenRouter, ils vont à OpenRouter, qui les transmet à un fournisseur qui fait tourner le modèle que vous avez choisi. Ils passent par votre propre compte chez ce fournisseur, dont les conditions et la politique de confidentialité s'appliquent. Spaka n'a aucun serveur entre vous et votre IA.
+Ce que vous écrivez à l'agent, les fichiers qu'il lit pour vous répondre et ses recherches sur le web vont au fournisseur d'IA que vous avez connecté: Anthropic pour Claude, OpenAI pour ChatGPT et ses modèles, Google pour Gemini, Vertex AI et Google AI, Mistral AI pour ses modèles. Par OpenRouter, ils vont à OpenRouter, qui les transmet à un fournisseur qui fait tourner le modèle que vous avez choisi. Ils passent par votre propre compte chez ce fournisseur, dont les conditions et la politique de confidentialité s'appliquent. Spaka n'a aucun serveur entre vous et votre IA.
 
 Vos clés et vos connexions restent sur votre ordinateur, chiffrées par votre système: le trousseau sur macOS, votre compte Windows sur Windows.
+
+Google AI passe par Antigravity, le programme de Google, qui tourne sur votre ordinateur et échange avec Google sous votre compte. Sa connexion est conservée par Antigravity dans un fichier à lui, parmi les données de Spaka sur votre ordinateur, pas dans le trousseau de votre système, et les autres agents de Spaka ne peuvent pas le lire. Se déconnecter de Google AI dans Spaka l'efface.
 
 ### Statistiques anonymes
 
@@ -45,7 +47,7 @@ Jamais un message, le contenu d'un site ou d'une app, un nom de fichier ou une a
 
 ### Templates et mises à jour
 
-L'app télécharge les templates depuis `templates.spaka.app` et ses propres mises à jour depuis GitHub. Ces requêtes ne portent rien de vous au-delà de ce que porte tout téléchargement.
+L'app télécharge les templates depuis `templates.spaka.app`, ses propres mises à jour depuis GitHub et, la première fois que vous vous connectez avec Google AI, Antigravity depuis la page de Google sur GitHub. Ces requêtes ne portent rien de vous au-delà de ce que porte tout téléchargement.
 
 ## L'hébergement de Spaka
 

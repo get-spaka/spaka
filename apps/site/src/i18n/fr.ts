@@ -6,7 +6,7 @@ import type { Words } from "./en";
 export const fr: Words = {
   "meta.title": "Spaka · Votre site ou votre app, avec l'IA que vous payez déjà",
   "meta.description":
-    "Spaka, app gratuite pour Mac et Windows: décrivez votre site ou votre app, son agent le construit avec votre abonnement Claude ou ChatGPT. Publiez en un clic.",
+    "Spaka, app gratuite pour Mac et Windows: décrivez votre site ou votre app, son agent le construit avec votre abonnement Claude, ChatGPT ou Google AI. Publiez en un clic.",
   "lang.name": "Français",
   skip: "Aller au contenu",
   "nav.label": "Principale",
@@ -28,7 +28,7 @@ export const fr: Words = {
   "hero.title2": "avec l'IA que vous payez déjà.",
   "hero.title3": "Gratuit et open source.",
   "hero.lead":
-    "Spaka est une app gratuite pour Mac et Windows, qui ne vend aucun crédit d'IA. Décrivez ce qu'il vous faut, le site d'une fleuriste ou une page de réservation: son agent le construit avec votre abonnement Claude ou ChatGPT. Modifiez ce que vous voulez dans la page, puis publiez en un clic.",
+    "Spaka est une app gratuite pour Mac et Windows, qui ne vend aucun crédit d'IA. Décrivez ce qu'il vous faut, le site d'une fleuriste ou une page de réservation: son agent le construit avec votre abonnement Claude, ChatGPT ou Google AI. Modifiez ce que vous voulez dans la page, puis publiez en un clic.",
   "hero.code": "Voir le code",
   "hero.pillSoon": "Spaka 0.2.1 arrive bientôt",
   "hero.pillSoonLink": "Voir les nouveautés",
@@ -74,9 +74,10 @@ export const fr: Words = {
   "home.ai.eyebrow": "Votre IA",
   "home.ai.title": "Utilisez l'IA que vous payez déjà.",
   "home.ai.lead":
-    "Spaka est gratuit et ne vend aucun crédit d'IA. Connectez-vous avec votre abonnement Claude ou ChatGPT, ou collez une clé d'API d'Anthropic, d'OpenAI ou de Google, puis choisissez le modèle d'IA de chaque site ou app.",
+    "Spaka est gratuit et ne vend aucun crédit d'IA. Connectez-vous avec votre abonnement Claude, ChatGPT ou Google AI, ou collez une clé d'API d'Anthropic, d'OpenAI ou de Google, puis choisissez le modèle d'IA de chaque site ou app.",
   "home.ai.claude": "Votre abonnement Claude ou une clé d'API",
   "home.ai.chatgpt": "Votre abonnement ChatGPT",
+  "home.ai.googleai": "Votre abonnement Google AI",
   "home.ai.openai": "Clé d'API",
   "home.ai.gemini": "Clé d'API",
   "home.ai.vertex": "Projet Google Cloud",
@@ -197,7 +198,7 @@ export const fr: Words = {
     "Les commandes de l'agent tournent dans le bac à sable de Spaka: elles n'écrivent que dans le dossier de vos sites et de vos apps et dans un dossier temporaire, et ne lisent rien d'autre de votre dossier personnel. Contrairement au Mac, l'agent d'un site ou d'une app peut atteindre tous les autres.",
   "downloadPage.needTitle": "Ce qu'il vous faut",
   "downloadPage.need":
-    "Une IA: un abonnement Claude ou une clé d'API, un abonnement ChatGPT, ou une clé OpenAI, Gemini, Vertex AI, OpenRouter ou Mistral AI.",
+    "Une IA: un abonnement Claude ou une clé d'API, un abonnement ChatGPT ou Google AI, ou une clé OpenAI, Gemini, Vertex AI, OpenRouter ou Mistral AI.",
   "downloadPage.stepsTitle": "Trois étapes",
   "downloadPage.step1": "Télécharger",
   "downloadPage.step1Text": "Le .dmg pour macOS, l'installeur pour Windows.",
@@ -205,7 +206,7 @@ export const fr: Words = {
   "downloadPage.step2Text": "Sur Mac, glissez Spaka dans Applications. Sur Windows, lancez l'installeur.",
   "downloadPage.step3": "Connecter votre IA",
   "downloadPage.step3Text":
-    "Connectez-vous avec Claude ou ChatGPT, ou collez une clé, puis décrivez votre premier site ou votre première app.",
+    "Connectez-vous avec Claude, ChatGPT ou Google AI, ou collez une clé, puis décrivez votre premier site ou votre première app.",
   "downloadPage.updates": "Spaka se met à jour tout seul.",
   "downloadPage.source": "Le compiler depuis le code",
   "downloadPage.help": "De l'aide pour l'installer",

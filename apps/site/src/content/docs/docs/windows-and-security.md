@@ -35,8 +35,9 @@ Two things differ from the Mac:
 
 ## Your accounts and keys
 
-- Spaka never sees your passwords: you sign in to Claude, ChatGPT or GitHub on their own pages, in your browser, and to your Spaka account with a link sent by e-mail.
+- Spaka never sees your passwords: you sign in to Claude, ChatGPT, Google or GitHub on their own pages, in your browser, and to your Spaka account with a link sent by e-mail.
 - API keys are kept encrypted on this computer, by the system.
+- Google AI's sign-in is kept by Google's Antigravity, in its own folder in Spaka's data, which Spaka's other agents can't read.
 - The agent keeps its own sign-in and conversations, apart from any Claude you use elsewhere, and starts with none of your own Claude settings, skills or connectors.
 
 ## Your websites and apps, and their secrets

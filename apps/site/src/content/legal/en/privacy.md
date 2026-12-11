@@ -22,9 +22,11 @@ Each website is a folder of files on your computer. The app sends none of it any
 
 ### Your AI
 
-What you write to the agent, the files it reads to answer you, and its web searches go to the AI provider you connected: Anthropic for Claude, OpenAI for ChatGPT and its models, Google for Gemini and Vertex AI, Mistral AI for its models. Through OpenRouter, they go to OpenRouter, which passes them on to a provider that runs the model you chose. They go under your own account with that provider, and its terms and privacy policy apply. Spaka has no server between you and your AI.
+What you write to the agent, the files it reads to answer you, and its web searches go to the AI provider you connected: Anthropic for Claude, OpenAI for ChatGPT and its models, Google for Gemini, Vertex AI and Google AI, Mistral AI for its models. Through OpenRouter, they go to OpenRouter, which passes them on to a provider that runs the model you chose. They go under your own account with that provider, and its terms and privacy policy apply. Spaka has no server between you and your AI.
 
 Your keys and your sign-ins stay on your computer, encrypted by your system: the Keychain on macOS, your Windows account on Windows.
+
+Google AI works through Antigravity, Google's own program, which runs on your computer and talks to Google under your account. Its sign-in is kept by Antigravity in a file of its own in Spaka's data on your computer, not in your system's keychain, and Spaka's other agents can't read it. Signing out of Google AI in Spaka removes it.
 
 ### Anonymous statistics
 
@@ -45,7 +47,7 @@ Never a message, the content of a website or app, a file name or an address. The
 
 ### Templates and updates
 
-The app downloads the templates from `templates.spaka.app` and its own updates from GitHub. These requests carry nothing about you beyond what any download does.
+The app downloads the templates from `templates.spaka.app`, its own updates from GitHub, and, the first time you sign in with Google AI, Google's Antigravity from Google's page on GitHub. These requests carry nothing about you beyond what any download does.
 
 ## Spaka's hosting
 

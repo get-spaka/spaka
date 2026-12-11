@@ -11,7 +11,7 @@ Oui. Spaka est gratuit et open source, sous licence MIT, et vous n'avez besoin d
 
 ## Quelle IA puis-je utiliser ?
 
-Claude, avec un abonnement Claude, un compte Claude Console ou une clé d'API; ChatGPT, avec un abonnement Plus ou Pro; une clé d'API d'OpenAI ou de Google AI Studio (Gemini); Vertex AI, avec une clé ou votre connexion gcloud; ou une clé d'API d'OpenRouter ou de Mistral AI. Vous pouvez en connecter plusieurs et choisir un modèle d'IA par site ou par app. Voir [Connecter votre IA](/fr/docs/connect-your-ai/).
+Claude, avec un abonnement Claude, un compte Claude Console ou une clé d'API; ChatGPT, avec un abonnement Plus ou Pro; Google AI, avec un abonnement Google AI Pro ou Ultra; une clé d'API d'OpenAI ou de Google AI Studio (Gemini); Vertex AI, avec une clé ou votre connexion gcloud; ou une clé d'API d'OpenRouter ou de Mistral AI. Vous pouvez en connecter plusieurs et choisir un modèle d'IA par site ou par app. Voir [Connecter votre IA](/fr/docs/connect-your-ai/).
 
 ## Où sont conservés mes sites et mes apps ?
 
