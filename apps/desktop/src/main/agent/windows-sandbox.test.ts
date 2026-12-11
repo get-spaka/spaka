@@ -141,6 +141,12 @@ describe.skipIf(process.platform !== "win32")("the confinement, on Windows", () 
     "t read_registry { Get-ItemProperty -Path HKCU:\\Environment }",
     "t write_registry { Set-ItemProperty -Path HKCU:\\Environment -Name SpakaProbe -Value a }",
     "t http { Invoke-WebRequest -UseBasicParsing http://example.com }",
+    // experiment: why http fails without the logon session's SID
+    "try { Invoke-WebRequest -UseBasicParsing http://example.com | Out-Null } catch { 'diag_iwr: ' + $_.Exception.ToString() }",
+    "t diag_dns { [Net.Dns]::GetHostAddresses('example.com') }",
+    "t diag_noproxy { $r = [Net.WebRequest]::Create('http://example.com'); $r.Proxy = $null; $r.GetResponse().Close() }",
+    "t diag_tcp { $c = New-Object Net.Sockets.TcpClient('example.com', 80); $c.Close() }",
+    "t diag_curl { curl.exe -s -o NUL http://example.com; if ($LASTEXITCODE) { throw 'curl' } }",
   ].join("\n");
 
   test("PowerShell writes only where granted, and reads none of the maker's files", async () => {
