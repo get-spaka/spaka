@@ -1000,7 +1000,8 @@ async function main() {
       command: () => agy.command(),
       home: agyHome,
       kit: kitFor,
-      instructions: (family, listed, search) => instructionsFor(settings.get().replyStyle, family, listed, search),
+      instructions: (family, listed, search, ownImages) =>
+        instructionsFor(settings.get().replyStyle, family, listed, search, ownImages),
       skills,
       sandbox: true,
       readable: launcher.readable,

@@ -1252,3 +1252,59 @@ test("a session closed then started again (after a sign-in) runs a new CLI and r
   expect(received("initialize")).toHaveLength(2);
   expect(received("session/resume")).toMatchObject([{ sessionId: "s-new" }]);
 });
+
+test("with no generate_image of Spaka's, an image the CLI's own made is brought into media/ by keep_image (Q798)", async () => {
+  const sharp = (await import("sharp")).default;
+  const saved = join(home, ".gemini", "antigravity-cli", "brain", "s-new", "bowl_1.jpg");
+  mkdirSync(join(saved, ".."), { recursive: true });
+  writeFileSync(
+    saved,
+    await sharp({ create: { width: 40, height: 30, channels: 3, background: "#c96" } })
+      .jpeg()
+      .toBuffer(),
+  );
+  script({
+    turns: [
+      [
+        {
+          update: {
+            sessionUpdate: "tool_call",
+            toolCallId: "g1",
+            title: "Running generate_image",
+            kind: "other",
+            status: "in_progress",
+            rawInput: { prompt: "A ceramic bowl", image_name: "bowl", aspect_ratio: "4:3" },
+          },
+        },
+        {
+          mcp: {
+            tool: "keep_image",
+            arguments: { path: saved, prompt: "A ceramic bowl", name: "bowl", alt: "Un bol en céramique" },
+          },
+        },
+      ],
+    ],
+  });
+  const { turn } = session();
+  await turn("Un site");
+  expect(answered("tools/call")[0]).toMatchObject({ content: [{ text: expect.stringContaining("/media/bowl.webp") }] });
+  const info = JSON.parse(readFileSync(join(project.path, "media", "bowl.json"), "utf8"));
+  expect(info).toMatchObject({
+    alt: "Un bol en céramique",
+    generated: { model: "Antigravity", prompt: "A ceramic bowl" },
+  });
+});
+
+test("the CLI's own generate_image shows as Spaka's image generation, with its prompt", () => {
+  const u = {
+    title: "Running generate_image",
+    kind: "other",
+    name: "generate_image",
+    rawInput: { prompt: "A bowl", image_name: "bowl", aspect_ratio: "4:3" },
+  };
+  expect(canonical(u)).toBe("mcp__spaka__generate_image");
+  expect(fieldsOf("mcp__spaka__generate_image", u, "/site")).toEqual({ prompt: "A bowl", name: "bowl", aspect: "4:3" });
+  expect(
+    fieldsOf("mcp__spaka__generate_image", { args: { Prompt: "A bowl", ImageName: "b", AspectRatio: "3:4" } }, "/site"),
+  ).toEqual({ prompt: "A bowl", name: "b", aspect: "3:4" });
+});

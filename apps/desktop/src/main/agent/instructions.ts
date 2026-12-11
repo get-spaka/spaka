@@ -33,8 +33,10 @@ export function instructionsFor(
   family: InstructionsFamily = "claude",
   skills: SkillListing[] = [],
   search = true,
+  /** Antigravity with no generate_image of Spaka's: its own makes the images (Q798). */
+  ownImages = false,
 ): string {
-  const base = family === "claude" ? SPAKA_INSTRUCTIONS : harnessInstructions(family, skills, search);
+  const base = family === "claude" ? SPAKA_INSTRUCTIONS : harnessInstructions(family, skills, search, ownImages);
   return `${base}\n\n# Writing to the maker\n\n${REPLY_STYLE_NOTES[style]} This is only about your messages: the website or app is written the same way whatever the style.`;
 }
 
@@ -78,6 +80,7 @@ function harnessInstructions(
   family: Exclude<InstructionsFamily, "claude">,
   skills: SkillListing[],
   search: boolean,
+  ownImages = false,
 ): string {
   let text = SPAKA_INSTRUCTIONS;
   for (const [from, to] of [...HARNESS_CHANGES[family], ...(search ? [] : [NO_SEARCH])]) {
@@ -87,7 +90,12 @@ function harnessInstructions(
   const listed = skills.length
     ? `# Skills\n\nA skill is how to do one kind of work in Spaka, in a file. When the instructions or your work call for a skill, read its file with Read first, then the files it points to when you need them.\n\n${skills.map((s) => `- ${s.name}: ${s.description} (${s.file})`).join("\n")}`
     : "";
-  return [text, family === "gemini" ? LONG_FILES : "", family === "antigravity" ? ANTIGRAVITY_TOOLS : "", listed]
+  return [
+    text,
+    family === "gemini" ? LONG_FILES : "",
+    family === "antigravity" ? (ownImages ? ANTIGRAVITY_OWN_IMAGES : ANTIGRAVITY_TOOLS) : "",
+    listed,
+  ]
     .filter(Boolean)
     .join("\n\n");
 }
@@ -96,6 +104,16 @@ function harnessInstructions(
 const ANTIGRAVITY_TOOLS = `# Your tools in Spaka
 
 These instructions name tools as Spaka's other agents have them. Yours stand for them: your tool that creates a file is Write, the one that edits a file is Edit, the one that views a file is Read, your terminal is Bash, and your question tool, ask_question, is AskUserQuestion: Spaka shows its questions as cards and your turn goes on once the maker answered. Spaka's own tools (look_at_preview, find_blocks, use_block, find_images, use_image, generate_image and the others named here) are those of the MCP server "spaka": call them there, never one of yours in their place. Do not make images with a tool of your own: use Spaka's find_images and use_image, or its generate_image when it has one.`;
+
+/**
+ * With no generate_image of Spaka's for the website (no account of the maker's
+ * makes images), Antigravity's own makes them (Q798), and Spaka's keep_image
+ * adds each to media/.
+ */
+const ANTIGRAVITY_OWN_IMAGES = ANTIGRAVITY_TOOLS.replace(
+  "Do not make images with a tool of your own: use Spaka's find_images and use_image, or its generate_image when it has one.",
+  "Spaka has no generate_image for this website: when the site's style calls for a generated image rather than a free photo from find_images (an illustration, a texture or pattern, a background, a scene of mood, or a subject no free photo shows well; never a real person, a logo or text inside the image), make it with your own generate_image, one at a time, at most four a turn, then give the file it saved to Spaka's keep_image, which adds it to media/ and answers with its address. Never write an image into the project yourself.",
+);
 
 /**
  * On Windows the shell is Windows PowerShell under Spaka's sandbox (Q606),

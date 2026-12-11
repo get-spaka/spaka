@@ -20,11 +20,14 @@ import { sandboxAvailable } from "../pi/shell";
 import { ASK_TOOL, PLAN_APPROVED, PLAN_REFUSED, PLAN_WRITERS, Waits } from "../questions";
 import type { AgentKit, AgentRunner, PlanDecision } from "../runner";
 import type { SessionDeps, SessionHandlers } from "../session";
-import { spakaToolName, spakaTools } from "../spaka-tools";
+import { GENERATE_IMAGE_TOOL, spakaToolName, spakaTools } from "../spaka-tools";
 import type { AgentEvent } from "../stream";
 import { type AcpConnection, connect, rpcError } from "./connection";
+import { keepImageTool } from "./keep-image";
 import { type McpHttp, type McpTool, serveMcp } from "./mcp-http";
 import { real, spawnAgy } from "./spawn";
+
+const hasGenerateImage = (kit: AgentKit) => spakaTools(kit.tools).some((d) => d.name === "generate_image");
 
 export type AcpDeps = {
   /** The CLI to run, before the ACP arguments Spaka adds: Spaka's pinned copy (Q800), downloaded at first use. */
@@ -32,7 +35,7 @@ export type AcpDeps = {
   /** Antigravity's own place in Spaka's data: its settings, its sign-in and its conversations (Q796). */
   home: string;
   kit(project: ProjectInfo): AgentKit;
-  instructions(family: InstructionsFamily, skills: SkillListing[], search: boolean): string;
+  instructions(family: InstructionsFamily, skills: SkillListing[], search: boolean, ownImages?: boolean): string;
   skills?: SessionDeps["skills"];
   /** Antigravity's whole process under Spaka's sandbox profile, on macOS (Q795). */
   sandbox: boolean;
@@ -265,7 +268,9 @@ export class AcpSession implements AgentRunner {
       mcpServers: [{ type: "http", name: "spaka", url: mcp.url, headers: [] }],
       _meta: {
         antigravity: {
-          systemPrompt: { append: this.deps.instructions("antigravity", skills?.listing ?? [], true) },
+          systemPrompt: {
+            append: this.deps.instructions("antigravity", skills?.listing ?? [], true, !hasGenerateImage(kit)),
+          },
           // The CLI loads a client's MCP tools on demand since 1.5.26; Spaka's are wanted from the start (Q795).
           forceAllToolsEager: true,
         },
@@ -343,7 +348,11 @@ export class AcpSession implements AgentRunner {
 
   /** Spaka's tools as an MCP server's (Q792). Its questions are Antigravity's own, through the elicitation. */
   private mcpTools(kit: AgentKit): McpTool[] {
-    return spakaTools(kit.tools).map((def) => ({
+    // No generate_image of Spaka's: the CLI's own makes images, and keep_image brings them in (Q798).
+    const defs = hasGenerateImage(kit)
+      ? spakaTools(kit.tools)
+      : [...spakaTools(kit.tools), keepImageTool(this.deps.home, this.project.path)];
+    return defs.map((def) => ({
       name: def.name,
       description: def.description,
       inputSchema: z.toJSONSchema(z.object(def.shape), { io: "input" }) as object,
@@ -811,6 +820,8 @@ const OWN_TOOLS: Record<string, string> = {
   search_web: "WebSearch",
   read_url_content: "WebFetch",
   ask_question: ASK_TOOL,
+  // Its own image tool (Q798), shown as Spaka's image generation.
+  generate_image: GENERATE_IMAGE_TOOL,
 };
 
 /** The app's name for a call: Spaka's own through MCP, the CLI's own as Write, Edit, Read, Bash…, or as it says. */
@@ -874,6 +885,17 @@ export function fieldsOf(name: string, u: Loose, root: string): Record<string, s
     return { file_path: rel(path) };
   }
   if (name === "Read") return path ? { file_path: rel(path) } : undefined;
+  if (name === GENERATE_IMAGE_TOOL) {
+    const prompt = args.Prompt ?? args.prompt;
+    if (typeof prompt !== "string") return undefined;
+    const imageName = args.ImageName ?? args.image_name;
+    const aspect = args.AspectRatio ?? args.aspect_ratio;
+    return {
+      prompt,
+      ...(typeof imageName === "string" ? { name: imageName } : {}),
+      ...(typeof aspect === "string" ? { aspect } : {}),
+    };
+  }
   if (name === "Bash") {
     const command = args.CommandLine ?? args.command;
     return typeof command === "string" ? { command } : undefined;

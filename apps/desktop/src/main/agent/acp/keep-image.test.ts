@@ -1,0 +1,61 @@
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, expect, test } from "vitest";
+import { keepImageTool } from "./keep-image";
+
+let dir: string;
+let home: string;
+let root: string;
+let brain: string;
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), "spaka-keep-image-"));
+  home = join(dir, "home");
+  root = join(dir, "site");
+  brain = join(home, ".gemini", "antigravity-cli", "brain", "s1");
+  mkdirSync(brain, { recursive: true });
+  mkdirSync(root, { recursive: true });
+});
+afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+const png = async () =>
+  (await import("sharp"))
+    .default({ create: { width: 20, height: 10, channels: 3, background: "#369" } })
+    .png()
+    .toBuffer();
+const run = (path: string) =>
+  keepImageTool(home, root, () => new Date("2026-12-11T00:00:00Z")).run({
+    path,
+    prompt: "A blue texture",
+    name: "texture",
+    alt: "Une texture bleue",
+  });
+const said = async (path: string) => {
+  const first = (await run(path))[0];
+  return first?.type === "text" ? first.text : "";
+};
+
+test("an image the CLI saved in its own place goes into media/ as WebP, with how it was made", async () => {
+  const file = join(brain, "texture_1.png");
+  writeFileSync(file, await png());
+  expect(await said(`file://${file}`)).toContain("Added as /media/texture.webp (20×10)");
+  expect(existsSync(join(root, "media", "texture.webp"))).toBe(true);
+  expect(JSON.parse(readFileSync(join(root, "media", "texture.json"), "utf8"))).toMatchObject({
+    alt: "Une texture bleue",
+    generated: { model: "Antigravity", prompt: "A blue texture", date: "2026-12-11T00:00:00.000Z" },
+  });
+});
+
+test("a file outside the CLI's place is never taken, not even through ..", async () => {
+  const outside = join(dir, "secret.png");
+  writeFileSync(outside, await png());
+  expect(await said(outside)).toContain("only an image your own generate_image saved");
+  expect(await said(join(brain, "..", "..", "..", "..", "secret.png"))).toContain("only an image");
+  expect(existsSync(join(root, "media"))).toBe(false);
+});
+
+test("a file that is not an image, or is missing, says so", async () => {
+  writeFileSync(join(brain, "notes.png"), "not an image");
+  expect(await said(join(brain, "notes.png"))).toContain("not an image Spaka can use");
+  expect(await said(join(brain, "gone.png"))).toContain("does not exist");
+});

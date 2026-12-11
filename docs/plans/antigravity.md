@@ -2,7 +2,7 @@
 
 Decisions Q789-Q802 (`docs/v2.0-decisions.md`, section "Antigravity on a Google AI subscription"). Spike 6's report: `docs/spikes/antigravity.md`; its code on the branch `spike/antigravity`, not merged.
 
-## Status (2026-12-11): slices 0 to 5 built
+## Status (2026-12-11): slices 0 to 7 built
 
 | Slice | Done | Commits |
 |---|---|---|
@@ -11,9 +11,9 @@ Decisions Q789-Q802 (`docs/v2.0-decisions.md`, section "Antigravity on a Google 
 | 2. Spaka's copy of the CLI, and a first try on Windows | 2026-12-11 | #187 (ecf559fc) |
 | 3. The account, its models, its state | 2026-12-11 | #188 (62478324) |
 | 4. Signing in and out | 2026-12-11 | #189 (8b23cef0) |
-| 5. The names | 2026-12-11 | this branch's pull request |
-| 6. Antigravity's own images | | |
-| 7. The visual proposals | | |
+| 5. The names | 2026-12-11 | #190 (976077ad) |
+| 6. Antigravity's own images | 2026-12-11 | this branch's pull request |
+| 7. The visual proposals | 2026-12-11 | this branch's pull request (Q803-Q808) |
 | 8. The screens | | |
 | 9. Windows | | |
 | 10. The help, the site, privacy | | |
@@ -203,6 +203,24 @@ After slices 2 and 4, which it needs: the CLI on disk and signed in.
 
 - Why `generate_image` failed nine times on five images in spike 6's raw probe: the prompt, the format, the quota, the sandbox, or the model.
 - If it works, the agent makes its images with it when no account runs Spaka's `generate_image`: its instructions say so, and the image goes into `media/` with its credit. If it does not, Spaka's instructions keep it unused, and the report says why.
+
+**As built** (slice 6):
+
+- **Why it failed in spike 6.** The CLI's log says Google's server had no room for its image model: "503 No capacity available for model gemini-3.1-flash-image" on all nine tries, five of them at once. The prompt, the format and the sandbox were not the cause.
+- **It works.** On 2026-12-11, one try made a good 1152×864 JPEG in 31 s, through a subagent of the CLI. It saved the file in its own place, `.gemini/antigravity-cli/brain/<session>/`, not in the project.
+- **When a website has no `generate_image` of Spaka's** (no Gemini, Vertex AI or OpenAI account of the maker's makes images):
+  - Antigravity's instructions tell it to make an image with its own `generate_image`, in the same cases and limits as Spaka's (never a real person, a logo or text), at most four a turn;
+  - it then gives the file to a new tool of Spaka's, `keep_image` (`acp/keep-image.ts`);
+  - `keep_image` adds the image to `media/` as WebP with its alternative text, and records how it was made (model "Antigravity", the prompt, the date), as Spaka's `generate_image` does;
+  - `keep_image` takes only a file of the CLI's own place, never one elsewhere, nor one reached through `..`.
+- **With a `generate_image` of Spaka's**, the instructions keep the CLI's own unused, as before.
+- **In the conversation**, the CLI's own `generate_image` shows as Spaka's image generation, with its prompt.
+- **Real check with Matt's sign-in.** A pottery studio's website, asked for a generated risograph illustration, got `media/hero-wheel-risograph.webp` in 127 s, with its alternative text and "Antigravity" as how it was made.
+
+**As built** (slice 7): [the proposals](https://claude.ai/artifact/5kWZjBJZ3pYaSBpr85oyyo), six screens of two to three versions each, light and dark. Matt picked:
+- B for the welcome: the account is "Google AI" (Q803);
+- A for each of the other screens (Q804-Q807);
+- A made draggable for the order of the accounts (Q808).
 
 ### 7. The visual proposals
 
