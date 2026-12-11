@@ -7,6 +7,8 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import {
+  AGENT_ACCOUNTS,
+  type AgentAccount,
   APPEARANCES,
   type AppSettings,
   DEFAULT_APP_SETTINGS,
@@ -56,6 +58,8 @@ export function chosenFrom(data: unknown): Partial<AppSettings> {
   if (typeof d.namingModel === "string" && d.namingModel.trim())
     chosen.namingModel = d.namingModel === "auto" ? "auto" : (claudeReplacement(d.namingModel) ?? d.namingModel);
   if (typeof d.imageModel === "string" && d.imageModel.trim()) chosen.imageModel = d.imageModel;
+  if (Array.isArray(d.accountOrder) && d.accountOrder.every((a) => (AGENT_ACCOUNTS as readonly unknown[]).includes(a)))
+    chosen.accountOrder = [...new Set(d.accountOrder as AgentAccount[])];
   return chosen;
 }
 

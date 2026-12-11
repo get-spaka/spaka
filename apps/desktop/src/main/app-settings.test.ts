@@ -33,6 +33,7 @@ test("each value is checked; a wrong or missing one is its default", () => {
       projectOrder: "size",
       namingModel: "",
       imageModel: "",
+      accountOrder: ["antigravity", "nobody"],
     }),
   ).toEqual(DEFAULT_SETTINGS);
   const chosen = {
@@ -49,8 +50,11 @@ test("each value is checked; a wrong or missing one is its default", () => {
     projectOrder: "name",
     namingModel: "gemini/gemini-3.8-flash",
     imageModel: "openai/gpt-image-2",
+    accountOrder: ["antigravity", "claude"],
   };
   expect(settingsFrom(chosen)).toEqual(chosen);
+  // The order of the accounts (Q802): each named once.
+  expect(settingsFrom({ accountOrder: ["chatgpt", "chatgpt"] }).accountOrder).toEqual(["chatgpt"]);
   // A naming model taken off the list gives way to the latest of its family (Q399, Q407).
   expect(settingsFrom({ namingModel: "claude-haiku-4-2" }).namingModel).toBe("claude-haiku-5-5");
 });

@@ -25,6 +25,7 @@ import {
   type Effort,
   type KeyAccount,
   type ModelChoice,
+  orderedAccounts,
   type ProjectInfo,
   type SignInMethod,
 } from "../../shared/ipc";
@@ -40,7 +41,10 @@ import {
   type TurnOutcome,
   troubleOf,
 } from "./account-trouble";
+import type { AgyAccount } from "./acp/account";
+import { agyChoices } from "./acp/models";
 import { type AcpDeps, AcpSession, isAntigravity } from "./acp/session";
+import { AGY_VERSION } from "./antigravity-cli";
 import type { AgentAuth, AuthState } from "./auth";
 import { CLAUDE_MODELS, claudeChoices } from "./claude-models";
 import { handoverNote } from "./handover";
@@ -67,6 +71,10 @@ export type AgentOptions = {
   };
   /** Google's Antigravity CLI over ACP, on the maker's Google sign-in (Q789-Q799). */
   acp?: AcpDeps;
+  /** Antigravity's account: connected, its plan, its quota (Q796-Q801). */
+  agy?: AgyAccount;
+  /** The maker's order of the accounts, for a new website (Q802). */
+  accountOrder?: () => readonly AgentAccount[];
   /** Where the models Claude offers are kept between launches. */
   modelsFile?: string;
   dataFor: (projectId: string) => string;
@@ -380,6 +388,22 @@ export class Agent {
     const connected = this.o.pi?.accounts.connected() ?? [];
     const chatgpt = this.o.pi?.accounts.chatgptState();
     const vertexGcloud = this.o.pi?.accounts.vertexGcloud();
+    const agy = this.o.agy;
+    const agyConnected = !!agy?.connected();
+    // A quota used up comes back at its time (Q801).
+    if (this.troubles.get("antigravity") === "quota" && agy?.quotaBack() && agy.status().quotaUntil) {
+      agy.clearQuota();
+      this.troubles.set("antigravity", undefined);
+    }
+    const connectedTo = (a: AgentAccount) =>
+      a === "claude" ? this.authState?.loggedIn !== false : a === "antigravity" ? agyConnected : connected.includes(a);
+    // The models in the maker's order of the accounts (Q802): a new website takes the first connected.
+    const order = orderedAccounts(this.o.accountOrder?.() ?? []);
+    const models = [
+      ...(this.authState?.loggedIn !== false ? this.claudeModels : []),
+      ...piChoices(connected),
+      ...(agyConnected ? agyChoices() : []),
+    ].sort((a, b) => order.indexOf(a.account) - order.indexOf(b.account));
     return {
       auth: auth.signingIn
         ? "signing-in"
@@ -394,6 +418,7 @@ export class Agent {
       signInFailed: auth.signInFailed || undefined,
       accounts: {
         chatgpt: connected.includes("chatgpt"),
+        antigravity: agyConnected,
         openai: connected.includes("openai"),
         gemini: connected.includes("gemini"),
         vertex: connected.includes("vertex"),
@@ -402,10 +427,9 @@ export class Agent {
       },
       ...(vertexGcloud ? { vertexGcloud: { project: vertexGcloud.project, signedIn: vertexGcloud.signedIn } } : {}),
       chatgpt: { signingIn: !!chatgpt?.signingIn, ...(chatgpt?.failed ? { failed: chatgpt.failed } : {}) },
-      models: [...(this.authState?.loggedIn !== false ? this.claudeModels : []), ...piChoices(connected)],
-      ...withTrouble(
-        this.troubles.of((a) => (a === "claude" ? this.authState?.loggedIn !== false : connected.includes(a))),
-      ),
+      antigravity: agy?.status() ?? { signingIn: false, version: AGY_VERSION },
+      models,
+      ...withTrouble(this.troubles.of(connectedTo)),
     };
   }
 
@@ -416,6 +440,11 @@ export class Agent {
    */
   async checkAccounts({ signIn = true } = {}) {
     this.troubles.forgetUnreachable();
+    // A quota whose return time is unknown may be back: the next message tells.
+    if (this.troubles.get("antigravity") === "quota" && this.o.agy?.quotaBack()) {
+      this.o.agy.clearQuota();
+      this.troubles.set("antigravity", undefined);
+    }
     // gcloud's sign-in, made again in a terminal, is tried by the next message.
     if (this.troubles.get("vertex") === "ended" && this.o.pi?.accounts.vertexGcloud()?.signedIn)
       this.troubles.set("vertex", undefined);
@@ -538,7 +567,20 @@ export class Agent {
     };
     const pi = this.o.pi;
     if (isAntigravity(project.model) && this.o.acp) {
-      session = new AcpSession(project, this.o.dataFor(id), this.o.acp, handlers);
+      const agy = this.o.agy;
+      session = new AcpSession(
+        project,
+        this.o.dataFor(id),
+        {
+          ...this.o.acp,
+          onPlan: (plan) => agy?.notePlan(plan),
+          onQuota: () => {
+            this.troubles.set("antigravity", "quota");
+            void agy?.quotaUsedUp();
+          },
+        },
+        handlers,
+      );
       this.sessions.set(id, session);
       return session;
     }

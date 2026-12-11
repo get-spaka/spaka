@@ -426,7 +426,16 @@ export type GridCell = {
  * OpenAI key, a Gemini key, Vertex AI on a key of its express mode or gcloud's
  * sign-in, an OpenRouter key and a Mistral key.
  */
-export const AGENT_ACCOUNTS = ["claude", "chatgpt", "openai", "gemini", "vertex", "openrouter", "mistral"] as const;
+export const AGENT_ACCOUNTS = [
+  "claude",
+  "chatgpt",
+  "antigravity",
+  "openai",
+  "gemini",
+  "vertex",
+  "openrouter",
+  "mistral",
+] as const;
 export type AgentAccount = (typeof AGENT_ACCOUNTS)[number];
 /** The accounts of Spaka's own harness that the maker gives a key for. */
 export type KeyAccount = "openai" | "gemini" | "vertex" | "openrouter" | "mistral";
@@ -473,6 +482,8 @@ export type AgentStatus = {
   vertexGcloud?: { project: string; signedIn: boolean };
   /** Sign in with ChatGPT under way, or how it failed. */
   chatgpt: { signingIn: boolean; failed?: string };
+  /** Antigravity on the maker's Google AI plan (Q789-Q802). */
+  antigravity: AntigravityStatus;
   /** The models of the connected accounts. */
   models: ModelChoice[];
   /** What went wrong with connected accounts, by account; an account that works is not listed (Q776). */
@@ -481,9 +492,26 @@ export type AgentStatus = {
 
 /**
  * What went wrong with a connected account (Q776): its sign-in ended, its key
- * was refused, or its provider did not answer (the connection, or the provider).
+ * was refused, its provider did not answer (the connection, or the provider),
+ * or its plan's quota is used up until a time (Q801).
  */
-export type AccountTrouble = "ended" | "refused" | "unreachable";
+export type AccountTrouble = "ended" | "refused" | "unreachable" | "quota";
+
+/** Antigravity's account as the screens show it (Q789-Q802). */
+export type AntigravityStatus = {
+  /** Google's sign-in under way in the maker's browser, the page to open if it did not open, or how it failed. */
+  signingIn: boolean;
+  signInUrl?: string;
+  failed?: string;
+  /** Spaka's copy of the CLI being downloaded the first time (Q800). */
+  download?: { received: number; total: number };
+  /** The CLI's version Spaka runs. */
+  version: string;
+  /** The maker's plan, as Google names it ("Google AI Pro"), once a session told it. */
+  plan?: string;
+  /** With the quota used up (Q801): when it comes back, if Google said. */
+  quotaUntil?: number;
+};
 
 /** Whether an account is connected, whatever its trouble; Claude's while its state is unknown counts. */
 export function accountConnected(status: AgentStatus, account: AgentAccount): boolean {
@@ -497,7 +525,7 @@ export function accountConnected(status: AgentStatus, account: AgentAccount): bo
 export function workingAccount(status: AgentStatus): boolean {
   return AGENT_ACCOUNTS.some((a) => {
     const trouble = status.trouble?.[a];
-    return accountConnected(status, a) && trouble !== "ended" && trouble !== "refused";
+    return accountConnected(status, a) && trouble !== "ended" && trouble !== "refused" && trouble !== "quota";
   });
 }
 
@@ -729,6 +757,8 @@ export type AppSettings = {
   namingModel: string;
   /** The model that generates images (Q427): "auto", the website's account's if it can, else a connected one's; or a model's id. */
   imageModel: string;
+  /** The order in which a new website takes the connected accounts (Q802); those not listed follow, in Spaka's order. */
+  accountOrder: AgentAccount[];
 };
 export const DEFAULT_APP_SETTINGS: AppSettings = {
   newModel: "claude-opus-5-5",
@@ -744,7 +774,14 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   projectOrder: "updated",
   namingModel: "auto",
   imageModel: "auto",
+  accountOrder: [],
 };
+
+/** Every account, in the maker's order (Q802) then Spaka's. */
+export function orderedAccounts(order: readonly AgentAccount[]): AgentAccount[] {
+  const known = order.filter((a, i) => (AGENT_ACCOUNTS as readonly string[]).includes(a) && order.indexOf(a) === i);
+  return [...known, ...AGENT_ACCOUNTS.filter((a) => !known.includes(a))];
+}
 
 /** Calls from the interface that get an answer: channel → (args) → answer. */
 /** A field of a datasource, as its definition names it (Q146, Q160). */

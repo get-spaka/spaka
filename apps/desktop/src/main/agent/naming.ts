@@ -16,6 +16,8 @@ export const NAMING_DEFAULTS: Record<AgentAccount, string> = {
   vertex: "vertex/gemini-3.8-flash",
   openai: "openai/gpt-6.1-terra",
   chatgpt: "chatgpt/gpt-6.1-terra",
+  // Q799: Hydrogen at low names the websites of Antigravity's account.
+  antigravity: "antigravity/gemini-4-hydrogen",
   openrouter: "openrouter/openai/gpt-6.1-terra",
   mistral: "mistral/mistral-small-2603",
 };

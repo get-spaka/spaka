@@ -6,17 +6,17 @@
 // events the conversation and the live preview already follow (stream.ts).
 // The CLI writes each file whole (Q790): the preview shows it as soon as the
 // call that writes it is known.
-import { spawn } from "node:child_process";
-import { appendFileSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { appendFileSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { z } from "zod";
 import type { AgentQuestion, ConversationEvent, QuestionAnswer } from "../../../shared/conversation";
 import type { AgentMode, Effort, ProjectInfo } from "../../../shared/ipc";
 import { en } from "../../../shared/strings/en";
 import { type AssembledSkills, readSkill } from "../../skills/skills";
+import { outcomeOf } from "../account-trouble";
 import { Activities } from "../activity";
 import type { InstructionsFamily, SkillListing } from "../instructions";
-import { confinedProfile, sandboxAvailable } from "../pi/shell";
+import { sandboxAvailable } from "../pi/shell";
 import { ASK_TOOL, PLAN_APPROVED, PLAN_REFUSED, PLAN_WRITERS, Waits } from "../questions";
 import type { AgentKit, AgentRunner, PlanDecision } from "../runner";
 import type { SessionDeps, SessionHandlers } from "../session";
@@ -24,6 +24,7 @@ import { spakaToolName, spakaTools } from "../spaka-tools";
 import type { AgentEvent } from "../stream";
 import { type AcpConnection, connect, rpcError } from "./connection";
 import { type McpHttp, type McpTool, serveMcp } from "./mcp-http";
+import { real, spawnAgy } from "./spawn";
 
 export type AcpDeps = {
   /** The CLI to run, before the ACP arguments Spaka adds: Spaka's pinned copy (Q800), downloaded at first use. */
@@ -38,16 +39,13 @@ export type AcpDeps = {
   /** Folders it may read besides the project, its own place and its install. */
   readable: string[];
   log?: (line: string) => void;
+  /** The maker's plan as a session names it ("Google AI Pro"). */
+  onPlan?: (plan: string) => void;
+  /** The plan's quota is used up (Q801). */
+  onQuota?: () => void;
 };
 
-/**
- * Q795: no permission requests, Spaka's sandbox around the whole process
- * standing guard; a refused permission would end the CLI's whole turn.
- */
-export const ACP_ARGS = ["acp", "--dangerously-skip-permissions"];
-
-/** Q795: the CLI's token in a file of its own place, never the macOS keychain; no update of itself (#1046: only "true"). */
-export const ACP_ENV = { AGY_CLI_FORCE_FILE_TOKEN_STORAGE: "1", AGY_CLI_DISABLE_AUTO_UPDATE: "true" };
+export { ACP_ARGS, ACP_ENV } from "./spawn";
 
 const EFFORT: Record<Effort, string> = { low: "low", medium: "medium", high: "high", xhigh: "xhigh", max: "xhigh" };
 
@@ -70,6 +68,9 @@ type Call = {
   locations?: unknown[];
   content?: unknown[];
 };
+
+/** A plan's quota used up, as the CLI and Google's API say it (spike 6's strings: "Quota exhausted", "Quota limit reached"). */
+const QUOTA = /quota|RESOURCE_EXHAUSTED|exhausted|rate.?limit|\b429\b/i;
 
 /** Antigravity's own tools whose writes Spaka checks, as Pi's harness does after each call. */
 const OWN_CHECKED = new Set(["Write", "Edit", "Bash"]);
@@ -224,38 +225,14 @@ export class AcpSession implements AgentRunner {
     }
     this.mcp = mcp;
     const { cmd, args } = await step(Promise.resolve(this.deps.command()));
-    const env = { ...process.env, HOME: this.deps.home, ...ACP_ENV } as Record<string, string>;
-    const argv = [...args, ...ACP_ARGS];
-    const [file, fileArgs] = this.deps.sandbox
-      ? [
-          "/usr/bin/sandbox-exec",
-          [
-            "-p",
-            confinedProfile({
-              readable: [
-                this.project.path,
-                this.deps.home,
-                dirname(cmd),
-                dirname(real(cmd)),
-                ...this.deps.readable,
-                ...(skills ? [skills.dir] : []),
-              ],
-              // Its terminal opens a pseudo-terminal (spike 6: "failed to create PTY" without it).
-              writable: [
-                this.project.path,
-                this.deps.home,
-                "/private/tmp",
-                "/private/var/folders",
-                "/tmp",
-                "/dev/ptmx",
-              ],
-            }),
-            cmd,
-            ...argv,
-          ],
-        ]
-      : [cmd, argv];
-    const child = spawn(file, fileArgs, { cwd: this.project.path, env, stdio: ["pipe", "pipe", "pipe"] });
+    const child = spawnAgy({
+      cmd,
+      args,
+      cwd: this.project.path,
+      home: this.deps.home,
+      sandbox: this.deps.sandbox,
+      readable: [...this.deps.readable, ...(skills ? [skills.dir] : [])],
+    });
     const conn = connect(child, {
       onUpdate: (p) => this.onUpdate(p),
       onRequest: (m, p) => this.onRequest(m, p),
@@ -291,7 +268,7 @@ export class AcpSession implements AgentRunner {
     let sessionId: string | undefined;
     if (saved) {
       try {
-        await step(conn.request("session/resume", { sessionId: saved, ...params }));
+        this.notePlan(await step(conn.request<Loose>("session/resume", { sessionId: saved, ...params })));
         sessionId = saved;
       } catch (e) {
         if (!alive()) throw e;
@@ -299,7 +276,7 @@ export class AcpSession implements AgentRunner {
       }
     }
     if (!sessionId) {
-      let created: { sessionId: string };
+      let created: { sessionId: string; _meta?: unknown };
       try {
         created = await step(conn.request<{ sessionId: string }>("session/new", params));
       } catch (e) {
@@ -310,11 +287,18 @@ export class AcpSession implements AgentRunner {
         created = await step(conn.request<{ sessionId: string }>("session/new", params));
       }
       sessionId = created.sessionId;
+      this.notePlan(created);
       this.save(sessionId);
     }
     this.sessionId = sessionId;
     await step(this.applyModel());
     await step(this.applyMode());
+  }
+
+  /** The plan's name a session's answer gives (`_meta.antigravity.tier.name`). */
+  private notePlan(answer: Loose) {
+    const plan = answer?._meta?.antigravity?.tier?.name;
+    if (typeof plan === "string" && plan) this.deps.onPlan?.(plan);
   }
 
   private saved(): string | undefined {
@@ -461,10 +445,23 @@ export class AcpSession implements AgentRunner {
         text: "",
         durationMs: Date.now() - this.turnStart,
       });
-      this.endTurn(stopReason === "cancelled" || this.stopping ? "stopped" : "done");
+      const done = stopReason !== "cancelled" && !this.stopping;
+      if (done) this.handlers.onAccount?.(ANTIGRAVITY, "ok");
+      this.endTurn(done ? "done" : "stopped");
     } catch (e) {
-      // The CLI that ended says so in the maker's words; its own reason stays in the log.
-      const message = (e as { exited?: boolean }).exited ? en.errors.agentStopped : (e as Error).message;
+      const raw = (e as Error).message;
+      // What it says of the account (Q776, Q801), in the maker's words; the CLI's own reason stays in the log.
+      let message = raw;
+      if ((e as { exited?: boolean }).exited) message = en.errors.agentStopped;
+      else if (QUOTA.test(raw)) {
+        this.deps.onQuota?.();
+        message = en.errors.agyQuota;
+      } else {
+        const outcome = outcomeOf(raw);
+        if (outcome) this.handlers.onAccount?.(ANTIGRAVITY, outcome);
+        if (outcome === "denied") message = en.errors.accountNeeded;
+        if (outcome === "no-answer") message = en.errors.noAnswer;
+      }
       this.problems.push((e as Error).message);
       this.log(`turn failed: ${(e as Error).message}`);
       if (!mine()) return;
@@ -794,16 +791,6 @@ export class AcpSession implements AgentRunner {
       listing.push({ name: skill, description: read.description, file: join(folder, "SKILL.md") });
     }
     return { dir: assembled.dir, listing };
-  }
-}
-
-/** A path as it really is, its missing end kept: the CLI names /var/folders as /private/var/folders. */
-function real(x: string): string {
-  try {
-    return realpathSync(x);
-  } catch {
-    const up = dirname(x);
-    return up === x ? x : join(real(up), basename(x));
   }
 }
 
