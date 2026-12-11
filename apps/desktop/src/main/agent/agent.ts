@@ -552,7 +552,7 @@ export class Agent {
     if (!agy) return;
     if (await agy.signIn({ code })) {
       // An idle CLI started on the sign-in that ended starts again on the new one.
-      await this.closeAcp({ busy: false });
+      this.restartAcp();
       this.clearAgyQuota();
       this.troubles.set("antigravity", undefined);
       this.o.emitStatus(this.status());
@@ -567,19 +567,26 @@ export class Agent {
     this.o.agy?.cancelSignIn();
   }
 
-  /** Closes Antigravity's sessions: the idle ones, and with `busy` those working too, stopped first. */
-  private async closeAcp({ busy }: { busy: boolean }) {
-    // The sessions there now: one started again below is not closed in turn.
+  /**
+   * Antigravity's idle sessions start their CLI again, as `restartIdle` does: the
+   * website shown at once, the others at their next message, each on its own
+   * project (its model, mode and effort as they are now).
+   */
+  private restartAcp() {
+    for (const [id, s] of this.sessions)
+      if (s instanceof AcpSession && !s.busy) {
+        s.close();
+        if (id === this.current?.id) s.start();
+      }
+  }
+
+  /** Closes all of Antigravity's sessions, those working stopped first. */
+  private async closeAcp() {
     for (const [id, s] of [...this.sessions]) {
       if (!(s instanceof AcpSession)) continue;
-      if (s.busy) {
-        if (!busy) continue;
-        await s.stop();
-      }
+      if (s.busy) await s.stop();
       s.close();
       this.sessions.delete(id);
-      // The website shown starts its CLI again ahead of the next message, as at its opening.
-      if (!busy && id === this.current?.id) this.session(this.current).start();
     }
   }
 
@@ -587,10 +594,10 @@ export class Agent {
   async signOutAntigravity() {
     const agy = this.o.agy;
     if (!agy) return;
-    await this.closeAcp({ busy: true });
+    await this.closeAcp();
     await agy.signOut();
     // A message sent while the CLI signed out started one more.
-    await this.closeAcp({ busy: true });
+    await this.closeAcp();
     this.clearAgyQuota();
     this.troubles.set("antigravity", undefined);
     this.o.emitStatus(this.status());

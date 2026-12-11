@@ -171,6 +171,8 @@ test("a sign-in right after Sign out waits for it: the new token is not cleared"
   process.env.FAKE_LOGIN_MODE = "logoutSlow";
   l = login();
   const out = l.signOut();
+  // The logout's CLI is started (slow) before the sign-in's mode is set.
+  await until(() => existsSync(process.env.FAKE_LOGIN_LOG as string));
   process.env.FAKE_LOGIN_MODE = "ok";
   expect(await l.signIn()).toBe(true);
   await out;
@@ -184,6 +186,23 @@ test("Sign out forgets a failure told before", async () => {
   await l.signIn();
   expect(l.state().failed).toBeTruthy();
   await l.signOut();
+  expect(l.state()).toEqual({ signingIn: false });
+});
+
+test("a sign-out that fails leaves no sign-in waiting on it stuck", async () => {
+  process.env.FAKE_LOGIN_MODE = "ok";
+  let first = true;
+  l = login(async () => {
+    if (first) {
+      first = false;
+      throw new Error("download failed");
+    }
+    return { cmd: process.execPath, args: [fake] };
+  });
+  const out = l.signOut();
+  const signedIn = l.signIn();
+  await expect(out).rejects.toThrow("download failed");
+  expect(await signedIn).toBe(true);
   expect(l.state()).toEqual({ signingIn: false });
 });
 
