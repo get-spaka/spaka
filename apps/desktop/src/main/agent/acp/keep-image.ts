@@ -3,14 +3,11 @@
 // made, as Spaka's generate_image does (Q423-Q429). The CLI saves its images
 // in its own place (`.gemini/antigravity-cli/brain/<session>/`); only a file
 // there is taken, never one of the maker's elsewhere.
-import { constants } from "node:fs";
-import { lstat, open } from "node:fs/promises";
-import { join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { addImage, MAX_WIDTH } from "../../media/library";
 import type { SpakaToolDef } from "../spaka-tools";
-import { real } from "./spawn";
+import { readBrainFile } from "./brain-file";
 
 /** The largest image taken: the CLI's are about 0.6 MB. */
 const MAX_BYTES = 25 * 1024 * 1024;
@@ -38,36 +35,24 @@ export function keepImageTool(home: string, root: string, now = () => new Date()
         ),
     },
     run: async (input: { path: string; prompt: string; name: string; alt: string }) => {
-      const brain = real(join(home, ".gemini", "antigravity-cli", "brain"));
-      let file: string;
+      let path: string;
       try {
-        file = real(input.path.startsWith("file:") ? fileURLToPath(input.path) : input.path);
+        path = input.path.startsWith("file:") ? fileURLToPath(input.path) : input.path;
       } catch {
         return text(`${input.path} is not a file address Spaka can read.`);
       }
-      if (!file.startsWith(brain + sep))
-        return text("keep_image takes only an image your own generate_image saved: give the path it answered with.");
-      // A file only: a folder or a pipe there is no image, and a pipe would never end its read.
-      const info = await lstat(file).catch(() => undefined);
-      if (!info) return text(`${input.path} does not exist.`);
-      if (!info.isFile()) return text("This is not an image file: give the path generate_image saved.");
-      if (info.size > MAX_BYTES) return text("This file is too large for an image.");
-      // Read from the file checked: not a link put in its place meanwhile, nor one moved out of the CLI's place.
-      let bytes: Buffer;
-      const handle = await open(
-        file,
-        constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0),
-      ).catch(() => undefined);
-      if (!handle) return text(`${input.path} does not exist.`);
-      try {
-        const opened = await handle.stat();
-        if (!opened.isFile() || opened.ino !== info.ino || !real(file).startsWith(brain + sep))
-          return text("keep_image takes only an image your own generate_image saved: give the path it answered with.");
-        bytes = await handle.readFile();
-      } finally {
-        await handle.close();
-      }
-      if (bytes.length > MAX_BYTES) return text("This file is too large for an image.");
+      const read = await readBrainFile(home, path, MAX_BYTES);
+      if ("problem" in read)
+        return text(
+          read.problem === "outside"
+            ? "keep_image takes only an image your own generate_image saved: give the path it answered with."
+            : read.problem === "missing"
+              ? `${input.path} does not exist.`
+              : read.problem === "not-a-file"
+                ? "This is not an image file: give the path generate_image saved."
+                : "This file is too large for an image.",
+        );
+      const bytes = read.bytes;
       try {
         const sharp = (await import("sharp")).default;
         const webp = await sharp(bytes, { failOn: "error", limitInputPixels: MAX_PIXELS })

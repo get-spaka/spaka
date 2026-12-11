@@ -1,4 +1,13 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
@@ -910,13 +919,23 @@ test("Spaka's checks: a note on Antigravity's own write and the checks before st
   expect(events.at(-1)).toMatchObject({ type: "turn-end", status: "done" });
 });
 
-test("a plan from a prompt before is not this one's", () => {
+test("a plan from a prompt before is not this one's", async () => {
   const sessionDir = join(home, ".gemini/antigravity-cli/brain/s1");
   mkdirSync(sessionDir, { recursive: true });
   writeFileSync(join(sessionDir, "implementation_plan.md"), "Old plan");
-  expect(readPlan(home, "s1", Date.now() + 5000)).toBeUndefined();
-  expect(readPlan(home, "s1", Date.now() - 5000)).toBe("Old plan");
-  expect(readPlan(home, "other", 0)).toBeUndefined();
+  expect(await readPlan(home, "s1", Date.now() + 5000)).toBeUndefined();
+  expect(await readPlan(home, "s1", Date.now() - 5000)).toBe("Old plan");
+  expect(await readPlan(home, "other", 0)).toBeUndefined();
+});
+
+// Making a link needs rights Windows gives few.
+test.skipIf(process.platform === "win32")("a plan that is a link to a file of the maker's is not read", async () => {
+  const secret = join(project.path, "..", "secret.txt");
+  writeFileSync(secret, "not for the card");
+  const sessionDir = join(home, ".gemini/antigravity-cli/brain/s2");
+  mkdirSync(sessionDir, { recursive: true });
+  symlinkSync(secret, join(sessionDir, "implementation_plan.md"));
+  expect(await readPlan(home, "s2", 0)).toBeUndefined();
 });
 
 test("after Build, the checks run in the same turn; a write's arguments seen early are those checked; the checks run at every stop, sent back twice at most", async () => {

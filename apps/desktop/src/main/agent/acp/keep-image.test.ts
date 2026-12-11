@@ -1,4 +1,13 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  linkSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -92,4 +101,30 @@ test("a wide image is kept at most 2400 px wide, and one of too many pixels is r
   expect(await said(join(brain, "wide.png"))).toContain("(2400×800)");
   writeFileSync(join(brain, "huge.png"), await wide(8000, 8000));
   expect(await said(join(brain, "huge.png"))).toContain("not an image Spaka can use");
+});
+
+test.skipIf(process.platform === "win32")(
+  "the CLI's place, or a folder in it, made a link to the maker's folder, gives nothing",
+  async () => {
+    const pictures = join(dir, "Pictures");
+    mkdirSync(pictures);
+    writeFileSync(join(pictures, "a.png"), await png());
+    // A folder of the CLI's place swapped for a link.
+    symlinkSync(pictures, join(brain, "..", "s2"));
+    expect(await said(join(brain, "..", "s2", "a.png"))).toContain("takes only an image your own generate_image saved");
+    // The place itself swapped for a link.
+    const place = join(home, ".gemini", "antigravity-cli", "brain");
+    rmSync(place, { recursive: true });
+    symlinkSync(pictures, place);
+    expect(await said(join(place, "a.png"))).toContain("takes only an image your own generate_image saved");
+    expect(await said(join(pictures, "a.png"))).toContain("takes only an image your own generate_image saved");
+    expect(existsSync(join(root, "media", "texture.webp"))).toBe(false);
+  },
+);
+
+test.skipIf(process.platform === "win32")("a hard link to a file elsewhere is refused", async () => {
+  const outside = join(dir, "private.png");
+  writeFileSync(outside, await png());
+  linkSync(outside, join(brain, "hard.png"));
+  expect(await said(join(brain, "hard.png"))).toContain("takes only an image your own generate_image saved");
 });

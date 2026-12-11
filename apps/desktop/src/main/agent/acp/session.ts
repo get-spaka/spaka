@@ -22,6 +22,7 @@ import type { AgentKit, AgentRunner, PlanDecision } from "../runner";
 import type { SessionDeps, SessionHandlers } from "../session";
 import { GENERATE_IMAGE_TOOL, spakaToolName, spakaTools } from "../spaka-tools";
 import type { AgentEvent } from "../stream";
+import { readBrainFile } from "./brain-file";
 import { type AcpConnection, connect, rpcError } from "./connection";
 import { keepImageTool } from "./keep-image";
 import { type McpHttp, type McpTool, serveMcp } from "./mcp-http";
@@ -112,17 +113,16 @@ export function acpPlanChanges(words: string, note?: string): string {
  * (`brain/<session>/implementation_plan.md`), its links to files read as
  * their names. An older plan, from a prompt before, is not this one's.
  */
-export function readPlan(home: string, sessionId: string, since: number): string | undefined {
+export async function readPlan(home: string, sessionId: string, since: number): Promise<string | undefined> {
   const file = join(home, ".gemini", "antigravity-cli", "brain", sessionId, "implementation_plan.md");
-  try {
-    if (statSync(file).mtimeMs < since - 1000) return undefined;
-    const text = readFileSync(file, "utf8")
-      .replace(/\[([^\]]*)\]\(file:\/\/[^)]*\)/g, "$1")
-      .trim();
-    return text || undefined;
-  } catch {
-    return undefined;
-  }
+  // Read as keep_image reads: no link on its path to a file of the maker's elsewhere.
+  const read = await readBrainFile(home, file, 1024 * 1024);
+  if ("problem" in read || read.mtimeMs < since - 1000) return undefined;
+  const text = read.bytes
+    .toString("utf8")
+    .replace(/\[([^\]]*)\]\(file:\/\/[^)]*\)/g, "$1")
+    .trim();
+  return text || undefined;
 }
 
 /** The calls whose line and preview wait for their file's path: one outside the website is Antigravity's own, not shown. */
@@ -510,7 +510,7 @@ export class AcpSession implements AgentRunner {
 
   /** Antigravity's plan, written this turn in its own place, on Spaka's card; the maker's Build or changes. */
   private async planned(): Promise<string | undefined> {
-    const text = this.sessionId ? readPlan(this.deps.home, this.sessionId, this.promptStart) : undefined;
+    const text = this.sessionId ? await readPlan(this.deps.home, this.sessionId, this.promptStart) : undefined;
     // No plan: it asked something in words, or answered a question; the turn ends.
     if (!text) return undefined;
     const id = newId();
