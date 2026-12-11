@@ -145,3 +145,20 @@ test("reading a project from disk stays in the project: a folder of it made a li
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test.skipIf(process.platform === "win32")(
+  "a pipe in the project is no file: reading it waits for nothing",
+  async () => {
+    const { mkdtempSync, rmSync } = await import("node:fs");
+    const { execFileSync } = await import("node:child_process");
+    const { tmpdir } = await import("node:os");
+    const { diskSource } = await import("@spaka/runtime/node");
+    const dir = mkdtempSync(join(tmpdir(), "spaka-disk-pipe-"));
+    try {
+      execFileSync("mkfifo", [join(dir, "site.json")]);
+      expect(diskSource(dir).read("site.json")).toBeUndefined();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  },
+);
