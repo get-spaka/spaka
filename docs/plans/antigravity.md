@@ -215,6 +215,12 @@ After slices 2 and 4, which it needs: the CLI on disk and signed in.
   - `keep_image` takes only a file of the CLI's own place, never one elsewhere, nor one reached through `..`.
 - **With a `generate_image` of Spaka's**, the instructions keep the CLI's own unused, as before.
 - **In the conversation**, the CLI's own `generate_image` shows as Spaka's image generation, with its prompt.
+- **What Spaka reads and writes of the CLI's.** The CLI writes in its home, links included, and Spaka works outside its sandbox. So Spaka never follows a link there:
+  - Its images and its plan are read by `acp/brain-file.ts`. The path is built from the home Spaka made and never followed; on macOS it is opened with `O_NOFOLLOW_ANY`. A hard link is refused, and so is a file larger than its limit.
+  - A home made a link is removed (the link only) and made a folder again before the CLI starts (`ensureHome`).
+  - Spaka's own file for the account and the folders of the one-shot runs (names, `/usage`) are beside the home, out of the CLI's reach: `antigravity-account.json`, `antigravity-runs/`.
+  - A token reached through a link is neither the account's nor removed at sign-out.
+  - The sandbox keeps the CLI from removing or replacing its home and the website folder themselves (get-spaka/spaka#192).
 - **Real check with Matt's sign-in.** A pottery studio's website, asked for a generated risograph illustration, got `media/hero-wheel-risograph.webp` in 127 s, with its alternative text and "Antigravity" as how it was made.
 
 ### 7. The visual proposals

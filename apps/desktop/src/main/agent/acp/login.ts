@@ -11,8 +11,7 @@
 //   standard input. For a browser that cannot come back to this computer.
 // - `agy logout` clears the token.
 import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
-import { ACP_ENV, checkHome } from "./spawn";
+import { ACP_ENV, ensureHome } from "./spawn";
 
 export type AgyLoginState = {
   signingIn: boolean;
@@ -182,8 +181,7 @@ export class AgyLogin {
   private async spawn(argv: string[], wanted = () => true) {
     const { cmd, args } = await this.o.command();
     if (!wanted()) return undefined;
-    checkHome(this.o.home);
-    mkdirSync(this.o.home, { recursive: true });
+    ensureHome(this.o.home);
     // Its home on every system: HOME, and USERPROFILE on Windows.
     const env = { ...process.env, HOME: this.o.home, USERPROFILE: this.o.home, ...ACP_ENV } as Record<string, string>;
     return spawn(cmd, [...args, ...argv], {

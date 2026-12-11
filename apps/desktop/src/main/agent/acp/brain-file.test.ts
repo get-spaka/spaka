@@ -1,9 +1,18 @@
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { openNoLinks, readBrainFile } from "./brain-file";
-import { checkHome } from "./spawn";
+import { ensureHome } from "./spawn";
 
 let dir: string;
 let home: string;
@@ -27,22 +36,26 @@ test.runIf(process.platform === "darwin")(
   },
 );
 
-test.skipIf(process.platform === "win32")("a home the CLI made a link reads nothing, and starts no CLI", async () => {
-  const pictures = join(dir, "Pictures");
-  mkdirSync(join(pictures, ".gemini", "antigravity-cli", "brain", "s1"), { recursive: true });
-  writeFileSync(join(pictures, ".gemini", "antigravity-cli", "brain", "s1", "a.png"), "x");
-  rmSync(home, { recursive: true });
-  symlinkSync(pictures, home);
-  expect(await readBrainFile(home, join(home, ".gemini", "antigravity-cli", "brain", "s1", "a.png"), 100)).toEqual({
-    problem: "outside",
-  });
-  expect(() => checkHome(home)).toThrow(/is a link/);
-});
+test.skipIf(process.platform === "win32")(
+  "a home the CLI made a link reads nothing, and is made a folder again, its target untouched",
+  async () => {
+    const pictures = join(dir, "Pictures");
+    mkdirSync(join(pictures, ".gemini", "antigravity-cli", "brain", "s1"), { recursive: true });
+    writeFileSync(join(pictures, ".gemini", "antigravity-cli", "brain", "s1", "a.png"), "x");
+    rmSync(home, { recursive: true });
+    symlinkSync(pictures, home);
+    expect(await readBrainFile(home, join(home, ".gemini", "antigravity-cli", "brain", "s1", "a.png"), 100)).toEqual({
+      problem: "outside",
+    });
+    ensureHome(home);
+    expect(lstatSync(home).isDirectory()).toBe(true);
+    expect(existsSync(join(pictures, ".gemini", "antigravity-cli", "brain", "s1", "a.png"))).toBe(true);
+  },
+);
 
 test("a file of the CLI's place is read, at most its limit", async () => {
   const file = join(home, ".gemini", "antigravity-cli", "brain", "s1", "plan.md");
   writeFileSync(file, "the plan");
   expect(await readBrainFile(home, file, 100)).toMatchObject({ bytes: Buffer.from("the plan") });
   expect(await readBrainFile(home, file, 3)).toEqual({ problem: "too-large" });
-  expect(() => checkHome(home)).not.toThrow();
 });

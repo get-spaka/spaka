@@ -26,7 +26,7 @@ import { readBrainFile } from "./brain-file";
 import { type AcpConnection, connect, rpcError } from "./connection";
 import { keepImageTool } from "./keep-image";
 import { type McpHttp, type McpTool, serveMcp } from "./mcp-http";
-import { real, spawnAgy } from "./spawn";
+import { ensureHome, real, spawnAgy } from "./spawn";
 
 const hasGenerateImage = (kit: AgentKit) => spakaTools(kit.tools).some((d) => d.name === "generate_image");
 
@@ -224,7 +224,7 @@ export class AcpSession implements AgentRunner {
       throw new Error("Antigravity needs Spaka's sandbox, which this computer lacks.");
     // As the CLI says it (1.5.28), so that the account's trouble follows (Q776).
     if (this.deps.signedIn && !this.deps.signedIn()) throw new Error("Authentication required");
-    mkdirSync(this.deps.home, { recursive: true });
+    ensureHome(this.deps.home);
     mkdirSync(this.dataDir, { recursive: true });
     const kit = this.deps.kit(this.project);
     this.kit = kit;

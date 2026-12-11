@@ -7,7 +7,7 @@ import { join } from "node:path";
 import type { Effort } from "../../../shared/ipc";
 import { sandboxAvailable } from "../pi/shell";
 import { connect } from "./connection";
-import { spawnAgy } from "./spawn";
+import { ensureHome, spawnAgy } from "./spawn";
 
 export type OneShot = {
   command: () => { cmd: string; args: string[] } | Promise<{ cmd: string; args: string[] }>;
@@ -59,6 +59,7 @@ export async function agyOneShot(o: OneShot): Promise<OneShotAnswer> {
   if (o.sandbox && !sandboxAvailable())
     throw new Error("Antigravity needs Spaka's sandbox, which this computer lacks.");
   // Its own empty folder each time, removed afterward: nothing a run leaves is the next one's.
+  ensureHome(o.home);
   mkdirSync(o.dir, { recursive: true });
   sweep(o.dir);
   const dir = mkdtempSync(join(o.dir, "run-"));

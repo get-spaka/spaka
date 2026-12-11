@@ -25,7 +25,13 @@ export type BrainRead =
  * made a link is opened by no read.
  */
 export function homeOf(home: string): string {
-  return join(real(dirname(resolve(home))), basename(home));
+  const named = resolve(home);
+  return join(real(dirname(named)), basename(named));
+}
+
+/** Whether `path` is the home's own, no link on its way leading elsewhere: the CLI's token. */
+export function ownFile(home: string, path: string): boolean {
+  return real(path).startsWith(homeOf(home) + sep);
 }
 
 /** The CLI's place under its home, its names never followed. */
