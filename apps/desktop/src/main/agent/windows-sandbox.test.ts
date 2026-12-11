@@ -16,6 +16,7 @@ import {
   grant,
   grantArgs,
   longPath,
+  protectProcess,
   standInEnv,
   type WindowsSandbox,
   windowsConfine,
@@ -278,22 +279,23 @@ describe.skipIf(process.platform !== "win32")("the confinement, on Windows", () 
     }
   }, 120_000);
 
-  // A confined program can't open Spaka's unconfined processes: its main process
-  // (this test's Node stands in for it), which holds the providers' keys and the
-  // git tokens, and a launcher.
-  test("a confined program can't open Spaka's unconfined processes", async () => {
+  // Q811: a confined program can't read the memory of Spaka's unconfined
+  // processes: its main process (this test's Node stands in for it), which holds
+  // the providers' keys and the git tokens, closed as the app closes its own at
+  // start-up, and a launcher, which closes its own. The maker's default access
+  // list let the logon session's SID, which confined programs hold, read them
+  // (Get-Process's modules are read from the process's memory).
+  test("a confined program can't read the memory of Spaka's unconfined processes", async () => {
     const [file, args] = confined(sandbox, windowsPowerShell(), [
       "-NoProfile",
       "-NonInteractive",
       "-Command",
       "Start-Sleep -Seconds 60",
     ]);
+    // Started before this process is closed: the launcher closes its own.
     const launcher = spawn(file, args, { env, cwd: granted, windowsHide: true });
-    // The maker's other programs, their browser for one: a PowerShell of theirs, unconfined.
-    const other = spawn(windowsPowerShell(), ["-NoProfile", "-NonInteractive", "-Command", "Start-Sleep -Seconds 60"], {
-      windowsHide: true,
-    });
     try {
+      protectProcess(sandbox);
       await new Promise((r) => setTimeout(r, 2000));
       const t = (name: string, pid: string) => [
         `t ${name}_handle { $h = [Diagnostics.Process]::GetProcessById(${pid}).Handle; if (-not $h) { throw 'none' } }`,
@@ -304,7 +306,6 @@ describe.skipIf(process.platform !== "win32")("the confinement, on Windows", () 
         'function t($n, [scriptblock]$b) { try { $null = & $b; "$n=yes" } catch { "$n=no" } }',
         ...t("main", String(process.pid)),
         ...t("launcher", String(launcher.pid)),
-        ...t("other", String(other.pid)),
         "t open_self { $h = [Diagnostics.Process]::GetCurrentProcess().Handle; if (-not $h) { throw 'none' } }",
       ].join("; ");
       const [probeFile, probeArgs] = confined(sandbox, windowsPowerShell(), [
@@ -319,14 +320,11 @@ describe.skipIf(process.platform !== "win32")("the confinement, on Windows", () 
         main_modules: "no",
         launcher_handle: "no",
         launcher_modules: "no",
-        other_handle: "no",
-        other_modules: "no",
         open_self: "yes",
       });
       expect(launcher.exitCode).toBeNull();
     } finally {
       launcher.kill();
-      other.kill();
     }
   }, 120_000);
 

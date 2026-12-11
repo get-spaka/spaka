@@ -6,12 +6,19 @@
 // Users, so it reads them; the folders Spaka grants its SID, it may write.
 //
 //   spaka-sandbox.exe [--as antigravity] [--grant DIR]... [--grant-read DIR]... [--attributes DIR]... [-- COMMAND LINE]
+//   spaka-sandbox.exe --protect PID
 //
 // --grant gives Spaka's SID the right to change DIR and all it holds, by an
 // entry its files inherit; --grant-read the right to read and run it;
 // --attributes the right to read DIR's attributes, on DIR alone, which Node
 // needs of each folder above a file it runs. A folder that has the entry
 // already is left as it is. With no command line, it only grants.
+//
+// --protect closes process PID, Spaka's main process, to the confined
+// programs (Q811): its access list, its threads' and those of what it starts
+// from then on let in the maker and the system alone. The maker's default
+// access list lets the logon session's SID, which every confined program
+// holds, read a process's memory. The launcher closes its own process so too.
 //
 // The command line after " -- " is passed to CreateProcess as it was
 // written. The standard handles and the C runtime's handle block (which
@@ -30,6 +37,7 @@
 #include <sddl.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <tlhelp32.h>
 #include <wchar.h>
 
 #define MAX_DIRS 64
@@ -162,6 +170,55 @@ static void *token_info(HANDLE token, TOKEN_INFORMATION_CLASS kind) {
   return info;
 }
 
+// An access list that gives each of `owners` everything, and no one else anything.
+static PACL owners_dacl(PSID *owners, DWORD count) {
+  DWORD size = sizeof(ACL);
+  for (DWORD i = 0; i < count; i++) size += sizeof(ACCESS_ALLOWED_ACE) + GetLengthSid(owners[i]);
+  PACL dacl = LocalAlloc(LPTR, size);
+  InitializeAcl(dacl, size, ACL_REVISION);
+  for (DWORD i = 0; i < count; i++) AddAccessAllowedAce(dacl, ACL_REVISION, GENERIC_ALL, owners[i]);
+  return dacl;
+}
+
+// Closes the unconfined process `pid` to the confined programs (Q811): it, its
+// threads, and through its token's default access list, what it creates from
+// then on, its threads and the processes it starts, let in the maker and the
+// system alone, never the logon session's SID.
+static DWORD protect(DWORD pid) {
+  HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | READ_CONTROL | WRITE_DAC, FALSE, pid);
+  if (!process) return GetLastError();
+  HANDLE token;
+  if (!OpenProcessToken(process, TOKEN_QUERY | TOKEN_ADJUST_DEFAULT, &token)) {
+    DWORD err = GetLastError();
+    CloseHandle(process);
+    return err;
+  }
+  PSID owners[2] = {((TOKEN_USER *)token_info(token, TokenUser))->User.Sid, sid_of(L"S-1-5-18")};
+  PACL dacl = owners_dacl(owners, 2);
+  TOKEN_DEFAULT_DACL dd = {dacl};
+  DWORD err = SetTokenInformation(token, TokenDefaultDacl, &dd, sizeof dd) ? 0 : GetLastError();
+  if (!err) err = SetSecurityInfo(process, SE_KERNEL_OBJECT, DACL_SECURITY_INFORMATION, NULL, NULL, dacl, NULL);
+  // Its threads made already: a thread's context holds what its registers held.
+  HANDLE threads = err ? INVALID_HANDLE_VALUE : CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
+  if (!err && threads == INVALID_HANDLE_VALUE) err = GetLastError();
+  if (threads != INVALID_HANDLE_VALUE) {
+    THREADENTRY32 entry = {sizeof entry};
+    for (BOOL more = Thread32First(threads, &entry); more && !err; more = Thread32Next(threads, &entry)) {
+      if (entry.th32OwnerProcessID != pid) continue;
+      HANDLE thread = OpenThread(WRITE_DAC, FALSE, entry.th32ThreadID);
+      // One that ended since the snapshot is left.
+      if (!thread) continue;
+      err = SetSecurityInfo(thread, SE_KERNEL_OBJECT, DACL_SECURITY_INFORMATION, NULL, NULL, dacl, NULL);
+      CloseHandle(thread);
+    }
+    CloseHandle(threads);
+  }
+  LocalFree(dacl);
+  CloseHandle(token);
+  CloseHandle(process);
+  return err;
+}
+
 // The restricted version of this process's token.
 static HANDLE restricted_token(void) {
   HANDLE token;
@@ -189,13 +246,7 @@ static HANDLE restricted_token(void) {
   // program holds: a program under one SID would open another's process and
   // read its memory, Antigravity's Google token in it (Q809).
   PSID owners[3] = {user, sid_of(L"S-1-5-18"), spaka};
-  DWORD owner_count = 3;
-  DWORD size = sizeof(ACL);
-  for (DWORD i = 0; i < owner_count; i++) size += sizeof(ACCESS_ALLOWED_ACE) + GetLengthSid(owners[i]);
-  PACL dacl = LocalAlloc(LPTR, size);
-  InitializeAcl(dacl, size, ACL_REVISION);
-  for (DWORD i = 0; i < owner_count; i++) AddAccessAllowedAce(dacl, ACL_REVISION, GENERIC_ALL, owners[i]);
-  TOKEN_DEFAULT_DACL dd = {dacl};
+  TOKEN_DEFAULT_DACL dd = {owners_dacl(owners, 3)};
   if (!SetTokenInformation(out, TokenDefaultDacl, &dd, sizeof dd)) fail("SetTokenInformation");
   return out;
 }
@@ -240,6 +291,17 @@ int wmain(int argc, wchar_t **argv) {
   int ngrants = 0, nreads = 0, nattributes = 0;
   own_sid = SPAKA_SID;
   if (!command) {
+    if (argc == 3 && !wcscmp(argv[1], L"--protect")) {
+      wchar_t *end;
+      unsigned long pid = wcstoul(argv[2], &end, 10);
+      if (*end || !pid) {
+        fwprintf(stderr, L"spaka-sandbox: no process %ls\n", argv[2]);
+        return FAILED_TO_START;
+      }
+      DWORD err = protect((DWORD)pid);
+      if (err) fwprintf(stderr, L"spaka-sandbox: protecting process %lu failed (%lu)\n", pid, err);
+      return err ? 1 : 0;
+    }
     for (int i = 1; i < argc; i++) {
       if (!wcscmp(argv[i], L"--")) break;
       if (i + 1 < argc && !wcscmp(argv[i], L"--as") && !wcscmp(argv[i + 1], L"antigravity")) {
@@ -309,6 +371,13 @@ int wmain(int argc, wchar_t **argv) {
     DWORD code = FAILED_TO_START;
     GetExitCodeProcess(pi.hProcess, &code);
     return (int)code;
+  }
+
+  // This launcher closed to the confined programs, its job too, as Spaka's main process is (Q811).
+  DWORD protected_err = protect(GetCurrentProcessId());
+  if (protected_err) {
+    SetLastError(protected_err);
+    fail("protecting the launcher");
   }
 
   HANDLE job = CreateJobObjectW(NULL, NULL);
