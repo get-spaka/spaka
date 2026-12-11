@@ -2862,7 +2862,8 @@ async function main() {
     return agent.status();
   });
   ipc.handle("agent:antigravity-sign-in", (code) => {
-    // In the background the CLI's sign-in would open a browser, except a check's fake of it.
+    // In the background the CLI's sign-in would open a browser: only when a check asks for it,
+    // for its fake of the CLI or for a real sign-in it waits on (agent-antigravity.e2e.ts).
     if (!env.background || process.env.SPAKA_AGY_FAKE_LOGIN === "1") void agent.signInAntigravity(!!code);
   });
   ipc.handle("agent:antigravity-code", (code) => agent.antigravityCode(code));
