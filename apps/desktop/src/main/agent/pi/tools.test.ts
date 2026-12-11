@@ -105,6 +105,9 @@ test("Glob and Grep find nothing outside the project, by their pattern or a link
   symlinkSync(join(dir, "secret.txt"), join(root, "pages/leak.txt"));
   expect(await call("Grep", { pattern: "yours", output_mode: "content" })).toBe("No match.");
   expect(await call("Glob", { pattern: "pages/*.txt" })).toBe("No file matches.");
+  // A file whose name merely starts with two dots is the project's.
+  writeFileSync(join(root, "..draft.liquid"), "<p>Draft</p>\n");
+  expect(await call("Glob", { pattern: "..draft.liquid" })).toBe("..draft.liquid");
   // A link that stays in the project is searched as before.
   symlinkSync(join(root, "pages/index.liquid"), join(root, "pages/home.liquid"));
   expect(await call("Grep", { pattern: "Home", output_mode: "content" })).toBe(
