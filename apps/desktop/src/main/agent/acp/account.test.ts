@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
@@ -231,4 +231,18 @@ test("a turn cut short gives no name; nor does a CLI not downloaded yet", async 
     changed: () => {},
   });
   await expect(absent.name("gemini-4-hydrogen", "", "Une boulangerie", 30_000)).rejects.toThrow("not downloaded");
+});
+
+test("a run's folder left by an app that quit is swept by the next run; one going on now is not", async () => {
+  writeFileSync(
+    process.env.FAKE_ACP_SCRIPT as string,
+    JSON.stringify({ turns: [[chunk("La Fournée")]] } satisfies FakeScript),
+  );
+  const names = join(home, "spaka-names");
+  mkdirSync(join(names, "run-old"), { recursive: true });
+  mkdirSync(join(names, "run-now"), { recursive: true });
+  const long = new Date(Date.now() - 60 * 60_000);
+  utimesSync(join(names, "run-old"), long, long);
+  await account().name("gemini-4-hydrogen", "", "Une boulangerie", 30_000);
+  expect(readdirSync(names)).toEqual(["run-now"]);
 });
