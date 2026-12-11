@@ -278,6 +278,58 @@ describe.skipIf(process.platform !== "win32")("the confinement, on Windows", () 
     }
   }, 120_000);
 
+  // A confined program can't open Spaka's unconfined processes: its main process
+  // (this test's Node stands in for it), which holds the providers' keys and the
+  // git tokens, and a launcher.
+  test("a confined program can't open Spaka's unconfined processes", async () => {
+    const [file, args] = confined(sandbox, windowsPowerShell(), [
+      "-NoProfile",
+      "-NonInteractive",
+      "-Command",
+      "Start-Sleep -Seconds 60",
+    ]);
+    const launcher = spawn(file, args, { env, cwd: granted, windowsHide: true });
+    // The maker's other programs, their browser for one: a PowerShell of theirs, unconfined.
+    const other = spawn(windowsPowerShell(), ["-NoProfile", "-NonInteractive", "-Command", "Start-Sleep -Seconds 60"], {
+      windowsHide: true,
+    });
+    try {
+      await new Promise((r) => setTimeout(r, 2000));
+      const t = (name: string, pid: string) => [
+        `t ${name}_handle { $h = [Diagnostics.Process]::GetProcessById(${pid}).Handle; if (-not $h) { throw 'none' } }`,
+        `t ${name}_modules { $m = (Get-Process -Id ${pid}).Modules; if (-not $m) { throw 'none' } }`,
+      ];
+      const probe = [
+        "$ErrorActionPreference = 'Stop'",
+        'function t($n, [scriptblock]$b) { try { $null = & $b; "$n=yes" } catch { "$n=no" } }',
+        ...t("main", String(process.pid)),
+        ...t("launcher", String(launcher.pid)),
+        ...t("other", String(other.pid)),
+        "t open_self { $h = [Diagnostics.Process]::GetCurrentProcess().Handle; if (-not $h) { throw 'none' } }",
+      ].join("; ");
+      const [probeFile, probeArgs] = confined(sandbox, windowsPowerShell(), [
+        "-NoProfile",
+        "-NonInteractive",
+        "-Command",
+        probe,
+      ]);
+      const out = await run(probeFile, probeArgs, { env, cwd: granted });
+      expect(results(out.out), out.out).toEqual({
+        main_handle: "no",
+        main_modules: "no",
+        launcher_handle: "no",
+        launcher_modules: "no",
+        other_handle: "no",
+        other_modules: "no",
+        open_self: "yes",
+      });
+      expect(launcher.exitCode).toBeNull();
+    } finally {
+      launcher.kill();
+      other.kill();
+    }
+  }, 120_000);
+
   // A confined program may put a junction where a website's folder was: granting
   // that folder is refused, and the folder it leads to is left as it was.
   test("a grant refuses a junction put in a folder's place", async () => {
