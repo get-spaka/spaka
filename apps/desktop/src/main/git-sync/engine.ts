@@ -149,12 +149,20 @@ export function checkBranch(branch: string): string {
   return branch;
 }
 
-/** The kind of a failure, from what git or the host said. */
+/**
+ * The kind of a failure, from what git or the host said. An HTTP status is a
+ * number of its own, never part of a port or an address: "ECONNREFUSED
+ * 127.0.0.1:49401" or "…::404:443" is out of reach, not refused or not found.
+ */
 export function errorKind(text: string): GitSyncErrorKind {
-  if (/repository not found|not found|does not appear to be a git repository|does not exist|404/i.test(text))
+  if (
+    /repository not found|not found|does not appear to be a git repository|does not exist|(?<![\w.:])404(?![\w:]|\.\w)/i.test(
+      text,
+    )
+  )
     return "not-found";
   if (
-    /authentication failed|permission denied|could not read (username|password)|access denied|401|403|terminal prompts disabled|invalid credentials/i.test(
+    /authentication failed|permission denied|could not read (username|password)|access denied|(?<![\w.:])40[13](?![\w:]|\.\w)|terminal prompts disabled|invalid credentials/i.test(
       text,
     )
   )

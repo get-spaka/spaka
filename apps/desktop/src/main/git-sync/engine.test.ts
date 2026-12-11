@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "vitest";
-import { blobId, type GitEngine, GitSyncError, type Identity, isSshAddress } from "./engine";
+import { blobId, errorKind, type GitEngine, GitSyncError, type Identity, isSshAddress } from "./engine";
 import { openEngine } from "./open";
 import { syncedFiles } from "./synced";
 import { findGit, withoutRepositoryEnv } from "./system-git";
@@ -314,4 +314,18 @@ describe("isomorphic-git, signing in", () => {
       openEngine({ gitDir, workTree: project, url: "git@github.com:camille/bakery.git", git: null }),
     ).toThrow(expect.objectContaining({ kind: "ssh-without-git" }));
   });
+});
+
+test("a failure's kind reads an HTTP status as a number of its own, never inside a port or an address", () => {
+  expect(errorKind("connect ECONNREFUSED 127.0.0.1:49401")).toBe("unreachable");
+  expect(errorKind("connect ECONNREFUSED 127.0.0.1:49403")).toBe("unreachable");
+  expect(errorKind("connect ECONNREFUSED 127.0.0.1:49404")).toBe("unreachable");
+  expect(errorKind("connect ETIMEDOUT 2606:50c0:8000::404:443")).toBe("unreachable");
+  expect(errorKind("fatal: unable to access 'https://github.com/a/b/': The requested URL returned error: 403")).toBe(
+    "refused",
+  );
+  expect(errorKind("HTTP Basic: Access denied. 401 Unauthorized")).toBe("refused");
+  expect(errorKind("The requested URL returned error: 404")).toBe("not-found");
+  expect(errorKind("The requested URL returned error: 403.")).toBe("refused");
+  expect(errorKind("connect ECONNREFUSED 10.0.0.1:401")).toBe("unreachable");
 });
