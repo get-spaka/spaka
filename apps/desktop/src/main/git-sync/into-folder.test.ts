@@ -1,5 +1,6 @@
 import {
   existsSync,
+  linkSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
@@ -25,8 +26,12 @@ afterEach(() => rmSync(dir, { recursive: true, force: true }));
 test("a commit's path is written only when it stays in the folder", () => {
   for (const path of ["pages/index.liquid", ".spaka/project.json", ".github/workflows/deploy.yml", "a/.gitkeep"])
     expect(writablePath(path), path).toBe(true);
-  for (const path of ["", "../x", "a/../../x", "./x", "a//b", "/etc/x", "C:/x", "a\\..\\x", ".git/config", "a/.GIT/x"])
+  for (const path of ["", "../x", "a/../../x", "./x", "a//b", "/etc/x", "C:/x", ".git/config", "a/.GIT/x", ".git./x"])
     expect(writablePath(path), path).toBe(false);
+  // A backslash is part of a name on macOS and Linux, a separator on Windows.
+  expect(writablePath("pages/a\\b.liquid", false)).toBe(true);
+  for (const path of ["a\\..\\x", "pages/a\\b.liquid", "GIT~1/config", ".git /x"])
+    expect(writablePath(path, true), path).toBe(false);
   expect(writeIntoFolder(root, "media/new/photo.txt", Buffer.from("x"))).toBe(true);
   expect(readFileSync(join(root, "media/new/photo.txt"), "utf8")).toBe("x");
   expect(writeIntoFolder(root, "a/../../escaped.txt", Buffer.from("x"))).toBe(false);
@@ -49,6 +54,12 @@ test("never through a link: one on the way leading out is refused, one at the pa
   expect(existsSync(join(dir, "nowhere.txt"))).toBe(false);
   expect(lstatSync(join(root, "pages/index.liquid")).isSymbolicLink()).toBe(false);
   expect(readFileSync(join(root, "pages/index.liquid"), "utf8")).toBe("<h1>Hi</h1>");
+  // Nor through a second name of a file elsewhere: the file at the path is replaced.
+  writeFileSync(join(dir, "shared.txt"), "keep");
+  linkSync(join(dir, "shared.txt"), join(root, "pages/shared.liquid"));
+  expect(writeIntoFolder(root, "pages/shared.liquid", Buffer.from("new"))).toBe(true);
+  expect(readFileSync(join(dir, "shared.txt"), "utf8")).toBe("keep");
+  expect(readFileSync(join(root, "pages/shared.liquid"), "utf8")).toBe("new");
   // A link that stays in the folder leads where it says.
   symlinkSync(join(root, "pages"), join(root, "inside"));
   expect(writeIntoFolder(root, "inside/contact.liquid", Buffer.from("c"))).toBe(true);
