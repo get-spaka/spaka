@@ -148,35 +148,44 @@ export function windowsConfine(
   /** Antigravity's own SID (Q809) in place of Spaka's, for its grants and its programs. */
   as?: SandboxIdentity,
 ): Confine & { ready: Promise<void>; grant: (grants: Grants) => Promise<void> } {
-  const granted = new Set<string>();
+  // Each folder asked of a grant, with that grant: once done, it is granted; a
+  // failed one is forgotten, to be asked again.
+  const granted = new Map<string, Promise<void>>();
   const top = longPath(home);
-  const ensure = (grants: Grants) => {
-    const fresh = (kind: string, dirs: string[] = []) =>
-      [...new Set(dirs.map(longPath))].filter((dir) => !granted.has(`${kind}:${dir.toLowerCase()}`));
-    const write = fresh("write", grants.write);
-    const read = fresh("read", grants.read);
-    const attributes = fresh("attributes", [
+  const ensure = (grants: Grants): Promise<void> => {
+    const dirs = (list: string[] = []) => [...new Set(list.map(longPath))];
+    const asked = {
+      write: dirs(grants.write),
+      read: dirs(grants.read),
+      attributes: [] as string[],
+    };
+    asked.attributes = dirs([
       ...(grants.attributes ?? []),
-      ...[...write, ...read].flatMap((dir) => foldersAbove(dir, top)),
+      ...[...asked.write, ...asked.read].flatMap((dir) => foldersAbove(dir, top)),
     ]);
-    const keys = [
-      ...write.map((d) => `write:${d.toLowerCase()}`),
-      ...read.map((d) => `read:${d.toLowerCase()}`),
-      ...attributes.map((d) => `attributes:${d.toLowerCase()}`),
-    ];
-    const before = queues.get(sandbox.launcher) ?? Promise.resolve();
-    // All granted already: only the grants under way, whoever's, to wait for.
-    if (!keys.length) return before.catch(() => {});
-    for (const key of keys) granted.add(key);
-    const mine = before
-      .catch(() => {})
-      .then(() => grant(sandbox, { write, read, attributes }, as))
-      .catch((error: unknown) => {
-        for (const key of keys) granted.delete(key);
-        throw error;
+    const key = (kind: string, dir: string) => `${kind}:${dir.toLowerCase()}`;
+    const pending: Promise<void>[] = [];
+    const fresh = { write: [] as string[], read: [] as string[], attributes: [] as string[] };
+    for (const kind of ["write", "read", "attributes"] as const)
+      for (const dir of asked[kind]) {
+        const under = granted.get(key(kind, dir));
+        if (under) pending.push(under);
+        else fresh[kind].push(dir);
+      }
+    const keys = (["write", "read", "attributes"] as const).flatMap((kind) => fresh[kind].map((d) => key(kind, d)));
+    if (keys.length) {
+      // One grant at a time for the launcher, whichever SID it is for.
+      const before = queues.get(sandbox.launcher) ?? Promise.resolve();
+      const mine = before.catch(() => {}).then(() => grant(sandbox, fresh, as));
+      queues.set(sandbox.launcher, mine);
+      for (const k of keys) granted.set(k, mine);
+      mine.catch(() => {
+        for (const k of keys) if (granted.get(k) === mine) granted.delete(k);
       });
-    queues.set(sandbox.launcher, mine);
-    return mine;
+      pending.push(mine);
+    }
+    // A program starts only once every folder it asked for is granted.
+    return Promise.all(pending).then(() => {});
   };
   const ready = ensure(always);
   const confine = async (file: string, args: string[], needs: Grants = {}) => {

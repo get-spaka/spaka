@@ -251,8 +251,10 @@ describe.skipIf(process.platform !== "win32")("the confinement, on Windows", () 
     );
     const sleeper = spawn(file, args, { env: { ...env, TEMP: agy, TMP: agy }, cwd: agy, windowsHide: true });
     try {
-      for (let i = 0; i < 200 && !existsSync(pidFile); i++) await new Promise((r) => setTimeout(r, 100));
+      const written = () => existsSync(pidFile) && /^\d+$/.test(readFileSync(pidFile, "utf8").trim());
+      for (let i = 0; i < 200 && !written(); i++) await new Promise((r) => setTimeout(r, 100));
       const pid = readFileSync(pidFile, "utf8").trim();
+      expect(pid).toMatch(/^\d+$/);
       const probe = [
         "$ErrorActionPreference = 'Stop'",
         'function t($n, [scriptblock]$b) { try { $null = & $b; "$n=yes" } catch { "$n=no" } }',
@@ -268,6 +270,8 @@ describe.skipIf(process.platform !== "win32")("the confinement, on Windows", () 
       ]);
       const out = await run(spakaFile, spakaArgs, { env: { ...env, AGY_PID: pid }, cwd: granted });
       expect(results(out.out), out.out).toEqual({ open_handle: "no", read_modules: "no", open_self: "yes" });
+      // Refused because of its SID, not because it was gone: it still runs.
+      expect(sleeper.exitCode).toBeNull();
     } finally {
       sleeper.kill();
     }
@@ -280,7 +284,7 @@ describe.skipIf(process.platform !== "win32")("the confinement, on Windows", () 
     const site = join(base, "site");
     mkdirSync(elsewhere);
     execFileSync("cmd.exe", ["/d", "/c", "mklink", "/J", site, elsewhere]);
-    await expect(grant(sandbox, { write: [site] }, "antigravity")).rejects.toThrow();
+    await expect(grant(sandbox, { write: [site] }, "antigravity")).rejects.toThrow(/\(1920\)/);
     expect(execFileSync("icacls", [elsewhere], { encoding: "utf8" })).not.toContain("462643383-2798");
   }, 60_000);
 
