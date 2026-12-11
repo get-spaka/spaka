@@ -58,8 +58,11 @@ export function chosenFrom(data: unknown): Partial<AppSettings> {
   if (typeof d.namingModel === "string" && d.namingModel.trim())
     chosen.namingModel = d.namingModel === "auto" ? "auto" : (claudeReplacement(d.namingModel) ?? d.namingModel);
   if (typeof d.imageModel === "string" && d.imageModel.trim()) chosen.imageModel = d.imageModel;
-  if (Array.isArray(d.accountOrder) && d.accountOrder.every((a) => (AGENT_ACCOUNTS as readonly unknown[]).includes(a)))
-    chosen.accountOrder = [...new Set(d.accountOrder as AgentAccount[])];
+  // An account Spaka does not know (one of a later version) is left out, the others kept.
+  if (Array.isArray(d.accountOrder))
+    chosen.accountOrder = [
+      ...new Set(d.accountOrder.filter((a): a is AgentAccount => (AGENT_ACCOUNTS as readonly unknown[]).includes(a))),
+    ];
   return chosen;
 }
 

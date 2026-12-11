@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
@@ -53,15 +53,15 @@ test("connected when the CLI's token is in Spaka's place for it; its plan kept a
   expect(account().status().plan).toBeUndefined();
 });
 
-test("when the quota comes back, from /usage: the Gemini models' limit at 0%, else their first reset", () => {
-  expect(usageReset(USAGE)).toBe(Date.parse("Dec 10, 2026 21:46 UTC"));
-  expect(usageReset(USAGE.replace("0% remaining (resets Dec 10", "40% remaining (resets Dec 10"))).toBe(
-    Date.parse("Dec 10, 2026 21:46 UTC"),
-  );
-  expect(usageReset(USAGE.replaceAll("0% remaining", "10% remaining").replace("92%", "0%"))).toBe(
-    Date.parse("Dec 17, 2026 16:46 UTC"),
-  );
-  expect(usageReset("nothing")).toBeUndefined();
+test("when the quota comes back, from /usage: the latest of the Gemini models' limits at 0%; none at 0% is not used up", () => {
+  expect(usageReset(USAGE)).toEqual({ usedUp: true, until: Date.parse("Dec 10, 2026 21:46 UTC") });
+  const both = USAGE.replace("92% remaining", "0% remaining");
+  expect(usageReset(both)).toEqual({ usedUp: true, until: Date.parse("Dec 17, 2026 16:46 UTC") });
+  // The Claude group's limit at 0% is not the Gemini models'.
+  expect(usageReset(USAGE.replace("0% remaining (resets Dec 10", "40% remaining (resets Dec 10"))).toEqual({
+    usedUp: false,
+  });
+  expect(usageReset("nothing")).toEqual({ usedUp: true });
 });
 
 test("the quota used up: its return time asked of the CLI's /usage, in a session of its own; kept until then", async () => {
@@ -72,13 +72,43 @@ test("the quota used up: its return time asked of the CLI's /usage, in a session
   writeFileSync(process.env.FAKE_ACP_SCRIPT as string, JSON.stringify(script));
   let changes = 0;
   const a = account(() => changes++);
-  await a.quotaUsedUp();
+  // Two websites meeting it at once: one /usage.
+  const [one, two] = await Promise.all([a.quotaUsedUp(), a.quotaUsedUp()]);
+  expect([one, two]).toEqual([true, true]);
+  expect(readFileSync(process.env.FAKE_ACP_LOG as string, "utf8").match(/"session\/new"/g)).toHaveLength(1);
   expect(a.status()).toMatchObject({ quotaUntil: Date.parse("Dec 10, 2026 21:46 UTC"), plan: "Google AI Pro" });
-  expect(a.quotaBack(Date.parse("Dec 10, 2026 21:00 UTC"))).toBe(false);
-  expect(a.quotaBack(Date.parse("Dec 10, 2026 22:00 UTC"))).toBe(true);
+  expect(account().status().quotaUntil).toBe(Date.parse("Dec 10, 2026 21:46 UTC"));
   expect(changes).toBeGreaterThan(0);
   a.clearQuota();
   expect(a.status().quotaUntil).toBeUndefined();
+});
+
+test("/usage with every limit left: not used up, no time kept", async () => {
+  const left = USAGE.replace("0% remaining (resets Dec 10", "40% remaining (resets Dec 10");
+  const script: FakeScript = {
+    turns: [[{ update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: left } } }]],
+  };
+  writeFileSync(process.env.FAKE_ACP_SCRIPT as string, JSON.stringify(script));
+  const a = account();
+  expect(await a.quotaUsedUp()).toBe(false);
+  expect(a.status().quotaUntil).toBeUndefined();
+});
+
+test("the download's progress reaches the screens four times a second at most, and at its end", async () => {
+  let changes = 0;
+  const a = new AgyAccount({
+    home,
+    command: async (progress) => {
+      for (let i = 1; i <= 1000; i++) progress({ received: i, total: 1000 });
+      return { cmd: "agy", args: [] };
+    },
+    sandbox: false,
+    changed: () => changes++,
+  });
+  await a.command();
+  // The first, the last, and the end of the download.
+  expect(changes).toBeLessThanOrEqual(3);
+  expect(a.status().download).toBeUndefined();
 });
 
 test("its models (Q797): Neon by default, Carbon at three efforts", () => {

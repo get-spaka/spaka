@@ -1359,6 +1359,8 @@ async function main() {
     if (next.appearance !== before.appearance) nativeTheme.themeSource = next.appearance;
     // The agent's instructions say how it writes to the maker: idle agents start again with the new style.
     if (next.replyStyle !== before.replyStyle) agent.instructionsChanged();
+    // The models follow the order of the accounts (Q802).
+    if (next.accountOrder.join() !== before.accountOrder.join()) ipc.emit("agent:status", agent.status());
     ipc.emit("settings:changed", next);
     return next;
   });

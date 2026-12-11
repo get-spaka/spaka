@@ -41,3 +41,12 @@ test("the name is the reply's first line, without quotes, a label or a final sto
   expect(nameFromReply(undefined)).toBeUndefined();
   expect(nameFromReply("Here is a name that I think would suit this website very well indeed")).toBeUndefined();
 });
+
+test("Antigravity's models name no website before its CLI is asked (slice 5): never handed to Claude's binary", () => {
+  const offered = namingOffered([
+    { id: "claude-opus-5-5", account: "claude" },
+    { id: "antigravity/gemini-4-neon", account: "antigravity" },
+  ]);
+  expect(offered.some((id) => id.startsWith("antigravity/"))).toBe(false);
+  expect(namingModelFor("auto", "antigravity/gemini-4-neon", offered)).toBeUndefined();
+});

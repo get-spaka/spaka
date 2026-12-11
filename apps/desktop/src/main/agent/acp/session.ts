@@ -69,8 +69,11 @@ type Call = {
   content?: unknown[];
 };
 
-/** A plan's quota used up, as the CLI and Google's API say it (spike 6's strings: "Quota exhausted", "Quota limit reached"). */
-const QUOTA = /quota|RESOURCE_EXHAUSTED|exhausted|rate.?limit|\b429\b/i;
+/**
+ * A plan's quota used up, in the CLI's own words (its strings: "Quota exhausted",
+ * "Quota limit reached"); never a limit of a moment (429, RESOURCE_EXHAUSTED).
+ */
+const QUOTA = /quota (exhausted|limit reached)/i;
 
 /** Antigravity's own tools whose writes Spaka checks, as Pi's harness does after each call. */
 const OWN_CHECKED = new Set(["Write", "Edit", "Bash"]);

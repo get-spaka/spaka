@@ -1,0 +1,95 @@
+// Antigravity's quota in the agent (Q801): its trouble, its time, its end.
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import type { AgentStatus } from "../../shared/ipc";
+import type { AgyAccount } from "./acp/account";
+import { Agent, type AgentOptions } from "./agent";
+
+let quotaUntil: number | undefined;
+let usedUp: boolean;
+let cleared: number;
+const agy = {
+  connected: () => true,
+  status: () => ({ signingIn: false, version: "1.5.28", ...(quotaUntil ? { quotaUntil } : {}) }),
+  clearQuota: () => {
+    cleared++;
+    quotaUntil = undefined;
+  },
+  asking: false,
+  quotaUsedUp: async () => {
+    if (usedUp) quotaUntil = Date.now() + 60 * 60_000;
+    return usedUp;
+  },
+} as unknown as AgyAccount;
+
+let statuses: AgentStatus[];
+const agent = () =>
+  new Agent({
+    auth: { hasApiKey: false, env: () => ({}) },
+    session: {},
+    agy,
+    dataFor: () => "",
+    emitConversation: () => {},
+    emitStatus: (s: AgentStatus) => statuses.push(s),
+  } as unknown as AgentOptions);
+const trouble = (a: Agent) => a.status().trouble?.antigravity;
+// biome-ignore lint/suspicious/noExplicitAny: the private steps the session calls
+const quota = (a: Agent) => (a as any).agyQuota();
+// biome-ignore lint/suspicious/noExplicitAny: the private steps the session calls
+const turn = (a: Agent, outcome: string) => (a as any).turnAccount("antigravity", outcome);
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  quotaUntil = undefined;
+  usedUp = true;
+  cleared = 0;
+  statuses = [];
+});
+afterEach(() => vi.useRealTimers());
+
+test("a quota used up blocks the account until its time, then goes by itself and the screens hear of it", async () => {
+  const a = agent();
+  quota(a);
+  expect(trouble(a)).toBe("quota");
+  await vi.advanceTimersByTimeAsync(59 * 60_000);
+  expect(trouble(a)).toBe("quota");
+  const told = statuses.length;
+  await vi.advanceTimersByTimeAsync(2 * 60_000);
+  expect(trouble(a)).toBeUndefined();
+  expect(statuses.length).toBeGreaterThan(told);
+});
+
+test("a limit of a moment, with every limit left in /usage, blocks nothing", async () => {
+  usedUp = false;
+  const a = agent();
+  quota(a);
+  await vi.advanceTimersByTimeAsync(0);
+  expect(trouble(a)).toBeUndefined();
+});
+
+test("with no time known, the account is tried again after a while", async () => {
+  const a = agent();
+  agy.quotaUsedUp = async () => true;
+  quota(a);
+  await vi.advanceTimersByTimeAsync(9 * 60_000);
+  expect(trouble(a)).toBe("quota");
+  await vi.advanceTimersByTimeAsync(2 * 60_000);
+  expect(trouble(a)).toBeUndefined();
+});
+
+test("a quota kept from before a restart stays until its time; one past is forgotten", () => {
+  quotaUntil = Date.now() + 60_000;
+  expect(trouble(agent())).toBe("quota");
+  quotaUntil = Date.now() - 60_000;
+  expect(trouble(agent())).toBeUndefined();
+  expect(quotaUntil).toBeUndefined();
+});
+
+test("a turn done clears the quota; a refused sign-in is an ended sign-in, not a refused key", () => {
+  quotaUntil = Date.now() + 60_000;
+  const a = agent();
+  turn(a, "ok");
+  expect(trouble(a)).toBeUndefined();
+  expect(quotaUntil).toBeUndefined();
+  turn(a, "denied");
+  expect(trouble(a)).toBe("ended");
+});

@@ -28,6 +28,8 @@ export type AgyAccountOptions = {
 
 export class AgyAccount {
   private download: AgyDownload | undefined;
+  private told = 0;
+  private usage: Promise<boolean> | undefined;
   private kept: Kept;
   private readonly keptFile: string;
 
@@ -59,6 +61,10 @@ export class AgyAccount {
     try {
       return await this.o.command((progress) => {
         this.download = progress;
+        // The screens hear of it four times a second at most, and at its end.
+        const now = Date.now();
+        if (now - this.told < 250 && progress.received < progress.total) return;
+        this.told = now;
         this.o.changed();
       });
     } finally {
@@ -75,9 +81,26 @@ export class AgyAccount {
     this.keep({ ...this.kept, plan });
   }
 
-  /** The quota is used up (Q801): when it comes back, asked of the CLI's `/usage`. */
-  async quotaUsedUp(): Promise<void> {
-    let until: number | undefined;
+  /** `/usage` is being asked. */
+  get asking() {
+    return !!this.usage;
+  }
+
+  /**
+   * The quota is used up (Q801): when it comes back, asked of the CLI's
+   * `/usage`, once for every website that met it at the same time. False when
+   * `/usage` shows every limit of the Gemini models left.
+   */
+  quotaUsedUp(): Promise<boolean> {
+    this.usage ??= this.askUsage().finally(() => {
+      this.usage = undefined;
+    });
+    return this.usage;
+  }
+
+  private async askUsage(): Promise<boolean> {
+    this.keep({ ...this.kept, quotaUntil: undefined });
+    let reset: UsageReset = { usedUp: true };
     try {
       const { text, plan } = await agyOneShot({
         command: () => this.command(),
@@ -88,17 +111,14 @@ export class AgyAccount {
         timeoutMs: 30_000,
         log: this.o.log,
       });
-      until = usageReset(text);
+      reset = usageReset(text);
       this.notePlan(plan);
     } catch (e) {
+      // No answer: the CLI's words stand, with no time known.
       this.o.log?.(`usage: ${(e as Error).message}`);
     }
-    this.keep({ ...this.kept, quotaUntil: until });
-  }
-
-  /** Whether a quota used up came back by now; true when no time was known, so that a new try may tell. */
-  quotaBack(now = Date.now()): boolean {
-    return !this.kept.quotaUntil || now >= this.kept.quotaUntil;
+    if (reset.usedUp) this.keep({ ...this.kept, quotaUntil: reset.until });
+    return reset.usedUp;
   }
 
   clearQuota() {
@@ -133,22 +153,24 @@ function readKept(file: string): Kept {
   }
 }
 
+export type UsageReset = { usedUp: boolean; until?: number };
+
 /**
- * When the Gemini models' quota comes back, from `/usage`'s words (spike 6):
- * the reset of a limit at 0% remaining, else the earliest of the group's.
+ * Whether the Gemini models' quota is used up and when it comes back, from
+ * `/usage`'s words (spike 6): the latest reset of the limits at 0% remaining.
+ * None at 0%: not used up. No limit read: used up, as the CLI said, with no time.
  *
  *     - **Gemini Models**
  *       - **Weekly Limit Remaining:** 92% remaining (resets Dec 17, 2026, 16:46 UTC)
  *       - **Five Hour Limit Remaining:** 0% remaining (resets Dec 10, 2026, 21:46 UTC)
  */
-export function usageReset(text: string): number | undefined {
+export function usageReset(text: string): UsageReset {
   const group = /Gemini Models[\s\S]*?(?=\n- \*\*|$)/.exec(text)?.[0] ?? text;
   const limits = [...group.matchAll(/(\d+)% remaining \(resets ([^)]+)\)/g)].flatMap((m) => {
     const at = Date.parse((m[2] ?? "").replace(/(\d{4}),/, "$1"));
     return Number.isNaN(at) ? [] : [{ left: Number(m[1]), at }];
   });
-  if (!limits.length) return undefined;
-  // Every limit at 0% must come back: the latest of them; none at 0%, the first to.
+  if (!limits.length) return { usedUp: true };
   const empty = limits.filter((l) => l.left === 0).map((l) => l.at);
-  return empty.length ? Math.max(...empty) : Math.min(...limits.map((l) => l.at));
+  return empty.length ? { usedUp: true, until: Math.max(...empty) } : { usedUp: false };
 }

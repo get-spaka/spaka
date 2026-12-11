@@ -94,6 +94,9 @@ export type AgentOptions = {
 /** How long a website's name may take before the one from the first sentence is kept. */
 const NAMING_TIMEOUT = 30_000;
 
+/** How long a quota used up with no return time known blocks Antigravity's account (Q801). */
+const QUOTA_UNKNOWN_MS = 10 * 60_000;
+
 /** The troubles in the status only when there are some. */
 function withTrouble(trouble: AgentStatus["trouble"]) {
   return trouble ? { trouble } : {};
@@ -109,6 +112,7 @@ export class Agent {
   private current: ProjectInfo | undefined;
   private authState: AuthState | undefined;
   /** What went wrong with the accounts (Q776). */
+  private quotaTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly troubles = new AccountTroubles(() => this.o.emitStatus(this.status()));
   /** ChatGPT's sign-in was under way at the last change of the accounts. */
   private chatgptSigningIn = false;
@@ -130,6 +134,42 @@ export class Agent {
           return listed ? [{ ...m, name: listed.name }] : [];
         });
     } catch {}
+    // A quota used up when Spaka quit stays so until its time (Q801); one past is forgotten.
+    const until = o.agy?.status().quotaUntil;
+    if (until && until > Date.now()) {
+      this.troubles.set("antigravity", "quota");
+      this.armQuota();
+    } else o.agy?.clearQuota();
+  }
+
+  /** Antigravity's quota used up (Q801): its trouble, and when it comes back, asked of `/usage`. */
+  private agyQuota() {
+    const agy = this.o.agy;
+    if (!agy) return;
+    this.troubles.set("antigravity", "quota");
+    clearTimeout(this.quotaTimer);
+    void agy.quotaUsedUp().then((usedUp) => {
+      if (this.troubles.get("antigravity") !== "quota") return;
+      // A limit of a moment, with every limit of the plan left: nothing to wait for.
+      if (!usedUp) this.clearAgyQuota();
+      else this.armQuota();
+    });
+  }
+
+  /** The quota's trouble goes at its time; with no time known, after a while, so that the next message tells. */
+  private armQuota() {
+    clearTimeout(this.quotaTimer);
+    const until = this.o.agy?.status().quotaUntil;
+    const wait = until ? until - Date.now() : QUOTA_UNKNOWN_MS;
+    this.quotaTimer = setTimeout(() => this.clearAgyQuota(), Math.min(Math.max(0, wait), 2 ** 31 - 1));
+    this.quotaTimer.unref?.();
+  }
+
+  private clearAgyQuota() {
+    clearTimeout(this.quotaTimer);
+    this.quotaTimer = undefined;
+    this.o.agy?.clearQuota();
+    if (this.troubles.get("antigravity") === "quota") this.troubles.set("antigravity", undefined);
   }
 
   /** The project shown; its agent starts now so that the first message does not wait. */
@@ -390,11 +430,6 @@ export class Agent {
     const vertexGcloud = this.o.pi?.accounts.vertexGcloud();
     const agy = this.o.agy;
     const agyConnected = !!agy?.connected();
-    // A quota used up comes back at its time (Q801).
-    if (this.troubles.get("antigravity") === "quota" && agy?.quotaBack() && agy.status().quotaUntil) {
-      agy.clearQuota();
-      this.troubles.set("antigravity", undefined);
-    }
     const connectedTo = (a: AgentAccount) =>
       a === "claude" ? this.authState?.loggedIn !== false : a === "antigravity" ? agyConnected : connected.includes(a);
     // The models in the maker's order of the accounts (Q802): a new website takes the first connected.
@@ -441,10 +476,9 @@ export class Agent {
   async checkAccounts({ signIn = true } = {}) {
     this.troubles.forgetUnreachable();
     // A quota whose return time is unknown may be back: the next message tells.
-    if (this.troubles.get("antigravity") === "quota" && this.o.agy?.quotaBack()) {
-      this.o.agy.clearQuota();
-      this.troubles.set("antigravity", undefined);
-    }
+    const agy = this.o.agy;
+    if (this.troubles.get("antigravity") === "quota" && agy && !agy.asking && !agy.status().quotaUntil)
+      this.clearAgyQuota();
     // gcloud's sign-in, made again in a terminal, is tried by the next message.
     if (this.troubles.get("vertex") === "ended" && this.o.pi?.accounts.vertexGcloud()?.signedIn)
       this.troubles.set("vertex", undefined);
@@ -472,7 +506,11 @@ export class Agent {
     const onKey =
       account === "claude"
         ? this.o.auth.hasApiKey
-        : account !== "chatgpt" && (account !== "vertex" || !!this.o.pi?.accounts.hasVertexKey());
+        : account !== "chatgpt" &&
+          account !== "antigravity" &&
+          (account !== "vertex" || !!this.o.pi?.accounts.hasVertexKey());
+    // A turn done on Antigravity: its quota is back.
+    if (account === "antigravity" && outcome === "ok") this.clearAgyQuota();
     this.troubles.set(account, troubleOf(outcome, onKey));
   }
 
@@ -574,10 +612,7 @@ export class Agent {
         {
           ...this.o.acp,
           onPlan: (plan) => agy?.notePlan(plan),
-          onQuota: () => {
-            this.troubles.set("antigravity", "quota");
-            void agy?.quotaUsedUp();
-          },
+          onQuota: () => this.agyQuota(),
         },
         handlers,
       );

@@ -4,6 +4,7 @@
 // no MCP server and no tool of Spaka's; closed after the answer.
 import { mkdirSync } from "node:fs";
 import type { Effort } from "../../../shared/ipc";
+import { sandboxAvailable } from "../pi/shell";
 import { connect } from "./connection";
 import { spawnAgy } from "./spawn";
 
@@ -25,6 +26,9 @@ export type OneShot = {
 export type OneShotAnswer = { text: string; plan?: string };
 
 export async function agyOneShot(o: OneShot): Promise<OneShotAnswer> {
+  // Q795: the CLI runs nowhere outside Spaka's sandbox.
+  if (o.sandbox && !sandboxAvailable())
+    throw new Error("Antigravity needs Spaka's sandbox, which this computer lacks.");
   mkdirSync(o.dir, { recursive: true });
   const { cmd, args } = await o.command();
   const child = spawnAgy({ cmd, args, cwd: o.dir, home: o.home, sandbox: o.sandbox });
@@ -39,8 +43,20 @@ export async function agyOneShot(o: OneShot): Promise<OneShotAnswer> {
     onRequest: async () => ({ action: "decline" }),
     log: o.log,
   });
-  const timer = setTimeout(() => conn.close(), o.timeoutMs ?? 60_000);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error("Antigravity took too long to answer.")), o.timeoutMs ?? 60_000);
+  });
   try {
+    return await Promise.race([talk(), late]);
+  } finally {
+    clearTimeout(timer);
+    conn.close();
+    // A CLI that does not end when asked is ended.
+    if (child.exitCode === null) child.kill("SIGKILL");
+  }
+
+  async function talk(): Promise<OneShotAnswer> {
     await conn.request("initialize", {
       protocolVersion: 1,
       clientCapabilities: {},
@@ -61,8 +77,5 @@ export async function agyOneShot(o: OneShot): Promise<OneShotAnswer> {
     await conn.request("session/prompt", { sessionId, prompt: [{ type: "text", text: o.prompt }] });
     const plan = created._meta?.antigravity?.tier?.name;
     return { text, ...(typeof plan === "string" && plan ? { plan } : {}) };
-  } finally {
-    clearTimeout(timer);
-    conn.close();
   }
 }
