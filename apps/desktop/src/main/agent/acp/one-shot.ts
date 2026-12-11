@@ -2,7 +2,8 @@
 // (`/usage`, Q801), and later the websites' names (Q799). A session of its
 // own in an empty folder of Spaka's data, under the sandbox as always, with
 // no MCP server and no tool of Spaka's; closed after the answer.
-import { mkdirSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { join } from "node:path";
 import type { Effort } from "../../../shared/ipc";
 import { sandboxAvailable } from "../pi/shell";
 import { connect } from "./connection";
@@ -12,7 +13,7 @@ export type OneShot = {
   command: () => { cmd: string; args: string[] } | Promise<{ cmd: string; args: string[] }>;
   home: string;
   sandbox: boolean;
-  /** The empty folder it works in. */
+  /** Where its empty folder is made for each run, removed afterward. */
   dir: string;
   prompt: string;
   /** Added to the CLI's own instructions (Q794). */
@@ -24,67 +25,93 @@ export type OneShot = {
   log?: (line: string) => void;
 };
 
-/** What the CLI answered in words, and the maker's plan as it named it. */
-export type OneShotAnswer = { text: string; plan?: string };
+/**
+ * What the CLI answered in words after its last tool call, if any, how its
+ * turn ended, and the maker's plan as it named it.
+ */
+export type OneShotAnswer = { text: string; stopReason: string; tools: number; plan?: string };
 
 export async function agyOneShot(o: OneShot): Promise<OneShotAnswer> {
   // Q795: the CLI runs nowhere outside Spaka's sandbox.
   if (o.sandbox && !sandboxAvailable())
     throw new Error("Antigravity needs Spaka's sandbox, which this computer lacks.");
+  // Its own empty folder each time, removed afterward: nothing a run leaves is the next one's.
   mkdirSync(o.dir, { recursive: true });
-  const { cmd, args } = await o.command();
-  const child = spawnAgy({ cmd, args, cwd: o.dir, home: o.home, sandbox: o.sandbox });
-  let text = "";
-  const conn = connect(child, {
-    // biome-ignore lint/suspicious/noExplicitAny: ACP messages, read defensively
-    onUpdate: (p: any) => {
-      const c = p?.update?.content;
-      if (p?.update?.sessionUpdate === "agent_message_chunk" && c?.type === "text") text += c.text;
-    },
-    // Nothing to ask the maker here: any request of the CLI's is declined.
-    onRequest: async () => ({ action: "decline" }),
-    log: o.log,
-  });
+  const dir = mkdtempSync(join(o.dir, "run-"));
   let timer: ReturnType<typeof setTimeout> | undefined;
+  // The time given covers fetching the CLI too.
   const late = new Promise<never>((_, reject) => {
     timer = setTimeout(() => reject(new Error("Antigravity took too long to answer.")), o.timeoutMs ?? 60_000);
   });
+  let child: ReturnType<typeof spawnAgy> | undefined;
+  let conn: ReturnType<typeof connect> | undefined;
+  let text = "";
+  let tools = 0;
   try {
     return await Promise.race([talk(), late]);
   } finally {
     clearTimeout(timer);
-    conn.close();
-    // A CLI that does not end when asked, within a moment to write its files, is ended.
-    let grace: ReturnType<typeof setTimeout> | undefined;
-    await Promise.race([conn.exited, new Promise((r) => (grace = setTimeout(r, 2_000)))]);
-    clearTimeout(grace);
-    if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+    if (conn && child) {
+      conn.close();
+      // A CLI that does not end when asked, within a moment to write its files, is ended.
+      let grace: ReturnType<typeof setTimeout> | undefined;
+      await Promise.race([conn.exited, new Promise((r) => (grace = setTimeout(r, 2_000)))]);
+      clearTimeout(grace);
+      if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+    }
+    rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
   }
 
   async function talk(): Promise<OneShotAnswer> {
-    await conn.request("initialize", {
+    const { cmd, args } = await o.command();
+    child = spawnAgy({ cmd, args, cwd: dir, home: o.home, sandbox: o.sandbox });
+    const c = connect(child, {
+      // biome-ignore lint/suspicious/noExplicitAny: ACP messages, read defensively
+      onUpdate: (p: any) => {
+        const u = p?.update;
+        // What it says before a tool call is not its answer: "Let me look at the folder."
+        if (u?.sessionUpdate === "tool_call") {
+          tools++;
+          text = "";
+        }
+        if (u?.sessionUpdate === "agent_message_chunk" && u.content?.type === "text") text += u.content.text;
+      },
+      // Nothing to ask the maker here: any request of the CLI's is declined.
+      onRequest: async () => ({ action: "decline" }),
+      log: o.log,
+    });
+    conn = c;
+    await c.request("initialize", {
       protocolVersion: 1,
       clientCapabilities: {},
       clientInfo: { name: "Spaka", version: "1" },
     });
-    const created = await conn.request<{ sessionId: string; _meta?: { antigravity?: { tier?: { name?: unknown } } } }>(
+    const created = await c.request<{ sessionId: string; _meta?: { antigravity?: { tier?: { name?: unknown } } } }>(
       "session/new",
       {
-        cwd: o.dir,
+        cwd: dir,
         mcpServers: [],
         ...(o.systemPrompt ? { _meta: { antigravity: { systemPrompt: { append: o.systemPrompt } } } } : {}),
       },
     );
     const sessionId = created.sessionId;
-    if (o.model) await conn.request("session/set_config_option", { sessionId, configId: "model", value: o.model });
+    if (o.model) await c.request("session/set_config_option", { sessionId, configId: "model", value: o.model });
     if (o.effort)
-      await conn.request("session/set_config_option", {
+      await c.request("session/set_config_option", {
         sessionId,
         configId: "thinking_level",
         value: o.effort === "max" ? "xhigh" : o.effort,
       });
-    await conn.request("session/prompt", { sessionId, prompt: [{ type: "text", text: o.prompt }] });
+    const ended = await c.request<{ stopReason?: string }>("session/prompt", {
+      sessionId,
+      prompt: [{ type: "text", text: o.prompt }],
+    });
     const plan = created._meta?.antigravity?.tier?.name;
-    return { text, ...(typeof plan === "string" && plan ? { plan } : {}) };
+    return {
+      text,
+      stopReason: ended?.stopReason ?? "end_turn",
+      tools,
+      ...(typeof plan === "string" && plan ? { plan } : {}),
+    };
   }
 }

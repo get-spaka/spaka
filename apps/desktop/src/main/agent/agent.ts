@@ -222,7 +222,8 @@ export class Agent {
       if (this.o.nameWith) return nameFromReply(await this.o.nameWith(model, description));
       // Q799: Antigravity's models name websites through its CLI.
       if (accountOf(model) === "antigravity") {
-        if (!this.o.agy) return undefined;
+        // Its quota used up: no name to ask for (Q801).
+        if (!this.o.agy || this.troubles.get("antigravity") === "quota") return undefined;
         const reply = await this.o.agy.name(
           model.slice("antigravity/".length),
           NAMING_INSTRUCTIONS,

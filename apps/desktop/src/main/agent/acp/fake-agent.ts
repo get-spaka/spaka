@@ -19,7 +19,9 @@ export type FakeStep =
   /** The process ends in the middle of the turn. */
   | { exit: number }
   /** The prompt fails with this error, as the CLI answers one Google refused. */
-  | { fail: string };
+  | { fail: string }
+  /** The turn ends now, for this reason ("max_tokens", "refusal"). */
+  | { stop: string };
 
 export type FakeScript = {
   /** session/new refuses: no sign-in in Spaka's place, or one that ended. */
@@ -71,6 +73,7 @@ async function play(steps) {
     else if (step.waitCancel) { if (!cancelled) await new Promise((r) => { onCancel = r; }); return "cancelled"; }
     else if (step.exit !== undefined) process.exit(step.exit);
     else if (step.fail !== undefined) return { error: step.fail };
+    else if (step.stop !== undefined) return step.stop;
   }
   return "end_turn";
 }

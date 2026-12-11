@@ -133,7 +133,9 @@ export class AgyAccount {
    * effort; about 3 s, start-up included, on Matt's plan.
    */
   async name(model: string, instructions: string, description: string, timeoutMs: number): Promise<string> {
-    const { text } = await agyOneShot({
+    // A name downloads no CLI: the website's own session does, or the next sign-in.
+    if (!(this.o.installed?.() ?? true)) throw new Error("Antigravity's CLI is not downloaded yet.");
+    const { text, stopReason } = await agyOneShot({
       command: () => this.command(),
       home: this.o.home,
       sandbox: this.o.sandbox,
@@ -145,7 +147,8 @@ export class AgyAccount {
       timeoutMs,
       log: this.o.log,
     });
-    return text;
+    // A turn cut short (its tokens, a refusal) gives no name.
+    return stopReason === "end_turn" ? text : "";
   }
 
   /** `/usage` is being asked. */

@@ -1,9 +1,9 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { AgyAccount, tokenFile, usageReset } from "./account";
-import { FAKE_AGENT, type FakeScript } from "./fake-agent";
+import { FAKE_AGENT, type FakeScript, type FakeStep } from "./fake-agent";
 import { agyChoices } from "./models";
 
 let dir: string;
@@ -184,7 +184,7 @@ test("a website's name, asked of the CLI in an empty folder of its own, with Spa
     .map((l) => JSON.parse(l))
     .flatMap((l) => (l.received ? [l.received] : []));
   expect(received.find((r) => r.method === "session/new")?.params).toEqual({
-    cwd: join(home, "spaka-names"),
+    cwd: expect.stringContaining(join(home, "spaka-names", "run-")),
     mcpServers: [],
     _meta: { antigravity: { systemPrompt: { append: "Name it." } } },
   });
@@ -195,4 +195,40 @@ test("a website's name, asked of the CLI in an empty folder of its own, with Spa
   expect(received.find((r) => r.method === "session/prompt")?.params.prompt).toEqual([
     { type: "text", text: "Ma boulangerie à Lyon" },
   ]);
+});
+
+const chunk = (text: string): FakeStep => ({
+  update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text } },
+});
+
+test("a name is what the CLI says after its last tool call, in a folder of its own removed afterward", async () => {
+  const script: FakeScript = {
+    turns: [
+      [
+        chunk("Let me look at the folder."),
+        { update: { sessionUpdate: "tool_call", toolCallId: "t1", title: "list_dir", kind: "read" } },
+        { write: { path: "AGENTS.md", content: "left behind" } },
+        chunk("La Fournée de Léa"),
+      ],
+    ],
+  };
+  writeFileSync(process.env.FAKE_ACP_SCRIPT as string, JSON.stringify(script));
+  expect(await account().name("gemini-4-hydrogen", "", "Une boulangerie", 30_000)).toBe("La Fournée de Léa");
+  expect(readdirSync(join(home, "spaka-names"))).toEqual([]);
+});
+
+test("a turn cut short gives no name; nor does a CLI not downloaded yet", async () => {
+  writeFileSync(
+    process.env.FAKE_ACP_SCRIPT as string,
+    JSON.stringify({ turns: [[chunk("La Fournée"), { stop: "max_tokens" }]] } satisfies FakeScript),
+  );
+  expect(await account().name("gemini-4-hydrogen", "", "Une boulangerie", 30_000)).toBe("");
+  const absent = new AgyAccount({
+    home,
+    command: async () => ({ cmd: process.execPath, args: [agentFile] }),
+    sandbox: false,
+    installed: () => false,
+    changed: () => {},
+  });
+  await expect(absent.name("gemini-4-hydrogen", "", "Une boulangerie", 30_000)).rejects.toThrow("not downloaded");
 });
