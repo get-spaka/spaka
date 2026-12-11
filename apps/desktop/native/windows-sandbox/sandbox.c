@@ -70,10 +70,9 @@ static BOOL has_entry(PACL acl, PSID sid, DWORD mask, BYTE inherit) {
 }
 
 // Grants `sid` the access `mask` on `path` and, inherited, on all it holds:
-// SetSecurityInfo writes it down to each file once. The folder is opened
-// itself, never through a junction or a link put in its place (a confined
-// program may write where a website's folder is): one is refused, as is
-// anything but a folder.
+// SetSecurityInfo writes it down to each file once. The folder (or file) is
+// opened itself, never through a junction or a link put in its place (a
+// confined program may write where a website's folder is): one is refused.
 static DWORD grant_tree(const wchar_t *path, PSID sid, DWORD mask) {
   HANDLE dir = CreateFileW(path, READ_CONTROL | WRITE_DAC, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
                            OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, NULL);
@@ -84,7 +83,7 @@ static DWORD grant_tree(const wchar_t *path, PSID sid, DWORD mask) {
     CloseHandle(dir);
     return err;
   }
-  if ((info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) || !(info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) {
+  if (info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) {
     CloseHandle(dir);
     return ERROR_CANT_ACCESS_FILE;
   }
