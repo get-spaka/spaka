@@ -5,14 +5,15 @@
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { Effort } from "../../../shared/ipc";
-import { sandboxAvailable } from "../pi/shell";
 import { connect } from "./connection";
-import { ensureHome, spawnAgy } from "./spawn";
+import { type AgyCommand, type AgyWindows, ensureHome, NO_SANDBOX, sandboxMissing, spawnAgy } from "./spawn";
 
 export type OneShot = {
-  command: () => { cmd: string; args: string[] } | Promise<{ cmd: string; args: string[] }>;
+  command: () => AgyCommand | Promise<AgyCommand>;
   home: string;
   sandbox: boolean;
+  /** On Windows, Spaka's sandbox (ADR 0019). */
+  windows?: AgyWindows;
   /** Where its empty folder is made for each run, removed afterward. */
   dir: string;
   prompt: string;
@@ -56,8 +57,7 @@ function sweep(parent: string) {
 
 export async function agyOneShot(o: OneShot): Promise<OneShotAnswer> {
   // Q795: the CLI runs nowhere outside Spaka's sandbox.
-  if (o.sandbox && !sandboxAvailable())
-    throw new Error("Antigravity needs Spaka's sandbox, which this computer lacks.");
+  if (sandboxMissing(o)) throw new Error(NO_SANDBOX);
   // Its own empty folder each time, removed afterward: nothing a run leaves is the next one's.
   ensureHome(o.home);
   mkdirSync(o.dir, { recursive: true });
@@ -70,7 +70,7 @@ export async function agyOneShot(o: OneShot): Promise<OneShotAnswer> {
   const late = new Promise<never>((_, reject) => {
     timer = setTimeout(() => reject(new Error("Antigravity took too long to answer.")), o.timeoutMs ?? 60_000);
   });
-  let child: ReturnType<typeof spawnAgy> | undefined;
+  let child: Awaited<ReturnType<typeof spawnAgy>> | undefined;
   let conn: ReturnType<typeof connect> | undefined;
   let text = "";
   try {
@@ -96,10 +96,12 @@ export async function agyOneShot(o: OneShot): Promise<OneShotAnswer> {
   }
 
   async function talk(): Promise<OneShotAnswer> {
-    const { cmd, args } = await o.command();
+    const { cmd, args, readable } = await o.command();
     // Past its time while the CLI was fetched: it is not started for nothing.
     if (settled) throw new Error("Antigravity took too long to answer.");
-    child = spawnAgy({ cmd, args, cwd: dir, home: o.home, sandbox: o.sandbox });
+    child = await spawnAgy({ cmd, args, cwd: dir, home: o.home, sandbox: o.sandbox, windows: o.windows, readable });
+    // Past its time while it was confined: ended at once.
+    if (settled) child.kill();
     const c = connect(child, {
       // biome-ignore lint/suspicious/noExplicitAny: ACP messages, read defensively
       onUpdate: (p: any) => {

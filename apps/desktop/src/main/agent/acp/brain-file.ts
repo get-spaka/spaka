@@ -5,10 +5,10 @@
 // maker's own files to the website. So the place is built from Spaka's own
 // folder for the CLI, never by following a link, and the file is opened with
 // no link on its path: on macOS with O_NOFOLLOW_ANY, which refuses one at any
-// step, at once. Windows and Linux run the CLI with no sandbox of Spaka's
-// (plan antigravity.md, slice 9): there, the file is checked as it is.
+// step, at once. Elsewhere (on Windows, a junction the CLI made), the file
+// opened is checked afterward to be the one its real path names, inside the place.
 import { constants } from "node:fs";
-import { open } from "node:fs/promises";
+import { open, stat } from "node:fs/promises";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { real } from "./spawn";
 
@@ -71,6 +71,9 @@ export async function readBrainFile(home: string, path: string, maxBytes: number
     if (!info.isFile()) return { problem: "not-a-file" };
     // A hard link to a file elsewhere is no file the CLI made.
     if (info.nlink > 1) return { problem: "outside" };
+    // Without O_NOFOLLOW_ANY, a link swapped in on the way: the file opened must be
+    // the one the place's real path names now, which no link can make both.
+    if (process.platform !== "darwin" && !(await sameAsInBrain(home, path, info))) return { problem: "outside" };
     if (info.size > maxBytes) return { problem: "too-large" };
     const bytes = Buffer.alloc(info.size);
     let read = 0;
@@ -83,4 +86,12 @@ export async function readBrainFile(home: string, path: string, maxBytes: number
   } finally {
     await handle.close();
   }
+}
+
+/** Whether the file opened (`opened`) is the file at `path`'s real path, inside the place. */
+async function sameAsInBrain(home: string, path: string, opened: { dev: number; ino: number }): Promise<boolean> {
+  const file = inBrain(home, path);
+  if (!file) return false;
+  const now = await stat(real(file)).catch(() => undefined);
+  return !!now && now.dev === opened.dev && now.ino === opened.ino;
 }

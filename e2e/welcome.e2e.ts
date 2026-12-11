@@ -51,14 +51,14 @@ describe("the welcome screen", () => {
           .locator(`[data-group="${group}"]`)
           .locator(":scope > div > [data-testid]")
           .evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")));
-      // Google AI only on macOS until its Windows sandbox (plan antigravity.md, slice 9).
-      const mac = process.platform === "darwin";
+      // Google AI wherever Spaka's sandbox runs it: macOS and Windows, not Linux.
+      const offered = process.platform !== "linux";
       expect(await listed("plan")).toEqual([
         "welcome-claude",
         "welcome-chatgpt",
-        ...(mac ? ["welcome-antigravity"] : []),
+        ...(offered ? ["welcome-antigravity"] : []),
       ]);
-      if (mac) expect(await w.getByTestId("welcome-antigravity").textContent()).toContain("Google AI");
+      if (offered) expect(await w.getByTestId("welcome-antigravity").textContent()).toContain("Google AI");
       expect(await listed("key")).toEqual([
         "welcome-openai",
         "welcome-gemini",
@@ -98,12 +98,12 @@ describe("the welcome screen", () => {
 
   // Q805: Google AI's sign-in stays in its row, with a fake of the CLI's own
   // `login`: waiting for the browser, then a code instead, which connects it.
-  test.skipIf(process.platform !== "darwin")(
+  test.skipIf(process.platform === "linux")(
     "Google AI signs in in its row, with a code instead of the browser (Q805), then their order moved with the keys (Q808)",
     async () => {
       const dir = mkdtempSync(join(tmpdir(), "spaka-fake-agy-"));
       try {
-        const w = await fresh({ SPAKA_AGY: writeFakeAgy(dir), SPAKA_AGY_FAKE_LOGIN: "1" });
+        const w = await fresh({ ...writeFakeAgy(dir), SPAKA_AGY_FAKE_LOGIN: "1" });
         const row = w.getByTestId("welcome-antigravity");
         await w.getByTestId("welcome-antigravity-open").click();
         await w.getByTestId("welcome-antigravity-open-page").waitFor();

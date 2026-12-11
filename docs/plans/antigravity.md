@@ -2,7 +2,7 @@
 
 Decisions Q789-Q802 (`docs/v2.0-decisions.md`, section "Antigravity on a Google AI subscription"). Spike 6's report: `docs/spikes/antigravity.md`; its code on the branch `spike/antigravity`, not merged.
 
-## Status (2026-12-11): slices 0 to 8 built
+## Status (2026-12-11): slices 0 to 9 built, 9 to try on a real PC
 
 | Slice | Done | Commits |
 |---|---|---|
@@ -14,8 +14,8 @@ Decisions Q789-Q802 (`docs/v2.0-decisions.md`, section "Antigravity on a Google 
 | 5. The names | 2026-12-11 | #190 (976077ad) |
 | 6. Antigravity's own images | 2026-12-11 | #191 (a2b54493), with the sandbox's fix #192 (9a6aa9a5) |
 | 7. The visual proposals | 2026-12-11 | #191 (a2b54493; Q803-Q808) |
-| 8. The screens | 2026-12-11 | this branch's pull request |
-| 9. Windows | | |
+| 8. The screens | 2026-12-11 | #193 (8ce270fb) |
+| 9. Windows | 2026-12-11, Matt's try on a PC to come | this branch's pull request |
 | 10. The help, the site, privacy | | |
 | 11. The real checks and the release | | |
 
@@ -269,6 +269,13 @@ Following slice 2's first try:
 - the CLI's Windows build (`.exe`), its sha256 and its signature, in the pin;
 - under Spaka's Windows sandbox, with its own terminal (a pseudo-console) and its paths;
 - tried on the Windows CI with the fake agent, and by Matt on a real PC with his sign-in.
+
+As built:
+- `spawnAgy` runs the CLI through `spaka-sandbox.exe` (ADR 0019): its restricted token writes in the folder it works in, its home and the agent's temporary folder (`TEMP` and `TMP`), and reads its own folder. The sign-in, the sign-out, the names, `/usage` and the sessions all start it there; with no sandbox, it is refused before anything is downloaded (`sandboxMissing`).
+- Google AI is offered wherever Spaka's sandbox runs the CLI: macOS and Windows, not Linux.
+- Reading a file of the CLI's (its images, its plan) has no `O_NOFOLLOW_ANY` on Windows: the file opened is checked afterward to be the one its real path names inside its place (same volume and file index), which a junction swapped in can't make.
+- Checked on the Windows CI: a sign-in and a name with fakes run by node under the token, its home written and nothing beside it; a junction in its place leads nowhere; the welcome screen's sign-in by code (`e2e/fixtures/fake-agy.ts` is a node script there, `SPAKA_AGY_SCRIPT`).
+- Left to Matt's PC, with his sign-in: Google reached from under the token (Schannel fails there, Q611: the CLI must use its own TLS), its token kept in a file, its terminal (a pseudo-console) under the token and its job's limits, and the browser's sign-in.
 
 ### 10. The help, the site, privacy
 

@@ -12,8 +12,7 @@
 //   standard input. For a browser that cannot come back to this computer.
 // - `agy logout` clears the token.
 import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
-import { sandboxAvailable } from "../pi/shell";
-import { spawnAgy } from "./spawn";
+import { type AgyCommand, type AgyWindows, NO_SANDBOX, sandboxMissing, spawnAgy } from "./spawn";
 
 export type AgyLoginState = {
   signingIn: boolean;
@@ -31,7 +30,7 @@ export type AgyLoginState = {
 
 export type AgyLoginOptions = {
   /** The CLI to run, downloaded the first time; `signal` stops a download a cancelled sign-in waited for. */
-  command: (signal?: AbortSignal) => Promise<{ cmd: string; args: string[] }>;
+  command: (signal?: AbortSignal) => Promise<AgyCommand>;
   home: string;
   changed: () => void;
   log?: (line: string) => void;
@@ -40,6 +39,8 @@ export type AgyLoginOptions = {
    * included, which `login` and `logout` would otherwise follow out of it.
    */
   sandbox?: boolean;
+  /** On Windows, Spaka's sandbox (ADR 0019). */
+  windows?: AgyWindows;
   /** How long `agy logout` may take; 15 s unless said. */
   logoutTimeoutMs?: number;
 };
@@ -211,9 +212,8 @@ export class AgyLogin {
   ): Promise<ChildProcessWithoutNullStreams | undefined>;
   private async spawn(argv: string[], wanted = () => true, signal?: AbortSignal) {
     // Q795: the CLI runs nowhere outside Spaka's sandbox, its sign-in included; nothing is downloaded for nothing.
-    if (this.o.sandbox && !sandboxAvailable())
-      throw new Error("Antigravity needs Spaka's sandbox, which this computer lacks.");
-    const { cmd, args } = await this.o.command(signal);
+    if (sandboxMissing({ sandbox: !!this.o.sandbox, windows: this.o.windows })) throw new Error(NO_SANDBOX);
+    const { cmd, args, readable } = await this.o.command(signal);
     if (!wanted()) return undefined;
     return spawnAgy({
       cmd,
@@ -221,6 +221,8 @@ export class AgyLogin {
       cwd: this.o.home,
       home: this.o.home,
       sandbox: !!this.o.sandbox,
+      windows: this.o.windows,
+      readable,
       acp: false,
     });
   }

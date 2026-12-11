@@ -9,9 +9,11 @@ import {
   utimesSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
+import { builtSandbox } from "../sandbox-for-tests";
+import { windowsConfine } from "../windows-sandbox";
 import { AgyAccount, besideHome, tokenFile, usageReset } from "./account";
 import { FAKE_AGENT, type FakeScript, type FakeStep } from "./fake-agent";
 import { agyChoices } from "./models";
@@ -294,4 +296,25 @@ test.skipIf(process.platform === "win32")(
     await a.signOut();
     expect(existsSync(join(makers, "antigravity-cli", "antigravity-oauth-token"))).toBe(true);
   },
+);
+
+// Slice 9: on Windows, a website's name asked of the CLI under Spaka's restricted
+// token (ADR 0019): its ACP over the launcher's pipes, its run's folder and its home granted.
+test.runIf(process.platform === "win32")(
+  "on Windows, a name is asked of the CLI under Spaka's sandbox",
+  async () => {
+    writeFileSync(process.env.FAKE_ACP_SCRIPT as string, JSON.stringify({ turns: [[chunk("Chez Léa")]] }));
+    mkdirSync(home, { recursive: true });
+    // Its log where it may write: its home.
+    process.env.FAKE_ACP_LOG = join(home, "agent.log");
+    const a = new AgyAccount({
+      home,
+      command: async () => ({ cmd: process.execPath, args: [agentFile], readable: [dir] }),
+      sandbox: true,
+      windows: { confine: windowsConfine(builtSandbox(), homedir(), {}), tmp: join(dir, "tmp") },
+      changed: () => {},
+    });
+    expect(await a.name("gemini-4-hydrogen", "Name it.", "Ma boulangerie", 60_000)).toBe("Chez Léa");
+  },
+  120_000,
 );

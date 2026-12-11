@@ -16,7 +16,6 @@ import { type AssembledSkills, readSkill } from "../../skills/skills";
 import { outcomeOf } from "../account-trouble";
 import { Activities } from "../activity";
 import type { InstructionsFamily, SkillListing } from "../instructions";
-import { sandboxAvailable } from "../pi/shell";
 import { ASK_TOOL, PLAN_APPROVED, PLAN_REFUSED, PLAN_WRITERS, Waits } from "../questions";
 import type { AgentKit, AgentRunner, PlanDecision } from "../runner";
 import type { SessionDeps, SessionHandlers } from "../session";
@@ -26,20 +25,22 @@ import { readBrainFile } from "./brain-file";
 import { type AcpConnection, connect, rpcError } from "./connection";
 import { keepImageTool } from "./keep-image";
 import { type McpHttp, type McpTool, serveMcp } from "./mcp-http";
-import { ensureHome, real, spawnAgy } from "./spawn";
+import { type AgyCommand, type AgyWindows, ensureHome, NO_SANDBOX, real, sandboxMissing, spawnAgy } from "./spawn";
 
 const hasGenerateImage = (kit: AgentKit) => spakaTools(kit.tools).some((d) => d.name === "generate_image");
 
 export type AcpDeps = {
   /** The CLI to run, before the ACP arguments Spaka adds: Spaka's pinned copy (Q800), downloaded at first use. */
-  command(): { cmd: string; args: string[] } | Promise<{ cmd: string; args: string[] }>;
+  command(): AgyCommand | Promise<AgyCommand>;
   /** Antigravity's own place in Spaka's data: its settings, its sign-in and its conversations (Q796). */
   home: string;
   kit(project: ProjectInfo): AgentKit;
   instructions(family: InstructionsFamily, skills: SkillListing[], search: boolean, ownImages?: boolean): string;
   skills?: SessionDeps["skills"];
-  /** Antigravity's whole process under Spaka's sandbox profile, on macOS (Q795). */
+  /** Antigravity's whole process under Spaka's sandbox (Q795): its profile on macOS, its token on Windows. */
   sandbox: boolean;
+  /** On Windows, Spaka's sandbox (ADR 0019). */
+  windows?: AgyWindows;
   /** Folders it may read besides the project, its own place and its install. */
   readable: string[];
   log?: (line: string) => void;
@@ -220,8 +221,7 @@ export class AcpSession implements AgentRunner {
       return r;
     };
     // Q795: --dangerously-skip-permissions is only safe inside Spaka's sandbox.
-    if (this.deps.sandbox && !sandboxAvailable())
-      throw new Error("Antigravity needs Spaka's sandbox, which this computer lacks.");
+    if (sandboxMissing(this.deps)) throw new Error(NO_SANDBOX);
     // As the CLI says it (1.5.28), so that the account's trouble follows (Q776).
     if (this.deps.signedIn && !this.deps.signedIn()) throw new Error("Authentication required");
     ensureHome(this.deps.home);
@@ -235,15 +235,21 @@ export class AcpSession implements AgentRunner {
       throw gone();
     }
     this.mcp = mcp;
-    const { cmd, args } = await step(Promise.resolve(this.deps.command()));
-    const child = spawnAgy({
+    const { cmd, args, readable } = await step(Promise.resolve(this.deps.command()));
+    const child = await spawnAgy({
       cmd,
       args,
       cwd: this.project.path,
       home: this.deps.home,
       sandbox: this.deps.sandbox,
-      readable: [...this.deps.readable, ...(skills ? [skills.dir] : [])],
+      windows: this.deps.windows,
+      readable: [...this.deps.readable, ...(readable ?? []), ...(skills ? [skills.dir] : [])],
     });
+    if (!alive()) {
+      child.kill();
+      mcp.close();
+      throw gone();
+    }
     const conn = connect(child, {
       onUpdate: (p) => this.onUpdate(p),
       onRequest: (m, p) => this.onRequest(m, p),

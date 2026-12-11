@@ -59,3 +59,18 @@ test("a file of the CLI's place is read, at most its limit", async () => {
   expect(await readBrainFile(home, file, 100)).toMatchObject({ bytes: Buffer.from("the plan") });
   expect(await readBrainFile(home, file, 3)).toEqual({ problem: "too-large" });
 });
+
+// Slice 9: on Windows the CLI may make a junction (no right needed); a file reached
+// through one, or through a junction swapped in, is not read.
+test.runIf(process.platform === "win32")("on Windows, a file reached through a junction is not read", async () => {
+  const outside = join(dir, "maker");
+  mkdirSync(outside);
+  writeFileSync(join(outside, "secret.png"), "the maker's own");
+  const session = join(home, ".gemini", "antigravity-cli", "brain", "s2");
+  symlinkSync(outside, session, "junction");
+  expect(await readBrainFile(home, join(session, "secret.png"), 1000)).toEqual({ problem: "outside" });
+  // Its own file, read.
+  writeFileSync(join(home, ".gemini", "antigravity-cli", "brain", "s1", "own.png"), "own");
+  const own = await readBrainFile(home, join(home, ".gemini", "antigravity-cli", "brain", "s1", "own.png"), 1000);
+  expect("bytes" in own && own.bytes.toString()).toBe("own");
+});

@@ -10,7 +10,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { homedir, hostname } from "node:os";
-import { join, relative, sep } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { query } from "@anthropic-ai/claude-agent-sdk";
 import { type BuildIO, normalBasePath, slug as siteSlug } from "@spaka/builder";
@@ -936,6 +936,10 @@ async function main() {
     [imageModelOf(project) && "images", gitSync.settings(project.id) && "git"].filter(Boolean).join(",");
   // Antigravity's own place in Spaka's data: its settings, its sign-in, its conversations (Q796).
   const agyHome = process.env.SPAKA_AGY_HOME || join(userData, "antigravity");
+  // On Windows, under the restricted token of ADR 0019, its temporary files in the agent's folder.
+  const agyWindows = sandbox ? { confine: sandbox.confine, tmp: sandbox.agentTmp } : undefined;
+  // A stand-in for tests: a script the program named by SPAKA_AGY runs (a node on Windows).
+  const agyScript = process.env.SPAKA_AGY_SCRIPT;
   const agy = new AgyAccount({
     home: agyHome,
     command: async (onProgress, signal) => ({
@@ -943,11 +947,13 @@ async function main() {
         process.env.SPAKA_AGY && process.env.SPAKA_AGY !== "1"
           ? process.env.SPAKA_AGY
           : await ensureAgy(userData, { onProgress, signal }),
-      args: [],
+      args: agyScript ? [agyScript] : [],
+      ...(agyScript ? { readable: [dirname(agyScript)] } : {}),
     }),
     sandbox: true,
-    // Its sandbox is macOS's for now: on Windows it waits for slice 9 of the plan.
-    available: process.platform === "darwin",
+    windows: agyWindows,
+    // Wherever Spaka's sandbox runs it: macOS's profile, Windows' restricted token (slice 9).
+    available: process.platform === "darwin" || !!agyWindows,
     installed: () => (!!process.env.SPAKA_AGY && process.env.SPAKA_AGY !== "1") || existsSync(agyProgram(userData)),
     changed: () => agent && ipc.emit("agent:status", agent.status()),
     log: (line) => log("antigravity", line),
@@ -1006,6 +1012,7 @@ async function main() {
         instructionsFor(settings.get().replyStyle, family, listed, search, ownImages),
       skills,
       sandbox: true,
+      windows: agyWindows,
       readable: launcher.readable,
     },
     agy,
