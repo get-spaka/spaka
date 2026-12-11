@@ -16,6 +16,7 @@ import {
   grant,
   grantArgs,
   longPath,
+  protectProcess,
   standInEnv,
   type WindowsSandbox,
   windowsConfine,
@@ -275,6 +276,64 @@ describe.skipIf(process.platform !== "win32")("the confinement, on Windows", () 
       expect(sleeper.exitCode).toBeNull();
     } finally {
       sleeper.kill();
+    }
+  }, 120_000);
+
+  // Q811: a confined program can't read the memory of Spaka's unconfined
+  // processes: its main process (this test's Node stands in for it), which holds
+  // the providers' keys and the git tokens, closed as the app closes its own at
+  // start-up, and a launcher, which closes its own. The maker's default access
+  // list let the logon session's SID, which confined programs hold, read them
+  // (Get-Process's modules are read from the process's memory; its start time
+  // asks for querying it, which the logon session's SID was granted too).
+  test("a confined program can't read the memory of Spaka's unconfined processes", async () => {
+    const pidFile = join(granted, "sleeper-pid.txt");
+    const [file, args] = confined(sandbox, windowsPowerShell(), [
+      "-NoProfile",
+      "-NonInteractive",
+      "-Command",
+      `Set-Content -Path '${pidFile}' -Value $PID; Start-Sleep -Seconds 60`,
+    ]);
+    // Started before this process is closed: the launcher closes its own.
+    const launcher = spawn(file, args, { env, cwd: granted, windowsHide: true });
+    let said = "";
+    launcher.stderr?.on("data", (c: Buffer) => (said += c));
+    try {
+      protectProcess(sandbox);
+      // The program it confines runs: the launcher closed itself before starting it.
+      const written = () => existsSync(pidFile) && /^\d+$/.test(readFileSync(pidFile, "utf8").trim());
+      for (let i = 0; i < 200 && !written(); i++) await new Promise((r) => setTimeout(r, 100));
+      expect(written(), said).toBe(true);
+      const t = (name: string, pid: string) => [
+        `t ${name}_query { $s = (Get-Process -Id ${pid}).StartTime; if (-not $s) { throw 'none' } }`,
+        `t ${name}_modules { $m = (Get-Process -Id ${pid}).Modules; if (-not $m) { throw 'none' } }`,
+      ];
+      const probe = [
+        "$ErrorActionPreference = 'Stop'",
+        'function t($n, [scriptblock]$b) { try { $null = & $b; "$n=yes" } catch { "$n=no" } }',
+        ...t("main", String(process.pid)),
+        ...t("launcher", String(launcher.pid)),
+        // The same probes work on a process the confined program may open: its own.
+        ...t("self", "$PID"),
+      ].join("; ");
+      const [probeFile, probeArgs] = confined(sandbox, windowsPowerShell(), [
+        "-NoProfile",
+        "-NonInteractive",
+        "-Command",
+        probe,
+      ]);
+      const out = await run(probeFile, probeArgs, { env, cwd: granted });
+      expect(results(out.out), out.out).toEqual({
+        main_query: "no",
+        main_modules: "no",
+        launcher_query: "no",
+        launcher_modules: "no",
+        self_query: "yes",
+        self_modules: "yes",
+      });
+      expect(launcher.exitCode).toBeNull();
+    } finally {
+      launcher.kill();
     }
   }, 120_000);
 

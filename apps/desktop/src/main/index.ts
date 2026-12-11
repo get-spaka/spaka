@@ -95,6 +95,7 @@ import { TurnChecks } from "./agent/turn-checks";
 import {
   type Grants,
   longPath,
+  protectProcess,
   standInEnv,
   windowsConfine,
   windowsPowerShell,
@@ -223,6 +224,24 @@ process.on("uncaughtException", (error) => {
 
 app.setName("Spaka");
 
+// On Windows, Spaka's sandbox (ADR 0019): its launcher, and Spaka's own process
+// closed to the confined programs before it starts any (Q811), and so all it
+// starts unconfined, the agents' programs among them: the maker's default access
+// list would let them read its memory, the providers' keys and the git tokens in it.
+const windowsTools =
+  process.platform === "win32"
+    ? windowsSandbox(app.isPackaged ? join(process.resourcesPath, "sandbox") : join(here, "../sandbox"))
+    : undefined;
+let unprotected: string | undefined;
+if (windowsTools) {
+  try {
+    protectProcess(windowsTools);
+  } catch (error) {
+    unprotected = (error as Error).message;
+    console.error(`Spaka's sandbox: ${unprotected}`);
+  }
+}
+
 async function main() {
   if (!env.background && !app.requestSingleInstanceLock()) return app.quit();
   // Windows names the app's notifications by this id (the installer's shortcut carries it too).
@@ -231,6 +250,7 @@ async function main() {
   // The app's log (Q778), in its data folder: what a check or a maker sends back when something hung.
   openLog(join(app.getPath("userData"), "logs"));
   log("app", "started", { version: app.getVersion(), platform: process.platform, background: !!env.background });
+  if (unprotected) log("app", "process not protected", { error: unprotected });
   // A packaged app has its icon in its bundle; a development run shows it in the Dock all the same.
   if (!app.isPackaged && !env.background) app.dock?.setIcon(join(here, "../../build/icon.png"));
 
@@ -528,29 +548,23 @@ async function main() {
   const launcher = nodeLauncher(userData);
   // On Windows, Spaka's sandbox (ADR 0019): its SID granted the projects, the
   // agent's temporary folder and the app's own, at once and in the background.
-  const sandbox =
-    process.platform === "win32"
-      ? (() => {
-          const tools = windowsSandbox(
-            app.isPackaged ? join(process.resourcesPath, "sandbox") : join(here, "../sandbox"),
-          );
-          // The agent's own temporary folder: the maker's is not granted.
-          // By its long name: the system's temporary folder often comes as a short one.
-          const made = join(app.getPath("temp"), "Spaka", "agent");
-          mkdirSync(made, { recursive: true });
-          const agentTmp = longPath(made);
-          mkdirSync(env.projectsDir, { recursive: true });
-          const confine = windowsConfine(tools, homedir(), {
-            write: [env.projectsDir, agentTmp],
-            read: [
-              ...launcher.readable,
-              app.isPackaged ? join(process.resourcesPath, "hosts") : join(here, "../hosts"),
-            ],
-          });
-          confine.ready.catch((error: Error) => console.error(`Spaka's sandbox: ${error.message}`));
-          return { tools, confine, agentTmp };
-        })()
-      : undefined;
+  const sandbox = windowsTools
+    ? (() => {
+        const tools = windowsTools;
+        // The agent's own temporary folder: the maker's is not granted.
+        // By its long name: the system's temporary folder often comes as a short one.
+        const made = join(app.getPath("temp"), "Spaka", "agent");
+        mkdirSync(made, { recursive: true });
+        const agentTmp = longPath(made);
+        mkdirSync(env.projectsDir, { recursive: true });
+        const confine = windowsConfine(tools, homedir(), {
+          write: [env.projectsDir, agentTmp],
+          read: [...launcher.readable, app.isPackaged ? join(process.resourcesPath, "hosts") : join(here, "../hosts")],
+        });
+        confine.ready.catch((error: Error) => console.error(`Spaka's sandbox: ${error.message}`));
+        return { tools, confine, agentTmp };
+      })()
+    : undefined;
   // A website's packages (ADR 0013): Spaka's own pnpm, and its rules on public signals (Q500).
   const packages = new Packages({
     folders: pnpmFolders(userData),

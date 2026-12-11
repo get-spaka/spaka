@@ -3,7 +3,7 @@
 // a restricted token that lets it write only in the folders granted to
 // Spaka's SID, and read neither the maker's files nor their folder. Spaka
 // grants the SID its folders, then starts each confined program through it.
-import { execFile } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { realpathSync } from "node:fs";
 import nodePath, { win32 } from "node:path";
 
@@ -88,6 +88,27 @@ export function grant(sandbox: WindowsSandbox, grants: Grants, as?: SandboxIdent
       error ? failed(new Error(String(err).trim() || error.message)) : done(),
     ),
   );
+}
+
+/**
+ * Closes an unconfined process of Spaka's to the confined programs (Q811):
+ * its access list and its threads', and those of all it starts from then on,
+ * let in the maker and the system alone. The maker's default access list lets
+ * the logon session's SID, which every confined program holds, read a
+ * process's memory, where Spaka's main process keeps the providers' keys and
+ * the git tokens. Throws with what the launcher said when it failed.
+ */
+export function protectProcess(sandbox: WindowsSandbox, pid: number = process.pid): void {
+  try {
+    execFileSync(sandbox.launcher, ["--protect", String(pid)], {
+      windowsHide: true,
+      timeout: 30_000,
+      stdio: ["ignore", "ignore", "pipe"],
+    });
+  } catch (error) {
+    const said = String((error as { stderr?: Buffer }).stderr ?? "").trim();
+    throw new Error(said || (error as Error).message);
+  }
 }
 
 /**
