@@ -80,8 +80,6 @@ test.runIf(process.platform === "win32")(
     expect("bytes" in own && own.bytes.toString()).toBe("own");
     expect(await readBrainFile(home, join(brain, "s2", "secret.png"), 1000, windows)).toEqual({ problem: "outside" });
     expect(await readBrainFile(home, join(brain, "s1", "none.png"), 1000, windows)).toEqual({ problem: "missing" });
-    // With no sandbox given, nothing is read on Windows.
-    expect(await readBrainFile(home, join(brain, "s1", "own.png"), 1000)).toEqual({ problem: "outside" });
   },
   120_000,
 );

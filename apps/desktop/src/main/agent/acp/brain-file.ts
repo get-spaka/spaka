@@ -73,7 +73,9 @@ export async function readBrainFile(
 ): Promise<BrainRead> {
   const file = inBrain(home, path);
   if (!file) return { problem: "outside" };
-  if (process.platform === "win32") return windows ? readConfined(windows, file, maxBytes) : { problem: "outside" };
+  // On Windows under Spaka's sandbox, read under the CLI's SID; a CLI run without
+  // it (checks only: Spaka never runs it so) is read as on Linux.
+  if (process.platform === "win32" && windows) return readConfined(windows, file, maxBytes);
   const handle = await openNoLinks(file).catch((e: NodeJS.ErrnoException) => e);
   if (handle instanceof Error) return { problem: handle.code === "ELOOP" ? "outside" : "missing" };
   try {
@@ -126,13 +128,16 @@ async function readConfined(windows: AgyWindows, file: string, maxBytes: number)
       program,
       args,
       { cwd: windows.tmp, env, windowsHide: true, timeout: 60_000, maxBuffer: Math.ceil(maxBytes * 1.4) + 1024 },
-      (error, out) => {
+      (error, out, err) => {
         const code = (error as { code?: unknown } | null)?.code;
         if (code === 3) return done({ problem: "missing" });
         if (code === 4) return done({ problem: "not-a-file" });
         if (code === 5) return done({ problem: "too-large" });
         // Refused under its SID (a junction to the maker's files), or anything else gone wrong.
-        if (error) return done({ problem: "outside" });
+        if (error) {
+          console.warn(`Antigravity's file ${file} was not read: ${String(err).trim() || error.message}`);
+          return done({ problem: "outside" });
+        }
         const [base64, time] = String(out).trim().split(" ");
         done({ bytes: Buffer.from(base64 ?? "", "base64"), mtimeMs: Number(time) || 0 });
       },
