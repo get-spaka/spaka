@@ -99,17 +99,17 @@ test("when the quota comes back, from agy usage: the latest of the Gemini models
   expect(usageReset(usage(0.92, 0.0002))).toEqual({ usedUp: true, until: Date.parse("2026-12-10T21:46:00Z") });
 });
 
-test("a limit the CLI prints with no fraction (a field holding nothing is left out) is used up, if it has a reset time", () => {
+test("a limit the CLI prints with no fraction (a field holding nothing is left out) has none left", () => {
   const omitted = usage(0.92, 0);
   const five = omitted.command.data.groups[0]?.buckets[1] as { remaining_fraction?: number };
   delete five.remaining_fraction;
   expect(usageReset(omitted)).toEqual({ usedUp: true, until: Date.parse("2026-12-10T21:46:00Z") });
-  // Neither a fraction nor a time: untouched, as the CLI prints a limit nothing used.
-  const untouched = usage(0.92, 0.5);
-  const b = untouched.command.data.groups[0]?.buckets[1] as { remaining_fraction?: number; reset_time?: string };
+  // Without its reset time too: used up, with no time known.
+  const bare = usage(0.92, 0.5);
+  const b = bare.command.data.groups[0]?.buckets[1] as { remaining_fraction?: number; reset_time?: string };
   delete b.remaining_fraction;
   delete b.reset_time;
-  expect(usageReset(untouched)).toEqual({ usedUp: false });
+  expect(usageReset(bare)).toEqual({ usedUp: true });
 });
 
 test("agy usage's JSON is its last line that is one: a notice printed before it is not", async () => {

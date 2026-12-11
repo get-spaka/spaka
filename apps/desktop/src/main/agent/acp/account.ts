@@ -311,7 +311,10 @@ export async function readUsage(o: {
     });
   });
   if (code !== 0) throw new Error(`agy usage ended with ${code}: ${(err || out).trim().slice(-300)}`);
-  // Its JSON, the last line that is one: a notice the CLI might print before it is not.
+  // Its JSON, whole; else the last line that is one, a notice the CLI might print before it left out.
+  try {
+    return JSON.parse(out) as AgyUsage;
+  } catch {}
   const json = out
     .split(/\r?\n/)
     .reverse()
@@ -328,17 +331,16 @@ const EMPTY = 0.001;
  * latest reset of their limits with nothing left. None empty: not used up. No
  * limit read: used up, as the CLI said, with no time.
  *
- * The CLI leaves out a field that holds nothing (a limit untouched has no
- * reset time): a limit with a reset time and no fraction is taken as used
- * up, one with neither as untouched.
+ * The CLI leaves out a field that holds nothing (a limit untouched prints
+ * its fraction, 1, and no reset time): a limit with no fraction has none left.
  */
 export function usageReset(usage: AgyUsage): UsageReset {
   const group = usage.command?.data?.groups?.find(
     (g) => /gemini/i.test(g.name ?? "") || (g.buckets ?? []).some((b) => /^gemini-/.test(b.id ?? "")),
   );
   const limits = (group?.buckets ?? []).flatMap((b) => {
-    const left = typeof b.remaining_fraction === "number" ? b.remaining_fraction : b.reset_time ? 0 : undefined;
-    return left === undefined ? [] : [{ left, at: Date.parse(b.reset_time ?? "") }];
+    const left = typeof b.remaining_fraction === "number" ? b.remaining_fraction : 0;
+    return [{ left, at: Date.parse(b.reset_time ?? "") }];
   });
   if (!limits.length) return { usedUp: true };
   const empty = limits.filter((l) => l.left < EMPTY).map((l) => l.at);
