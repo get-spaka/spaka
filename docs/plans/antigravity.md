@@ -2,13 +2,13 @@
 
 Decisions Q789-Q802 (`docs/v2.0-decisions.md`, section "Antigravity on a Google AI subscription"). Spike 6's report: `docs/spikes/antigravity.md`; its code on the branch `spike/antigravity`, not merged.
 
-## Status (2026-12-11): slices 0 and 1 built
+## Status (2026-12-11): slices 0 to 2 built
 
 | Slice | Done | Commits |
 |---|---|---|
 | 0. The session in the app | 2026-12-10 | #185 (6eb6f77a) |
-| 1. Questions, plans and checks | 2026-12-11 | this branch's pull request |
-| 2. Spaka's copy of the CLI, and a first try on Windows | | |
+| 1. Questions, plans and checks | 2026-12-11 | #186 (e2dc1556) |
+| 2. Spaka's copy of the CLI, and a first try on Windows | 2026-12-11 | this branch's pull request |
 | 3. The account, its models, its state | | |
 | 4. Signing in and out | | |
 | 5. The names | | |
@@ -117,6 +117,12 @@ The logic only; what the maker sees waits for slice 8.
   - whether it opens its terminal and keeps its token in a file.
   - If it cannot run there, Matt decides before slice 3.
 - **Tests**: a refused sha256, a download cut halfway, the pin read.
+
+**What it found (2026-12-11):**
+- **The archives** are Google's GitHub releases, each a single program (`antigravity`, or `antigravity.exe` in Windows' zip), 87 to 112 MB; GitHub gives each one's sha256. The macOS program is signed by Google (team EQHXZ8M8AV), checked with a requirement anchored at Apple's root, not the team the signature names itself.
+- **On macOS**, in the app with `SPAKA_AGY=1`: downloaded, checked, and a page built with it, 77 s in all.
+- **On Windows** (the CI's Windows runner, `antigravity-cli.windows.test.ts`, 2026-12-10): downloaded and checked in 2.7 s; unpacked by Windows' own `tar.exe`. Under `spaka-sandbox.exe` it starts and answers ACP's `initialize` in 0.46 s (0.42 s unconfined), with the same four ways to sign in; `session/new` asks for the sign-in. It writes its settings, its conversations and its logs in `.gemini` under the `USERPROFILE` Spaka gives it. Whether it reaches Google, keeps its token in a file and opens its terminal under the restricted token needs a sign-in: it is slice 9's, on Matt's PC.
+- **The same Windows run** found that slices 0 and 1 gave the preview Windows paths (`pages\index.liquid`): fixed here, with `/` as everywhere in Spaka.
 
 ### 3. The account, its models, its state
 

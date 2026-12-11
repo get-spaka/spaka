@@ -8,7 +8,7 @@
 // call that writes it is known.
 import { spawn } from "node:child_process";
 import { appendFileSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { z } from "zod";
 import type { AgentQuestion, ConversationEvent, QuestionAnswer } from "../../../shared/conversation";
 import type { AgentMode, Effort, ProjectInfo } from "../../../shared/ipc";
@@ -26,8 +26,8 @@ import { type AcpConnection, connect, rpcError } from "./connection";
 import { type McpHttp, type McpTool, serveMcp } from "./mcp-http";
 
 export type AcpDeps = {
-  /** The CLI to run, before the ACP arguments Spaka adds: Spaka's pinned copy (Q800). */
-  command(): { cmd: string; args: string[] };
+  /** The CLI to run, before the ACP arguments Spaka adds: Spaka's pinned copy (Q800), downloaded at first use. */
+  command(): { cmd: string; args: string[] } | Promise<{ cmd: string; args: string[] }>;
   /** Antigravity's own place in Spaka's data: its settings, its sign-in and its conversations (Q796). */
   home: string;
   kit(project: ProjectInfo): AgentKit;
@@ -223,7 +223,7 @@ export class AcpSession implements AgentRunner {
       throw gone();
     }
     this.mcp = mcp;
-    const { cmd, args } = this.deps.command();
+    const { cmd, args } = await step(Promise.resolve(this.deps.command()));
     const env = { ...process.env, HOME: this.deps.home, ...ACP_ENV } as Record<string, string>;
     const argv = [...args, ...ACP_ARGS];
     const [file, fileArgs] = this.deps.sandbox
@@ -863,7 +863,11 @@ function pathOf(u: Loose): string | undefined {
 
 export function fieldsOf(name: string, u: Loose, root: string): Record<string, string> | undefined {
   const args = argsOf(u);
-  const rel = (p: string) => relative(real(root), real(isAbsolute(p) ? p : resolve(root, p)));
+  // The project's paths as Spaka's preview and checks name them, with "/" on Windows too.
+  const rel = (p: string) =>
+    relative(real(root), real(isAbsolute(p) ? p : resolve(root, p)))
+      .split(sep)
+      .join("/");
   const diff = (u?.content ?? []).find((x: Loose) => x?.type === "diff" && typeof x.newText === "string");
   const path = args.Path ?? args.AbsolutePath ?? u?.locations?.[0]?.path ?? diff?.path;
   if (name === "Write") {

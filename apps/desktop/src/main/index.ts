@@ -75,6 +75,7 @@ import {
 import { acceleratorOf, type Command } from "../shared/shortcuts";
 import { en as t } from "../shared/strings/en";
 import { Agent, projectNameFrom } from "./agent/agent";
+import { ensureAgy } from "./agent/antigravity-cli";
 import { AgentAuth } from "./agent/auth";
 import { claudeModelName, claudeReplacement } from "./agent/claude-models";
 import { agentBinary, appBundle, cleanEnv, nodeLauncher, withPathFirst } from "./agent/confinement";
@@ -976,12 +977,16 @@ async function main() {
         },
       },
     },
-    // Antigravity over ACP (Q789-Q799). Until Spaka downloads the CLI and lists
-    // the account (docs/plans/antigravity.md, slices 2-3), only when SPAKA_AGY names the CLI.
+    // Antigravity over ACP (Q789-Q799). Until Spaka lists the account
+    // (docs/plans/antigravity.md, slice 3), only when SPAKA_AGY is set: "1" for
+    // Spaka's pinned copy of the CLI (Q800), downloaded at first use, or a CLI's path.
     ...(process.env.SPAKA_AGY
       ? {
           acp: {
-            command: () => ({ cmd: process.env.SPAKA_AGY as string, args: [] }),
+            command: async () => ({
+              cmd: process.env.SPAKA_AGY === "1" ? await ensureAgy(userData) : (process.env.SPAKA_AGY as string),
+              args: [],
+            }),
             home: process.env.SPAKA_AGY_HOME || join(userData, "antigravity"),
             kit: kitFor,
             instructions: (family, listed, search) =>
