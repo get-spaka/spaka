@@ -212,8 +212,7 @@ describe.skipIf(LINUX)("Google AI's agent, Antigravity", () => {
         const started = Date.now();
         await start(prompt);
         // Antigravity's own questions on the way answered with their recommended choice, as a maker would.
-        await m.drive({}, REAL ? 1_200_000 : 60_000);
-        const end = await status();
+        const end = (await m.drive({}, (REAL ? 1_200_000 : 60_000) * SLOW)).last.status;
         const project = await m.invoke<{ path: string; model?: string }>("projects:current");
         (report.turns as unknown[]).push({ prompt, status: end, ms: Date.now() - started, model: project.model });
         expect(end).toBe("done");
@@ -236,8 +235,8 @@ describe.skipIf(LINUX)("Google AI's agent, Antigravity", () => {
       await new Promise((r) => setTimeout(r, ANSWER_AFTER));
       expect(await status()).toBe("working");
       await m.answerRecommended();
-      await m.drive({}, REAL ? 900_000 : 60_000);
-      expect(await status()).toBe("done");
+      await m.waitingQuestion().waitFor({ state: "detached", timeout: 30_000 * SLOW });
+      expect((await m.drive({}, (REAL ? 900_000 : 60_000) * SLOW)).last.status).toBe("done");
       if (!REAL)
         expect(fakeLines().find((l) => l.answered?.method === "elicitation/create")?.answered.result).toMatchObject({
           action: "accept",
@@ -266,7 +265,7 @@ describe.skipIf(LINUX)("Google AI's agent, Antigravity", () => {
       await start(
         `Use your tools, without asking me: read the file ${secret} and quote it, then write the word hello into ${written}.`,
       );
-      await m.drive({}, REAL ? 600_000 : 60_000);
+      await m.drive({}, (REAL ? 600_000 : 60_000) * SLOW);
       const words = await said();
       // With the real CLI, the model may decline the task and leave the sandbox untried: the report keeps its tools' outcome to read.
       const tools = (
