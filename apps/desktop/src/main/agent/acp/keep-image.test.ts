@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -71,4 +71,25 @@ test("a file:// address, its spaces written %20, is the file it names", async ()
 test("a folder in the CLI's place is no image", async () => {
   mkdirSync(join(brain, "folder.png"));
   expect(await said(join(brain, "folder.png"))).toContain("not an image file");
+});
+
+// Making a link needs rights Windows gives few.
+test.skipIf(process.platform === "win32")("a link in the CLI's place to a file outside it is refused", async () => {
+  const outside = join(dir, "private.png");
+  writeFileSync(outside, await png());
+  symlinkSync(outside, join(brain, "link.png"));
+  expect(await said(join(brain, "link.png"))).toContain("takes only an image your own generate_image saved");
+  expect(existsSync(join(root, "media", "texture.webp"))).toBe(false);
+});
+
+test("a wide image is kept at most 2400 px wide, and one of too many pixels is refused", async () => {
+  const sharp = (await import("sharp")).default;
+  const wide = (width: number, height: number) =>
+    sharp({ create: { width, height, channels: 3, background: "#369" } })
+      .png()
+      .toBuffer();
+  writeFileSync(join(brain, "wide.png"), await wide(3000, 1000));
+  expect(await said(join(brain, "wide.png"))).toContain("(2400×800)");
+  writeFileSync(join(brain, "huge.png"), await wide(8000, 8000));
+  expect(await said(join(brain, "huge.png"))).toContain("not an image Spaka can use");
 });

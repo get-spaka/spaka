@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, test } from "vitest";
 import { applyEvent, type ConversationEvent, type ConversationItem } from "../../../shared/conversation";
 import type { ProjectInfo } from "../../../shared/ipc";
 import { en } from "../../../shared/strings/en";
-import { PLAN_APPROVED } from "../questions";
+import { PLAN_APPROVED, PLAN_REFUSED } from "../questions";
 import type { SpakaTools } from "../spaka-tools";
 import type { AgentEvent } from "../stream";
 import type { TurnChecks } from "../turn-checks";
@@ -1306,4 +1306,33 @@ test("the CLI's own generate_image shows as Spaka's image generation, with its p
   expect(
     fieldsOf("mcp__spaka__generate_image", { args: { Prompt: "A bowl", ImageName: "b", AspectRatio: "3:4" } }, "/site"),
   ).toEqual({ prompt: "A bowl", name: "b", aspect: "3:4" });
+});
+
+test("in plan mode, keep_image is refused and nothing goes into media/ (Q436)", async () => {
+  const sharp = (await import("sharp")).default;
+  const saved = join(home, ".gemini", "antigravity-cli", "brain", "s-new", "bowl_1.png");
+  mkdirSync(join(saved, ".."), { recursive: true });
+  writeFileSync(
+    saved,
+    await sharp({ create: { width: 4, height: 3, channels: 3, background: "#c96" } })
+      .png()
+      .toBuffer(),
+  );
+  script({
+    turns: [
+      [{ mcp: { tool: "keep_image", arguments: { path: saved, prompt: "A bowl", name: "bowl", alt: "Un bol" } } }],
+    ],
+  });
+  const { s, turn } = session();
+  await s.setMode("plan");
+  await turn("Un plan");
+  expect(answered("tools/call")[0]).toMatchObject({ isError: true, content: [{ text: PLAN_REFUSED }] });
+  expect(existsSync(join(project.path, "media", "bowl.webp"))).toBe(false);
+});
+
+test("only the CLI's image tool is known by its title: its other tools keep their kind's name", () => {
+  expect(canonical({ title: "Running generate_image", kind: "other" })).toBe("mcp__spaka__generate_image");
+  expect(canonical({ title: "list_dir", kind: "read" })).toBe("Read");
+  expect(canonical({ title: "Running edit_file", kind: "edit" })).toBe("Write");
+  expect(canonical({ title: "File pages/x", kind: "edit" })).toBe("Write");
 });

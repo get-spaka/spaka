@@ -94,7 +94,7 @@ const SEND_BACKS = 2;
 export function acpPlanMessage(text: string): string {
   return [
     "[Spaka: plan mode. The maker wants a plan before you build. Write nothing in the project until they approve it.",
-    "Read what helps: the project's files, the gallery with find_blocks and find_images. When a choice is the maker's and costly to guess, ask it.",
+    "Read what helps: the project's files, the gallery with find_blocks and find_images. Make no image before they approve. When a choice is the maker's and costly to guess, ask it.",
     "Then write your implementation plan for the maker, who reads no code, in their language: the pages and their sections, each named by what it shows (no addresses, file names, block ids or datasources), the style (colors, fonts, mood), and what you will invent because the maker did not say it.",
     "Once they approve it, you build it.]",
     "",
@@ -833,11 +833,9 @@ export function canonical(u: Loose): string | undefined {
   const mcp = /^MCP Tool\s+([A-Za-z_]+)$/.exec(String(u?.title ?? "").trim());
   if (mcp?.[1]) return spakaToolName(mcp[1]);
   if (typeof u?.name === "string" && OWN_TOOLS[u.name]) return OWN_TOOLS[u.name];
-  // The CLI's own calls come with no name over ACP: their title says it, "Running generate_image".
-  const titled = String(u?.title ?? "")
-    .replace(/^(Run|Running)\s+/, "")
-    .trim();
-  if (OWN_TOOLS[titled]) return OWN_TOOLS[titled];
+  // The CLI's own image tool comes with no name over ACP: its title says it, "Running generate_image".
+  // Its other tools keep their kind's name, which the preview and the activity know them by.
+  if (/^(?:Run|Running)\s+generate_image$/.test(String(u?.title ?? "").trim())) return GENERATE_IMAGE_TOOL;
   switch (u?.kind) {
     case "edit":
       return "Write";
