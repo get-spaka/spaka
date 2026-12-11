@@ -28,6 +28,7 @@ Spaka's Windows build is installed per user, without administrator rights, and i
 ## Consequences
 
 - One SID for all of Spaka (Q609): the agent of one website could read and write another website's files, which macOS refuses. Node's permission model still keeps a server module to its own project.
+- Except Google's Antigravity CLI (Q809): the launcher's `--as antigravity` puts a second SID of Spaka's in place of the first, granted only the CLI's folder in Spaka's data, its temporary folder and the website it works on. The CLI keeps a Google token there, which no other confined program may read.
 - Windows's own TLS refuses a restricted token, so Invoke-WebRequest and curl.exe fail on https; plain http works, and Node's `fetch` works. The agent's instructions on Windows tell it to download with node (Q611).
 - Anything the Users group or Everyone may read stays readable: the system, the programs, other disks and folders at the root of `C:\` that grant them. macOS's profile also refuses `/Volumes`. The maker's registry keys that grant RESTRICTED, HKEY_CURRENT_USER among them, are readable too, never writable: PowerShell and .NET do not start without reading them (Q614).
 - The network stays open to the shell and the modules, as on macOS: a restricted token cannot be fenced by the firewall without a dedicated user.

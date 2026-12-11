@@ -74,7 +74,7 @@ import {
 } from "../shared/ipc";
 import { acceleratorOf, type Command } from "../shared/shortcuts";
 import { en as t } from "../shared/strings/en";
-import { AgyAccount } from "./agent/acp/account";
+import { AgyAccount, besideHome } from "./agent/acp/account";
 import { Agent, projectNameFrom } from "./agent/agent";
 import { agyProgram, ensureAgy } from "./agent/antigravity-cli";
 import { AgentAuth } from "./agent/auth";
@@ -936,8 +936,14 @@ async function main() {
     [imageModelOf(project) && "images", gitSync.settings(project.id) && "git"].filter(Boolean).join(",");
   // Antigravity's own place in Spaka's data: its settings, its sign-in, its conversations (Q796).
   const agyHome = process.env.SPAKA_AGY_HOME || join(userData, "antigravity");
-  // On Windows, under the restricted token of ADR 0019, its temporary files in the agent's folder.
-  const agyWindows = sandbox ? { confine: sandbox.confine, tmp: sandbox.agentTmp } : undefined;
+  // On Windows, under the restricted token of ADR 0019 with a SID of its own (Q809): its
+  // folder, its Google token among it, no other confined program's; its temporary files beside it.
+  const agyWindows = sandbox
+    ? {
+        confine: windowsConfine(sandbox.tools, homedir(), {}, "antigravity"),
+        tmp: besideHome(agyHome, "tmp"),
+      }
+    : undefined;
   // A stand-in for tests: a script the program named by SPAKA_AGY runs (a node on Windows).
   const agyScript = process.env.SPAKA_AGY_SCRIPT;
   const agy = new AgyAccount({

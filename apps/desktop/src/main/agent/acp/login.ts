@@ -117,6 +117,11 @@ export class AgyLogin {
       return false;
     }
     if (!child) return false;
+    // Cancelled while it was being confined: ended at once, never left waiting.
+    if (attempt.cancelled) {
+      end(child);
+      return false;
+    }
     attempt.child = child;
     child.stdin.on("error", () => {});
     let output = "";

@@ -12,6 +12,14 @@ type PlatformPath = typeof nodePath;
 /** Spaka's SID, as in sandbox.c (Q609: one for all of Spaka). */
 export const SANDBOX_SID = "S-1-5-21-3141592653-589793238-462643383-2797";
 
+/** Google's Antigravity CLI's own SID (Q809), as in sandbox.c: its folder, with its Google token, is no other's. */
+export const ANTIGRAVITY_SID = "S-1-5-21-3141592653-589793238-462643383-2798";
+
+/** Whose SID a confinement grants and runs with: Spaka's, or Antigravity's own (Q809). */
+export type SandboxIdentity = "spaka" | "antigravity";
+
+const asArgs = (as: SandboxIdentity = "spaka") => (as === "antigravity" ? ["--as", "antigravity"] : []);
+
 export type WindowsSandbox = {
   /** The launcher, spaka-sandbox.exe. */
   launcher: string;
@@ -31,8 +39,13 @@ export function windowsPowerShell(env: Record<string, string | undefined> = proc
 }
 
 /** The program and arguments that run `file` confined: the launcher, then the command after `--`. */
-export function confined(sandbox: WindowsSandbox, file: string, args: string[]): [string, string[]] {
-  return [sandbox.launcher, ["--", file, ...args]];
+export function confined(
+  sandbox: WindowsSandbox,
+  file: string,
+  args: string[],
+  as?: SandboxIdentity,
+): [string, string[]] {
+  return [sandbox.launcher, [...asArgs(as), "--", file, ...args]];
 }
 
 /**
@@ -66,9 +79,10 @@ export function grantArgs({ write = [], read = [], attributes = [] }: Grants): s
  * as it is; a new one is written down to each file it holds, once (about 1.4 s
  * for 5,000 files). Rejects with what the launcher said when one failed.
  */
-export function grant(sandbox: WindowsSandbox, grants: Grants): Promise<void> {
-  const args = grantArgs(grants);
-  if (!args.length) return Promise.resolve();
+export function grant(sandbox: WindowsSandbox, grants: Grants, as?: SandboxIdentity): Promise<void> {
+  const granted = grantArgs(grants);
+  if (!granted.length) return Promise.resolve();
+  const args = [...asArgs(as), ...granted];
   return new Promise((done, failed) =>
     execFile(sandbox.launcher, args, { windowsHide: true, timeout: 120_000 }, (error, _out, err) =>
       error ? failed(new Error(String(err).trim() || error.message)) : done(),
@@ -116,7 +130,7 @@ export function foldersAbove(dir: string, home: string, path: PlatformPath = nod
 export type Confine = (file: string, args: string[], needs?: Grants) => Promise<[string, string[]]>;
 
 /**
- * The confinement for this app: `always` granted at once (the projects, the
+ * The confinement for this app, or with `as`, for Antigravity alone: `always` granted at once (the projects, the
  * agent's temporary folder, the app), and each folder a program needs granted
  * the first time, with the attributes of the folders above it inside `home`.
  */
@@ -124,6 +138,8 @@ export function windowsConfine(
   sandbox: WindowsSandbox,
   home: string,
   always: Grants,
+  /** Antigravity's own SID (Q809) in place of Spaka's, for its grants and its programs. */
+  as?: SandboxIdentity,
 ): Confine & { ready: Promise<void>; grant: (grants: Grants) => Promise<void> } {
   const granted = new Set<string>();
   let queue = Promise.resolve();
@@ -146,7 +162,7 @@ export function windowsConfine(
     for (const key of keys) granted.add(key);
     queue = queue
       .catch(() => {})
-      .then(() => grant(sandbox, { write, read, attributes }))
+      .then(() => grant(sandbox, { write, read, attributes }, as))
       .catch((error: unknown) => {
         for (const key of keys) granted.delete(key);
         throw error;
@@ -156,7 +172,7 @@ export function windowsConfine(
   const ready = ensure(always);
   const confine = async (file: string, args: string[], needs: Grants = {}) => {
     await ensure(needs);
-    return confined(sandbox, file, args);
+    return confined(sandbox, file, args, as);
   };
   return Object.assign(confine, { ready, grant: ensure });
 }

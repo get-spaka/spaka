@@ -301,7 +301,7 @@ test.runIf(process.platform === "win32")(
     // Its log where it may write.
     process.env.FAKE_LOGIN_LOG = join(home, "login.log");
     const tmp = join(dir, "tmp");
-    const windows = { confine: windowsConfine(builtSandbox(), homedir(), {}), tmp };
+    const windows = { confine: windowsConfine(builtSandbox(), homedir(), {}, "antigravity"), tmp };
     l = new AgyLogin({
       command: async () => ({ cmd: process.execPath, args: [fake], readable: [dir] }),
       home,
@@ -315,6 +315,8 @@ test.runIf(process.platform === "win32")(
     process.env.FAKE_LOGIN_LOG = join(dir, "outside.log");
     expect(await l.signIn()).toBe(false);
     expect(existsSync(join(dir, "outside.log"))).toBe(false);
+    // Refused by the sandbox, not failed for another reason.
+    expect(l.state().failed).toMatch(/EPERM|operation not permitted|denied/i);
   },
   120_000,
 );

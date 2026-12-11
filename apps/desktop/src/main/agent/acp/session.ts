@@ -114,10 +114,15 @@ export function acpPlanChanges(words: string, note?: string): string {
  * (`brain/<session>/implementation_plan.md`), its links to files read as
  * their names. An older plan, from a prompt before, is not this one's.
  */
-export async function readPlan(home: string, sessionId: string, since: number): Promise<string | undefined> {
+export async function readPlan(
+  home: string,
+  sessionId: string,
+  since: number,
+  windows?: AgyWindows,
+): Promise<string | undefined> {
   const file = join(home, ".gemini", "antigravity-cli", "brain", sessionId, "implementation_plan.md");
   // Read as keep_image reads: no link on its path to a file of the maker's elsewhere.
-  const read = await readBrainFile(home, file, 1024 * 1024).catch(() => undefined);
+  const read = await readBrainFile(home, file, 1024 * 1024, windows).catch(() => undefined);
   if (!read) return undefined;
   if ("problem" in read || read.mtimeMs < since - 1000) return undefined;
   const text = read.bytes
@@ -358,7 +363,7 @@ export class AcpSession implements AgentRunner {
     // No generate_image of Spaka's: the CLI's own makes images, and keep_image brings them in (Q798).
     const defs = hasGenerateImage(kit)
       ? spakaTools(kit.tools)
-      : [...spakaTools(kit.tools), keepImageTool(this.deps.home, this.project.path)];
+      : [...spakaTools(kit.tools), keepImageTool(this.deps.home, this.project.path, undefined, this.deps.windows)];
     return defs.map((def) => ({
       name: def.name,
       description: def.description,
@@ -517,7 +522,9 @@ export class AcpSession implements AgentRunner {
 
   /** Antigravity's plan, written this turn in its own place, on Spaka's card; the maker's Build or changes. */
   private async planned(): Promise<string | undefined> {
-    const text = this.sessionId ? await readPlan(this.deps.home, this.sessionId, this.promptStart) : undefined;
+    const text = this.sessionId
+      ? await readPlan(this.deps.home, this.sessionId, this.promptStart, this.deps.windows)
+      : undefined;
     // No plan: it asked something in words, or answered a question; the turn ends.
     if (!text) return undefined;
     const id = newId();

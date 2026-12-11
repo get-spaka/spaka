@@ -78,8 +78,14 @@ export async function spawnAgy(o: AgySpawn): Promise<ChildProcessWithoutNullStre
   if (o.sandbox && process.platform === "win32" && o.windows) {
     const { confine, tmp } = o.windows;
     mkdirSync(tmp, { recursive: true });
-    // Its temporary files where the token lets it write: the agent's own folder.
-    Object.assign(env, { TEMP: tmp, TMP: tmp });
+    // Its temporary files where its token lets it write, and the folders a
+    // program keeps its settings and caches in under its home, not the maker's.
+    Object.assign(env, {
+      TEMP: tmp,
+      TMP: tmp,
+      APPDATA: join(o.home, "AppData", "Roaming"),
+      LOCALAPPDATA: join(o.home, "AppData", "Local"),
+    });
     const [file, fileArgs] = await confine(o.cmd, argv, {
       write: [o.cwd, o.home, tmp],
       read: [dirname(o.cmd), ...(o.readable ?? [])],

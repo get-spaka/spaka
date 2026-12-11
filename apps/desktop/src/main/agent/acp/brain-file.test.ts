@@ -8,9 +8,11 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
+import { builtSandbox } from "../sandbox-for-tests";
+import { windowsConfine } from "../windows-sandbox";
 import { openNoLinks, readBrainFile } from "./brain-file";
 import { ensureHome } from "./spawn";
 
@@ -60,17 +62,26 @@ test("a file of the CLI's place is read, at most its limit", async () => {
   expect(await readBrainFile(home, file, 3)).toEqual({ problem: "too-large" });
 });
 
-// Slice 9: on Windows the CLI may make a junction (no right needed); a file reached
-// through one, or through a junction swapped in, is not read.
-test.runIf(process.platform === "win32")("on Windows, a file reached through a junction is not read", async () => {
-  const outside = join(dir, "maker");
-  mkdirSync(outside);
-  writeFileSync(join(outside, "secret.png"), "the maker's own");
-  const session = join(home, ".gemini", "antigravity-cli", "brain", "s2");
-  symlinkSync(outside, session, "junction");
-  expect(await readBrainFile(home, join(session, "secret.png"), 1000)).toEqual({ problem: "outside" });
-  // Its own file, read.
-  writeFileSync(join(home, ".gemini", "antigravity-cli", "brain", "s1", "own.png"), "own");
-  const own = await readBrainFile(home, join(home, ".gemini", "antigravity-cli", "brain", "s1", "own.png"), 1000);
-  expect("bytes" in own && own.bytes.toString()).toBe("own");
-});
+// Slice 9, Q809: on Windows the CLI may make a junction (no right needed); its files
+// are read under its own SID, which reaches nothing of the maker's through one.
+test.runIf(process.platform === "win32")(
+  "on Windows, a file is read under Antigravity's SID: its own, and nothing through a junction",
+  async () => {
+    const outside = join(dir, "maker");
+    mkdirSync(outside);
+    writeFileSync(join(outside, "secret.png"), "the maker's own");
+    const brain = join(home, ".gemini", "antigravity-cli", "brain");
+    writeFileSync(join(brain, "s1", "own.png"), "own");
+    const windows = { confine: windowsConfine(builtSandbox(), homedir(), {}, "antigravity"), tmp: join(dir, "tmp") };
+    // Its home granted, as its first start does; then the junction, made as the CLI would.
+    await windows.confine("cmd.exe", [], { write: [home] });
+    symlinkSync(outside, join(brain, "s2"), "junction");
+    const own = await readBrainFile(home, join(brain, "s1", "own.png"), 1000, windows);
+    expect("bytes" in own && own.bytes.toString()).toBe("own");
+    expect(await readBrainFile(home, join(brain, "s2", "secret.png"), 1000, windows)).toEqual({ problem: "outside" });
+    expect(await readBrainFile(home, join(brain, "s1", "none.png"), 1000, windows)).toEqual({ problem: "missing" });
+    // With no sandbox given, nothing is read on Windows.
+    expect(await readBrainFile(home, join(brain, "s1", "own.png"), 1000)).toEqual({ problem: "outside" });
+  },
+  120_000,
+);

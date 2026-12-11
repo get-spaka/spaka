@@ -165,6 +165,7 @@ export class AgyAccount {
       command: () => this.command(),
       home: this.o.home,
       sandbox: this.o.sandbox,
+      windows: this.o.windows,
       dir: besideHome(this.o.home, "runs", "names"),
       prompt: description,
       systemPrompt: instructions,

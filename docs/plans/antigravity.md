@@ -271,10 +271,10 @@ Following slice 2's first try:
 - tried on the Windows CI with the fake agent, and by Matt on a real PC with his sign-in.
 
 As built:
-- `spawnAgy` runs the CLI through `spaka-sandbox.exe` (ADR 0019): its restricted token writes in the folder it works in, its home and the agent's temporary folder (`TEMP` and `TMP`), and reads its own folder. The sign-in, the sign-out, the names, `/usage` and the sessions all start it there; with no sandbox, it is refused before anything is downloaded (`sandboxMissing`).
+- `spawnAgy` runs the CLI through `spaka-sandbox.exe` (ADR 0019) with `--as antigravity`: a SID of its own (Q809), granted only its home in Spaka's data, its temporary folder beside it (`TEMP`, `TMP`) and each website it works on; `APPDATA` and `LOCALAPPDATA` point under its home. Spaka's other confined programs (Claude's and Pi's PowerShell, the server modules) hold Spaka's SID and reach none of it, its Google token among it. The sign-in, the sign-out, the names, `/usage` and the sessions all start it there; with no sandbox, Spaka refuses before downloading anything (`sandboxMissing`).
 - Google AI is offered wherever Spaka's sandbox runs the CLI: macOS and Windows, not Linux.
-- Reading a file of the CLI's (its images, its plan) has no `O_NOFOLLOW_ANY` on Windows: the file opened is checked afterward to be the one its real path names inside its place (same volume and file index), which a junction swapped in can't make.
-- Checked on the Windows CI: a sign-in and a name with fakes run by node under the token, its home written and nothing beside it; a junction in its place leads nowhere; the welcome screen's sign-in by code (`e2e/fixtures/fake-agy.ts` is a node script there, `SPAKA_AGY_SCRIPT`).
+- Spaka reads the CLI's images and plan under its SID too, through PowerShell: a junction it made to a folder of the maker's leads to files that SID can't read.
+- Checked on the Windows CI: each SID reaches nothing of the other's, and a grant walks no junction; a sign-in and a name, with fakes run by node under the CLI's SID, write its home and nothing beside it; its files read under its SID, none through a junction; the welcome screen's sign-in by code (`e2e/fixtures/fake-agy.ts` is a node script there, `SPAKA_AGY_SCRIPT`).
 - Left to Matt's PC, with his sign-in: Google reached from under the token (Schannel fails there, Q611: the CLI must use its own TLS), its token kept in a file, its terminal (a pseudo-console) under the token and its job's limits, and the browser's sign-in.
 
 ### 10. The help, the site, privacy

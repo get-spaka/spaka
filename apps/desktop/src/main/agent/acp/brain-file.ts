@@ -5,12 +5,16 @@
 // maker's own files to the website. So the place is built from Spaka's own
 // folder for the CLI, never by following a link, and the file is opened with
 // no link on its path: on macOS with O_NOFOLLOW_ANY, which refuses one at any
-// step, at once. Elsewhere (on Windows, a junction the CLI made), the file
-// opened is checked afterward to be the one its real path names, inside the place.
-import { constants } from "node:fs";
-import { open, stat } from "node:fs/promises";
+// step, at once. On Windows, where the CLI may make a junction with no right
+// needed, the file is read under the CLI's own SID (Q809) by PowerShell: a
+// junction to a file of the maker's leads to a file that SID cannot read.
+
+import { execFile } from "node:child_process";
+import { constants, mkdirSync } from "node:fs";
+import { open } from "node:fs/promises";
 import { basename, dirname, join, resolve, sep } from "node:path";
-import { real } from "./spawn";
+import { windowsPowerShell } from "../windows-sandbox";
+import { type AgyWindows, real } from "./spawn";
 
 /** macOS 11's O_NOFOLLOW_ANY, which Node does not name. */
 const O_NOFOLLOW_ANY = 0x20000000;
@@ -61,9 +65,15 @@ export function openNoLinks(file: string) {
 }
 
 /** The file's bytes, at most `maxBytes`, read from the file opened with no link on its path. */
-export async function readBrainFile(home: string, path: string, maxBytes: number): Promise<BrainRead> {
+export async function readBrainFile(
+  home: string,
+  path: string,
+  maxBytes: number,
+  windows?: AgyWindows,
+): Promise<BrainRead> {
   const file = inBrain(home, path);
   if (!file) return { problem: "outside" };
+  if (process.platform === "win32") return windows ? readConfined(windows, file, maxBytes) : { problem: "outside" };
   const handle = await openNoLinks(file).catch((e: NodeJS.ErrnoException) => e);
   if (handle instanceof Error) return { problem: handle.code === "ELOOP" ? "outside" : "missing" };
   try {
@@ -71,9 +81,6 @@ export async function readBrainFile(home: string, path: string, maxBytes: number
     if (!info.isFile()) return { problem: "not-a-file" };
     // A hard link to a file elsewhere is no file the CLI made.
     if (info.nlink > 1) return { problem: "outside" };
-    // Without O_NOFOLLOW_ANY, a link swapped in on the way: the file opened must be
-    // the one the place's real path names now, which no link can make both.
-    if (process.platform !== "darwin" && !(await sameAsInBrain(home, path, info))) return { problem: "outside" };
     if (info.size > maxBytes) return { problem: "too-large" };
     const bytes = Buffer.alloc(info.size);
     let read = 0;
@@ -88,10 +95,47 @@ export async function readBrainFile(home: string, path: string, maxBytes: number
   }
 }
 
-/** Whether the file opened (`opened`) is the file at `path`'s real path, inside the place. */
-async function sameAsInBrain(home: string, path: string, opened: { dev: number; ino: number }): Promise<boolean> {
-  const file = inBrain(home, path);
-  if (!file) return false;
-  const now = await stat(real(file)).catch(() => undefined);
-  return !!now && now.dev === opened.dev && now.ino === opened.ino;
+// What PowerShell answers: the bytes in base64, a space, the time of its last change.
+const READ = [
+  "$ErrorActionPreference = 'Stop'",
+  "if (-not (Test-Path -LiteralPath $env:SPAKA_BRAIN_FILE)) { exit 3 }",
+  "$f = Get-Item -LiteralPath $env:SPAKA_BRAIN_FILE -Force",
+  "if ($f.PSIsContainer) { exit 4 }",
+  "if ($f.Length -gt [long]$env:SPAKA_BRAIN_MAX) { exit 5 }",
+  "$t = ([DateTimeOffset]$f.LastWriteTimeUtc).ToUnixTimeMilliseconds()",
+  "[Console]::Out.Write([Convert]::ToBase64String([IO.File]::ReadAllBytes($f.FullName)) + ' ' + $t)",
+].join("; ");
+
+/** On Windows, the file read under the CLI's own SID (Q809): refused, wherever a junction leads, unless it may read it. */
+async function readConfined(windows: AgyWindows, file: string, maxBytes: number): Promise<BrainRead> {
+  mkdirSync(windows.tmp, { recursive: true });
+  const [program, args] = await windows.confine(
+    windowsPowerShell(),
+    ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", READ],
+    { write: [windows.tmp] },
+  );
+  const env = {
+    ...process.env,
+    SPAKA_BRAIN_FILE: file,
+    SPAKA_BRAIN_MAX: String(maxBytes),
+    TEMP: windows.tmp,
+    TMP: windows.tmp,
+  };
+  return new Promise((done) =>
+    execFile(
+      program,
+      args,
+      { cwd: windows.tmp, env, windowsHide: true, timeout: 60_000, maxBuffer: Math.ceil(maxBytes * 1.4) + 1024 },
+      (error, out) => {
+        const code = (error as { code?: unknown } | null)?.code;
+        if (code === 3) return done({ problem: "missing" });
+        if (code === 4) return done({ problem: "not-a-file" });
+        if (code === 5) return done({ problem: "too-large" });
+        // Refused under its SID (a junction to the maker's files), or anything else gone wrong.
+        if (error) return done({ problem: "outside" });
+        const [base64, time] = String(out).trim().split(" ");
+        done({ bytes: Buffer.from(base64 ?? "", "base64"), mtimeMs: Number(time) || 0 });
+      },
+    ),
+  );
 }

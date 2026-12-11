@@ -166,6 +166,70 @@ describe.skipIf(process.platform !== "win32")("the confinement, on Windows", () 
     expect(code).toBe(0);
   }, 60_000);
 
+  // Q809: Antigravity's own SID. What one SID is granted, the other can't reach,
+  // and a grant walks no junction: a folder of the maker's one leads to stays theirs.
+  test("Antigravity's SID and Spaka's reach nothing of each other's, and a grant follows no junction", async () => {
+    const agy = join(base, "agy");
+    const tree = join(base, "tree");
+    const maker = join(base, "maker");
+    mkdirSync(agy);
+    mkdirSync(tree);
+    mkdirSync(maker);
+    writeFileSync(join(agy, "token.txt"), "token\n");
+    writeFileSync(join(maker, "own.txt"), "own\n");
+    execFileSync("cmd.exe", ["/d", "/c", "mklink", "/J", join(tree, "j"), maker]);
+    const home = longPath(homedir());
+    await grant(
+      sandbox,
+      { write: [agy, tree], attributes: [...foldersAbove(agy, home), ...foldersAbove(tree, home)] },
+      "antigravity",
+    );
+    const probe = (as?: "antigravity") => {
+      const lines = [
+        "$ErrorActionPreference = 'Stop'",
+        'function t($n, [scriptblock]$b) { try { $null = & $b; "$n=yes" } catch { "$n=no" } }',
+        "t read_agy { Get-Content -Path $env:AGY_TOKEN }",
+        't write_granted { Set-Content -Path "$env:GRANTED\\s.txt" -Value a }',
+        't write_tree { Set-Content -Path "$env:TREE\\w.txt" -Value a }',
+        't write_maker { Set-Content -Path "$env:MAKER\\w.txt" -Value a }',
+        't read_through_junction { Get-Content -Path "$env:TREE\\j\\own.txt" }',
+      ].join("; ");
+      const [file, args] = confined(
+        sandbox,
+        windowsPowerShell(),
+        ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", lines],
+        as,
+      );
+      return run(file, args, {
+        env: {
+          ...env,
+          AGY_TOKEN: join(agy, "token.txt"),
+          TREE: tree,
+          MAKER: maker,
+          TEMP: as ? agy : granted,
+          TMP: as ? agy : granted,
+        },
+        cwd: as ? agy : granted,
+      });
+    };
+    const spaka = await probe();
+    expect(results(spaka.out), spaka.out).toEqual({
+      read_agy: "no",
+      write_granted: "yes",
+      write_tree: "no",
+      write_maker: "no",
+      read_through_junction: "no",
+    });
+    const antigravity = await probe("antigravity");
+    expect(results(antigravity.out), antigravity.out).toEqual({
+      read_agy: "yes",
+      write_granted: "no",
+      write_tree: "yes",
+      write_maker: "no",
+      read_through_junction: "no",
+    });
+  }, 120_000);
+
   test("PowerShell started from inside, through a stand-in, stays confined", async () => {
     const inner =
       "$ErrorActionPreference = 'Stop'; try { Set-Content -Path \"$env:OUTSIDE\\inner.txt\" -Value a; 'inner=yes' } catch { 'inner=no' }";
