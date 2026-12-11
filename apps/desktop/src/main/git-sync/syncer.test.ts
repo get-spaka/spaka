@@ -330,7 +330,8 @@ describe.each(engines)("%s", (_, git) => {
     write("theme.css", ":root{--accent:blue}\n");
     history.snapshot("turn", "Blue");
     await syncer.idle();
-    // It stopped when the closed server's port held 401, 403 or 404 ("127.0.0.1:49401"), read as an HTTP status (engine.test.ts).
+    // It stopped when the closed server's port held 401, 403 or 404 ("127.0.0.1:49401"), read as an HTTP status, and could
+    // when a kept-alive connection to it was reset ("socket hang up"): both are out of reach now (engine.test.ts).
     expect(status(), JSON.stringify(status().stopped)).toMatchObject({ state: "waiting", waiting: 1 });
     syncer.close();
   });

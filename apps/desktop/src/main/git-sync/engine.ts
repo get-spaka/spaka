@@ -150,28 +150,29 @@ export function checkBranch(branch: string): string {
 }
 
 /**
- * The kind of a failure, from what git or the host said. An HTTP status is a
- * number of its own, never part of a port or an address: "ECONNREFUSED
- * 127.0.0.1:49401" or "…::404:443" is out of reach, not refused or not found.
+ * The kind of a failure, from what git or the host said. Out of reach comes
+ * first: a connection that failed carries no HTTP status, and its numbers (a
+ * port, "after 403 ms", an address) are none. Then an HTTP status counts only
+ * as a number of its own: "127.0.0.1:49401" holds no 401.
  */
 export function errorKind(text: string): GitSyncErrorKind {
   if (
-    /repository not found|not found|does not appear to be a git repository|does not exist|(?<![\w.:])404(?![\w:]|\.\w)/i.test(
+    /could not resolve host|connection refused|timed out|network is unreachable|failed to connect|couldn't connect to server|socket hang up|ENOTFOUND|ECONNREFUSED|ECONNRESET|ECONNABORTED|ETIMEDOUT|EHOSTUNREACH|ENETUNREACH|EPIPE|EAI_AGAIN/i.test(
+      text,
+    )
+  )
+    return "unreachable";
+  if (
+    /repository not found|not found|does not appear to be a git repository|does not exist|(?<![\w.])404(?!\w|\.\w)/i.test(
       text,
     )
   )
     return "not-found";
   if (
-    /authentication failed|permission denied|could not read (username|password)|access denied|(?<![\w.:])40[13](?![\w:]|\.\w)|terminal prompts disabled|invalid credentials/i.test(
+    /authentication failed|permission denied|could not read (username|password)|access denied|(?<![\w.])40[13](?!\w|\.\w)|terminal prompts disabled|invalid credentials/i.test(
       text,
     )
   )
     return "refused";
-  if (
-    /could not resolve host|connection refused|timed out|network is unreachable|failed to connect|ENOTFOUND|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN/i.test(
-      text,
-    )
-  )
-    return "unreachable";
   return "failed";
 }

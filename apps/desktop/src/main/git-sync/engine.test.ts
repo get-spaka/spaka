@@ -316,7 +316,7 @@ describe("isomorphic-git, signing in", () => {
   });
 });
 
-test("a failure's kind reads an HTTP status as a number of its own, never inside a port or an address", () => {
+test("a failure's kind: out of reach first, then an HTTP status as a number of its own, never inside a port or an address", () => {
   expect(errorKind("connect ECONNREFUSED 127.0.0.1:49401")).toBe("unreachable");
   expect(errorKind("connect ECONNREFUSED 127.0.0.1:49403")).toBe("unreachable");
   expect(errorKind("connect ECONNREFUSED 127.0.0.1:49404")).toBe("unreachable");
@@ -328,4 +328,17 @@ test("a failure's kind reads an HTTP status as a number of its own, never inside
   expect(errorKind("The requested URL returned error: 404")).toBe("not-found");
   expect(errorKind("The requested URL returned error: 403.")).toBe("refused");
   expect(errorKind("connect ECONNREFUSED 10.0.0.1:401")).toBe("unreachable");
+  expect(
+    errorKind(
+      "fatal: unable to access 'http://127.0.0.1:49401/site.git/': Failed to connect to 127.0.0.1 port 49401 after 0 ms: Couldn't connect to server",
+    ),
+  ).toBe("unreachable");
+  expect(errorKind("Failed to connect to github.com port 443 after 403 ms: Couldn't connect to server")).toBe(
+    "unreachable",
+  );
+  expect(errorKind("ECONNRESET socket hang up")).toBe("unreachable");
+  expect(errorKind("connect EHOSTUNREACH 192.168.1.20:443")).toBe("unreachable");
+  expect(errorKind("remote: 403: Forbidden")).toBe("refused");
+  expect(errorKind("Received HTTP code 403 from proxy after CONNECT")).toBe("refused");
+  expect(errorKind("fatal: repository 'https://github.com/a/b.git/' not found")).toBe("not-found");
 });
