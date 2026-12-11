@@ -83,10 +83,13 @@ export function problem(lines: string[], read: (path: string) => string | undefi
       .map((parts) => parts.at(-1)!)
       .filter(CHANGESET);
   const added = changesets(/^a/i);
-  // Added, modified, renamed or copied: a changeset made a minor afterwards counts too.
-  const kept = changesets(/^(a|m|r|c)/i);
+  // Added, modified, renamed or copied (Git's letters or GitHub's words, "removed" aside):
+  // a changeset made a minor afterwards counts too.
+  const kept = changesets(/^(a|m|r(?!emoved)|c)/i);
   const pre = read(".changeset/pre.json") !== undefined;
   const version = pre ? versionOf(read("apps/desktop/package.json")) : undefined;
+  if (pre && !version)
+    return "The app's version can't be read from apps/desktop/package.json, so the candidates' bumps can't be checked (Q813).";
   const wrong = kept.flatMap((path) => {
     const text = read(path) ?? "";
     const found = added.includes(path) ? firstLine(text) : undefined;

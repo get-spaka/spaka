@@ -46,7 +46,8 @@ test("a changeset's first line starts with a verb in the imperative; an empty on
 });
 
 test("every changeset a pull request adds is checked, even with no app files", () => {
-  const read = () => '---\n"@spaka/desktop": patch\n---\n\nfix: the reset waits\n';
+  const read = (path: string) =>
+    path.endsWith(".md") ? '---\n"@spaka/desktop": patch\n---\n\nfix: the reset waits\n' : undefined;
   expect(problem(["M\tdocs/plans/changesets.md", "A\t.changeset/kind-owls.md"], read)).toMatch(
     /^\.changeset\/kind-owls\.md: .*"the" is no verb/,
   );
@@ -82,6 +83,12 @@ test("in pre-release mode no changeset brings the candidates past the version th
   expect(problem(["modified\t.changeset/kind-owls.md"], files(true, "minor"))).toMatch(/a minor changeset/);
   expect(problem(["R100\t.changeset/old.md\t.changeset/kind-owls.md"], files(true, "minor"))).toMatch(/a minor/);
   expect(problem(["D\t.changeset/kind-owls.md"], files(true, "minor"))).toBeUndefined();
+  expect(problem(["removed\t.changeset/kind-owls.md"], files(true, "minor"))).toBeUndefined();
+  expect(problem(["renamed\t.changeset/kind-owls.md"], files(true, "minor"))).toMatch(/a minor/);
+  expect(problem(["copied\t.changeset/kind-owls.md"], files(true, "minor"))).toMatch(/a minor/);
+  expect(overshoot("minor", "0.2.1-rc.0+build")).toMatch(/past 0\.2\.1/);
+  const noVersion = (path: string) => (path === "apps/desktop/package.json" ? "{}" : files(true, "patch")(path));
+  expect(problem(["M\tdocs/x.md"], noVersion)).toMatch(/version can't be read/);
   const both = problem(lines, files(true, "minor", "feat: adds x"));
   expect(both).toMatch(/imperative[\s\S]*a minor changeset/);
 });
