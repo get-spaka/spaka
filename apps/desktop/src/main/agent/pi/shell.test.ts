@@ -32,20 +32,35 @@ test("the profile lets the shell write the project and the temporary folders, an
 });
 
 test.runIf(sandboxAvailable())(
-  "in the sandbox, the project folder itself can't be removed, moved or made a link: only what it holds",
+  "in the sandbox, the project folder itself can't be removed, moved, swapped or made a link: only what it holds",
   async () => {
     dir = mkdtempSync(join(tmpdir(), "spaka-shell-"));
     const place = { projectDir: dir, readable: [appDir] };
     const name = JSON.stringify(dir);
-    await runShell(
-      `mkdir pages && echo x > pages/a.txt && cd .. && rm -r ${name}; mv ${name} ${JSON.stringify(`${dir}-moved`)}; ln -s / ${name}`,
+    const moved = JSON.stringify(`${dir}-moved`);
+    // Moved away while it is whole.
+    await runShell(`mkdir pages && echo x > pages/a.txt && cd .. && mv ${name} ${moved}`, place, env);
+    expect(existsSync(`${dir}-moved`)).toBe(false);
+    expect(readdirSync(dir)).toEqual(["pages"]);
+    // Emptied, then removed and made a link.
+    await runShell(`cd .. && rm -r ${name}; ln -s / ${name}`, place, env);
+    expect(lstatSync(dir).isDirectory()).toBe(true);
+    expect(readdirSync(dir)).toEqual([]);
+  },
+);
+
+test.runIf(sandboxAvailable())(
+  "in the sandbox, copying into the project folder keeps its times and attributes: cp -R, rsync -a, touch",
+  async () => {
+    dir = mkdtempSync(join(tmpdir(), "spaka-shell-"));
+    const place = { projectDir: dir, readable: [appDir] };
+    const ran = await runShell(
+      "mkdir -p tpl/a && echo x > tpl/a/b.txt && cp -R tpl/. . && rsync -a tpl/ ./ && touch . && chmod 755 .",
       place,
       env,
     );
-    expect(lstatSync(dir).isDirectory()).toBe(true);
-    expect(existsSync(`${dir}-moved`)).toBe(false);
-    // What it held was the shell's to remove.
-    expect(readdirSync(dir)).toEqual([]);
+    expect(ran).toMatchObject({ code: 0 });
+    expect(readFileSync(join(dir, "a", "b.txt"), "utf8")).toBe("x\n");
   },
 );
 

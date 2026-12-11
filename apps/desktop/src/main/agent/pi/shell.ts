@@ -84,17 +84,19 @@ export function confinedProfile({ readable, writable, readOnly = [], executables
   // checkout, or installed in ~/Applications. Their metadata only; listing
   // them or reading their files stays refused.
   const parents = [...new Set(readHere.flatMap(deniedParents))];
+  const fixed = [...new Set(writable.filter((dir) => !dir.startsWith("/dev/")).map(real))];
   return [
     "(version 1)",
     "(allow default)",
     "(deny file-write*)",
     `(allow file-write* ${writable.map((dir) => `(subpath ${quote(real(dir))})`).join(" ")} (literal "/dev/null") (literal "/dev/zero") (regex #"^/dev/tty") (regex #"^/dev/fd/") (literal "/dev/dtracehelper"))`,
-    // The writable folders themselves stay: never removed, moved or made a link to
-    // elsewhere, which the next profile, made from their paths, would then open.
-    `(deny file-write* ${writable
-      .filter((dir) => !dir.startsWith("/dev/"))
-      .map((dir) => `(literal ${quote(real(dir))})`)
-      .join(" ")})`,
+    // The writable folders themselves stay: never removed, moved, swapped or made a
+    // link to elsewhere, which the next profile, made from their real paths, would
+    // then open. Their times, modes and attributes stay the agent's (cp -R, rsync -a,
+    // tar). This holds while a folder's parent is not itself writable to the agent.
+    ...(fixed.length
+      ? [`(deny file-write-unlink file-write-create ${fixed.map((dir) => `(literal ${quote(dir)})`).join(" ")})`]
+      : []),
     ...readOnly.map((dir) => `(deny file-write* (subpath ${quote(real(dir))}))`),
     '(deny file-read* (subpath "/Users") (subpath "/Volumes"))',
     `(allow file-read* (literal "/Users") ${readHere.map((dir) => `(subpath ${quote(dir)})`).join(" ")})`,
