@@ -570,7 +570,8 @@ export class Agent {
   /**
    * Antigravity's idle sessions start their CLI again, as `restartIdle` does: the
    * website shown at once, the others at their next message, each on its own
-   * project (its model, mode and effort as they are now).
+   * project (its model, mode and effort as they are now). After a sign-out,
+   * none is left: the next message starts its CLI.
    */
   private restartAcp() {
     for (const [id, s] of this.sessions)

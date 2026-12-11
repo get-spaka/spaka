@@ -1241,3 +1241,14 @@ test("with no sign-in in Spaka's place, the CLI is not started: the turn says th
   expect(events.at(-1)).toMatchObject({ type: "turn-end", status: "failed", error: en.errors.accountNeeded });
   expect(received("initialize")).toEqual([]);
 });
+
+test("a session closed then started again (after a sign-in) runs a new CLI and resumes its conversation", async () => {
+  script({ resumable: ["s-new"], turns: [[], []] });
+  const { s, turn } = session();
+  await turn("Bonjour");
+  s.close();
+  s.start();
+  await turn("Encore");
+  expect(received("initialize")).toHaveLength(2);
+  expect(received("session/resume")).toMatchObject([{ sessionId: "s-new" }]);
+});
