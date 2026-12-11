@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { sandboxAvailable } from "../pi/shell";
 import { tokenFile } from "./account";
-import { AgyLogin, type AgyLoginState } from "./login";
+import { AgyLogin, type AgyLoginOptions, type AgyLoginState } from "./login";
 import { ensureHome } from "./spawn";
 
 // A fake of the CLI's `login`, `login --no-browser` and `logout`, as 1.5.28 prints them.
@@ -50,7 +50,7 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
 
-const login = (command = async () => ({ cmd: process.execPath, args: [fake] })) =>
+const login = (command: AgyLoginOptions["command"] = async () => ({ cmd: process.execPath, args: [fake] })) =>
   new AgyLogin({ command, home, changed: () => states.push(l.state()), logoutTimeoutMs: 500 });
 let l: AgyLogin;
 const calls = () =>
@@ -95,13 +95,21 @@ test("with no browser coming back: Google's page, then the code it shows, sent t
   expect(calls()).toEqual([["login", "--no-browser"]]);
 });
 
-test("a wrong code fails with the CLI's words", async () => {
+test("a wrong code: checked, then refused, said as the code's, in the CLI's words", async () => {
   l = login();
   const pending = l.signIn({ code: true });
   await until(() => !!l.state().awaitingCode);
   l.submitCode("bad");
+  expect(l.state()).toMatchObject({ signingIn: true, awaitingCode: false, checkingCode: true });
   expect(await pending).toBe(false);
-  expect(l.state().failed).toBe("invalid authorization code");
+  expect(l.state()).toEqual({ signingIn: false, failed: "invalid authorization code", codeRefused: true });
+});
+
+test("a browser sign-in that fails is not the code's", async () => {
+  process.env.FAKE_LOGIN_MODE = "refused";
+  l = login();
+  expect(await l.signIn()).toBe(false);
+  expect(l.state().codeRefused).toBeUndefined();
 });
 
 test("signing out: the CLI clears its token", async () => {
@@ -121,13 +129,22 @@ test("a second sign-in while one runs waits for it: one CLI, one browser", async
   expect(calls()).toEqual([["login"]]);
 });
 
-test("Cancel while the CLI is still being fetched: it is not started afterward", async () => {
+test("Cancel while the CLI is still being fetched: its download is told to stop, and nothing is started afterward", async () => {
   process.env.FAKE_LOGIN_MODE = "ok";
   let fetched: (() => void) | undefined;
-  l = login(() => new Promise((r) => (fetched = () => r({ cmd: process.execPath, args: [fake] }))));
+  let signal: AbortSignal | undefined;
+  l = login(
+    (s) =>
+      new Promise((r) => {
+        signal = s;
+        fetched = () => r({ cmd: process.execPath, args: [fake] });
+      }),
+  );
   const pending = l.signIn();
   await until(() => !!fetched);
+  expect(signal?.aborted).toBe(false);
   l.cancel();
+  expect(signal?.aborted).toBe(true);
   expect(l.state().signingIn).toBe(false);
   fetched?.();
   expect(await pending).toBe(false);

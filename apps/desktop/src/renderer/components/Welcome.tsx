@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { type AccountTrouble, type AgentStatus, anyAccount, DEFAULT_APP_SETTINGS } from "../../shared/ipc";
 import claudeLogo from "../assets/providers/claude-color.svg";
 import geminiLogo from "../assets/providers/gemini-color.svg";
+import googleLogo from "../assets/providers/google-color.svg";
 import mistralLogo from "../assets/providers/mistral-color.svg";
 import openaiLogo from "../assets/providers/openai.svg";
 import openrouterLogo from "../assets/providers/openrouter.svg";
@@ -10,19 +11,23 @@ import vertexLogo from "../assets/providers/vertexai-color.svg";
 import { useAgentStatus } from "../hooks/useMain";
 import { spaka } from "../lib/bridge";
 import { APP_ICON } from "../lib/icon";
+import { quotaTime } from "../lib/quota";
 import { t } from "../lib/strings";
 import { cn } from "../lib/utils";
+import { AgyCancel, AgySignInDetail, agyBusy, agyFailed, agyLine } from "./AgySignIn";
 import { Button } from "./ui/button";
 
-type Provider = "claude" | "chatgpt" | "openai" | "gemini" | "vertex" | "openrouter" | "mistral";
+type Provider = "claude" | "chatgpt" | "antigravity" | "openai" | "gemini" | "vertex" | "openrouter" | "mistral";
 /** Two lists (Q782): the accounts signed in with a plan, then those on an API key. */
 const GROUPS: { id: "plan" | "key"; providers: Provider[] }[] = [
-  { id: "plan", providers: ["claude", "chatgpt"] },
+  // Google AI, a Google AI plan through Antigravity (Q803), third.
+  { id: "plan", providers: ["claude", "chatgpt", "antigravity"] },
   { id: "key", providers: ["openai", "gemini", "vertex", "openrouter", "mistral"] },
 ];
 const LOGOS: Record<Provider, string> = {
   claude: claudeLogo,
   chatgpt: openaiLogo,
+  antigravity: googleLogo,
   openai: openaiLogo,
   gemini: geminiLogo,
   vertex: vertexLogo,
@@ -99,6 +104,7 @@ export function Welcome() {
           {(status.signInFailed || status.chatgpt.failed) && (
             <p className="mt-3 text-sm text-destructive">{t.signIn.failed}</p>
           )}
+          {status.antigravity.failed && <p className="mt-3 text-sm text-destructive">{agyFailed(status)}</p>}
           <AccountList status={status} prefix="welcome" className="mt-5" />
         </div>
       </main>
@@ -124,11 +130,14 @@ export function AccountList({
   /** The lists' headings, one level under the screen's last one. */
   heading?: "h2" | "h3";
 }) {
-  const troubled = (p: Provider) => (status.trouble?.[p] === "ended" || status.trouble?.[p] === "refused" ? 0 : 1);
+  const troubled = (p: Provider) =>
+    status.trouble?.[p] === "ended" || status.trouble?.[p] === "refused" || status.trouble?.[p] === "quota" ? 0 : 1;
   // The list holding an account with trouble comes first, that account at its top.
   const groups = GROUPS.map((g) => ({
     ...g,
-    providers: [...g.providers].sort((a, b) => troubled(a) - troubled(b)),
+    providers: g.providers
+      .filter((p) => p !== "antigravity" || status.antigravity.available)
+      .sort((a, b) => troubled(a) - troubled(b)),
   })).sort((a, b) => troubled(a.providers[0]!) - troubled(b.providers[0]!));
   return (
     <div className={cn("space-y-4", className)}>
@@ -167,10 +176,17 @@ function ProviderRow({
 }) {
   const w = t.welcome;
   const tr = t.trouble;
-  const name = t.accounts.names[provider];
+  // Q803: Google AI signed in shows its plan's name, once a session told it ("Google AI Pro").
+  const name =
+    provider === "antigravity" && status.accounts.antigravity && status.antigravity.plan
+      ? status.antigravity.plan
+      : t.accounts.names[provider];
   const [open, setOpen] = useState(false);
   const waiting =
     (provider === "claude" && status.auth === "signing-in") || (provider === "chatgpt" && status.chatgpt.signingIn);
+  // Google AI's sign-in, and the CLI's download before it, stay in the row (Q805-Q806).
+  const agy = provider === "antigravity" && agyBusy(status);
+  const quota = trouble === "quota";
   // Vertex AI on gcloud's sign-in is signed in again in a terminal, not here.
   const gcloud = provider === "vertex" && !!status.vertexGcloud && trouble === "ended";
   const action = trouble
@@ -179,7 +195,7 @@ function ProviderRow({
       : gcloud
         ? tr.checkAgain
         : tr.signInAgain
-    : provider === "claude" || provider === "chatgpt"
+    : provider === "claude" || provider === "chatgpt" || provider === "antigravity"
       ? w.signIn
       : provider === "vertex"
         ? w.connect
@@ -187,25 +203,31 @@ function ProviderRow({
   const start = () => {
     // ChatGPT has one way in: its sign-in starts at once.
     if (provider === "chatgpt") void spaka.invoke("agent:chatgpt-sign-in");
+    // So does Google AI's: its CLI is downloaded first, the first time (Q806).
+    else if (provider === "antigravity") void spaka.invoke("agent:antigravity-sign-in");
     else if (gcloud) void spaka.invoke("agent:check-accounts");
     else setOpen(true);
   };
   const remove = () =>
     void (provider === "claude"
       ? spaka.invoke("agent:set-api-key", null)
-      : provider !== "chatgpt" && spaka.invoke("agent:set-key", provider, null));
-  const note = trouble
-    ? trouble === "refused"
-      ? tr.note.refused
-      : gcloud
-        ? tr.note.endedGcloud
-        : tr.note.ended
-    : w.needs[provider];
+      : provider !== "chatgpt" && provider !== "antigravity" && spaka.invoke("agent:set-key", provider, null));
+  const note = agy
+    ? agyLine(status)
+    : quota
+      ? tr.note.quota(quotaTime(status.antigravity.quotaUntil))
+      : trouble
+        ? trouble === "refused"
+          ? tr.note.refused
+          : gcloud
+            ? tr.note.endedGcloud
+            : tr.note.ended
+        : w.needs[provider];
   return (
     <div
       data-testid={`${prefix}-${provider}`}
       data-trouble={trouble}
-      className={cn(trouble === "ended" && "bg-warning-muted", trouble === "refused" && "bg-destructive/5")}
+      className={cn((trouble === "ended" || quota) && "bg-warning-muted", trouble === "refused" && "bg-destructive/5")}
     >
       <div className="flex items-center gap-4 px-4 py-3.5">
         <span className="flex size-10 shrink-0 items-center justify-center rounded-lg border bg-background">
@@ -224,8 +246,8 @@ function ProviderRow({
           <span
             className={cn(
               "block text-[13px]",
-              !trouble && "text-muted-foreground",
-              trouble === "ended" && "text-warning",
+              (!trouble || agy) && "text-muted-foreground",
+              (trouble === "ended" || quota) && !agy && "text-warning",
               trouble === "refused" && "text-destructive",
             )}
           >
@@ -234,7 +256,9 @@ function ProviderRow({
         </span>
         {waiting ? (
           <Waiting provider={provider} status={status} />
-        ) : (
+        ) : agy ? (
+          <AgyCancel status={status} testid={`${prefix}-antigravity-cancel`} />
+        ) : quota ? null : (
           !open && (
             <>
               {trouble === "refused" && (
@@ -269,6 +293,7 @@ function ProviderRow({
           )
         )}
       </div>
+      {agy && <AgySignInDetail status={status} prefix={prefix} className="px-4 pb-3.5 pl-[4.5rem]" />}
       {open && !waiting && (
         <Choices provider={provider} prefix={prefix} keyFirst={trouble === "refused"} onClose={() => setOpen(false)} />
       )}

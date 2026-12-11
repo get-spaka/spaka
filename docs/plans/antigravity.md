@@ -2,7 +2,7 @@
 
 Decisions Q789-Q802 (`docs/v2.0-decisions.md`, section "Antigravity on a Google AI subscription"). Spike 6's report: `docs/spikes/antigravity.md`; its code on the branch `spike/antigravity`, not merged.
 
-## Status (2026-12-11): slices 0 to 7 built
+## Status (2026-12-11): slices 0 to 8 built
 
 | Slice | Done | Commits |
 |---|---|---|
@@ -12,9 +12,9 @@ Decisions Q789-Q802 (`docs/v2.0-decisions.md`, section "Antigravity on a Google 
 | 3. The account, its models, its state | 2026-12-11 | #188 (62478324) |
 | 4. Signing in and out | 2026-12-11 | #189 (8b23cef0) |
 | 5. The names | 2026-12-11 | #190 (976077ad) |
-| 6. Antigravity's own images | 2026-12-11 | this branch's pull request |
-| 7. The visual proposals | 2026-12-11 | this branch's pull request (Q803-Q808) |
-| 8. The screens | | |
+| 6. Antigravity's own images | 2026-12-11 | #191 (a2b54493), with the sandbox's fix #192 (9a6aa9a5) |
+| 7. The visual proposals | 2026-12-11 | #191 (a2b54493; Q803-Q808) |
+| 8. The screens | 2026-12-11 | this branch's pull request |
 | 9. Windows | | |
 | 10. The help, the site, privacy | | |
 | 11. The real checks and the release | | |
@@ -245,6 +245,23 @@ The sign-in ended keeps the bar Claude and ChatGPT have, as the proposals showed
 ### 8. The screens
 
 The versions picked, built, with their strings in `shared/strings/en.ts`, in the voice of VOICE.md. The screens sheet (`e2e/screens-sheet.e2e.ts`) gains them.
+
+**As built** (slice 8):
+- **The welcome and start screens.** "Google AI" is third in "With your plan", with Google's logo (`google-color.svg`, from Lobe Icons like the others). Sign in starts at once, as ChatGPT's does.
+- **Signing in and the first download.** Both stay in the row (`AgySignIn.tsx`), in Settings › Accounts too:
+  - while the CLI downloads, its MB and a thin bar, with Cancel;
+  - then "Finish signing in in your browser…", with links to open Google's page again or to use a code instead;
+  - with a code, its field, Continue, and Google's page to open or its address to copy.
+- **Settings › Accounts.**
+  - The section "Google AI" has the plan's name, or "Google AI plan" before a session told it, with Sign out, then "Antigravity CLI 1.5.28".
+  - "Order for new websites" sits at the top of the page, with two connected accounts or more. Its rows are dragged, or moved with the arrow keys on their handle, and kept as `accountOrder`.
+- **The quota.** The bar over the message box says "Your Google AI plan's quota is used up until 4:46 PM. Or pick another model below.", with no button: the hour Google gave, in the maker's time, with its day when it is another day (`lib/quota.ts`). With Google AI as the only account, the start screen says so, with that hour.
+- **macOS only for now.** The account is offered only on macOS: its sandbox is `sandbox-exec`, and on Windows it waits for slice 9 (`AntigravityStatus.available`).
+- **The channels.** Slice 4's IPC channels were missing from the preload's list; they are there now, with `agent:antigravity-open-page`.
+- **Tests.**
+  - `e2e/welcome.e2e.ts` signs in with a code, through a fake of the CLI's `login` (`e2e/fixtures/fake-agy.ts`; in the background, the sign-in runs only with `SPAKA_AGY_FAKE_LOGIN=1`).
+  - The screens sheet gains five screens: the sign-in by the browser and by a code, the order and the section, and the quota's bar.
+  - The download's bar isn't pictured: the fake skips the download.
 
 ### 9. Windows
 

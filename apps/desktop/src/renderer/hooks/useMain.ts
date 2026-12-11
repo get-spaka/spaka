@@ -96,7 +96,7 @@ const NO_STATUS: AgentStatus = {
     mistral: false,
   },
   chatgpt: { signingIn: false },
-  antigravity: { signingIn: false, version: "" },
+  antigravity: { available: false, signingIn: false, version: "" },
   models: [],
 };
 

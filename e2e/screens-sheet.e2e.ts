@@ -5,6 +5,7 @@ import { describe, expect, test } from "vitest";
 import { type LaunchedApp, launchApp, runsDir, SLOW } from "./app.ts";
 import { fakeHosting } from "./fake-hosting.ts";
 import { writeAdaptationRecording } from "./fixtures/adaptation-recording.ts";
+import { writeFakeAgy } from "./fixtures/fake-agy.ts";
 import { writePlanRecording, writeQuestionsRecording } from "./fixtures/questions-recording.ts";
 
 // The screens' review sheet (tour and polish slice 6): every screen of the
@@ -345,6 +346,71 @@ body{margin:0;background:#808080;display:flex;gap:16px;padding:16px;width:max-co
         } finally {
           await launched.close();
         }
+      }
+    },
+    300_000 * SLOW,
+  );
+
+  // Google AI, a Google AI plan through Antigravity (Q803-Q808), with a fake of
+  // the CLI's sign-in: its row while it signs in, by the browser then by a code;
+  // signed in, its section and the accounts' order; its quota used up, the bar.
+  test.skipIf(process.platform !== "darwin")(
+    "Google AI: its sign-in, its section, the accounts' order, its quota",
+    async () => {
+      const dir = mkdtempSync(join(tmpdir(), "spaka-screens-agy-"));
+      const agy = writeFakeAgy(dir);
+      try {
+        let launched = await launchApp({
+          followAppearance: true,
+          welcome: true,
+          env: { SPAKA_AGENT_REPLAY: "", SPAKA_AGY: agy, SPAKA_AGY_FAKE_LOGIN: "1" },
+        });
+        let w = launched.window;
+        try {
+          await w.getByTestId("welcome").waitFor({ timeout: 30_000 });
+          await step(launched, "welcome-google-ai-browser", async () => {
+            await w.getByTestId("welcome-antigravity-open").click();
+            await w.getByTestId("welcome-antigravity-open-page").waitFor();
+          });
+          await step(launched, "welcome-google-ai-code", async () => {
+            await w.getByTestId("welcome-antigravity-use-code").click();
+            await w.getByTestId("welcome-antigravity-code").waitFor();
+          });
+        } finally {
+          await launched.close();
+        }
+        // Signed in, its plan known, its quota used up until two hours from now: Spaka's file for it beside its home.
+        const home = join(dir, "home");
+        mkdirSync(join(home, ".gemini", "antigravity-cli"), { recursive: true });
+        writeFileSync(join(home, ".gemini", "antigravity-cli", "antigravity-oauth-token"), "{}");
+        writeFileSync(
+          join(dir, "home-account.json"),
+          JSON.stringify({ plan: "Google AI Pro", quotaUntil: Date.now() + 2 * 3600_000 }),
+        );
+        launched = await launchApp({ followAppearance: true, env: { SPAKA_AGY: agy, SPAKA_AGY_HOME: home } });
+        w = launched.window;
+        try {
+          await w.getByTestId("message-input").waitFor();
+          await step(launched, "settings-accounts-google-ai", async () => {
+            await invoke(launched, "settings:open", "agent");
+            await w.getByTestId("settings-account-order").waitFor();
+            await new Promise((r) => setTimeout(r, 300));
+          });
+          await step(launched, "settings-accounts-google-ai-section", async () => {
+            await w.getByTestId("settings-antigravity").scrollIntoViewIfNeeded();
+            await new Promise((r) => setTimeout(r, 300));
+          });
+          await w.keyboard.press("Escape");
+          await w.getByTestId("settings").waitFor({ state: "detached" });
+          await step(launched, "google-ai-quota-bar", async () => {
+            await w.getByTestId("model-select").selectOption("antigravity/gemini-4-neon");
+            await w.locator('[data-testid="account-bar"][data-trouble="quota"]').waitFor();
+          });
+        } finally {
+          await launched.close();
+        }
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
       }
     },
     300_000 * SLOW,

@@ -34,6 +34,7 @@ import {
 } from "../../shared/ipc";
 import { COMPONENTS, SPAKA_SITE } from "../../shared/open-source";
 import { searchSettings } from "../../shared/settings-search";
+import { AgyCancel, AgySignInDetail, agyBusy, agyFailed, agyLine } from "../components/AgySignIn";
 import { Button } from "../components/ui/button";
 import { Tip } from "../components/ui/tip";
 import {
@@ -49,8 +50,10 @@ import {
 import { spaka } from "../lib/bridge";
 import { CLOSE_BUTTON, CLOSE_CROSS, TILES } from "../lib/colors";
 import { APP_ICON } from "../lib/icon";
+import { quotaTime } from "../lib/quota";
 import { t } from "../lib/strings";
 import { cn } from "../lib/utils";
+import { AccountOrder } from "./AccountOrder";
 import { ConnectorList, SkillList } from "./lists";
 import { ImageModelRow, ModelRows, NamingRow } from "./model";
 import { SpakaAccountButton, SpakaPage } from "./SpakaPage";
@@ -219,7 +222,7 @@ function accountLine(status: AgentStatus): string {
   if (status.auth === "unknown") return t.settings.account.checking;
   const names = [
     ...(status.auth === "signed-in" ? [t.accounts.names.claude] : []),
-    ...(["chatgpt", "openai", "gemini", "vertex", "openrouter", "mistral"] as const)
+    ...(["chatgpt", "antigravity", "openai", "gemini", "vertex", "openrouter", "mistral"] as const)
       .filter((a) => status.accounts[a])
       .map((a) => t.accounts.names[a]),
   ];
@@ -321,6 +324,7 @@ function AgentPage() {
   return (
     <>
       <Intro page="agent" text={a.intro} />
+      <AccountOrder status={status} order={settings.accountOrder} />
       <Group title={a.claude}>
         <Row
           id="account"
@@ -399,6 +403,7 @@ function AgentPage() {
           )}
         </Row>
       </Group>
+      {status.antigravity.available && <AntigravityGroup status={status} />}
       <Group title={a.keys}>
         {/* Each with the page where its key is made (Q783). */}
         {(["openai", "gemini", "openrouter", "mistral"] as const).map((account) => (
@@ -470,6 +475,84 @@ function AgentPage() {
         </Row>
       </Group>
     </>
+  );
+}
+
+/**
+ * Google AI's section (Q804, version A): the plan and Sign out, then Spaka's copy
+ * of the CLI; signed out, Sign in, with its sign-in and the CLI's download in the
+ * row (Q805-Q806).
+ */
+function AntigravityGroup({ status }: { status: AgentStatus }) {
+  const a = t.settings.agent;
+  const agy = status.antigravity;
+  const on = status.accounts.antigravity;
+  const busy = agyBusy(status);
+  // Signed in, its trouble said in its row: the bar over the message box offers to sign in again.
+  const trouble = on ? status.trouble?.antigravity : undefined;
+  const troubleLine =
+    trouble === "quota"
+      ? t.trouble.note.quota(quotaTime(agy.quotaUntil))
+      : trouble === "ended"
+        ? t.trouble.note.ended
+        : undefined;
+  return (
+    <Group title={a.antigravity} testid="settings-antigravity">
+      <Row
+        id="antigravity"
+        label={on ? (agy.plan ?? a.antigravityPlan) : a.antigravity}
+        detail={
+          busy
+            ? agyLine(status)
+            : on
+              ? (troubleLine ?? a.antigravityOn)
+              : agy.failed
+                ? agyFailed(status)
+                : a.antigravityOff
+        }
+      >
+        {/* A sign-in under way, signed in or not (signing in again after it ended), can be cancelled. */}
+        {busy ? (
+          <span className="flex items-center gap-2">
+            <Loader2 className="size-3.5 animate-spin text-muted-foreground" />
+            <AgyCancel status={status} testid="antigravity-cancel" />
+          </span>
+        ) : on ? (
+          <span className="flex items-center gap-2">
+            {trouble === "ended" && (
+              <Push
+                testid="antigravity-sign-in-again"
+                tip={t.trouble.signInAgainTip(t.accounts.names.antigravity)}
+                onClick={() => void spaka.invoke("agent:antigravity-sign-in")}
+              >
+                {t.trouble.signInAgain}
+              </Push>
+            )}
+            <Push
+              testid="antigravity-sign-out"
+              tip={a.signOutAntigravityTip}
+              onClick={() => void spaka.invoke("agent:antigravity-sign-out")}
+            >
+              {a.signOut}
+            </Push>
+          </span>
+        ) : (
+          <Push
+            testid="antigravity-sign-in"
+            tip={a.signInAntigravityTip}
+            onClick={() => void spaka.invoke("agent:antigravity-sign-in")}
+          >
+            {a.signIn}
+          </Push>
+        )}
+      </Row>
+      {busy && <AgySignInDetail status={status} prefix="settings" className="px-3 pb-2.5" />}
+      <Row
+        id="antigravity-cli"
+        label={a.antigravityCli(agy.version)}
+        detail={on ? a.antigravityCliOn : a.antigravityCliOff}
+      />
+    </Group>
   );
 }
 

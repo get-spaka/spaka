@@ -444,6 +444,29 @@ export const en = {
     save: "Save",
     saveTip: "Keep this key, encrypted on this computer",
     failed: "Signing in did not finish. Try again.",
+    /** Signing in to a Google AI plan through Antigravity, in its row (Q805-Q806). */
+    agy: {
+      download: (received: number, total: number) => `Getting Google's Antigravity, ${received} of ${total} MB…`,
+      downloadLabel: "Downloading Google's Antigravity",
+      cancelDownloadTip: "Stop downloading Antigravity",
+      openPage: "Open Google's page again",
+      openPageTip: "Open Google's sign-in page in your browser again",
+      useCode: "Use a code instead",
+      useCodeTip: "For a browser that can't come back to this computer: Google's page shows a code to paste here",
+      codeLead: "Sign in on Google's page, then paste the code it shows.",
+      codeLabel: "Google's code",
+      codePlaceholder: "Paste the code",
+      continue: "Continue",
+      continueTip: "Give the code to Antigravity to finish signing in",
+      openCodePage: "Open Google's page",
+      openCodePageTip: "Open Google's sign-in page in your browser",
+      copyAddress: "Copy Google's address",
+      copyAddressTip: "Copy the sign-in page's address, to open it in another browser",
+      copied: "Copied",
+      failed: "Signing in to Google did not finish. Try again.",
+      checkingCode: "Checking the code with Google…",
+      codeRefused: "Google didn't take that code. Sign in again for a new one.",
+    },
   },
   /** An account that no longer works, on the start screen and over the message box (Q774-Q776). */
   trouble: {
@@ -457,11 +480,17 @@ export const en = {
     refusedLead: (name: string) => `${name} was your only account. Replace its key, or connect another account.`,
     manyTitle: "Your AI accounts need you",
     manyLead: "None of your accounts works right now. Fix one, or connect another.",
+    quotaTitle: "Your Google AI plan needs a break",
+    quotaLead: (time?: string) =>
+      time
+        ? `Its quota is used up until ${time}. Your websites and their conversations are all here: come back then, or connect another account.`
+        : "Its quota is used up for now. Your websites and their conversations are all here: come back later, or connect another account.",
     note: {
       ended: "Your sign-in has ended. Sign in again to keep working: nothing is lost.",
       endedGcloud:
         "The Google Cloud sign-in made with gcloud has ended. Run gcloud auth application-default login in a terminal, then check again.",
       refused: "This key was refused: it may have been revoked, or its credit is used up.",
+      quota: (time?: string) => `Its quota is used up${time ? ` until ${time}` : " for now"}.`,
     },
     signInAgain: "Sign in again",
     signInAgainTip: (name: string) => `Sign in to ${name} again: the sign-in opens in your browser`,
@@ -477,6 +506,9 @@ export const en = {
       refused: (name: string) => `${name} refused its key.`,
       unreachable: (provider: string) => `Spaka can't reach ${provider}. Check your internet connection.`,
       missing: (model: string) => `This uses ${model}, whose account isn't connected.`,
+      /** Q807: the hour it comes back, in the maker's time; the bar goes by itself then. */
+      quota: (time: string) => `Your Google AI plan's quota is used up until ${time}.`,
+      quotaNow: "Your Google AI plan's quota is used up for now.",
       orOther: "Or pick another model below.",
     },
     providers: {
@@ -509,6 +541,7 @@ export const en = {
     needs: {
       claude: "Your Claude Pro or Max plan, or a key from the Claude Console",
       chatgpt: "Your ChatGPT Plus or Pro plan",
+      antigravity: "Your Google AI Pro or Ultra plan, through Antigravity",
       openai: "An API key from the OpenAI platform",
       gemini: "A key from Google AI Studio",
       vertex: "An express mode key, or a Google Cloud project",
@@ -543,7 +576,7 @@ export const en = {
     names: {
       claude: "Claude",
       chatgpt: "ChatGPT",
-      antigravity: "Antigravity",
+      antigravity: "Google AI",
       openai: "OpenAI",
       gemini: "Gemini",
       vertex: "Vertex AI",
@@ -1210,7 +1243,7 @@ export const en = {
     },
     agent: {
       intro:
-        "Spaka's agent works with Claude, ChatGPT, OpenAI, Gemini, Vertex AI, OpenRouter or Mistral AI: connect the accounts you have. It works only on your websites and apps, apart from anything else installed on this computer.",
+        "Spaka's agent works with Claude, ChatGPT, Google AI, OpenAI, Gemini, Vertex AI, OpenRouter or Mistral AI: connect the accounts you have. It works only on your websites and apps, apart from anything else installed on this computer.",
       account: "Accounts",
       claude: "Claude",
       signedInAs: (how: string) => `Signed in with ${how === "API key" ? "an API key" : `your ${how}`}`,
@@ -1231,6 +1264,24 @@ export const en = {
       chatgptOn: "Signed in with your ChatGPT plan. Spaka never sees your password.",
       chatgptOff: "Use your ChatGPT Plus or Pro plan.",
       chatgptFailed: "Signing in to ChatGPT did not finish. Try again.",
+      /** Google AI's section (Q804): the plan, then Spaka's copy of the CLI. */
+      antigravity: "Google AI",
+      antigravityOff: "Use your Google AI Pro or Ultra plan, through Antigravity.",
+      antigravityPlan: "Google AI plan",
+      antigravityOn: "Signed in with Google. Spaka never sees your password.",
+      antigravityCli: (version: string) => `Antigravity CLI ${version}`,
+      antigravityCliOn:
+        "Google's own, downloaded by Spaka and checked against Google's signature. It works only on your websites and apps.",
+      antigravityCliOff: "Spaka downloads it from Google the first time you sign in, about 95 MB.",
+      signInAntigravityTip: "Use your Google AI plan: the sign-in opens in your browser",
+      signOutAntigravityTip: "Disconnect your Google AI plan from Spaka",
+      /** The accounts' order for new websites (Q808), atop Accounts. */
+      order: "Order for new websites",
+      orderHelp:
+        "A new website or app starts on the model chosen below. If its account isn't connected, it takes the first account here, with its default model.",
+      orderDrag: "Drag to change the order, or use the arrow keys",
+      orderHandle: (name: string) => `Move ${name}`,
+      orderMoved: (name: string, place: number, count: number) => `${name} moved to ${place} of ${count}`,
       keys: "API keys",
       openaiKey: "OpenAI API key",
       openaiKept: "A key from the OpenAI platform is kept, encrypted by the system.",

@@ -56,6 +56,11 @@ export const SETTINGS: SettingEntry[] = [
   },
   {
     page: "agent",
+    id: "account-order",
+    words: [t.agent.order, "order", "first", "default", "account", "new website", "ordre", "comptes"],
+  },
+  {
+    page: "agent",
     id: "account",
     words: [t.agent.account, "Claude", "sign in", "login", "subscription", "Anthropic", "compte", "connexion"],
   },
@@ -65,6 +70,25 @@ export const SETTINGS: SettingEntry[] = [
     id: "chatgpt",
     words: [t.agent.chatgpt, "OpenAI", "GPT", "Plus", "Pro", "sign in", "login", "subscription", "compte", "connexion"],
   },
+  {
+    page: "agent",
+    id: "antigravity",
+    words: [
+      t.agent.antigravity,
+      "Antigravity",
+      "Gemini",
+      "Google",
+      "Pro",
+      "Ultra",
+      "sign in",
+      "login",
+      "subscription",
+      "quota",
+      "compte",
+      "connexion",
+    ],
+  },
+  { page: "agent", id: "antigravity-cli", words: ["Antigravity", "CLI", "version", "download", "téléchargement"] },
   { page: "agent", id: "openai-key", words: [t.agent.openaiKey, "GPT", "platform", "key", "token", "clé"] },
   { page: "agent", id: "gemini-key", words: [t.agent.geminiKey, "Google", "AI Studio", "key", "token", "clé"] },
   {

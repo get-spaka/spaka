@@ -158,3 +158,73 @@ test("what an app that quit mid-download left is swept; a folder without its pro
   expect(readFileSync(program, "utf8")).toContain("echo agy");
   expect(readdirSync(tools)).toEqual([`antigravity-${AGY_VERSION}`]);
 });
+
+/** A fetch that sends the first piece, then waits for `go` (or the caller's abort). */
+const stalled = (bytes: Buffer) => {
+  let go: () => void = () => {};
+  let seen: AbortSignal | undefined;
+  const get = async (_url: string, init?: { signal?: AbortSignal }) => {
+    seen = init?.signal;
+    return new Response(
+      new ReadableStream({
+        start(c) {
+          c.enqueue(new Uint8Array(bytes.subarray(0, 100)));
+          go = () => {
+            c.enqueue(new Uint8Array(bytes.subarray(100)));
+            c.close();
+          };
+          seen?.addEventListener("abort", () => c.error(seen?.reason));
+        },
+      }),
+      { headers: { "content-length": String(bytes.length) } },
+    );
+  };
+  return { get: get as unknown as typeof fetch, go: () => go(), aborted: () => !!seen?.aborted };
+};
+
+test("a sign-in cancelled mid-download stops it when nothing else waits, and the next try starts again", async () => {
+  const pin: Pinned = { url: URL, sha256: sha(archive), size: archive.length };
+  const s = stalled(archive);
+  const stop = new AbortController();
+  let told = false;
+  const waiting = ensureAgy(data(), {
+    ...linux,
+    pin,
+    fetch: s.get,
+    signal: stop.signal,
+    onProgress: () => {
+      told = true;
+    },
+  });
+  await expect.poll(() => told).toBe(true);
+  stop.abort();
+  await expect(waiting).rejects.toThrow("stopped");
+  await expect.poll(() => s.aborted()).toBe(true);
+  expect(existsSync(agyProgram(data(), "linux"))).toBe(false);
+  expect(await ensureAgy(data(), { ...linux, pin, fetch: serve(archive) as typeof fetch })).toBe(
+    agyProgram(data(), "linux"),
+  );
+});
+
+test("a sign-in cancelled while a session still waits for the download lets it go on", async () => {
+  const pin: Pinned = { url: URL, sha256: sha(archive), size: archive.length };
+  const s = stalled(archive);
+  const stop = new AbortController();
+  let told = false;
+  const signingIn = ensureAgy(data(), {
+    ...linux,
+    pin,
+    fetch: s.get,
+    signal: stop.signal,
+    onProgress: () => {
+      told = true;
+    },
+  });
+  const session = ensureAgy(data(), { ...linux, pin, fetch: s.get });
+  await expect.poll(() => told).toBe(true);
+  stop.abort();
+  await expect(signingIn).rejects.toThrow("stopped");
+  expect(s.aborted()).toBe(false);
+  s.go();
+  expect(await session).toBe(agyProgram(data(), "linux"));
+});

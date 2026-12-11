@@ -26,10 +26,15 @@ export const besideHome = (home: string, name: string, ...rest: string[]) =>
 type Kept = { plan?: string; quotaUntil?: number };
 
 export type AgyAccountOptions = {
+  /** Offered on this system: on macOS only until slice 9 brings its Windows sandbox. */
+  available?: boolean;
   /** Antigravity's own place in Spaka's data: its home. */
   home: string;
   /** Spaka's copy of the CLI, downloaded the first time, its progress told. */
-  command: (onProgress: (progress: AgyDownload) => void) => Promise<{ cmd: string; args: string[] }>;
+  command: (
+    onProgress: (progress: AgyDownload) => void,
+    signal?: AbortSignal,
+  ) => Promise<{ cmd: string; args: string[] }>;
   sandbox: boolean;
   /** Whether the CLI is on disk already: signing out downloads nothing. */
   installed?: () => boolean;
@@ -53,7 +58,7 @@ export class AgyAccount {
     this.keptFile = besideHome(o.home, "account.json");
     this.kept = readKept(this.keptFile);
     this.login = new AgyLogin({
-      command: () => this.command(),
+      command: (signal) => this.command(signal),
       home: o.home,
       sandbox: o.sandbox,
       changed: o.changed,
@@ -108,10 +113,13 @@ export class AgyAccount {
   status(): AntigravityStatus {
     const login = this.login.state();
     return {
+      available: this.o.available ?? true,
       signingIn: login.signingIn,
       ...(login.url ? { signInUrl: login.url } : {}),
       ...(login.awaitingCode ? { awaitingCode: true } : {}),
+      ...(login.checkingCode ? { checkingCode: true } : {}),
       ...(login.failed ? { failed: login.failed } : {}),
+      ...(login.codeRefused ? { codeRefused: true } : {}),
       version: AGY_VERSION,
       ...(this.download ? { download: this.download } : {}),
       ...(this.kept.plan ? { plan: this.kept.plan } : {}),
@@ -120,7 +128,7 @@ export class AgyAccount {
   }
 
   /** The CLI to run, Spaka's copy, downloaded the first time with its progress shown (Q800). */
-  async command(): Promise<{ cmd: string; args: string[] }> {
+  async command(signal?: AbortSignal): Promise<{ cmd: string; args: string[] }> {
     try {
       return await this.o.command((progress) => {
         this.download = progress;
@@ -129,7 +137,7 @@ export class AgyAccount {
         if (now - this.told < 250 && progress.received < progress.total) return;
         this.told = now;
         this.o.changed();
-      });
+      }, signal);
     } finally {
       if (this.download) {
         this.download = undefined;
