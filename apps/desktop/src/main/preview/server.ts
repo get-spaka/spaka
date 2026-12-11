@@ -1,7 +1,7 @@
 // The local web server the preview loads its pages from: the project, served
 // by the runtime, on 127.0.0.1 only. A real address keeps forms, cookies and
 // htmx requests working as they will once the site is published.
-import { createReadStream, readFileSync, statSync } from "node:fs";
+import { createReadStream, readFileSync, realpathSync, statSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { createRequire } from "node:module";
 import { extname, join, normalize, resolve, sep } from "node:path";
@@ -165,7 +165,7 @@ export class PreviewServer {
     const ext = extname(url.pathname).toLowerCase();
     if (ext && STATIC_TYPES[ext] && url.pathname !== "/theme.css") {
       const file = safeJoin(site.root, decodeURIComponent(url.pathname));
-      if (file && isFile(file)) {
+      if (file && isFile(file) && inside(site.root, file)) {
         res.writeHead(200, { "content-type": STATIC_TYPES[ext] });
         createReadStream(file).pipe(res);
         return;
@@ -227,6 +227,17 @@ function notFound(res: ServerResponse) {
 function isFile(path: string) {
   try {
     return statSync(path).isFile();
+  } catch {
+    return false;
+  }
+}
+
+/** Whether `file`, its links followed, is still inside `root`: a link never leads out of the project. */
+function inside(root: string, file: string) {
+  try {
+    const base = realpathSync(root);
+    const real = realpathSync(file);
+    return real.startsWith(base.endsWith(sep) ? base : base + sep);
   } catch {
     return false;
   }

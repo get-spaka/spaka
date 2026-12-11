@@ -83,3 +83,38 @@ test("a package's module is served where the import map points; what pnpm instal
     server.stop();
   }
 });
+
+test("a project file reached through a link is served only when the link stays in the project", async () => {
+  const { mkdtempSync, mkdirSync, writeFileSync, symlinkSync, rmSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { Runtime } = await import("@spaka/runtime");
+  const { diskSource } = await import("@spaka/runtime/node");
+  const { PreviewServer } = await import("./server");
+  const dir = mkdtempSync(join(tmpdir(), "spaka-server-links-"));
+  const root = join(dir, "site");
+  mkdirSync(join(root, "pages"), { recursive: true });
+  mkdirSync(join(root, "media"));
+  mkdirSync(join(root, "parts"));
+  writeFileSync(join(root, "pages/index.liquid"), "<h1>Hi</h1>{% render 'linked' %}");
+  writeFileSync(join(root, "media/a.txt"), "inside");
+  writeFileSync(join(dir, "elsewhere.txt"), "not the website's");
+  writeFileSync(join(dir, "elsewhere.liquid"), "not the website's");
+  symlinkSync(join(dir, "elsewhere.txt"), join(root, "media/out.txt"));
+  symlinkSync(join(dir, "elsewhere.liquid"), join(root, "parts/linked.liquid"));
+  symlinkSync(join(root, "media/a.txt"), join(root, "media/in.txt"));
+  const server = new PreviewServer(() => ({ root, runtime: new Runtime(diskSource(root)) }));
+  await server.start();
+  try {
+    const get = async (path: string) => {
+      const response = await fetch(`${server.origin}${path}`);
+      return { status: response.status, text: await response.text() };
+    };
+    expect(await get("/media/a.txt")).toEqual({ status: 200, text: "inside" });
+    expect(await get("/media/in.txt")).toEqual({ status: 200, text: "inside" });
+    expect((await get("/media/out.txt")).status).toBe(404);
+    expect((await get("/")).text).not.toContain("not the website's");
+  } finally {
+    server.stop();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

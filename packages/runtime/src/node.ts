@@ -1,5 +1,5 @@
 // Reading a project from disk, for Node and Electron.
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync, realpathSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import type { ProjectSource } from "./source.ts";
 
@@ -12,7 +12,11 @@ export function diskSource(root: string): ProjectSource {
     read(path) {
       if (path.split("/").some((part) => part === ".." || part === "")) return undefined;
       try {
-        return readFileSync(join(root, path), "utf8");
+        // A link is followed only while it stays in the project.
+        const file = realpathSync(join(root, path));
+        const base = realpathSync(root);
+        if (!file.startsWith(base.endsWith(sep) ? base : base + sep)) return undefined;
+        return readFileSync(file, "utf8");
       } catch {
         return undefined;
       }
