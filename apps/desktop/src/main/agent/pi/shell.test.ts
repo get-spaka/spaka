@@ -1,4 +1,14 @@
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+} from "node:fs";
 import { createRequire } from "node:module";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -6,7 +16,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
 import { nodeLauncher, withPathFirst } from "../confinement";
 import { builtSandbox } from "../sandbox-for-tests";
 import { windowsConfine, windowsPowerShell } from "../windows-sandbox";
-import { runShell, sandboxAvailable, sandboxProfile, type WindowsShell } from "./shell";
+import { confinedProfile, runShell, sandboxAvailable, sandboxProfile, type WindowsShell } from "./shell";
 
 let dir: string | undefined;
 let data: string | undefined;
@@ -32,7 +42,7 @@ test("the profile lets the shell write the project and the temporary folders, an
 });
 
 test.runIf(sandboxAvailable())(
-  "in the sandbox, the project folder itself can't be removed, moved, swapped or made a link: only what it holds",
+  "in the sandbox, the project folder itself can't be removed or moved, nor made a link: only what it holds",
   async () => {
     dir = mkdtempSync(join(tmpdir(), "spaka-shell-"));
     const place = { projectDir: dir, readable: [appDir] };
@@ -48,6 +58,30 @@ test.runIf(sandboxAvailable())(
     expect(readdirSync(dir)).toEqual([]);
   },
 );
+
+test.runIf(sandboxAvailable())(
+  "in the sandbox, a writable folder not made yet can't be made a link or a folder, nor another renamed onto one",
+  () => {
+    dir = realpathSync(mkdtempSync(join(tmpdir(), "spaka-shell-")));
+    const missing = join(dir, "home");
+    const empty = join(dir, "empty");
+    mkdirSync(empty);
+    const profile = confinedProfile({ readable: [dir], writable: [missing, empty] });
+    const run = (command: string) => spawnSync("/usr/bin/sandbox-exec", ["-p", profile, "/bin/sh", "-c", command]);
+    run(`ln -s / ${JSON.stringify(missing)}`);
+    expect(existsSync(missing)).toBe(false);
+    run(`mkdir ${JSON.stringify(missing)}`);
+    expect(existsSync(missing)).toBe(false);
+    // An empty folder replaced by another renamed onto it.
+    mkdirSync(join(dir, "other"));
+    run(`mv ${JSON.stringify(join(dir, "other"))} ${JSON.stringify(empty)}`);
+    expect(existsSync(join(dir, "other"))).toBe(true);
+  },
+);
+
+test("with only devices to write in, no rule about the writable folders themselves is written", () => {
+  expect(confinedProfile({ readable: [], writable: ["/dev/ptmx"] })).not.toContain("file-write-unlink");
+});
 
 test.runIf(sandboxAvailable())(
   "in the sandbox, copying into the project folder keeps its times and attributes: cp -R, rsync -a, touch",
