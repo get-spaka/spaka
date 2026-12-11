@@ -4,7 +4,7 @@
 // sandbox profile: it reads its folders and the system's, and writes only in
 // the folder it works in, its home and the temporary folders.
 import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
-import { realpathSync } from "node:fs";
+import { lstatSync, realpathSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { confinedProfile } from "../pi/shell";
 
@@ -32,7 +32,21 @@ export function real(x: string): string {
   }
 }
 
+/**
+ * Its home must be the folder Spaka made, never a link: the sandbox's profile,
+ * made from its real path, would open the link's target to the CLI.
+ */
+export function checkHome(home: string) {
+  let link = false;
+  try {
+    link = lstatSync(home).isSymbolicLink();
+  } catch {}
+  if (link)
+    throw new Error(`Antigravity's folder in Spaka's data (${home}) is a link, not a folder: it was not started.`);
+}
+
 export function spawnAgy(o: AgySpawn): ChildProcessWithoutNullStreams {
+  checkHome(o.home);
   // Its home on every system: HOME, and USERPROFILE on Windows, where it keeps its .gemini.
   const env = { ...process.env, HOME: o.home, USERPROFILE: o.home, ...ACP_ENV } as Record<string, string>;
   const argv = [...o.args, ...ACP_ARGS];

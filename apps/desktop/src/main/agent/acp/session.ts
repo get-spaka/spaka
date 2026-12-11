@@ -116,7 +116,8 @@ export function acpPlanChanges(words: string, note?: string): string {
 export async function readPlan(home: string, sessionId: string, since: number): Promise<string | undefined> {
   const file = join(home, ".gemini", "antigravity-cli", "brain", sessionId, "implementation_plan.md");
   // Read as keep_image reads: no link on its path to a file of the maker's elsewhere.
-  const read = await readBrainFile(home, file, 1024 * 1024);
+  const read = await readBrainFile(home, file, 1024 * 1024).catch(() => undefined);
+  if (!read) return undefined;
   if ("problem" in read || read.mtimeMs < since - 1000) return undefined;
   const text = read.bytes
     .toString("utf8")
