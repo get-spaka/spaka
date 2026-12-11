@@ -9,6 +9,8 @@
 // - A local connector found in a project stays off until the maker approves
 //   it on this machine. The approval is kept outside the project and tied to
 //   the exact command: an agent that edits the command turns it off again.
+// - A remote connector's secrets are tied to the address they were given for:
+//   at another address they are asked for again, never sent there.
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -44,6 +46,8 @@ export type McpConfig =
 export type { Vault };
 
 type Secrets = Record<string, Record<string, string>>;
+/** Where a remote connector's secrets keep the address they were given for: no secret's name looks like it. */
+const ADDRESS = "@url";
 type Approval = { projectId: string; name: string; command: string };
 
 export class Connectors {
@@ -79,7 +83,8 @@ export class Connectors {
     return all.map(([scope, def]) => {
       const key = secretKey(scope, def.name, project?.id);
       const needed = secretNames(def);
-      const missing = needed.filter((n) => !secrets[key]?.[n]);
+      const values = this.valuesFor(secrets, key, def);
+      const missing = needed.filter((n) => !values[n]);
       const approved =
         def.kind === "remote" ||
         scope === "app" ||
@@ -110,7 +115,7 @@ export class Connectors {
     for (const scope of ["app", "project"] as const) {
       for (const def of this.defs(scope, project.path)) {
         if (!on.has(`${scope}:${def.name}`)) continue;
-        const values = secrets[secretKey(scope, def.name, project.id)] ?? {};
+        const values = this.valuesFor(secrets, secretKey(scope, def.name, project.id), def);
         const pick = (names: string[] = []) =>
           names.length ? Object.fromEntries(names.map((n) => [n, values[n] ?? ""])) : undefined;
         out[def.name] =
@@ -178,7 +183,7 @@ export class Connectors {
     const defs = this.defs(scope, project?.path).filter((d) => d.name !== name);
     this.saveDefs(scope, [...defs, def], project?.path);
     if (secretPairs.length)
-      this.setSecrets(scope, name, Object.fromEntries(secretPairs.map((s) => [s.name.trim(), s.value])), project?.id);
+      this.setSecrets(scope, name, Object.fromEntries(secretPairs.map((s) => [s.name.trim(), s.value])), project);
     // The maker typed this command: a local connector they add is approved.
     if (scope === "project" && def.kind === "local" && project) this.approve(project.id, def);
   }
@@ -194,12 +199,39 @@ export class Connectors {
     this.saveSecrets(secrets);
   }
 
-  /** The values of a connector's secrets, merged with those already set. */
-  setSecrets(scope: ConnectorScope, name: string, values: Record<string, string>, projectId?: string) {
+  /**
+   * The values of a connector's secrets, merged with those already set; for a
+   * remote one, given for its address as it is now, those of another dropped.
+   */
+  setSecrets(
+    scope: ConnectorScope,
+    name: string,
+    values: Record<string, string>,
+    project?: { id: string; path: string },
+  ) {
     const secrets = this.secrets();
-    const key = secretKey(scope, name, projectId);
-    secrets[key] = { ...secrets[key], ...Object.fromEntries(Object.entries(values).filter(([, v]) => v !== "")) };
+    const key = secretKey(scope, name, project?.id);
+    const def = this.defs(scope, project?.path).find((d) => d.name === name);
+    const given = Object.fromEntries(Object.entries(values).filter(([n, v]) => v !== "" && n !== ADDRESS));
+    const kept = def?.kind === "remote" ? this.valuesFor(secrets, key, def) : (secrets[key] ?? {});
+    secrets[key] = { ...kept, ...given, ...(def?.kind === "remote" ? { [ADDRESS]: def.url } : {}) };
     this.saveSecrets(secrets);
+  }
+
+  /**
+   * A connector's secrets as they may be used now: a remote one's only at the
+   * address they were given for. Those kept from before addresses were noted
+   * are taken as given for the address they meet first.
+   */
+  private valuesFor(secrets: Secrets, key: string, def: ConnectorDef): Record<string, string> {
+    const values = secrets[key] ?? {};
+    if (def.kind !== "remote") return values;
+    if (values[ADDRESS] === undefined && Object.keys(values).length) {
+      secrets[key] = { ...values, [ADDRESS]: def.url };
+      this.saveSecrets(secrets);
+      return values;
+    }
+    return values[ADDRESS] === def.url ? values : {};
   }
 
   /** Approves a project's local connector, as its command is now. */

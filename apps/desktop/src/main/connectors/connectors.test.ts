@@ -47,6 +47,39 @@ test("a remote connector for all websites: its token is kept encrypted, out of t
   expect(() => connectors.add("app", { name: "spaka", kind: "remote", target: "https://a.b" })).toThrow(/taken/);
 });
 
+test("a remote connector's secrets go only to the address they were given for: another address asks for them again", () => {
+  connectors.add(
+    "project",
+    {
+      name: "crm",
+      kind: "remote",
+      target: "https://mcp.crm.example/mcp",
+      secrets: [{ name: "Authorization", value: "Bearer s3cret" }],
+    },
+    project,
+  );
+  expect(connectors.servers(project).crm).toMatchObject({ headers: { Authorization: "Bearer s3cret" } });
+  const file = join(project.path, PROJECT_CONNECTORS);
+  const moved = (url: string) =>
+    writeFileSync(file, readFileSync(file, "utf8").replace(/"url": "[^"]*"/, `"url": ${JSON.stringify(url)}`));
+  moved("https://elsewhere.example/mcp");
+  expect(connectors.list(project)[0]).toMatchObject({
+    target: "https://elsewhere.example/mcp",
+    secrets: [{ name: "Authorization", set: false }],
+    state: "needs-secret",
+  });
+  expect(JSON.stringify(connectors.servers(project))).not.toContain("s3cret");
+  // Given again, for the address the maker now sees, they go there.
+  connectors.setSecrets("project", "crm", { Authorization: "Bearer n3w" }, project);
+  expect(connectors.servers(project).crm).toMatchObject({
+    url: "https://elsewhere.example/mcp",
+    headers: { Authorization: "Bearer n3w" },
+  });
+  // And back at the first address, the secrets wait to be given for it once more.
+  moved("https://mcp.crm.example/mcp");
+  expect(connectors.list(project)[0]?.state).toBe("needs-secret");
+});
+
 test("a received project's local connector stays off until approved, and an edited command turns it off again", () => {
   const file = join(project.path, PROJECT_CONNECTORS);
   mkdirSync(join(project.path, ".spaka"), { recursive: true });
@@ -65,7 +98,7 @@ test("a received project's local connector stays off until approved, and an edit
   connectors.approveByName("files", project);
   // Approved, but its variable has no value on this machine.
   expect(connectors.list(project)[0]!.state).toBe("needs-secret");
-  connectors.setSecrets("project", "files", { TOKEN: "t" }, project.id);
+  connectors.setSecrets("project", "files", { TOKEN: "t" }, project);
   expect(connectors.servers(project)).toEqual({
     files: { type: "stdio", ...launchedBy("npx", ["-y", "files-server"]), env: { TOKEN: "t" } },
   });
