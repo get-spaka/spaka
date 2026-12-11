@@ -1,5 +1,5 @@
 ---
-"@spaka/desktop": minor
+"@spaka/desktop": patch
 ---
 
 feat(app): connect an openrouter or a mistral ai key from the welcome screen and the settings (Q782-Q784)

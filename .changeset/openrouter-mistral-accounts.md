@@ -1,5 +1,5 @@
 ---
-"@spaka/desktop": minor
+"@spaka/desktop": patch
 ---
 
 feat(agent): run the agent on an openrouter or a mistral key, with their models (Q761-Q762)
