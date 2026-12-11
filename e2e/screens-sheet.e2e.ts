@@ -379,12 +379,12 @@ body{margin:0;background:#808080;display:flex;gap:16px;padding:16px;width:max-co
         } finally {
           await launched.close();
         }
-        // Signed in, its plan known, its quota used up until two hours from now.
+        // Signed in, its plan known, its quota used up until two hours from now: Spaka's file for it beside its home.
         const home = join(dir, "home");
         mkdirSync(join(home, ".gemini", "antigravity-cli"), { recursive: true });
         writeFileSync(join(home, ".gemini", "antigravity-cli", "antigravity-oauth-token"), "{}");
         writeFileSync(
-          join(home, "spaka-account.json"),
+          join(dir, "home-account.json"),
           JSON.stringify({ plan: "Google AI Pro", quotaUntil: Date.now() + 2 * 3600_000 }),
         );
         launched = await launchApp({ followAppearance: true, env: { SPAKA_AGY: agy, SPAKA_AGY_HOME: home } });
