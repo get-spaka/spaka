@@ -210,8 +210,10 @@ static DWORD protect(DWORD pid) {
       if (entry.th32OwnerProcessID != pid) continue;
       HANDLE thread = OpenThread(WRITE_DAC | THREAD_QUERY_LIMITED_INFORMATION, FALSE, entry.th32ThreadID);
       // One that ended since the snapshot is left, and one the maker may not
-      // change, made by another account, whose access list lets in no confined
-      // program either; so is another process's that took its number since.
+      // change: made by SYSTEM or a service, whose access list lets in no
+      // confined program either, or by an elevated program, whose high
+      // integrity a confined program can't read up to. So is another
+      // process's that took its number since.
       if (!thread) {
         DWORD open_err = GetLastError();
         if (open_err != ERROR_INVALID_PARAMETER && open_err != ERROR_ACCESS_DENIED && !err) err = open_err;
