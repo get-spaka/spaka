@@ -298,6 +298,10 @@ describe.skipIf(process.platform !== "win32")("the confinement, on Windows", () 
     const launcher = spawn(file, args, { env, cwd: granted, windowsHide: true });
     let said = "";
     launcher.stderr?.on("data", (c: Buffer) => (said += c));
+    // The maker's other programs, their browser for one: a PowerShell of theirs, unconfined.
+    const other = spawn(windowsPowerShell(), ["-NoProfile", "-NonInteractive", "-Command", "Start-Sleep -Seconds 60"], {
+      windowsHide: true,
+    });
     try {
       protectProcess(sandbox);
       // The program it confines runs: the launcher closed itself before starting it.
@@ -313,6 +317,7 @@ describe.skipIf(process.platform !== "win32")("the confinement, on Windows", () 
         'function t($n, [scriptblock]$b) { try { $null = & $b; "$n=yes" } catch { "$n=no" } }',
         ...t("main", String(process.pid)),
         ...t("launcher", String(launcher.pid)),
+        ...t("other", String(other.pid)),
         // The same probes work on a process the confined program may open: its own.
         ...t("self", "$PID"),
       ].join("; ");
@@ -328,12 +333,15 @@ describe.skipIf(process.platform !== "win32")("the confinement, on Windows", () 
         main_modules: "no",
         launcher_query: "no",
         launcher_modules: "no",
+        other_query: "no",
+        other_modules: "no",
         self_query: "yes",
         self_modules: "yes",
       });
       expect(launcher.exitCode).toBeNull();
     } finally {
       launcher.kill();
+      other.kill();
     }
   }, 120_000);
 

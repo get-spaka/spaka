@@ -248,7 +248,8 @@ static HANDLE restricted_token(void) {
   // start; the logon session's SID the session's named objects.
   SID_AND_ATTRIBUTES restricting[5] = {
       {spaka, 0}, {sid_of(L"S-1-1-0"), 0}, {sid_of(L"S-1-5-32-545"), 0}, {sid_of(L"S-1-5-12"), 0}, {logon, 0}};
-  DWORD count = logon ? 5 : 4;
+  DWORD count = 4; // experiment: without the logon session's SID
+  (void)logon;
   // An administrator's token, where Windows does not ask before elevating, keeps Administrators deny-only.
   SID_AND_ATTRIBUTES disabled[1] = {{sid_of(L"S-1-5-32-544"), 0}};
   HANDLE out;
