@@ -27,8 +27,6 @@ export const NAMING_DEFAULTS: Record<AgentAccount, string> = {
  * each of their accounts that names without being on offer (Mistral Small 4).
  */
 export function namingOffered(models: { id: string; account: AgentAccount }[]): string[] {
-  // Antigravity names websites once slice 5 asks its CLI (Q799); until then, none of its models.
-  models = models.filter((m) => m.account !== "antigravity");
   const ids = models.map((m) => m.id);
   const small = [...new Set(models.map((m) => NAMING_DEFAULTS[m.account]))].filter((id) => !ids.includes(id));
   return [...ids, ...small];

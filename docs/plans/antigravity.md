@@ -2,7 +2,7 @@
 
 Decisions Q789-Q802 (`docs/v2.0-decisions.md`, section "Antigravity on a Google AI subscription"). Spike 6's report: `docs/spikes/antigravity.md`; its code on the branch `spike/antigravity`, not merged.
 
-## Status (2026-12-11): slices 0 to 4 built
+## Status (2026-12-11): slices 0 to 5 built
 
 | Slice | Done | Commits |
 |---|---|---|
@@ -10,8 +10,8 @@ Decisions Q789-Q802 (`docs/v2.0-decisions.md`, section "Antigravity on a Google 
 | 1. Questions, plans and checks | 2026-12-11 | #186 (e2dc1556) |
 | 2. Spaka's copy of the CLI, and a first try on Windows | 2026-12-11 | #187 (ecf559fc) |
 | 3. The account, its models, its state | 2026-12-11 | #188 (62478324) |
-| 4. Signing in and out | 2026-12-11 | this branch's pull request |
-| 5. The names | | |
+| 4. Signing in and out | 2026-12-11 | #189 (8b23cef0) |
+| 5. The names | 2026-12-11 | this branch's pull request |
 | 6. Antigravity's own images | | |
 | 7. The visual proposals | | |
 | 8. The screens | | |
@@ -189,6 +189,15 @@ After slices 2 and 4, which it needs: the CLI on disk and signed in.
 - A session of `agy acp` in an empty folder of Spaka's data, under the sandbox, with no MCP server, Hydrogen at low effort, Q407's plain question; closed after the answer.
 - Its time, start-up included, measured: if it is much longer than the other accounts' names, Matt hears of it.
 - Tests with the fake agent.
+
+**As built** (slice 5): `AgyAccount.name` asks the CLI in a one-shot session.
+- The session runs in `spaka-names`, a folder of Antigravity's place, under the sandbox, with no MCP server.
+- Spaka's naming instructions go in `systemPrompt.append`, and the maker's description is the prompt.
+- The model is the one chosen for names (Hydrogen by default, Q799), at low effort.
+- An Antigravity website's name comes from Hydrogen, its account's small model, unless the settings name another model.
+- **Measured on Matt's Google AI Pro plan:**
+  - About 3 s, start-up included, with no tool called: 0.1–0.25 s to start, 1–1.3 s for the session, 1.6 s for the answer. That is the same order as the other accounts' names, so there was nothing to tell Matt.
+  - In the app, a website about a ceramics studio, first named "Un site pour l'atelier de céramique", became "Atelier Céramique Margaux" 7.6 s after the first message, while the website's own session was starting.
 
 ### 6. Antigravity's own images (Q798)
 

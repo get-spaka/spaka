@@ -127,6 +127,30 @@ export class AgyAccount {
     this.keep({ ...this.kept, plan });
   }
 
+  /**
+   * A website's name (Q799): asked of the CLI in a session of its own, in an
+   * empty folder, with no MCP server, on `model` (Hydrogen by default) at low
+   * effort; about 3 s, start-up included, on Matt's plan.
+   */
+  async name(model: string, instructions: string, description: string, timeoutMs: number): Promise<string> {
+    // A name downloads no CLI: the website's own session does, or the next sign-in.
+    if (!(this.o.installed?.() ?? true)) throw new Error("Antigravity's CLI is not downloaded yet.");
+    const { text, stopReason } = await agyOneShot({
+      command: () => this.command(),
+      home: this.o.home,
+      sandbox: this.o.sandbox,
+      dir: join(this.o.home, "spaka-names"),
+      prompt: description,
+      systemPrompt: instructions,
+      model,
+      effort: "low",
+      timeoutMs,
+      log: this.o.log,
+    });
+    // A turn cut short (its tokens, a refusal) gives no name.
+    return stopReason === "end_turn" ? text : "";
+  }
+
   /** `/usage` is being asked. */
   get asking() {
     return !!this.usage;

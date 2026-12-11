@@ -19,6 +19,7 @@ const agy = {
   },
   asking: false,
   quotaUsedUp: usage,
+  name: async (model: string) => `named by ${model}`,
   signIn: async () => true,
   signOut: async () => {},
   close: () => {
@@ -167,4 +168,11 @@ test("a sign-in starts the idle Antigravity sessions again, each the same sessio
   await a.signInAntigravity();
   expect(calls).toEqual(["close shown", "start shown", "close other"]);
   expect(inner.sessions.get("p1")).toBe(shown);
+});
+
+test("an Antigravity model names through its CLI, by its own id; not while the quota is used up (Q799, Q801)", async () => {
+  const a = agent();
+  expect(await a.nameWebsite("antigravity/gemini-4-hydrogen", "Une boulangerie")).toBe("named by gemini-4-hydrogen");
+  quota(a);
+  expect(await a.nameWebsite("antigravity/gemini-4-hydrogen", "Une boulangerie")).toBeUndefined();
 });
