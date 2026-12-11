@@ -206,16 +206,21 @@ static DWORD protect(DWORD pid) {
   if (!err && threads == INVALID_HANDLE_VALUE) err = GetLastError();
   if (threads != INVALID_HANDLE_VALUE) {
     THREADENTRY32 entry = {sizeof entry};
-    for (BOOL more = Thread32First(threads, &entry); more && !err; more = Thread32Next(threads, &entry)) {
+    for (BOOL more = Thread32First(threads, &entry); more; more = Thread32Next(threads, &entry)) {
       if (entry.th32OwnerProcessID != pid) continue;
       HANDLE thread = OpenThread(WRITE_DAC | THREAD_QUERY_LIMITED_INFORMATION, FALSE, entry.th32ThreadID);
-      // One that ended since the snapshot is left; so is another process's that took its number since.
+      // One that ended since the snapshot is left, and one the maker may not
+      // change, made by another account, whose access list lets in no confined
+      // program either; so is another process's that took its number since.
       if (!thread) {
-        if (GetLastError() != ERROR_INVALID_PARAMETER) err = GetLastError();
+        DWORD open_err = GetLastError();
+        if (open_err != ERROR_INVALID_PARAMETER && open_err != ERROR_ACCESS_DENIED && !err) err = open_err;
         continue;
       }
-      if (GetProcessIdOfThread(thread) == pid)
-        err = SetSecurityInfo(thread, SE_KERNEL_OBJECT, DACL_SECURITY_INFORMATION, NULL, NULL, dacl, NULL);
+      if (GetProcessIdOfThread(thread) == pid) {
+        DWORD set_err = SetSecurityInfo(thread, SE_KERNEL_OBJECT, DACL_SECURITY_INFORMATION, NULL, NULL, dacl, NULL);
+        if (set_err && !err) err = set_err;
+      }
       CloseHandle(thread);
     }
     CloseHandle(threads);

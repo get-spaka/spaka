@@ -296,12 +296,14 @@ describe.skipIf(process.platform !== "win32")("the confinement, on Windows", () 
     ]);
     // Started before this process is closed: the launcher closes its own.
     const launcher = spawn(file, args, { env, cwd: granted, windowsHide: true });
+    let said = "";
+    launcher.stderr?.on("data", (c: Buffer) => (said += c));
     try {
       protectProcess(sandbox);
       // The program it confines runs: the launcher closed itself before starting it.
       const written = () => existsSync(pidFile) && /^\d+$/.test(readFileSync(pidFile, "utf8").trim());
       for (let i = 0; i < 200 && !written(); i++) await new Promise((r) => setTimeout(r, 100));
-      expect(written()).toBe(true);
+      expect(written(), said).toBe(true);
       const t = (name: string, pid: string) => [
         `t ${name}_query { $s = (Get-Process -Id ${pid}).StartTime; if (-not $s) { throw 'none' } }`,
         `t ${name}_modules { $m = (Get-Process -Id ${pid}).Modules; if (-not $m) { throw 'none' } }`,
@@ -311,7 +313,8 @@ describe.skipIf(process.platform !== "win32")("the confinement, on Windows", () 
         'function t($n, [scriptblock]$b) { try { $null = & $b; "$n=yes" } catch { "$n=no" } }',
         ...t("main", String(process.pid)),
         ...t("launcher", String(launcher.pid)),
-        "t open_self { $h = [Diagnostics.Process]::GetCurrentProcess().Handle; if (-not $h) { throw 'none' } }",
+        // The same probes work on a process the confined program may open: its own.
+        ...t("self", "$PID"),
       ].join("; ");
       const [probeFile, probeArgs] = confined(sandbox, windowsPowerShell(), [
         "-NoProfile",
@@ -325,7 +328,8 @@ describe.skipIf(process.platform !== "win32")("the confinement, on Windows", () 
         main_modules: "no",
         launcher_query: "no",
         launcher_modules: "no",
-        open_self: "yes",
+        self_query: "yes",
+        self_modules: "yes",
       });
       expect(launcher.exitCode).toBeNull();
     } finally {
