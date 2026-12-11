@@ -67,6 +67,10 @@ test("Write and Append never write through a link that leads nowhere yet", async
     await expect(call(name, { file_path: path, content: "x" })).rejects.toThrow(/outside the project/);
   expect(existsSync(elsewhere)).toBe(false);
   expect(existsSync(join(dir, "nowhere"))).toBe(false);
+  // A link that stays in the project still leads where it says.
+  symlinkSync(join(root, "pages"), join(root, "alias"));
+  expect(await call("Write", { file_path: "alias/menu.liquid", content: "x" })).toMatch(/^Wrote/);
+  expect(readFileSync(join(root, "pages/menu.liquid"), "utf8")).toBe("x");
 });
 
 test("the installed packages are read, never written: Write, Edit and Append refuse node_modules (ADR 0013)", async () => {
