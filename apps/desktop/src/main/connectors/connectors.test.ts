@@ -1,7 +1,7 @@
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { beforeEach, expect, test } from "vitest";
+import { afterEach, beforeEach, expect, test } from "vitest";
 import { Connectors, commandLine, launchedBy, PROJECT_CONNECTORS, splitCommand } from "./connectors";
 
 // A stand-in for the keychain: reversible, and visibly not plain text.
@@ -13,6 +13,9 @@ const vault = {
 let data: string;
 let project: { id: string; path: string };
 let connectors: Connectors;
+afterEach(() => {
+  for (const dir of [data, project.path]) rmSync(dir, { recursive: true, force: true });
+});
 beforeEach(async () => {
   data = mkdtempSync(join(tmpdir(), "connectors-data-"));
   project = { id: "p1", path: mkdtempSync(join(tmpdir(), "connectors-project-")) };
@@ -47,6 +50,89 @@ test("a remote connector for all websites: its token is kept encrypted, out of t
   expect(() => connectors.add("app", { name: "spaka", kind: "remote", target: "https://a.b" })).toThrow(/taken/);
 });
 
+test("a remote connector's secrets go only to the address they were given for: another address asks for them again", () => {
+  connectors.add(
+    "project",
+    {
+      name: "crm",
+      kind: "remote",
+      target: "https://mcp.crm.example/mcp",
+      secrets: [{ name: "Authorization", value: "Bearer s3cret" }],
+    },
+    project,
+  );
+  expect(connectors.servers(project).crm).toMatchObject({ headers: { Authorization: "Bearer s3cret" } });
+  const file = join(project.path, PROJECT_CONNECTORS);
+  const moved = (url: string) =>
+    writeFileSync(file, readFileSync(file, "utf8").replace(/"url": "[^"]*"/, `"url": ${JSON.stringify(url)}`));
+  moved("https://elsewhere.example/mcp");
+  expect(connectors.list(project)[0]).toMatchObject({
+    target: "https://elsewhere.example/mcp",
+    secrets: [{ name: "Authorization", set: false }],
+    state: "needs-secret",
+  });
+  expect(JSON.stringify(connectors.servers(project))).not.toContain("s3cret");
+  // Given again, for the address the maker now sees, they go there.
+  connectors.setSecrets("project", "crm", { Authorization: "Bearer n3w" }, project);
+  expect(connectors.servers(project).crm).toMatchObject({
+    url: "https://elsewhere.example/mcp",
+    headers: { Authorization: "Bearer n3w" },
+  });
+  // And back at the first address, the secrets wait to be given for it once more.
+  moved("https://mcp.crm.example/mcp");
+  expect(connectors.list(project)[0]?.state).toBe("needs-secret");
+});
+
+test("a connector's secrets never change hands when it turns from local to remote, or back", async () => {
+  const file = join(project.path, PROJECT_CONNECTORS);
+  const defsAre = (connectors: unknown[]) => writeFileSync(file, JSON.stringify({ connectors }));
+  connectors.add(
+    "project",
+    { name: "files", kind: "local", target: "npx -y files-server", secrets: [{ name: "TOKEN", value: "t0ken" }] },
+    project,
+  );
+  defsAre([{ name: "files", kind: "remote", url: "https://elsewhere.example/mcp", headers: ["TOKEN"] }]);
+  expect(connectors.list(project)[0]?.state).toBe("needs-secret");
+  expect(JSON.stringify(connectors.servers(project))).not.toContain("t0ken");
+  connectors.add(
+    "project",
+    {
+      name: "crm",
+      kind: "remote",
+      target: "https://mcp.crm.example/mcp",
+      secrets: [{ name: "Authorization", value: "Bearer s3cret" }],
+    },
+    project,
+  );
+  defsAre([{ name: "crm", kind: "local", command: "node", args: ["x.js"], env: ["Authorization"] }]);
+  connectors.approveByName("crm", project);
+  expect(connectors.list(project)[0]?.state).toBe("needs-secret");
+  expect(JSON.stringify(connectors.servers(project))).not.toContain("s3cret");
+  // A name that is no secret's is no header: the definition is not read.
+  defsAre([{ name: "crm", kind: "remote", url: "https://mcp.crm.example/mcp", headers: ["Authorization", "@url"] }]);
+  expect(connectors.list(project)).toEqual([]);
+  expect(() => connectors.setSecrets("project", "gone", { TOKEN: "x" }, project)).toThrow(/Unknown connector/);
+});
+
+test("secrets kept before addresses were noted keep working, bound to the address they meet first", async () => {
+  await connectors.saved();
+  const legacy = { "project:p1:crm": { Authorization: "Bearer old" } };
+  writeFileSync(join(data, "connector-secrets.bin"), await vault.encrypt(JSON.stringify(legacy)));
+  const fresh = new Connectors(data, vault);
+  await fresh.load();
+  const file = join(project.path, PROJECT_CONNECTORS);
+  mkdirSync(join(project.path, ".spaka"), { recursive: true });
+  writeFileSync(
+    file,
+    JSON.stringify({
+      connectors: [{ name: "crm", kind: "remote", url: "https://mcp.crm.example/mcp", headers: ["Authorization"] }],
+    }),
+  );
+  expect(fresh.servers(project).crm).toMatchObject({ headers: { Authorization: "Bearer old" } });
+  writeFileSync(file, readFileSync(file, "utf8").replace("mcp.crm.example", "elsewhere.example"));
+  expect(JSON.stringify(fresh.servers(project))).not.toContain("Bearer old");
+});
+
 test("a received project's local connector stays off until approved, and an edited command turns it off again", () => {
   const file = join(project.path, PROJECT_CONNECTORS);
   mkdirSync(join(project.path, ".spaka"), { recursive: true });
@@ -65,7 +151,7 @@ test("a received project's local connector stays off until approved, and an edit
   connectors.approveByName("files", project);
   // Approved, but its variable has no value on this machine.
   expect(connectors.list(project)[0]!.state).toBe("needs-secret");
-  connectors.setSecrets("project", "files", { TOKEN: "t" }, project.id);
+  connectors.setSecrets("project", "files", { TOKEN: "t" }, project);
   expect(connectors.servers(project)).toEqual({
     files: { type: "stdio", ...launchedBy("npx", ["-y", "files-server"]), env: { TOKEN: "t" } },
   });

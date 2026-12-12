@@ -2221,7 +2221,7 @@ async function main() {
     connectorsChanged();
   });
   ipc.handle("connectors:set-secrets", (scope, name, values) => {
-    connectors.setSecrets(scope, name, values, current?.id);
+    connectors.setSecrets(scope, name, values, current);
     connectorsChanged();
   });
   ipc.handle("connectors:approve", (name) => {
