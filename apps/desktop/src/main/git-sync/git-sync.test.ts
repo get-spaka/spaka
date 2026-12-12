@@ -156,6 +156,33 @@ describe.each(engines)("%s", (_, git) => {
     expect(existsSync(join(there.data, project.id, "git"))).toBe(true);
   }, 45_000);
 
+  test.skipIf(!git)("opened from its repository: a path that steps out of the folder is not written", async () => {
+    const g = (input: string | undefined, ...args: string[]) =>
+      execFileSync(
+        "git",
+        ["-c", "user.name=Léa Martin", "-c", "user.email=lea@example.com", "--git-dir", bare(), ...args],
+        {
+          input,
+          encoding: "utf8",
+          env: withoutRepositoryEnv(process.env),
+        },
+      ).trim();
+    const blob = (text: string) => g(text, "hash-object", "-w", "--stdin");
+    const tree = (...entries: string[]) => g(`${entries.join("\n")}\n`, "mktree");
+    const inner = tree(`100644 blob ${blob("x\n")}\tescaped.txt`);
+    const up = tree(`040000 tree ${tree(`040000 tree ${inner}\t..`)}\t..`);
+    const top = tree(
+      `040000 tree ${up}\ta`,
+      `040000 tree ${tree(`100644 blob ${blob(JSON.stringify({ id: project.id, name: "Bakery" }))}\tproject.json`)}\t.spaka`,
+      `040000 tree ${tree(`100644 blob ${blob("<h1>A bakery</h1>\n")}\tindex.liquid`)}\tpages`,
+    );
+    g(undefined, "update-ref", "refs/heads/main", g(undefined, "commit-tree", top, "-m", "Start"));
+    const there = elsewhere();
+    // Git itself then refuses the commit, so the repository doesn't open; nothing was written outside before.
+    await expect(there.s.clone({ url: server.url(name), maker }, () => there.folder)).rejects.toThrow(/invalid path/);
+    expect(existsSync(join(there.folder, "..", "escaped.txt"))).toBe(false);
+  });
+
   test("a repository without a Spaka project, or empty, doesn't open; a project already here is refused, and nothing is left", async () => {
     const there = elsewhere();
     await expect(there.s.clone({ url: server.url(name), maker }, () => there.folder)).rejects.toMatchObject({

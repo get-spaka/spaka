@@ -7,11 +7,12 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import type { GitSyncCheck, GitSyncOutcome, GitSyncRequest } from "../../shared/ipc";
 import { readProjectFile } from "../projects";
 import type { Vault } from "../sealed";
 import { blobId, checkBranch, type GitEngine, GitSyncError, type Identity, type Probe } from "./engine";
+import { writablePath, writeIntoFolder } from "./into-folder";
 import type { HttpAuth } from "./iso-git";
 import { openEngine } from "./open";
 import { synced, syncedFiles } from "./synced";
@@ -352,10 +353,10 @@ export class GitSync {
       mkdirSync(path, { recursive: true });
       made = path;
       for (const file of (await engine.files(tip)).keys()) {
+        if (!writablePath(file)) continue;
         const content = await engine.read(tip, file);
         if (!content) continue;
-        mkdirSync(dirname(join(path, file)), { recursive: true });
-        writeFileSync(join(path, file), content);
+        writeIntoFolder(path, file, content);
       }
       await this.connect({ id, path }, { ...request, url, branch });
       made = undefined;
