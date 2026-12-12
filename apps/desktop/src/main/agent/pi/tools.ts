@@ -111,6 +111,26 @@ function place(path: string, root: string, roots: string[]): { abs: string; show
   return undefined;
 }
 
+/**
+ * Where a file found by a search really is, once its links are followed, when
+ * that is inside one of `roots` (already resolved); the search then reads it
+ * there, never by its name again.
+ */
+function reached(abs: string, roots: string[]): string | undefined {
+  let target: string;
+  try {
+    target = realpathSync(abs);
+  } catch {
+    return undefined;
+  }
+  return roots.some((r) => {
+    const rel = relative(r, target);
+    return rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
+  })
+    ? target
+    : undefined;
+}
+
 /** A path inside the project as the agent writes it, with forward slashes on every system. */
 const slashed = (path: string) => path.split(sep).join("/");
 
@@ -332,10 +352,12 @@ export function piFileTools({ root, readable, family, shell, search, summarize }
       async execute(_id, { pattern, path }: { pattern: string; path?: string }) {
         const at = place(path ?? ".", root, readRoots);
         if (!at) throw outside(path ?? ".");
+        const roots = readRoots.map(real);
         const found = globSync(pattern, { cwd: at.abs })
           .filter((p) => !p.split(/[\\/]/).some((part) => SKIPPED.has(part)))
           .flatMap((p) => {
-            const abs = join(at.abs, p);
+            const abs = reached(join(at.abs, p), roots);
+            if (!abs) return [];
             try {
               const stat = statSync(abs);
               return stat.isFile() ? [{ path: slashed(p), mtime: stat.mtimeMs }] : [];
@@ -393,9 +415,14 @@ export function piFileTools({ root, readable, family, shell, search, summarize }
               : walk(at.abs)
             ).map((p) => join(at.abs, p))
           : [at.abs];
+        const roots = readRoots.map(real);
+        const top = real(root);
         const files = paths
           .filter((abs) => !types || types.includes(extname(abs).toLowerCase()))
-          .map((abs) => ({ abs, shown: slashed(relative(real(root), abs)) || abs }));
+          .flatMap((abs) => {
+            const target = reached(abs, roots);
+            return target ? [{ abs: target, shown: slashed(relative(top, abs)) || abs }] : [];
+          });
         return answer(grepFiles(files, input));
       },
     },
