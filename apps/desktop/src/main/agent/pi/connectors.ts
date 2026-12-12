@@ -55,9 +55,13 @@ export class VaultSignIns {
     return this.sealed.saved();
   }
 
-  /** The store of one connector, known by its name and address. */
-  store(name: string, url: string): McpOAuthServerStore {
-    const key = `${name} ${url}`;
+  /**
+   * The store of one connector, known by its name, its address and its sign-in
+   * settings: a sign-in is only ever used with the settings it was given with,
+   * other settings start without one.
+   */
+  store(name: string, url: string, settings: McpOAuthSettings = {}): McpOAuthServerStore {
+    const key = signInKey(name, url, settings);
     return {
       load: () => this.all()[key],
       save: (state: McpOAuthState) => this.write({ ...this.all(), [key]: state }),
@@ -79,6 +83,20 @@ export class VaultSignIns {
   private write(all: Record<string, McpOAuthState>) {
     this.sealed.set(all);
   }
+}
+
+/**
+ * A connector without sign-in settings keeps the key it always had; with
+ * settings, the key is a JSON array, which a connector's name never starts like.
+ */
+function signInKey(name: string, url: string, settings: McpOAuthSettings) {
+  const { clientId, callbackPort, authServerMetadataUrl } = settings;
+  const kept = {
+    ...(clientId ? { clientId } : {}),
+    ...(callbackPort ? { callbackPort } : {}),
+    ...(authServerMetadataUrl ? { authServerMetadataUrl: authServerMetadataUrl.href } : {}),
+  };
+  return Object.keys(kept).length ? JSON.stringify([name, url, kept]) : `${name} ${url}`;
 }
 
 type Server = {
@@ -261,7 +279,7 @@ export class PiConnectors {
         ? { authServerMetadataUrl: new URL(config.oauth.authServerMetadataUrl) }
         : {}),
     };
-    return { serverUrl: config.url, store: this.o.signIns.store(server.name, config.url), settings };
+    return { serverUrl: config.url, store: this.o.signIns.store(server.name, config.url, settings), settings };
   }
 
   private async reopen(server: Server) {

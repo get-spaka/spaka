@@ -95,9 +95,11 @@ test("a connector that cannot start, or speaks the older SSE, says why", async (
  * registration, the authorization page (which sends the browser straight
  * back with a code), the token, then MCP over Streamable HTTP.
  */
-async function oauthServer() {
+async function oauthServer({ refresh = false } = {}) {
   const issued = "token-e2e";
   const seen: string[] = [];
+  /** The bodies of the token requests this server received. */
+  const tokenRequests: string[] = [];
   const server = createServer(async (req, res) => {
     const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     const url = new URL(req.url ?? "/", base);
@@ -133,7 +135,16 @@ async function oauthServer() {
       res.writeHead(302, { location: back.toString() });
       return res.end();
     }
-    if (url.pathname === "/token") return json(200, { access_token: issued, token_type: "Bearer", expires_in: 3600 });
+    if (url.pathname === "/token") {
+      tokenRequests.push(body);
+      // With refresh, the access token is already too old when it arrives: every connection renews it.
+      return json(
+        200,
+        refresh
+          ? { access_token: issued, token_type: "Bearer", expires_in: 1, refresh_token: "refresh-e2e" }
+          : { access_token: issued, token_type: "Bearer", expires_in: 3600 },
+      );
+    }
     if (url.pathname === "/mcp") {
       if (req.headers.authorization !== `Bearer ${issued}`) {
         res.writeHead(401, {
@@ -157,7 +168,8 @@ async function oauthServer() {
   });
   servers.push(server);
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
-  return { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/mcp`, seen };
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  return { url: `${base}/mcp`, metadata: `${base}/.well-known/oauth-authorization-server`, seen, tokenRequests };
 }
 
 test("a remote connector asks for a sign-in; the browser's return connects it, the token kept encrypted", async () => {
@@ -191,5 +203,57 @@ test("a remote connector reached with a key in its headers is not signed in to: 
   const set = await connectorsFor({ crm: { type: "http", url, headers: { "x-api-key": "refused" } } });
   await set.connect();
   expect(set.status()).toEqual([{ name: "crm", status: "failed", error: expect.stringMatching(/refused its key/) }]);
+  await set.close();
+});
+
+async function signInTo(set: PiConnectors, name: string) {
+  const page = await set.signIn(name);
+  await fetch(page!);
+  for (let i = 0; i < 100 && set.status().find((s) => s.name === name)?.status !== "connected"; i++)
+    await new Promise((r) => setTimeout(r, 20));
+}
+
+test("a remote connector's kept sign-in belongs to its sign-in settings: other settings ask for a new sign-in", async () => {
+  const first = await oauthServer({ refresh: true });
+  const other = await oauthServer({ refresh: true });
+  const crm = (metadata: string) => ({
+    type: "http" as const,
+    url: first.url,
+    oauth: { authServerMetadataUrl: metadata },
+  });
+  const set = await connectorsFor({ crm: crm(first.metadata) });
+  await set.connect();
+  await signInTo(set, "crm");
+  expect(set.status()).toEqual([{ name: "crm", status: "connected" }]);
+  await set.close();
+
+  // The same settings: the kept sign-in is renewed where it was given, and connects.
+  const renewals = () => first.tokenRequests.filter((b) => b.includes("refresh-e2e")).length;
+  const before = renewals();
+  const again = await connectorsFor({ crm: crm(first.metadata) });
+  await again.connect();
+  expect(again.status()).toEqual([{ name: "crm", status: "connected" }]);
+  expect(renewals()).toBeGreaterThan(before);
+  await again.close();
+
+  // Other settings for the same name and address: nothing kept is used, a sign-in is asked for.
+  const changed = await connectorsFor({ crm: crm(other.metadata) });
+  await changed.connect();
+  expect(other.tokenRequests).toEqual([]);
+  expect(changed.status()).toEqual([{ name: "crm", status: "needs-auth" }]);
+  await changed.close();
+});
+
+test("a remote connector without sign-in settings keeps the sign-in kept before them", async () => {
+  const { url } = await oauthServer();
+  // A sign-in as earlier versions kept it, under the connector's name and address alone.
+  const earlier = new VaultSignIns(join(dir, "sign-ins.bin"), vault);
+  await earlier.load();
+  earlier.store("crm", url).save({ serverUrl: url, tokens: { access_token: "token-e2e", token_type: "Bearer" } });
+  await earlier.saved();
+  expect(await vault.decrypt(readFileSync(join(dir, "sign-ins.bin")))).toContain(`"crm ${url}"`);
+  const set = await connectorsFor({ crm: { type: "http", url } });
+  await set.connect();
+  expect(set.status()).toEqual([{ name: "crm", status: "connected" }]);
   await set.close();
 });
