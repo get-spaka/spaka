@@ -7,6 +7,7 @@ import {
   appendFileSync,
   existsSync,
   globSync,
+  lstatSync,
   mkdirSync,
   readdirSync,
   readFileSync,
@@ -77,14 +78,31 @@ const real = (path: string) => {
   }
 };
 
+/** Whether something is at `path`, a link that leads nowhere included. */
+const present = (path: string) => {
+  try {
+    lstatSync(path);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 /** Where a path given by the agent lands, if it is inside one of `roots`; its path for messages. */
 function place(path: string, root: string, roots: string[]): { abs: string; shown: string } | undefined {
   if (typeof path !== "string" || !path.trim()) return undefined;
   const abs = resolve(root, path);
-  // The nearest folder that exists, resolved, must be inside a root: no way out through a link.
+  // The nearest step that exists, resolved, must be inside a root: no way out through a link.
+  // A link counts as there even when it leads nowhere yet, and one that cannot be resolved is refused.
   let probe = abs;
-  while (!existsSync(probe) && dirname(probe) !== probe) probe = dirname(probe);
-  const target = join(real(probe), relative(probe, abs));
+  while (!present(probe) && dirname(probe) !== probe) probe = dirname(probe);
+  let resolved: string;
+  try {
+    resolved = realpathSync(probe);
+  } catch {
+    return undefined;
+  }
+  const target = join(resolved, relative(probe, abs));
   for (const r of roots.map(real)) {
     const rel = relative(r, target);
     if (!rel.startsWith("..") && !isAbsolute(rel))

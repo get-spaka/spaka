@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
@@ -51,6 +51,26 @@ test("the file tools reach the project, and Read the skills too; nothing else", 
   // A link that leads out of the project leads nowhere.
   symlinkSync(dir, join(root, "out"));
   await expect(call("Read", { file_path: "out/secret.txt" })).rejects.toThrow(/outside the project/);
+});
+
+test("Write and Append never write through a link that leads nowhere yet", async () => {
+  const { call } = tools("gemini");
+  const elsewhere = join(dir, "made.txt");
+  symlinkSync(elsewhere, join(root, "pages/x.liquid"));
+  mkdirSync(join(root, "pages/folder"));
+  symlinkSync(join(dir, "nowhere"), join(root, "pages/folder/inner"));
+  for (const [name, path] of [
+    ["Write", "pages/x.liquid"],
+    ["Append", "pages/x.liquid"],
+    ["Write", "pages/folder/inner/y.liquid"],
+  ] as const)
+    await expect(call(name, { file_path: path, content: "x" })).rejects.toThrow(/outside the project/);
+  expect(existsSync(elsewhere)).toBe(false);
+  expect(existsSync(join(dir, "nowhere"))).toBe(false);
+  // A link that stays in the project still leads where it says.
+  symlinkSync(join(root, "pages"), join(root, "alias"));
+  expect(await call("Write", { file_path: "alias/menu.liquid", content: "x" })).toMatch(/^Wrote/);
+  expect(readFileSync(join(root, "pages/menu.liquid"), "utf8")).toBe("x");
 });
 
 test("the installed packages are read, never written: Write, Edit and Append refuse node_modules (ADR 0013)", async () => {
