@@ -1,8 +1,8 @@
 # Antigravity, an account on the maker's Google AI plan
 
-Decisions Q789-Q810 (`docs/v2.0-decisions.md`, section "Antigravity on a Google AI subscription"). Spike 6's report: `docs/spikes/antigravity.md`; its code on the branch `spike/antigravity`, not merged.
+Decisions Q789-Q809 (`docs/v2.0-decisions.md`, section "Antigravity on a Google AI subscription") and Q810 (section "Other models, in Spaka's own harness"). Spike 6's report: `docs/spikes/antigravity.md`; its code on the branch `spike/antigravity`, not merged.
 
-## Status (2026-12-11): slices 0 to 11 built, Windows to try on a real PC
+## Status (2026-12-11): slices 0 to 11 built; a real Windows PC and a free Google account to try
 
 | Slice | Done | Commits |
 |---|---|---|
@@ -17,7 +17,7 @@ Decisions Q789-Q810 (`docs/v2.0-decisions.md`, section "Antigravity on a Google 
 | 8. The screens | 2026-12-11 | #193 (8ce270fb) |
 | 9. Windows | 2026-12-11, Matt's try on a PC to come | #194 (c464519e) |
 | 10. The help, the site, privacy | 2026-12-11 (Q810) | #195 (b2991ea2) |
-| 11. The real checks and the release | 2026-12-11, real run passed on Matt's plan; Matt's Windows PC try to come | #196 (a5609ee5), and the quota read with `agy usage --json`, #197 (ca7c55f6) |
+| 11. The real checks and the release | 2026-12-11, real run passed on Matt's plan; Matt's Windows PC try and a free Google account's message to come | #196 (a5609ee5), and the quota read with `agy usage --json`, #197 (ca7c55f6) |
 
 Each pull request that changes the app carries its changeset (AGENTS.md); the one that shows the account to makers carries the `Notes:` paragraph.
 
