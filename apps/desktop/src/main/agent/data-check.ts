@@ -24,7 +24,7 @@ function touched(root: string, tool: string, input: unknown): string[] | "all" {
 export function dataProblemsAfter(root: string, tool: string, input: unknown): string | undefined {
   const files = touched(root, tool, input);
   if (files !== "all" && !files.length) return undefined;
-  const read = () => new Datasources(diskSource(root), { testRecords: diskSource(join(root, TEST_RECORDS_DIR)) });
+  const read = () => new Datasources(diskSource(root), { testRecords: diskSource(join(root, TEST_RECORDS_DIR), root) });
   let data: Datasources;
   try {
     data = read();
@@ -73,7 +73,7 @@ function quoteLeftOut(root: string, data: Datasources, names: string[], files: s
       const fixed = quoteColons(text);
       if (fixed === text) continue;
       writeFileSync(path, fixed);
-      const again = new Datasources(diskSource(root), { testRecords: diskSource(join(root, TEST_RECORDS_DIR)) });
+      const again = new Datasources(diskSource(root), { testRecords: diskSource(join(root, TEST_RECORDS_DIR), root) });
       if (again.get(name).problems.some((r) => r.file === record.file && r.skipped)) writeFileSync(path, text);
       else changed.push(record.file);
     }

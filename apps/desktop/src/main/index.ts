@@ -2332,7 +2332,9 @@ async function main() {
   // The Content tab (Q148, Q162-Q166): datasources read from the disk, records written by the editor.
   const contentSource = () => {
     if (!current) throw new Error("No project is open.");
-    return new Datasources(diskSource(current.path), { testRecords: diskSource(join(current.path, TEST_RECORDS_DIR)) });
+    return new Datasources(diskSource(current.path), {
+      testRecords: diskSource(join(current.path, TEST_RECORDS_DIR), current.path),
+    });
   };
   const isCollected = (datasource: string) => !!contentSource().definition(datasource).definition?.collected;
   const routeOfRecord = (file: string) => preview.runtime?.routeOf(file) ?? undefined;

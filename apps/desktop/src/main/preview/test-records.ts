@@ -22,7 +22,7 @@ const PREFIX = `${TEST_RECORDS_DIR}/`;
 
 /** The test records as a source of `<name>/<id>.md`, what the agent is writing included. */
 export function testRecordsSource(root: string, overlay: Overlay): ProjectSource {
-  const disk = diskSource(join(root, TEST_RECORDS_DIR));
+  const disk = diskSource(join(root, TEST_RECORDS_DIR), root);
   return {
     read: (path) => (overlay.has(PREFIX + path) ? overlay.read(PREFIX + path) : disk.read(path)),
     list: (dir) => {
@@ -55,7 +55,7 @@ export class TestRecordStore implements CollectedStore {
   ) {}
 
   async list(datasource: string, limit: number): Promise<StoredRecord[]> {
-    const source = diskSource(join(this.root, TEST_RECORDS_DIR));
+    const source = diskSource(join(this.root, TEST_RECORDS_DIR), this.root);
     return source
       .list(datasource)
       .map((path) => {

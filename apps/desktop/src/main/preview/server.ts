@@ -5,9 +5,11 @@ import { createReadStream, readFileSync, statSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { createRequire } from "node:module";
 import { extname, join, normalize, resolve, sep } from "node:path";
+import { pipeline } from "node:stream";
 import { basecoatPreviewCss } from "@spaka/builder";
 import type { PackageImport, Runtime } from "@spaka/runtime";
 import { BASECOAT_CSS, daisyuiBelowComponents, PACKAGES_BASE, START_JS, START_SCRIPT, VENDOR } from "@spaka/runtime";
+import { openInside, realFolder } from "@spaka/runtime/node";
 import type { ModuleResult } from "../packages/modules";
 
 /** Named so that it does not collide with the `require` electron-vite adds to ESM output. */
@@ -165,9 +167,13 @@ export class PreviewServer {
     const ext = extname(url.pathname).toLowerCase();
     if (ext && STATIC_TYPES[ext] && url.pathname !== "/theme.css") {
       const file = safeJoin(site.root, decodeURIComponent(url.pathname));
-      if (file && isFile(file)) {
+      // Read where it really is, never through a link that leads out of the project.
+      const top = file && isFile(file) ? realFolder(site.root) : undefined;
+      const fd = top && file ? openInside(top, file) : undefined;
+      if (fd !== undefined) {
         res.writeHead(200, { "content-type": STATIC_TYPES[ext] });
-        createReadStream(file).pipe(res);
+        // Its descriptor closed however the request ends, cut short by the page included.
+        pipeline(createReadStream("", { fd }), res, () => {});
         return;
       }
     }
