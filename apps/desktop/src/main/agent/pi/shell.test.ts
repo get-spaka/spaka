@@ -8,6 +8,7 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  writeFileSync,
 } from "node:fs";
 import { createRequire } from "node:module";
 import { homedir, tmpdir } from "node:os";
@@ -215,3 +216,35 @@ describe.runIf(process.platform === "win32")("on Windows, PowerShell under Spaka
     expect(ran.timedOut).toBe(true);
   }, 60_000);
 });
+
+test.runIf(sandboxAvailable())(
+  "in the sandbox, the website's installed packages are read, never written: Spaka alone installs them (ADR 0013)",
+  async () => {
+    dir = mkdtempSync(join(tmpdir(), "spaka-shell-"));
+    mkdirSync(join(dir, "node_modules", "motion"), { recursive: true });
+    writeFileSync(join(dir, "node_modules", "motion", "package.json"), "{}");
+    const place = { projectDir: dir, readable: [appDir] };
+    const read = await runShell("cat node_modules/motion/package.json", place, env);
+    expect(read).toMatchObject({ code: 0, output: "{}" });
+    for (const command of [
+      "echo x > node_modules/motion/package.json",
+      "echo x > node_modules/motion/setup.mjs",
+      "mv node_modules gone",
+      "rm -r node_modules",
+    ])
+      await runShell(command, place, env);
+    expect(readFileSync(join(dir, "node_modules", "motion", "package.json"), "utf8")).toBe("{}");
+    expect(existsSync(join(dir, "node_modules", "motion", "setup.mjs"))).toBe(false);
+    expect(await runShell("echo x > pages.txt", place, env)).toMatchObject({ code: 0 });
+  },
+);
+
+test.runIf(sandboxAvailable())(
+  "in the sandbox, a project without packages yet can't be given a node_modules by the shell",
+  async () => {
+    dir = mkdtempSync(join(tmpdir(), "spaka-shell-"));
+    const place = { projectDir: dir, readable: [appDir] };
+    await runShell("mkdir -p node_modules/motion; ln -s /tmp node_modules", place, env);
+    expect(existsSync(join(dir, "node_modules"))).toBe(false);
+  },
+);

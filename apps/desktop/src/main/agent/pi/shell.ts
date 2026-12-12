@@ -57,7 +57,8 @@ export function sandboxProfile({ projectDir, readable, skillsDir }: ShellPlace):
   return confinedProfile({
     readable: [project, real(systemTmp), ...readable.map(real), ...skills],
     writable: [project, real(systemTmp), "/private/tmp", "/private/var/folders"],
-    readOnly: skills,
+    // The website's installed packages: Spaka alone writes them (ADR 0013).
+    readOnly: [...skills, join(project, "node_modules")],
   });
 }
 
