@@ -73,6 +73,7 @@ jobs:
           sudo apparmor_parser --replace /etc/apparmor.d/spaka-sandbox
           /opt/Spaka/resources/sandbox/bwrap --ro-bind / / --unshare-user --unshare-pid cat /proc/self/attr/current
           SPIKE_DEB=$(ls $PWD/spike/linux-sandbox/app/dist/*.deb) SPIKE_RUN=$PWD/spike/linux-sandbox/upgrade.mjs timeout 120 xvfb-run -a /opt/Spaka/spaka
+          SPIKE_RUN=$PWD/spike/linux-sandbox/run.mjs timeout 300 xvfb-run -a /opt/Spaka/spaka
       - name: What the kernel refused
         if: always()
         run: sudo dmesg | grep -i apparmor | tail -40 || true

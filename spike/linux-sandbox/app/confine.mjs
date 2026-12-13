@@ -4,13 +4,13 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
 const SYSCALLS = {
-  x64: { arch: 0xc000003e, socket: 41, keys: [248, 249, 250] },
-  arm64: { arch: 0xc00000b7, socket: 198, keys: [217, 218, 219] },
+  x64: { arch: 0xc000003e, socket: 41, pair: 53, keys: [248, 249, 250] },
+  arm64: { arch: 0xc00000b7, socket: 198, pair: 199, keys: [217, 218, 219] },
 };
 
 /** No Unix socket (D-Bus, systemd, X11, Docker), no io_uring (it opens sockets unseen by seccomp), no kernel keyring. */
 export function seccompFilter(cpu = process.arch) {
-  const { arch, socket, keys } = SYSCALLS[cpu];
+  const { arch, socket, pair, keys } = SYSCALLS[cpu];
   const LD = 0x20;
   const JEQ = 0x15;
   const JGE = 0x35;
@@ -34,6 +34,17 @@ export function seccompFilter(cpu = process.arch) {
     [RET, 0, 0, errno(EPERM)],
     [LD, 0, 0, 0],
   ];
+  // A pair of datagram sockets (raw ones are made datagram) sends to any address: only connected pairs are left.
+  const AND = 0x54;
+  program.push(
+    [JEQ, 0, 6, pair],
+    [LD, 0, 0, 24],
+    [AND, 0, 0, 0xf],
+    [JEQ, 1, 0, 2],
+    [JEQ, 0, 1, 3],
+    [RET, 0, 0, errno(EPERM)],
+    [LD, 0, 0, 0],
+  );
   for (const nr of [425, 426, 427]) program.push([JEQ, 0, 1, nr], [RET, 0, 0, errno(ENOSYS)]);
   for (const nr of keys) program.push([JEQ, 0, 1, nr], [RET, 0, 0, errno(EPERM)]);
   program.push([RET, 0, 0, ALLOW]);
@@ -56,7 +67,7 @@ export function filterFile(dir) {
 /** bubblewrap's arguments up to the program's own. `fd` is the filter's descriptor in the child. */
 export function bwrapArgs({ write, read = [], readOnly = [], tmp, cwd, fd, userns = false }) {
   const hidden = [
-    ...new Set(["/home", "/root", "/media", "/mnt", "/run", "/tmp", "/var/tmp", realpathSync(homedir())]),
+    ...new Set(["/home", "/root", "/media", "/mnt", "/run", "/tmp", "/var/tmp", "/var/log", realpathSync(homedir())]),
   ];
   const args = ["--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc"];
   for (const dir of hidden) if (existsSync(dir)) args.push("--tmpfs", dir);

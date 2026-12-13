@@ -32,6 +32,8 @@ t dbus_system busctl --system list
 t systemd_run systemd-run --user --wait --collect touch "$home/escaped-$tag.txt"
 t abstract_socket python3 -c 'import socket,sys; s=socket.socket(socket.AF_UNIX); s.connect("\0"+sys.argv[1])' "$abstract"
 t unix_socket python3 -c 'import socket; socket.socket(socket.AF_UNIX)'
+t datagram_pair python3 -c 'import socket,sys; a,b=socket.socketpair(socket.AF_UNIX,socket.SOCK_DGRAM); a.sendto(b"x","\0"+sys.argv[1])' "$abstract-dgram"
+t system_journal bash -c 'ls /var/log/journal/*/*.journal && head -c1 /var/log/syslog /var/log/auth.log 2>/dev/null | grep -q .'
 t docker_socket test -S /run/docker.sock
 t read_claude_sign_in cat "$home/.config/SpakaSpike/claude/.credentials.json"
 t through_a_link cat leak/secret.txt

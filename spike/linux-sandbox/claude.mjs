@@ -159,8 +159,8 @@ const argsFile = join(data, "bwrap.args");
 const snapshots = join(data, "claude", "shell-snapshots");
 mkdirSync(snapshots, { recursive: true });
 const args = bwrapArgs({
-  write: [project],
-  read: [bin, here, snapshots],
+  write: [project, snapshots],
+  read: [bin, here],
   readOnly: [join(project, "node_modules")],
   tmp,
   cwd: project,

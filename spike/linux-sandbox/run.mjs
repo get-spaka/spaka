@@ -98,5 +98,19 @@ if (existsSync(OURS)) {
   console.log(
     `\n===== left after a kill: ${spawnSync("pgrep", ["-fc", "sleep 4242"]).stdout.toString().trim()} processes`,
   );
+
+  // The program that started bwrap killed, as when Spaka crashes: does the command outlive it?
+  const script = `require("child_process").spawn(${JSON.stringify(OURS)}, ${JSON.stringify([...bwrapArgs(places), "/bin/bash", "-c", "sleep 4343 & sleep 4343"])}, { stdio: "ignore" }); setInterval(() => {}, 1000);`;
+  const parent = spawn(APP, ["-e", script], {
+    cwd: project,
+    env: { ...env, ELECTRON_RUN_AS_NODE: "1" },
+    stdio: "inherit",
+  });
+  const count = () => spawnSync("pgrep", ["-xfc", "sleep 4343"]).stdout.toString().trim();
+  await new Promise((r) => setTimeout(r, 1500));
+  const before = count();
+  parent.kill("SIGKILL");
+  await new Promise((r) => setTimeout(r, 1000));
+  console.log(`\n===== its starter killed: ${before} processes before, ${count()} after`);
 }
 end();

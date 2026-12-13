@@ -29,7 +29,18 @@ export const filter = filterFile(data);
 
 export const outside = spawn("sleep", ["900"], { env: { SPAKA_FAKE_KEY: "1" }, stdio: "ignore" });
 const server = createServer((s) => s.end()).listen(`\0${ABSTRACT}`);
+// A listener of datagrams, as some programs of the maker's may have.
+const datagrams = spawn(
+  "python3",
+  [
+    "-c",
+    `import socket; s=socket.socket(socket.AF_UNIX,socket.SOCK_DGRAM); s.bind("\\0${ABSTRACT}-dgram")\nwhile True: s.recv(9)`,
+  ],
+  { stdio: "inherit" },
+);
+await new Promise((r) => setTimeout(r, 500));
 export function end() {
+  datagrams.kill();
   outside.kill();
   server.close();
   rmSync(secret, { force: true });
