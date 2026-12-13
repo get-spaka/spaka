@@ -6,10 +6,15 @@ import { app, BrowserWindow } from "electron";
 async function main() {
   console.log("app label:", readFileSync("/proc/self/attr/current", "utf8").replace(/\0/g, "").trim());
   const win = new BrowserWindow({ show: false, webPreferences: { sandbox: true } });
-  await win.loadURL("chrome://sandbox");
+  await win.loadURL("data:text/html,<p>a page</p>");
+  // Chromium's layers, read on the page's process: a process space of its own (two numbers), and a filter (Seccomp 2).
+  const status = readFileSync(`/proc/${win.webContents.getOSProcessId()}/status`, "utf8");
   console.log(
-    "chrome://sandbox:",
-    await win.webContents.executeJavaScript("document.body.innerText.replace(/\\s+/g, ' ')"),
+    "Chromium's page process:",
+    status
+      .match(/^(NSpid|Seccomp|NoNewPrivs):.*$/gm)
+      ?.join(", ")
+      .replace(/\t/g, " "),
   );
   await import(pathToFileURL(process.env.SPIKE_RUN).href);
 }
