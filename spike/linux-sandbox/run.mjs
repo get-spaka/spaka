@@ -1,9 +1,9 @@
 // The probe, unconfined then confined in several ways; Node's IPC as the server modules use it; the cost of a start.
 import { spawn, spawnSync } from "node:child_process";
-import { closeSync, existsSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { bwrapArgs, openFilter } from "./app/confine.mjs";
-import { APP, bin, end, env, filter, here, OURS, probeArgs, project, tmp } from "./setting.mjs";
+import { APP, bin, end, env, filter, here, home, OURS, probeArgs, project, tmp } from "./setting.mjs";
 
 const run = (file, args, stdio = []) =>
   new Promise((done) => {
@@ -32,6 +32,20 @@ if (existsSync(OURS)) {
     "Spaka's bwrap, user namespaces left open inside",
     await confined(OURS, ["unshare", "-Ur", "true"], { userns: true }),
   );
+
+  // node_modules a link to the home, then missing: what the agent could leave for the next start.
+  const modules = join(project, "node_modules");
+  renameSync(modules, `${modules}.kept`);
+  symlinkSync(home, modules);
+  show("node_modules a link to the home", await confined(OURS, ["/bin/bash", "-c", "cat node_modules/secret.txt"]));
+  rmSync(modules);
+  show(
+    "node_modules missing at the start",
+    await confined(OURS, ["/bin/bash", "-c", "mkdir node_modules && echo the confined program made it"]),
+  );
+  rmSync(modules, { recursive: true, force: true });
+  renameSync(`${modules}.kept`, modules);
+  mkdirSync(modules, { recursive: true });
 
   // The server modules' process: Electron as Node, --permission, Node's IPC channel on descriptor 3.
   const host = join(here, "host.mjs");

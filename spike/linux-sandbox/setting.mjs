@@ -1,6 +1,6 @@
 // The places every probe shares: a project in the home, a secret beside it, a process and a socket of the maker's outside.
 import { spawn } from "node:child_process";
-import { chmodSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
@@ -20,6 +20,9 @@ export const ABSTRACT = "spaka-spike";
 
 for (const dir of [project, tmp, bin, join(project, "node_modules", "pkg")]) mkdirSync(dir, { recursive: true });
 writeFileSync(secret, "the maker's file");
+// A link in the project to the home, as an agent could make.
+rmSync(join(project, "leak"), { force: true });
+symlinkSync(home, join(project, "leak"));
 writeFileSync(join(bin, "node"), `#!/bin/sh\nELECTRON_RUN_AS_NODE=1 exec ${APP} "$@"\n`);
 chmodSync(join(bin, "node"), 0o755);
 export const filter = filterFile(data);

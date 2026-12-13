@@ -81,7 +81,9 @@ async function turn(title, { env = {}, sandbox }) {
   await new Promise((r) => api.server.listen(0, "127.0.0.1", r));
   const config = join(data, "claude");
   rmSync(config, { recursive: true, force: true });
-  mkdirSync(config, { recursive: true });
+  mkdirSync(join(config, "shell-snapshots"), { recursive: true });
+  // As Claude keeps its sign-in there on Linux: the shell must not read it.
+  writeFileSync(join(config, ".credentials.json"), "{}");
   let stderr = "";
   let error = "";
   const abort = new AbortController();
@@ -139,7 +141,10 @@ const own = {
   },
   network: { allowedDomains: ["*"] },
 };
-await turn("Claude's own sandbox, the system's bwrap", { sandbox: own });
+await turn("Claude's own sandbox, the system's bwrap", { sandbox: own, env: {} });
+await turn("Claude's own sandbox, Unix sockets allowed, the system's bwrap", {
+  sandbox: { ...own, network: { allowedDomains: ["*"], allowAllUnixSockets: true } },
+});
 await turn("Claude's own sandbox, Spaka's bwrap first on the PATH", {
   sandbox: own,
   env: { PATH: `${join(OURS, "..")}:${base.PATH}` },
@@ -184,6 +189,11 @@ await turn("Claude's shell a stand-in under Spaka's bwrap", {
 });
 console.log(
   "\nwhat the stand-in was given:\n",
-  existsSync(log) ? readFileSync(log, "utf8").slice(0, 4000) : "(never called)",
+  existsSync(log)
+    ? readFileSync(log, "utf8")
+        .split("\n")
+        .map((l) => `${l.slice(0, 300)} … ${l.slice(-900)}`)
+        .join("\n")
+    : "(never called)",
 );
 end();
