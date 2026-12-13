@@ -1,0 +1,37 @@
+---
+status: proposed (2026-12-14, with Q814-Q817); amends ADR 0007 and ADR 0014 on Linux
+---
+
+# On Linux, the agents and the server modules run under a bubblewrap of Spaka's own
+
+ADR 0007 gives the agent a shell inside the operating system's sandbox, and ADR 0014 runs the server modules there too. On Linux neither was confined: Claude ran in auto mode, the Pi harness had no shell, Antigravity was not offered, and the server modules had only Node's permission model.
+
+Linux has no sandbox ready for an app to use, but it has the means for one, user namespaces, and a small program that uses them, bubblewrap. Ubuntu refuses those namespaces to a program without an AppArmor profile that allows them. A spike on Ubuntu 24.04 and 26.04 ([report](../spikes/linux-sandbox.md)) showed that a `bwrap` shipped in Spaka's `.deb` gets them, and that the confinement holds.
+
+- **Spaka ships its own `bwrap`**, built from a pinned source and linked statically, in `/opt/Spaka/resources/sandbox/`. The package gives it an AppArmor profile of its own, which grants it user namespaces and restricts nothing, beside the app's.
+- **What a confined program sees**: the system read-only; the project and the agent's temporary folder writable; the rest of the home, removable disks, `/run` and the temporary folders empty; its own processes alone. The network stays open, as on macOS and Windows.
+- **A filter refuses Unix sockets**, through which D-Bus, systemd, X11 or Docker would run a command outside, with `io_uring`, which opens sockets unseen, and the kernel's keyring.
+- **Claude's own sandbox is off.** Its shell is a stand-in that starts bash under Spaka's `bwrap`, as on Windows (ADR 0019). Once the tests show it holding in CI, the shell is treated as on macOS (Q221): no auto mode, Spaka grants its commands.
+- **The Pi harness's bash, Antigravity's CLI and the server modules' process** run under the same `bwrap`, each with the folders it needs.
+- **Where the confinement does not start, nothing runs unconfined** (Q816). Spaka tries a confined program at start-up, and again when one fails to start.
+
+## Considered options
+
+- **The system's `bwrap`.** Refused to ordinary apps on Ubuntu 24.04. On 26.04 it runs under Ubuntu's own profile. Its version and its presence are not Spaka's to choose, and changing its profile would touch Flatpak and the maker's other apps.
+- **Claude's own sandbox.** Anthropic keeps it up, but with the system's `bwrap` it fails on every command on Ubuntu 26.04; with Spaka's, names do not resolve and Node's `fetch` gets nowhere, and a file written in the home is accepted, then lost. It would also leave two confinements to check, since the other agents need one anyway.
+- **Claude's whole binary under `bwrap`**, as Antigravity's. Its shell could then read its sign-in, which it keeps in a file.
+- **Landlock**, the kernel's own way for a program to give up rights. It needs no namespace, but it only grants: hiding the home means granting every other folder by name, and what keeps a program from sockets and other processes is missing from older kernels.
+- **Flatpak**, which confines the whole app and refuses it the namespaces its agents would need.
+- **No confinement, in auto mode**, as ADR 0007 had it. Set aside by Q816.
+
+## Consequences
+
+- **Spaka on Linux has to be installed by the system's packages**, which alone can give a profile: hence the `.deb` (Q814). An AppImage or an archive would run on Ubuntu without an agent.
+- The package's profile on `bwrap` lets any program of the maker's make a namespace through it. The app's own profile already does, as those of the browsers do: Ubuntu's restriction guards against flaws of the kernel, and each such app weakens it a little.
+- That profile also keeps the confinement through an update: the app's own is unloaded then, and a running Spaka does not get it back.
+- A mount covers only what exists when the program starts. Spaka makes the project's `node_modules` (ADR 0013) first, and never mounts through a link.
+- A server module's process is not held to one executable, as it is on macOS. Node's permission model refuses it child processes.
+- What every user of the computer may read outside the home stays readable.
+- The kernel itself is the boundary, and namespaces show a confined program more of it than macOS's profile does.
+- Spaka builds and ships a program under the LGPL, with its notice, and follows its security releases.
+- Debian, Mint and other kernels were not tried: the start-up check decides there.

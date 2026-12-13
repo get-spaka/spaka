@@ -2,11 +2,11 @@
 
 Plan for the issue [get-spaka/spaka#200](https://github.com/get-spaka/spaka/issues/200), "Build and distribute Spaka on Linux". Decisions Q814-Q817 (`docs/v2.0-decisions.md`, section "Linux").
 
-## Status (2026-12-12): planned, nothing built
+## Status (2026-12-14): slice 0 done, the sandbox holds on Ubuntu 24.04 and 26.04; nothing built in the app yet
 
 | Slice | Done | Commits |
 |---|---|---|
-| 0. The spike: the confinement on real Ubuntu runners | | |
+| 0. The spike: the confinement on real Ubuntu runners | 2026-12-14 | branch `spike/linux-sandbox` (not merged), [report](../spikes/linux-sandbox.md), [ADR 0025](../adr/0025-on-linux-spakas-own-bubblewrap-confines.md) |
 | 1. The sandbox, for the server modules and the Pi harness | | |
 | 2. Claude and Antigravity under it | | |
 | 3. The app at home on Linux: window, words, keyring | | |
@@ -56,11 +56,12 @@ Bubblewrap (`bwrap`) is what Flatpak, Codex and Claude's own sandbox use. It nee
 - **Ubuntu 24.04**: `bwrap` is refused to ordinary apps.
 - **Ubuntu 25.04 and later**: it works, under an AppArmor profile that forbids a second namespace inside. Claude's own sandbox needs one, and fails there ([anthropics/claude-code#43454](https://github.com/anthropics/claude-code/issues/43454)).
 
-electron-builder's `.deb` already installs an AppArmor profile for `/opt/Spaka/spaka`, which lets it create user namespaces. A program Spaka starts from `/opt/Spaka` should keep that right, since no other profile attaches to its path. That comes from reading the kernel's source: **slice 0 must prove it**. If it fails, a second way is tried: the package, installed as root, can give Spaka's own `bwrap` a profile of its own (`appArmorProfile`). Hence:
+electron-builder's `.deb` already installs an AppArmor profile for `/opt/Spaka/spaka`, which lets it create user namespaces. A program Spaka starts from `/opt/Spaka` keeps that right, since no other profile attaches to its path: slice 0 showed it on both versions. Hence:
 
 - Spaka ships **its own `bwrap`** in `/opt/Spaka/resources/sandbox/`, built from a pinned source release (sha256 checked), with its LGPL notice.
+- The package also gives that `bwrap` a profile of its own (`appArmorProfile`, whose file can hold both): the running app loses its profile during an update, and this one keeps the sandbox working.
 - Spaka never touches the profile of `/usr/bin/bwrap`, which other apps rely on.
-- The package depends on `socat`, which Claude's sandbox asks for, if slice 0 keeps that sandbox. electron-builder's `depends` replaces its own list (GTK, NSS, libsecret…): the whole list is written out.
+- **Claude's own sandbox is off**, its shell a stand-in that starts bash under Spaka's `bwrap`, as on Windows. Slice 0 found Claude's own failing on every command on Ubuntu 26.04 with the system's `bwrap`, and names not resolved inside it with Spaka's. The package needs no `socat`.
 
 **What a confined program sees**
 
@@ -68,13 +69,13 @@ electron-builder's `.deb` already installs an AppArmor profile for `/opt/Spaka/s
 - Empty folders in place of the maker's home, `/root`, `/media`, `/mnt`, `/run` and `/tmp`. Back over them: the project and the agent's temporary folder, writable; the app, the `node` launcher, the skills and `hosts`, read-only; the project's `node_modules`, read-only (ADR 0013); the files DNS needs from `/run`.
 - The network, open, as elsewhere.
 - **No Unix sockets**, by a seccomp filter on `socket()`, and on the ways around it: `io_uring`, which opens sockets unseen, and the 32-bit and x32 calls. With D-Bus or the systemd user socket in reach, a confined program asks the session to run a command outside. Hiding `/run` is not enough: abstract sockets go through the open network. `socketpair`, which Node's IPC uses, stays.
-- No further user namespace, unless Claude's sandbox needs one (slice 0), no privilege, and it dies with Spaka.
+- No further user namespace, no privilege, and it dies with Spaka.
 
 **One seam.** Windows already has `Confine` (`agent/windows-sandbox.ts`): a program, its arguments and the folders it needs go in, the command to start comes out. Linux gives a second implementation, `agent/linux-sandbox.ts`. The places that branch on the system (`pi/shell.ts`, `acp/spawn.ts`, `preview/server-process.ts`) take a `Confine` when given one. `sandboxAvailable`, which means "macOS", is renamed for what it says.
 
 **The check at start-up (Q816).** Spaka runs a real confined command: write inside, fail to write and read outside, fail to open a Unix socket. Finding the file is not enough, since on Ubuntu the program is there and refused. The result is kept for the session, with a "Check again"; a confined program that fails to start runs the check again, since an update can change the answer under a running app (see Updates).
 
-**A folder that does not exist yet.** macOS's rules go by path; a mount covers only what is there when the program starts. Antigravity's CLI lives as long as the session: started before the first `add_package`, it could write the new `node_modules` (ADR 0013). Spaka makes the folder before it starts the CLI, and never mounts through a link the agent could have put in its place.
+**A folder that does not exist yet.** macOS's rules go by path; a mount covers only what is there when the program starts. Antigravity's CLI lives as long as the session: started before the first `add_package`, it could write the new `node_modules` (ADR 0013). Slice 0 confirmed it. Spaka makes the folder before it starts any confined program, and never mounts through a link the agent could have put in its place.
 
 **Files Spaka reads back.** `brain-file.ts` refuses a link at any step of the path on macOS, and only at the last step on Linux, which was accepted because Antigravity is not offered there. Before it is, they are read without following any link (`openat2` with `RESOLVE_NO_SYMLINKS`, or through a confined program, as on Windows). The same for `packages/runtime/src/node.ts`.
 
@@ -88,15 +89,15 @@ electron-builder's `.deb` already installs an AppArmor profile for `/opt/Spaka/s
 - The repository is static files on R2, at `apt.spaka.app`: the packages and their index, signed. Two suites: `stable`, and `candidate`, which gets the `-rc` versions **and** the stable ones, so that a tester is not left on the last candidate. A package registers `candidate` when its own version is one, `stable` otherwise.
 - electron-updater is switched off on Linux: it would see the `.deb` and ask for a password.
 - apt can replace the app while it runs. Spaka watches its installed version and then shows the existing "Update ready", whose Restart only restarts (Q378). No new screen. The version is read from the app's own files: the package's is written `0.3.0~rc.1`, which would never equal `0.3.0-rc.1`.
-- **The update must not break the running app's sandbox.** electron-builder's removal script also runs on an upgrade: it unloads the AppArmor profile, and the running Spaka may not get it back, so that its next shell command is refused until a restart. Spaka's own script keeps the profile during an upgrade. Slice 0 tries it.
+- **The update must not break the running app's sandbox.** electron-builder's removal script also runs on an upgrade: it unloads the AppArmor profile, and the running Spaka does not get it back (slice 0), so that its next shell command is refused until a restart. The profile of Spaka's `bwrap` avoids it, and Spaka's own script unloads nothing during an upgrade.
 
 ## Slices
 
 Each is a pull request on `main`, with its changeset and its reviewer (Q779). Slices 1 and 2 form a stack; 3 can go in parallel with them.
 
-### 0. The spike
+### 0. The spike (done, [report](../spikes/linux-sandbox.md))
 
-On GitHub's `ubuntu-24.04` runner, and on Ubuntu 26.04 (a runner if GitHub has one, else a virtual machine). **The namespace restriction stays on**, where `e2e-linux` turns it off today. A throwaway `.deb` installs an app, its profile and `bwrap` in `/opt/Spaka`. Questions:
+On GitHub's `ubuntu-24.04` runner, and on `ubuntu-26.04`. **The namespace restriction stays on**, where `e2e-linux` turns it off today. A throwaway `.deb` installs an app, its profile and `bwrap` in `/opt/Spaka`. Questions:
 
 1. Does `bwrap` from `/opt/Spaka`, started by the app, get its namespaces on both versions?
 2. Do Electron run as Node, its IPC, bash, git and Node's `fetch` work inside? What does starting cost?
@@ -118,22 +119,22 @@ Ends with a report in `docs/spikes/linux-sandbox.md` and an ADR that amends 0007
 
 ### 2. Claude and Antigravity
 
-- Claude as slice 0 concluded. `SANDBOX_HOLDS` takes Linux: no more auto mode, commands granted as on macOS (Q221). A test with the real binary.
+- Claude's shell through the stand-in (`SHELL`, a file named `bash`), `TMPDIR` the agent's temporary folder, its own sandbox off. `SANDBOX_HOLDS` takes Linux: no more auto mode, commands granted as on macOS (Q221). A test with the real binary.
 - Antigravity offered on Linux, under the same sandbox, its home readable by it alone, once its files are read back without following a link. `agent-antigravity`, `welcome` and `screens-sheet` stop skipping Linux.
 
 ### 3. The app at home on Linux
 
 - **Visual proposals first** (AGENTS.md), two screens: the sandbox does not start, with what to do (Q816); no keyring (Q817). Matt picks.
 - The agent and the server modules refused without the sandbox, each with its reason; editing by hand, the theme and the export of a website without server modules still work. A static export runs each page's `load` (Q503): refused too, with that reason, when a page has one.
-- Where no keyring answers, found as slice 0 says, secrets stay in memory: no file is written, and an existing one is left alone. It is the vault (`index.ts`) that knows, for `sealed.ts` and for `git-sync.ts`, which writes a repository's token itself.
+- Where no keyring answers, secrets stay in memory. Electron's own answers do not tell: Spaka seals a word at start-up, and one that begins with `v10` was sealed with the key everybody has (slice 0). Then no file is written, and an existing one is left alone. It is the vault (`index.ts`) that knows, for `sealed.ts` and for `git-sync.ts`, which writes a repository's token itself.
 - The window's buttons: on Linux the desktop puts them left or right. The room is read from `env(titlebar-area-*)` rather than fixed at 144 pixels.
 - `SYSTEM_NAME` and `FILE_MANAGER` for Linux, in the interface and the menus.
 
 ### 4. The .deb
 
-- `build.linux` in `apps/desktop/package.json`: target `deb`, x64, executable `spaka`, icon, category, maintainer `spaka-team@proton.me`. Scripts `dist:linux` and `package:linux`.
+- `build.linux` in `apps/desktop/package.json`: target `deb`, x64, executable `spaka`, icon, category, maintainer `spaka-team@proton.me`. Scripts `dist:linux` and `package:linux`. Its `depends`, if set, replaces electron-builder's own list (GTK, NSS, libsecret…): the whole list is then written out.
 - The install and removal scripts start from electron-builder's, to keep its AppArmor part, and add the key and the source. A test fails if electron-builder's own version changes under us.
-- **A CI job that installs the `.deb`** on Ubuntu 24.04 (and 26.04 if there is a runner), the restriction left on, then runs `packaged.e2e.ts` from `/opt/Spaka`: Chromium's sandbox on, a server module and a shell command confined, then a clean removal. Linux's runners being cheap, on each pull request that changes the app.
+- **A CI job that installs the `.deb`** on Ubuntu 24.04 and 26.04, the restriction left on, then runs `packaged.e2e.ts` from `/opt/Spaka`: Chromium's sandbox on, a server module and a shell command confined, then a clean removal. Linux's runners being cheap, on each pull request that changes the app.
 
 ### 5. The apt repository and the release
 
@@ -151,15 +152,15 @@ Ends with a report in `docs/spikes/linux-sandbox.md` and an ADR that amends 0007
 ### 7. The candidates and 0.3.0
 
 - `0.3.0-rc.0`, installed from its page, then `rc.1` through apt, from the `candidate` suite.
-- **A real try**, which CI cannot replace: an x64 PC or virtual machine, Ubuntu 24.04 and 26.04 on GNOME, Wayland. Install, connect an account, make a website and an app, publish, update. On KDE (Debian 13): the keyring and the window's buttons.
+- **A real try**, which CI cannot replace: an x64 PC or virtual machine, Ubuntu 24.04 and 26.04 on GNOME, Wayland. Install, connect an account, make a website and an app, publish, update. On KDE (Debian 13): the sandbox, the keyring and the window's buttons. Linux Mint 22: the sandbox.
 - Then `0.3.0`, the issue closed, "Not verified yet" brought up to date.
 
 ## The risks
 
 | Risk | What we do |
 |---|---|
-| The right to namespaces does not pass to Spaka's `bwrap` | Slice 0 says so before anything is built |
-| Claude's own sandbox changes or breaks with an SDK update | Prefer Spaka's, if slice 0 allows it; the test with the real binary runs in CI |
+| Another distribution, or an older kernel, refuses Spaka's `bwrap` | The start-up check; Debian 13 and Mint tried in slice 7 |
+| Claude's binary stops taking its shell from `SHELL` with an SDK update | The test with the real binary runs in CI, and fails when a command is not confined |
 | The signing key is lost or leaks | Offline copy; `docs/releasing.md` says how to replace it |
 | A hardened kernel or another distribution | Spaka refuses cleanly (Q816), never unconfined |
 
