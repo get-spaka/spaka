@@ -1,0 +1,59 @@
+# The spike of docs/plans/linux.md's slice 0: never merged.
+name: Spike Linux sandbox
+on:
+  push:
+    branches: [spike/linux-sandbox]
+permissions:
+  contents: read
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-26.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: The system as it is
+        run: |
+          cat /etc/os-release | head -3; uname -r
+          sysctl kernel.apparmor_restrict_unprivileged_userns kernel.apparmor_restrict_unprivileged_unconfined kernel.unprivileged_userns_clone || true
+          sudo aa-status 2>/dev/null | grep -iE "bwrap|unpriv" || echo "no bwrap profile loaded"
+          cat /sys/kernel/security/lsm; echo
+      # The restriction as Ubuntu ships it, whatever the runner's image did.
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=1
+      - run: sudo apt-get update -q && sudo apt-get install -y -q meson ninja-build libcap-dev socat bubblewrap xvfb python3 dbus-user-session
+      - run: spike/linux-sandbox/build-bwrap.sh spike/linux-sandbox/out/sandbox
+      - name: Make the .deb and install it
+        run: |
+          pnpm --filter @spaka/desktop exec electron-builder --project ../../spike/linux-sandbox/app --linux deb --x64 --publish never
+          ls -l spike/linux-sandbox/app/dist/*.deb
+          sudo apt-get install -y -q ./spike/linux-sandbox/app/dist/*.deb
+          cat /etc/apparmor.d/spaka; ls -l /opt/Spaka/chrome-sandbox /opt/Spaka/resources/sandbox
+          sudo loginctl enable-linger "$USER"; sleep 3
+          echo "XDG_RUNTIME_DIR=/run/user/$(id -u)" >> "$GITHUB_ENV"
+          echo "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus" >> "$GITHUB_ENV"
+      - name: The control, bwrap started by a program without a profile
+        run: |
+          for b in /usr/bin/bwrap /opt/Spaka/resources/sandbox/bwrap; do
+            echo "== $b"; $b --ro-bind / / --unshare-user --unshare-pid true && echo started || echo refused
+          done
+      - name: The probe, from the app
+        if: always()
+        run: SPIKE_RUN=$PWD/spike/linux-sandbox/run.mjs timeout 300 xvfb-run -a /opt/Spaka/spaka
+      - name: Claude's binary
+        if: always()
+        run: SPIKE_RUN=$PWD/spike/linux-sandbox/claude.mjs timeout 600 xvfb-run -a /opt/Spaka/spaka
+      - name: Antigravity's CLI
+        if: always()
+        run: SPIKE_RUN=$PWD/spike/linux-sandbox/agy.mjs timeout 300 xvfb-run -a /opt/Spaka/spaka
+      - name: What the kernel refused
+        if: always()
+        run: sudo dmesg | grep -i apparmor | tail -40 || true

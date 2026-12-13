@@ -1,0 +1,39 @@
+{
+  "name": "spaka",
+  "productName": "Spaka",
+  "version": "0.0.1",
+  "description": "Spike: what the .deb's AppArmor profile lets Spaka start.",
+  "author": "Spaka <spaka-team@proton.me>",
+  "homepage": "https://spaka.app",
+  "license": "MIT",
+  "type": "module",
+  "main": "main.mjs",
+  "build": {
+    "appId": "app.spaka.spike",
+    "electronVersion": "45.2.3",
+    "npmRebuild": false,
+    "files": [
+      "main.mjs",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../out/sandbox",
+        "to": "sandbox"
+      }
+    ],
+    "linux": {
+      "target": [
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "executableName": "spaka",
+      "category": "Development"
+    },
+    "publish": null
+  }
+}
