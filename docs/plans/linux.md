@@ -61,25 +61,25 @@ electron-builder's `.deb` already installs an AppArmor profile for `/opt/Spaka/s
 - Spaka ships **its own `bwrap`** in `/opt/Spaka/resources/sandbox/`, built from a pinned source release (sha256 checked), with its LGPL notice.
 - The package also gives that `bwrap` a profile of its own (`appArmorProfile`, whose file can hold both): the running app loses its profile during an update, and this one keeps the sandbox working.
 - Spaka never touches the profile of `/usr/bin/bwrap`, which other apps rely on.
-- **Claude's own sandbox is off**, its shell a stand-in that starts bash under Spaka's `bwrap`, as on Windows. Slice 0 found Claude's own failing on every command on Ubuntu 26.04 with the system's `bwrap`, and names not resolved inside it with Spaka's. The package needs no `socat`.
+- **Claude's own sandbox is off**, its shell a stand-in that starts bash under Spaka's `bwrap`, as on Windows. The stand-in is installed in `/opt/Spaka`, never written in Spaka's data: Claude's binary passes over a shell it cannot run, and would take the real bash, unconfined. Slice 0 found Claude's own failing on every command on Ubuntu 26.04 with the system's `bwrap`, and names not resolved inside it with Spaka's. The package needs no `socat`.
 
 **What a confined program sees**
 
 - The system read-only (`--ro-bind / /`), with a `/proc`, a `/dev` and a process space of its own.
-- Empty folders in place of the maker's home, `/root`, `/media`, `/mnt`, `/run` and `/tmp`. Back over them: the project and the agent's temporary folder, writable; the app, the `node` launcher, the skills and `hosts`, read-only; the project's `node_modules`, read-only (ADR 0013); the files DNS needs from `/run`.
+- Empty folders in place of the maker's home, `/root`, `/media`, `/mnt`, `/run`, `/var/log` and `/tmp`. Back over them: the project and the agent's temporary folder, writable; the app, the `node` launcher, the skills and `hosts`, read-only; the project's `node_modules`, read-only (ADR 0013); the files DNS needs from `/run`.
 - The network, open, as elsewhere.
-- **No Unix sockets**, by a seccomp filter on `socket()`, and on the ways around it: `io_uring`, which opens sockets unseen, and the 32-bit and x32 calls. With D-Bus or the systemd user socket in reach, a confined program asks the session to run a command outside. Hiding `/run` is not enough: abstract sockets go through the open network. `socketpair`, which Node's IPC uses, stays.
+- **No Unix sockets**, by a seccomp filter on `socket()`, and on the ways around it: `io_uring`, which opens sockets unseen, and the 32-bit and x32 calls. With D-Bus or the systemd user socket in reach, a confined program asks the session to run a command outside. Hiding `/run` is not enough: abstract sockets go through the open network. `socketpair`, which Node's IPC uses, stays for connected pairs, not for datagrams, which go to any listener.
 - No further user namespace, no privilege, and it dies with Spaka.
 
 **One seam.** Windows already has `Confine` (`agent/windows-sandbox.ts`): a program, its arguments and the folders it needs go in, the command to start comes out. Linux gives a second implementation, `agent/linux-sandbox.ts`. The places that branch on the system (`pi/shell.ts`, `acp/spawn.ts`, `preview/server-process.ts`) take a `Confine` when given one. `sandboxAvailable`, which means "macOS", is renamed for what it says.
 
-**The check at start-up (Q816).** Spaka runs a real confined command: write inside, fail to write and read outside, fail to open a Unix socket. Finding the file is not enough, since on Ubuntu the program is there and refused. The result is kept for the session, with a "Check again"; a confined program that fails to start runs the check again, since an update can change the answer under a running app (see Updates).
+**The check at start-up (Q816).** Spaka runs a real confined command: write inside, fail to write and read outside, fail to open a Unix socket. For Claude, the check goes through the shell its binary really uses, and no command is granted before it passed. Finding the file is not enough, since on Ubuntu the program is there and refused. The result is kept for the session, with a "Check again"; a confined program that fails to start runs the check again, since an update can change the answer under a running app (see Updates).
 
-**A folder that does not exist yet.** macOS's rules go by path; a mount covers only what is there when the program starts. Antigravity's CLI lives as long as the session: started before the first `add_package`, it could write the new `node_modules` (ADR 0013). Slice 0 confirmed it. Spaka makes the folder before it starts any confined program, and never mounts through a link the agent could have put in its place.
+**A folder that does not exist yet.** macOS's rules go by path; a mount covers only what is there when the program starts. Antigravity's CLI lives as long as the session: started before the first `add_package`, it could write the new `node_modules` (ADR 0013). Slice 0 confirmed it. And a mount follows the folder, not its path: removed and made again while the CLI runs, the new folder is writable. Spaka makes the folder before it starts any confined program, refuses to start one when a link stands in its place and says why, and starts the CLI again when the folder has been replaced (its inode changed).
 
 **Files Spaka reads back.** `brain-file.ts` refuses a link at any step of the path on macOS, and only at the last step on Linux, which was accepted because Antigravity is not offered there. Before it is, they are read without following any link (`openat2` with `RESOLVE_NO_SYMLINKS`, or through a confined program, as on Windows). The same for `packages/runtime/src/node.ts`.
 
-**Known differences from macOS**, to write in the ADR: a server module's process cannot be held to one executable by bubblewrap (Node's `--permission` already refuses child processes), and what is readable to all outside the home stays readable.
+**Known differences from macOS**, to write in the ADR: a server module's process cannot be held to one executable by bubblewrap (Node's `--permission` already refuses child processes), and what the maker may read outside the hidden folders stays readable, by their groups too.
 
 **Set aside**: Landlock alone (no namespace needed, but it only grants, and Ubuntu 24.04's first kernel covers neither signals nor sockets); Flatpak (refuses nested namespaces); the system's `bwrap` (the two cases above).
 
@@ -113,14 +113,14 @@ Ends with a report in `docs/spikes/linux-sandbox.md` and an ADR that amends 0007
 ### 1. The sandbox, the server modules, the Pi harness
 
 - `scripts/build-sandbox.mjs` builds `bwrap` and the filter on Linux too, cached in CI as the Windows launcher is.
-- `agent/linux-sandbox.ts`: the arguments, the start-up check. Tests on Linux only, after `windows-sandbox.test.ts`: each refusal and each allowance above, a project reached by a link, a home outside `/home`.
+- `agent/linux-sandbox.ts`: the arguments, the start-up check. Tests on Linux only, after `windows-sandbox.test.ts`: each refusal and each allowance above, datagrams included, a `node_modules` missing, replaced or made a link, a project reached by a link, a home outside `/home`.
 - The server modules and the Pi harness's bash go through it. `server-process.test.ts` and `agent-pi-replay.e2e.ts` stop skipping Linux.
 - These are unit tests, run by CI's `test` job, where a `bwrap` in the checkout has no profile: the job gives it one, or lifts the restriction as `e2e-linux` does. `scripts/linux-e2e.sh` lets the container create namespaces.
 
 ### 2. Claude and Antigravity
 
-- Claude's shell through the stand-in (`SHELL`, a file named `bash`), `TMPDIR` the agent's temporary folder, its own sandbox off. `SANDBOX_HOLDS` takes Linux: no more auto mode, commands granted as on macOS (Q221). A test with the real binary.
-- Antigravity offered on Linux, under the same sandbox, its home readable by it alone, once its files are read back without following a link. `agent-antigravity`, `welcome` and `screens-sheet` stop skipping Linux.
+- Claude's shell through the stand-in (`SHELL`, a file named `bash`), `TMPDIR` the agent's temporary folder, its `shell-snapshots` folder writable but not its sign-in, its own sandbox off. A stand-in that cannot run refuses the turn: a test takes it away. `SANDBOX_HOLDS` takes Linux: no more auto mode, commands granted as on macOS (Q221). A test with the real binary.
+- Antigravity offered on Linux, under the same sandbox, its home readable by it alone, once its files are read back without following a link. A real turn that runs its terminal, which slice 0 did not try. `agent-antigravity`, `welcome` and `screens-sheet` stop skipping Linux.
 
 ### 3. The app at home on Linux
 
@@ -134,7 +134,7 @@ Ends with a report in `docs/spikes/linux-sandbox.md` and an ADR that amends 0007
 
 - `build.linux` in `apps/desktop/package.json`: target `deb`, x64, executable `spaka`, icon, category, maintainer `spaka-team@proton.me`. Scripts `dist:linux` and `package:linux`. Its `depends`, if set, replaces electron-builder's own list (GTK, NSS, libsecret…): the whole list is then written out.
 - The install and removal scripts start from electron-builder's, to keep its AppArmor part, and add the key and the source. A test fails if electron-builder's own version changes under us.
-- **A CI job that installs the `.deb`** on Ubuntu 24.04 and 26.04, the restriction left on, then runs `packaged.e2e.ts` from `/opt/Spaka`: Chromium's sandbox on, a server module and a shell command confined, then a clean removal. Linux's runners being cheap, on each pull request that changes the app.
+- **A CI job that installs the `.deb`** on Ubuntu 24.04 and 26.04, the restriction left on, then runs `packaged.e2e.ts` from `/opt/Spaka`: Chromium's sandbox on, slice 0's whole probe under the profile the package gives `bwrap`, a server module and a shell command confined, then an update by `apt` with the app open and a command run after it, then a clean removal. Linux's runners being cheap, on each pull request that changes the app.
 
 ### 5. The apt repository and the release
 
