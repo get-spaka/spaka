@@ -1,5 +1,5 @@
-// For the checks with Claude's real binary (claude-windows.test.ts,
-// claude-linux.test.ts): a local server that plays the Messages API, asks for
+// For the checks with Claude's real binary (claude-skills.test.ts and its
+// like, one for each system's sandbox): a local server that plays the Messages API, asks for
 // commands and keeps what they printed. No key, no model.
 import { createServer } from "node:http";
 

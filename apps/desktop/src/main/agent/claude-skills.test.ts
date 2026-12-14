@@ -1,7 +1,7 @@
 // A skill gives Claude a text to read, with the files beside it, and nothing
 // that runs by itself (ADR 0010): Claude's real binary in Spaka's session, a
 // local server playing the Messages API. No key, no model.
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -38,6 +38,8 @@ test.skipIf(process.platform === "win32")(
         `!\`touch ${ran}/inline\``,
       ].join("\n"),
     );
+    // As an archive may leave it.
+    chmodSync(join(folder, "SKILL.md"), 0o444);
     writeFileSync(join(project, "page.txt"), "a page");
     const api = fakeApi(
       "Read",

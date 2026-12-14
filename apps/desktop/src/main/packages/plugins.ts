@@ -12,6 +12,7 @@
 // get-spaka/plugins' scripts/plugin-field.ts reads the field the same way.
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
+import { skillFile } from "../skills/front-matter";
 
 /** The scope of Spaka's plugins on npm (Q638). Others' packages are not read as plugins yet. */
 export const PLUGIN_SCOPE = "@get-spaka/";
@@ -255,7 +256,7 @@ export function pluginSkill(plugin: Plugin): { name: string; description: string
   return {
     name,
     description,
-    text: `---\nname: ${name}\ndescription: ${JSON.stringify(description)}\n---\n\n${plugin.note}${secrets}${settings}\n`,
+    text: skillFile({ name, description }, `${plugin.note}${secrets}${settings}\n`),
   };
 }
 
