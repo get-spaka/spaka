@@ -132,7 +132,7 @@ const holdsSystem = (dir: string) =>
  * has at their own place: one of them in there would show through, with the
  * place perhaps, so that program is refused.
  */
-function emptyPlace(dir: string, given: string[]): string | undefined {
+export function emptyPlace(dir: string, given: string[]): string | undefined {
   let at = "/";
   let folder = true;
   let links = 0;
@@ -158,7 +158,10 @@ function emptyPlace(dir: string, given: string[]): string | undefined {
       folder = found.isDirectory();
       at = next;
     } catch (error) {
-      const shut = (error as NodeJS.ErrnoException).code === "EACCES";
+      const { code } = error as NodeJS.ErrnoException;
+      // A file where the path has a folder: the place is gone.
+      if (code === "ENOTDIR") return undefined;
+      const shut = code === "EACCES";
       // Past a name that does not answer, nothing given can be: only the folder that holds it counts.
       if (given.some((own) => (shut ? inside(own, at) : own === at)))
         throw new Error(`${dir} cannot be hidden: ${next} cannot be reached`);

@@ -29,6 +29,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } fr
 import {
   checkLinuxSandbox,
   confinedOnLinux,
+  emptyPlace,
   freshFolder,
   type LinuxNeeds,
   type LinuxSandbox,
@@ -328,6 +329,29 @@ describe.runIf(process.platform === "linux")("a confined program", () => {
         }
         expect((await start("/bin/cat", [join(inner, "secret")], site)).out).toBe("theirs");
       }
+    }, 60_000);
+
+    test("is refused when a folder that holds them both lets no one in, its own given back a moment later", () => {
+      // What a program of the project that holds these two can only do by a race.
+      chmodSync(site, 0);
+      try {
+        expect(() => emptyPlace(inner, [outer])).toThrow("cannot be hidden");
+        expect(emptyPlace(inner, [])).toBe(site);
+      } finally {
+        chmodSync(site, 0o700);
+      }
+      expect(emptyPlace(inner, [outer])).toBe(inner);
+    });
+
+    test("a place whose folder became a file refuses nothing", async () => {
+      const file = join(base, "became-a-file");
+      writeFileSync(file, "");
+      const hidden = [homedir(), join(file, "site"), join(outer, "x", "own.txt", "site")];
+      expect(emptyPlace(join(file, "site"), [])).toBeUndefined();
+      expect(await bash("echo started", { write: [outer], tmp: undefined }, hidden)).toEqual({
+        code: 0,
+        out: "started",
+      });
     }, 60_000);
 
     test("a link into a folder no one may enter, or a loop of links, refuses nothing", async () => {
