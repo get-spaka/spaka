@@ -34,7 +34,8 @@ Linux has no sandbox ready for an app to use, but it has the means for one, user
 - A server module's process is not held to one executable, as it is on macOS. Node's permission model refuses it child processes.
 - What the maker may read outside the hidden folders stays readable, by their groups too: a private folder on another disk, for instance.
 - A project that holds another one does not see it, and cannot move the folders on the way to it. What it may do to the place of a project whose folder is gone is not prevented, as on macOS.
-- A folder to hide that cannot be looked at (its rights taken away, a dead network disk) is hidden with the nearest folder above it.
+- A folder to hide that cannot be looked at (its rights taken away, a dead network disk) is hidden with the nearest folder above it. Where that is the root or another folder that holds the system, it is left as it is: read-only there, its rights cannot be given back. Where it is the project itself, its programs are refused until it has its rights again.
+- An agent whose project holds another can take the rights off the folders on the way to it: the inner project's programs, and Spaka, cannot open it until they are given back.
 - A project in `/tmp` may fail to start its shell, `/tmp` being the agent's temporary folder there.
 - A disk mounted while a confined program runs is seen by it, writable, where its place is not one of the emptied ones (`/media`, `/mnt` and `/run` are). Cutting that off would keep the disk from being ejected while the program runs.
 - A program that needs a listening Unix socket fails: Python's `multiprocessing` with `forkserver`, its default from 3.14 on, is one (`fork` works).

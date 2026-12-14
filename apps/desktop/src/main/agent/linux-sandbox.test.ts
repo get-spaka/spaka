@@ -285,6 +285,19 @@ describe.runIf(process.platform === "linux")("a confined program", () => {
       expect(readdirSync(inner)).toEqual(["secret"]);
     }, 60_000);
 
+    test("starts nothing once it took the rights off its own folder, where the other could not be hidden", async () => {
+      const hidden = [homedir(), outer, inner];
+      chmodSync(outer, 0);
+      try {
+        // As a server module is started, then as the agent's shell is.
+        for (const needs of [{ read: [outer] }, { write: [outer] }])
+          expect(() => confinedOnLinux(sandbox, "/bin/true", [], needs, hidden)).toThrow("cannot be hidden");
+        expect(await bash("echo started", {}, hidden)).toEqual({ code: 0, out: "started" });
+      } finally {
+        chmodSync(outer, 0o700);
+      }
+    }, 60_000);
+
     test("keeps no one from starting, and opens nothing, by taking rights away or leaving a loop of links", async () => {
       expect((await run("chmod 0 x/deep")).code).toBe(0);
       try {
@@ -298,6 +311,15 @@ describe.runIf(process.platform === "linux")("a confined program", () => {
       expect(await bash("echo started", {}, [homedir(), outer, inner])).toEqual({ code: 0, out: "started" });
     }, 60_000);
   });
+
+  test("sees nothing of the system's /tmp, what is beside a place to hide there included", async () => {
+    const beside = mkdtempSync(join(base, "beside-"));
+    mkdirSync(join(beside, "project"));
+    writeFileSync(join(beside, "secret"), "theirs");
+    // In /tmp, or wherever the checks' folder is: with a folder of its own as /tmp.
+    const ran = await bash(`cat ${beside}/secret`, {}, [homedir(), join(beside, "project")]);
+    expect(ran.out).not.toContain("theirs");
+  }, 60_000);
 
   test("is not told the names of the other projects", async () => {
     const all = mkdtempSync(join(base, "projects-"));

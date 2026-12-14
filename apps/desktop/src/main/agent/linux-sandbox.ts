@@ -118,21 +118,30 @@ const real = (path: string) => (existsSync(path) ? realpathSync(path) : path);
 const holdsSystem = (dir: string) =>
   ["/usr", "/etc", "/opt", "/var/lib"].map(real).some((system) => inside(system, dir));
 
+/** What a program asked for cannot be confined. */
+class Refused extends Error {}
+
 /**
  * Where to mount an empty folder for a place to be hidden: its real path, or
  * none when there is no folder there. A place that cannot be looked at (rights
  * taken away, a loop of links, a dead network disk) is hidden with the nearest
  * folder above it that can, rather than left to a program that may give the
- * rights back, and without refusing every program for it.
+ * rights back, and without refusing every program for it. Throws when that
+ * folder is one of those `given` to this program, which cannot be hidden from
+ * it: an agent that took the rights off its own project would find there the
+ * project it holds.
  */
-function emptyPlace(dir: string): string | undefined {
+function emptyPlace(dir: string, given: (folder: string) => boolean): string | undefined {
   for (let at = dir; ; at = dirname(at)) {
     try {
       const found = statSync(at, { throwIfNoEntry: false });
       if (at === dir) return found?.isDirectory() ? realpathSync(at) : undefined;
       const above = realpathSync(at);
+      if (given(above)) throw new Refused(`${dir} cannot be hidden: ${above} has lost its rights`);
+      // On the system's own side, read-only: no program can give the rights back there.
       return holdsSystem(above) ? undefined : above;
-    } catch {
+    } catch (error) {
+      if (error instanceof Refused) throw error;
       if (dirname(at) === at) return undefined;
     }
   }
@@ -170,7 +179,8 @@ export function bwrapArgs(needs: LinuxNeeds, hidden: string[] = []): string[] {
         (best, mount) => (best && depth(best[0]) >= depth(mount[0]) ? best : mount),
         undefined,
       );
-  const empty = [...new Set([...HIDDEN, ...hidden].flatMap((dir) => emptyPlace(dir) ?? []))];
+  const given = (dir: string) => mounts.get(dir)?.[1] === dir;
+  const empty = [...new Set([...HIDDEN, ...hidden].flatMap((dir) => emptyPlace(dir, given) ?? []))];
   for (const dir of empty.sort((a, b) => depth(a) - depth(b))) {
     if (mounts.has(dir)) continue;
     const [top, [kind, source]] = over(dir) ?? ["/", ["--ro-bind", "/"]];
@@ -224,8 +234,9 @@ export function placesToHide(places: {
  * A folder of Spaka's that confined programs write in, made anew. What they
  * left is moved aside at once, whatever it is, and removed in the background by
  * the system's own chmod and rm: a tree made to be endless, or without rights,
- * neither keeps Spaka from starting nor stays in reach. Never throws; what
- * could not be done is returned, to be logged.
+ * neither keeps Spaka from starting nor stays in reach. What rm cannot remove
+ * stays aside, hidden, and is tried again at the next start. Never throws; what
+ * could not be done here is returned, to be logged.
  */
 export function freshFolder(dir: string): string | undefined {
   let failed: string | undefined;
@@ -247,7 +258,7 @@ export function freshFolder(dir: string): string | undefined {
     // Those of an earlier start too, stopped before its end.
     const old = readdirSync(parent).filter((name) => name.startsWith(aside));
     if (!old.length) return;
-    const command = 'chmod -R u+rwX "$@" 2>/dev/null; exec rm -rf "$@"';
+    const command = 'for old; do chmod -R u+rwX "$old"; rm -rf "$old"; done';
     const paths = old.map((name) => join(parent, name));
     const child = spawn("/bin/sh", ["-c", command, "sh", ...paths], { stdio: "ignore", detached: true });
     child.on("error", () => {});
