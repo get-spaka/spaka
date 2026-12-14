@@ -15,9 +15,16 @@ import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
 import { nodeLauncher, withPathFirst } from "../confinement";
-import { builtSandbox } from "../sandbox-for-tests";
+import { builtSandbox, linuxConfineForTests } from "../sandbox-for-tests";
 import { windowsConfine, windowsPowerShell } from "../windows-sandbox";
-import { confinedProfile, runShell, sandboxAvailable, sandboxProfile, type WindowsShell } from "./shell";
+import {
+  confinedProfile,
+  type LinuxShell,
+  runShell,
+  sandboxProfile,
+  seatbeltAvailable,
+  type WindowsShell,
+} from "./shell";
 
 let dir: string | undefined;
 let data: string | undefined;
@@ -42,7 +49,7 @@ test("the profile lets the shell write the project and the temporary folders, an
   expect(profile).toContain('(deny file-write* (subpath "/nonexistent/skills"))');
 });
 
-test.runIf(sandboxAvailable())(
+test.runIf(seatbeltAvailable())(
   "in the sandbox, the project folder itself can't be removed or moved, nor made a link: only what it holds",
   async () => {
     dir = mkdtempSync(join(tmpdir(), "spaka-shell-"));
@@ -60,7 +67,7 @@ test.runIf(sandboxAvailable())(
   },
 );
 
-test.runIf(sandboxAvailable())(
+test.runIf(seatbeltAvailable())(
   "in the sandbox, a writable folder not made yet can't be made a link or a folder, nor another renamed onto one",
   () => {
     dir = realpathSync(mkdtempSync(join(tmpdir(), "spaka-shell-")));
@@ -84,7 +91,7 @@ test("with only devices to write in, no rule about the writable folders themselv
   expect(confinedProfile({ readable: [], writable: ["/dev/ptmx"] })).not.toContain("file-write-unlink");
 });
 
-test.runIf(sandboxAvailable())(
+test.runIf(seatbeltAvailable())(
   "in the sandbox, copying into the project folder keeps its times and attributes: cp -R, rsync -a, touch",
   async () => {
     dir = mkdtempSync(join(tmpdir(), "spaka-shell-"));
@@ -99,7 +106,7 @@ test.runIf(sandboxAvailable())(
   },
 );
 
-test.runIf(sandboxAvailable())(
+test.runIf(seatbeltAvailable())(
   "in the sandbox, a command writes in the project only, and reads none of the maker's other files",
   async () => {
     dir = mkdtempSync(join(tmpdir(), "spaka-shell-"));
@@ -128,7 +135,7 @@ test("the profile lets programs read the metadata of the folders above a readabl
   );
 });
 
-test.runIf(sandboxAvailable())(
+test.runIf(seatbeltAvailable())(
   "in the sandbox, the app's node runs when the app sits under /Users, as a checkout or an app in ~/Applications does",
   async () => {
     dir = mkdtempSync(join(tmpdir(), "spaka-shell-"));
@@ -150,7 +157,7 @@ test.runIf(sandboxAvailable())(
   },
 );
 
-test.runIf(sandboxAvailable())("a command that runs too long is stopped", async () => {
+test.runIf(seatbeltAvailable())("a command that runs too long is stopped", async () => {
   dir = mkdtempSync(join(tmpdir(), "spaka-shell-"));
   const result = await runShell("sleep 5", { projectDir: dir, readable: [] }, env, { timeoutMs: 200 });
   expect(result.timedOut).toBe(true);
@@ -217,7 +224,67 @@ describe.runIf(process.platform === "win32")("on Windows, PowerShell under Spaka
   }, 60_000);
 });
 
-test.runIf(sandboxAvailable())(
+describe.runIf(process.platform === "linux")("on Linux, bash under Spaka's sandbox (ADR 0025)", () => {
+  let base: string;
+  let linux: LinuxShell;
+  beforeAll(() => {
+    base = mkdtempSync(join(tmpdir(), "spaka-shell-linux-"));
+    const tmp = join(base, "agent-tmp");
+    mkdirSync(tmp);
+    linux = { confine: linuxConfineForTests(base), tmp };
+  }, 120_000);
+  afterAll(() => {
+    if (base) rmSync(base, { recursive: true, force: true });
+  });
+  const place = () => ({ projectDir: mkdtempSync(join(base, "site-")), readable: [appDir], linux });
+
+  test("writes in the project and its temporary folder only, and reads none of the maker's other files", async () => {
+    const at = place();
+    const ok = await runShell(
+      'echo bonjour > note.txt && cat note.txt && echo kept > "$TMPDIR/kept.txt" && pwd',
+      at,
+      env,
+    );
+    expect(ok).toMatchObject({ code: 0, output: `bonjour\n${realpathSync(at.projectDir)}\n` });
+    expect(readFileSync(join(at.projectDir, "note.txt"), "utf8")).toBe("bonjour\n");
+    // Its next command finds it again.
+    expect((await runShell("cat /tmp/kept.txt", at, env)).output).toBe("kept\n");
+    const probe = join(homedir(), `spaka-sandbox-probe-${Date.now()}`);
+    expect((await runShell(`echo x > ${JSON.stringify(probe)}`, at, env)).code).not.toBe(0);
+    expect(existsSync(probe)).toBe(false);
+    const allowed = await runShell(`head -c 1 ${JSON.stringify(join(appDir, "package.json"))}`, at, env);
+    expect(allowed).toMatchObject({ code: 0, output: "{" });
+  }, 60_000);
+
+  test("runs the app's node", async () => {
+    data = mkdtempSync(join(tmpdir(), "spaka-data-"));
+    const launcher = nodeLauncher(data, "linux", createRequire(import.meta.url)("electron") as unknown as string);
+    const ran = await runShell(
+      "node -e 'console.log(process.versions.node)'",
+      { ...place(), readable: launcher.readable },
+      withPathFirst(env, launcher.binDir, "linux"),
+    );
+    expect(ran, ran.output).toMatchObject({ code: 0 });
+    expect(ran.output).toMatch(/^\d+\.\d+\.\d+\n$/);
+  }, 60_000);
+
+  test("leaves the installed packages as they are, and stops a command that runs too long", async () => {
+    const at = place();
+    await runShell("echo x > node_modules/x; rmdir node_modules; ln -s /tmp node_modules", at, env);
+    expect(readdirSync(join(at.projectDir, "node_modules"))).toEqual([]);
+    expect((await runShell("sleep 20", at, env, { timeoutMs: 500 })).timedOut).toBe(true);
+  }, 60_000);
+
+  test("says why when the sandbox does not start, and runs nothing", async () => {
+    const at = place();
+    const refused = { ...linux, confine: async () => Promise.reject(new Error("no namespaces")) };
+    const ran = await runShell("echo x > ran.txt", { ...at, linux: refused }, env);
+    expect(ran).toMatchObject({ code: null, output: "Spaka's sandbox could not start: no namespaces" });
+    expect(readdirSync(at.projectDir)).toEqual([]);
+  });
+});
+
+test.runIf(seatbeltAvailable())(
   "in the sandbox, the website's installed packages are read, never written: Spaka alone installs them (ADR 0013)",
   async () => {
     dir = mkdtempSync(join(tmpdir(), "spaka-shell-"));
@@ -239,7 +306,7 @@ test.runIf(sandboxAvailable())(
   },
 );
 
-test.runIf(sandboxAvailable())(
+test.runIf(seatbeltAvailable())(
   "in the sandbox, a project without packages yet can't be given a node_modules by the shell",
   async () => {
     dir = mkdtempSync(join(tmpdir(), "spaka-shell-"));

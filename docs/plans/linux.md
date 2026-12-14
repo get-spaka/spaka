@@ -2,12 +2,12 @@
 
 Plan for the issue [get-spaka/spaka#200](https://github.com/get-spaka/spaka/issues/200), "Build and distribute Spaka on Linux". Decisions Q814-Q817 (`docs/v2.0-decisions.md`, section "Linux").
 
-## Status (2026-12-14): slice 0 done, the sandbox holds on Ubuntu 24.04 and 26.04; nothing built in the app yet
+## Status (2026-12-14): slices 0 and 1 done, the server modules and the Pi harness's shell confined on Linux
 
 | Slice | Done | Commits |
 |---|---|---|
 | 0. The spike: the confinement on real Ubuntu runners | 2026-12-14 | branch `spike/linux-sandbox` (not merged), [report](../spikes/linux-sandbox.md), [ADR 0025](../adr/0025-on-linux-spakas-own-bubblewrap-confines.md) |
-| 1. The sandbox, for the server modules and the Pi harness | | |
+| 1. The sandbox, for the server modules and the Pi harness | 2026-12-14 | branch `feat/linux-sandbox` |
 | 2. Claude and Antigravity under it | | |
 | 3. The app at home on Linux: window, words, keyring | | |
 | 4. The .deb, installed and checked by CI | | |
@@ -66,14 +66,14 @@ electron-builder's `.deb` already installs an AppArmor profile for `/opt/Spaka/s
 **What a confined program sees**
 
 - The system read-only (`--ro-bind / /`), with a `/proc`, a `/dev` and a process space of its own.
-- Empty folders in place of the maker's home, `/root`, `/media`, `/mnt`, `/run`, `/var/log` and `/tmp`. Back over them: the project and the agent's temporary folder, writable; the app, the `node` launcher, the skills and `hosts`, read-only; the project's `node_modules`, read-only (ADR 0013); the files DNS needs from `/run`.
+- Empty folders in place of the maker's home, `/root`, `/media`, `/mnt`, `/run`, `/var/log`, `/tmp`, the crash dumps and the mail. Back over them: the project and the agent's temporary folder, writable; the app, the `node` launcher, the skills and `hosts`, read-only; the project's `node_modules`, read-only (ADR 0013); the files DNS needs from `/run`.
 - The network, open, as elsewhere.
 - **No Unix sockets**, by a seccomp filter on `socket()`, and on the ways around it: `io_uring`, which opens sockets unseen, and the 32-bit and x32 calls. With D-Bus or the systemd user socket in reach, a confined program asks the session to run a command outside. Hiding `/run` is not enough: abstract sockets go through the open network. `socketpair`, which Node's IPC uses, stays for connected pairs, not for datagrams, which go to any listener.
 - No further user namespace, no privilege, and it dies with Spaka.
 
-**One seam.** Windows already has `Confine` (`agent/windows-sandbox.ts`): a program, its arguments and the folders it needs go in, the command to start comes out. Linux gives a second implementation, `agent/linux-sandbox.ts`. The places that branch on the system (`pi/shell.ts`, `acp/spawn.ts`, `preview/server-process.ts`) take a `Confine` when given one. `sandboxAvailable`, which means "macOS", is renamed for what it says.
+**One seam.** Windows already has `Confine` (`agent/windows-sandbox.ts`): a program, its arguments and the folders it needs go in, the command to start comes out. Linux gives a second implementation, `agent/linux-sandbox.ts`. The places that branch on the system (`pi/shell.ts`, `acp/spawn.ts`, `preview/server-process.ts`) take a `Confine` when given one. `sandboxAvailable`, which meant "macOS", is now `seatbeltAvailable`. A command is still a program and its arguments: `/bin/sh` opens the filter on a descriptor, then becomes `bwrap`.
 
-**The check at start-up (Q816).** Spaka runs a real confined command: write inside, fail to write and read outside, fail to open a Unix socket. For Claude, the check goes through the shell its binary really uses, and no command is granted before it passed. Finding the file is not enough, since on Ubuntu the program is there and refused. The result is kept for the session, with a "Check again"; a confined program that fails to start runs the check again, since an update can change the answer under a running app (see Updates).
+**The check at start-up (Q816).** Spaka runs a real confined command: write inside, fail to write and read outside, fail to open a Unix socket. For Claude, the check goes through the shell its binary really uses, and no command is granted before it passed. Finding the file is not enough, since on Ubuntu the program is there and refused. The result is kept for the session, and a check that failed is run again before the next program (slice 1). Slice 3's screen adds "Check again", and runs it when a confined program fails to start, since an update can change the answer under a running app (see Updates): until then that program only fails, with `bwrap`'s own words.
 
 **A folder that does not exist yet.** macOS's rules go by path; a mount covers only what is there when the program starts. Antigravity's CLI lives as long as the session: started before the first `add_package`, it could write the new `node_modules` (ADR 0013). Slice 0 confirmed it. And a mount follows the folder, not its path: removed and made again while the CLI runs, the new folder is writable. Spaka makes the folder before it starts any confined program, refuses to start one when a link stands in its place and says why, and starts the CLI again when the folder has been replaced (its inode changed).
 
@@ -115,7 +115,7 @@ Ends with a report in `docs/spikes/linux-sandbox.md` and an ADR that amends 0007
 - `scripts/build-sandbox.mjs` builds `bwrap` and the filter on Linux too, cached in CI as the Windows launcher is.
 - `agent/linux-sandbox.ts`: the arguments, the start-up check. Tests on Linux only, after `windows-sandbox.test.ts`: each refusal and each allowance above, datagrams included, a `node_modules` missing, replaced or made a link, a project reached by a link, a home outside `/home`.
 - The server modules and the Pi harness's bash go through it. `server-process.test.ts` and `agent-pi-replay.e2e.ts` stop skipping Linux.
-- These are unit tests, run by CI's `test` job, where a `bwrap` in the checkout has no profile: the job gives it one, or lifts the restriction as `e2e-linux` does. `scripts/linux-e2e.sh` lets the container create namespaces.
+- These are unit tests, run by CI's `test` job, where a `bwrap` in the checkout has no profile: the job gives it one, the package's, and leaves the restriction on. `scripts/linux-e2e.sh` lets the container create namespaces.
 
 ### 2. Claude and Antigravity
 

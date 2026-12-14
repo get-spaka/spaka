@@ -8,7 +8,7 @@
 import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
 import { lstatSync, mkdirSync, realpathSync, unlinkSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { confinedProfile, sandboxAvailable } from "../pi/shell";
+import { confinedProfile, seatbeltAvailable } from "../pi/shell";
 import { type Confine, longPath } from "../windows-sandbox";
 
 export const ACP_ARGS = ["acp", "--dangerously-skip-permissions"];
@@ -20,7 +20,7 @@ export type AgyWindows = { confine: Confine; tmp: string };
 /** Whether the CLI cannot run as asked: under Spaka's sandbox, which this computer lacks (Q795). */
 export function sandboxMissing(o: { sandbox: boolean; windows?: AgyWindows }): boolean {
   if (!o.sandbox) return false;
-  return process.platform === "win32" ? !o.windows : !sandboxAvailable();
+  return process.platform === "win32" ? !o.windows : !seatbeltAvailable();
 }
 
 export const NO_SANDBOX = "Antigravity needs Spaka's sandbox, which this computer lacks.";

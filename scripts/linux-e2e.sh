@@ -5,6 +5,7 @@
 #   scripts/linux-e2e.sh e2e/shell.e2e.ts e2e/preview.e2e.ts   # those files
 #   scripts/linux-e2e.sh                                       # every file
 #   scripts/linux-e2e.sh --shell                               # a shell in the container
+#   scripts/linux-e2e.sh --unit apps/desktop/src/main/agent/linux-sandbox.test.ts   # unit tests
 #
 # The checkout is copied into a volume of the container's own (spaka-e2e-linux-work),
 # its node_modules installed there: the computer's own packages, built for its
@@ -24,6 +25,9 @@ if [ "${1:-}" = "--shell" ]; then
   shift
   interactive=(-it)
   command='exec bash'
+elif [ "${1:-}" = "--unit" ]; then
+  shift
+  command='pnpm exec vitest run "$@"'
 else
   command='xvfb-run -a --server-args="-screen 0 1920x1080x24" pnpm exec vitest run --config e2e/vitest.config.ts --exclude "**/packaged.e2e.ts" "$@"'
 fi
@@ -31,8 +35,11 @@ fi
 # Moderate on a computer someone works on: two processors, three gigabytes.
 # --init: xvfb-run, as the container's first process, would wait for its
 # screen for ever.
+# The three options let the container make namespaces, and mount a /proc in them, as a computer does:
+# Spaka's sandbox needs both (ADR 0025).
 docker run --rm --init ${interactive[@]+"${interactive[@]}"} \
   --cpus "${SPAKA_LINUX_CPUS:-2}" --memory "${SPAKA_LINUX_MEMORY:-3g}" --shm-size 1g \
+  --security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
   -v "$root:/src:ro" \
   -v spaka-e2e-linux-work:/work \
   -v spaka-e2e-linux-home:/home/ubuntu \

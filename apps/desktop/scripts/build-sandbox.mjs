@@ -11,6 +11,13 @@ import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { buildLinuxSandbox } from "./build-linux-sandbox.mjs";
+
+// On Linux, Linux's sandbox instead (ADR 0025), unless the build is for Windows (--required).
+if (process.platform === "linux" && !process.argv.includes("--required")) {
+  await buildLinuxSandbox();
+  process.exit(0);
+}
 
 const here = dirname(fileURLToPath(import.meta.url));
 const source = join(here, "../native/windows-sandbox/sandbox.c");

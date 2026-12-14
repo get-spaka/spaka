@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, 
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
-import { sandboxAvailable } from "../pi/shell";
+import { seatbeltAvailable } from "../pi/shell";
 import { builtSandbox } from "../sandbox-for-tests";
 import { windowsConfine } from "../windows-sandbox";
 import { tokenFile } from "./account";
@@ -234,7 +234,7 @@ async function until(ok: () => boolean) {
 }
 
 // Under Spaka's sandbox, as its sessions: a link they made in its home leads nowhere.
-test.runIf(sandboxAvailable())(
+test.runIf(seatbeltAvailable())(
   "signing in runs under Spaka's sandbox: a link in its home to the maker's own .gemini gets no token",
   async () => {
     process.env.FAKE_LOGIN_MODE = "ok";
@@ -275,7 +275,7 @@ test.runIf(process.platform === "darwin")("a home that is a link which can't be 
 });
 
 // Q795: where there is no sandbox (Linux, Windows until slice 9), nothing is downloaded for a sign-in refused.
-test.runIf(!sandboxAvailable())("with no sandbox, signing in is refused before the CLI is downloaded", async () => {
+test.runIf(!seatbeltAvailable())("with no sandbox, signing in is refused before the CLI is downloaded", async () => {
   let fetched = false;
   l = new AgyLogin({
     command: async () => {

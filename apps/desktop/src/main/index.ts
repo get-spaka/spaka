@@ -5,6 +5,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  rmSync,
   statSync,
   watch,
   writeFileSync,
@@ -81,6 +82,7 @@ import { AgentAuth } from "./agent/auth";
 import { claudeModelName, claudeReplacement } from "./agent/claude-models";
 import { agentBinary, appBundle, cleanEnv, nodeLauncher, withPathFirst } from "./agent/confinement";
 import { instructionsFor } from "./agent/instructions";
+import { linuxConfine, linuxSandbox } from "./agent/linux-sandbox";
 import { namingModelFor, namingOffered } from "./agent/naming";
 import { PiAccounts } from "./agent/pi/accounts";
 import { VaultSignIns } from "./agent/pi/connectors";
@@ -231,6 +233,11 @@ app.setName("Spaka");
 const windowsTools =
   process.platform === "win32"
     ? windowsSandbox(app.isPackaged ? join(process.resourcesPath, "sandbox") : join(here, "../sandbox"))
+    : undefined;
+// On Linux, Spaka's sandbox (ADR 0025).
+const linuxTools =
+  process.platform === "linux"
+    ? linuxSandbox(app.isPackaged ? join(process.resourcesPath, "sandbox") : join(here, "../sandbox"))
     : undefined;
 let unprotected: string | undefined;
 if (windowsTools) {
@@ -447,7 +454,7 @@ async function main() {
         dbFile: join(app.getPath("userData"), "server-db", project.id, "data.sqlite"),
         hostFile: join(app.isPackaged ? join(process.resourcesPath, "hosts") : join(here, "../hosts"), "modules.mjs"),
         readable: [appBundle()],
-        ...(sandbox ? { confine: sandbox.confine } : {}),
+        ...(sandbox || linux ? { confine: (sandbox ?? linux)!.confine } : {}),
         ...(env.taskMinuteMs ? { taskMinuteMs: env.taskMinuteMs } : {}),
         data,
         // The website's secrets alone, read at each start of the process (Q501), but those its plugins
@@ -563,6 +570,27 @@ async function main() {
         });
         confine.ready.catch((error: Error) => console.error(`Spaka's sandbox: ${error.message}`));
         return { tools, confine, agentTmp };
+      })()
+    : undefined;
+  // On Linux, Spaka's sandbox (ADR 0025), tried at once and in the background: a
+  // program that needs it waits for the answer, and is refused when it is no (Q816).
+  const linux = linuxTools
+    ? (() => {
+        // The agent's own temporary folder, emptied at each start: the system's is every account's.
+        const tmp = join(userData, "agent-tmp");
+        rmSync(tmp, { recursive: true, force: true });
+        mkdirSync(tmp, { recursive: true, mode: 0o700 });
+        mkdirSync(env.projectsDir, { recursive: true });
+        const confine = linuxConfine(linuxTools, {
+          hidden: [homedir(), userData, env.projectsDir],
+          checkDir: userData,
+          node: { executable: process.execPath, readable: [appBundle()] },
+        });
+        confine.check().catch((error: Error) => {
+          console.error(`Spaka's sandbox: ${error.message}`);
+          log("app", "sandbox not started", { error: error.message });
+        });
+        return { confine, tmp };
       })()
     : undefined;
   // A website's packages (ADR 0013): Spaka's own pnpm, and its rules on public signals (Q500).
@@ -1007,6 +1035,7 @@ async function main() {
         ...(sandbox
           ? { windowsShell: { confine: sandbox.confine, powershell: windowsPowerShell(), tmp: sandbox.agentTmp } }
           : {}),
+        ...(linux ? { linuxShell: linux } : {}),
         skills,
         // The maker's connectors, which Spaka connects itself for these models (Q277).
         connectorServers: connectors,

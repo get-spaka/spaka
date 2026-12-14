@@ -63,8 +63,8 @@ export const MAC = process.platform === "darwin";
 
 /**
  * Linux, where CI checks each pull request though Spaka is published for
- * macOS and Windows alone: a check of what only those two have (the agent's
- * shell, in Spaka's sandbox) is skipped there, saying why.
+ * macOS and Windows alone: a check of what only those two have (Antigravity,
+ * until docs/plans/linux.md's slice 2) is skipped there, saying why.
  */
 export const LINUX = process.platform === "linux";
 
