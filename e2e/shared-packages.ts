@@ -31,18 +31,21 @@ function wanted(): string {
   return hash.digest("hex");
 }
 
-/** Done again when npm does not answer, a little later each time. */
-async function insist<T>(work: () => Promise<T>): Promise<T> {
+/** The longest the whole preparation lasts: it takes ten seconds when npm answers, and a job has twenty minutes. */
+const MOST = 240_000;
+
+/** Done again when npm does not answer, a little later each time, as long as `over` has not come. */
+async function insist<T>(work: () => Promise<T>, over: Promise<never>): Promise<T> {
   for (let tried = 1; ; tried++)
     try {
-      return await work();
+      return await Promise.race([work(), over]);
     } catch (error) {
       if (tried === 4) throw error;
-      await new Promise((r) => setTimeout(r, tried * 5000));
+      await Promise.race([new Promise((r) => setTimeout(r, tried * 5000)), over]);
     }
 }
 
-async function install(folders: PnpmFolders, lockfile: string, scratch: string) {
+async function install(folders: PnpmFolders, lockfile: string, scratch: string, signal: AbortSignal) {
   const site = join(mkdtempSync(join(scratch, "site-")), "site");
   mkdirSync(site);
   for (const name of ["package.json", "pnpm-lock.yaml"]) cpSync(join(dirname(lockfile), name), join(site, name));
@@ -51,7 +54,8 @@ async function install(folders: PnpmFolders, lockfile: string, scratch: string) 
     projectDir: site,
     folders,
     nodeBinDir: dirname(process.execPath),
-    timeoutMs: 120_000,
+    timeoutMs: 60_000,
+    signal,
   });
   if (!run.ok) throw new Error(`${lockfile}: ${run.report.errors.map((e) => e.message).join(" ") || "pnpm stopped"}`);
 }
@@ -62,17 +66,27 @@ export default async function setup() {
   const started = Date.now();
   const folders = pnpmFolders(SHARED);
   const scratch = mkdtempSync(join(tmpdir(), "spaka-e2e-packages-"));
+  const stopped = new AbortController();
+  let limit: ReturnType<typeof setTimeout> | undefined;
+  const over = new Promise<never>((_, reject) => {
+    limit = setTimeout(() => {
+      stopped.abort();
+      reject(new Error(`npm did not give them in ${MOST / 60_000} minutes`));
+    }, MOST);
+  });
+  over.catch(() => {});
   try {
     rmSync(DONE, { force: true });
-    await insist(() => ensurePnpm(folders));
-    await insist(() => ensureRolldown({ folders, nodeBinDir: dirname(process.execPath) }));
-    for (const lockfile of lockfiles()) await insist(() => install(folders, lockfile, scratch));
+    await insist(() => ensurePnpm(folders), over);
+    await insist(() => ensureRolldown({ folders, nodeBinDir: dirname(process.execPath) }), over);
+    for (const lockfile of lockfiles()) await insist(() => install(folders, lockfile, scratch, stopped.signal), over);
     writeFileSync(DONE, now);
     console.log(`The checks' packages fetched from npm in ${Math.round((Date.now() - started) / 1000)} s`);
   } catch (error) {
     // The checks that install nothing still run; the others say what they miss.
     console.warn(`The checks' packages could not be fetched: ${(error as Error).message}`);
   } finally {
+    clearTimeout(limit);
     rmSync(scratch, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 }

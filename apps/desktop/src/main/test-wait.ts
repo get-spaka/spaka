@@ -16,10 +16,14 @@ export const slow = (ms: number): number => (CI ? Math.max(ms * 4, PATIENCE) : m
 /** The most that one turn of a wait counts for: a machine stopped meanwhile is not a wait that lasts. */
 const COUNTED = 1000;
 
+/** How often a wait counts the time gone by, while a `read` is under way too. */
+const COUNT_EVERY = 250;
+
 /**
  * Waits until `read` gives a value that is not false, nor empty, and answers
  * it. A `read` that throws is one not ready yet; what it threw last is told
- * when the wait is given up, with what `hint` says of the state then.
+ * when the wait is given up, with what `hint` says of the state then. A `read`
+ * that does not come back is given up with the wait.
  */
 export async function until<T>(
   read: () => T | Promise<T>,
@@ -29,30 +33,49 @@ export async function until<T>(
   const limit = slow(timeout);
   let waited = 0;
   let last = performance.now();
-  let thrown: unknown;
-  for (;;) {
-    try {
-      const value = await read();
-      thrown = undefined;
-      if (value) return value;
-    } catch (error) {
-      thrown = error;
-    }
+  const count = () => {
     const now = performance.now();
     waited += Math.min(now - last, COUNTED);
     last = now;
-    if (waited > limit) {
-      const state = await Promise.resolve()
-        .then(hint)
-        .catch(() => undefined);
-      throw new Error(
-        [
-          `timed out waiting for: ${read}`,
-          state === undefined ? "" : `; ${state}`,
-          thrown === undefined ? "" : `; last error: ${thrown instanceof Error ? thrown.message : thrown}`,
-        ].join(""),
-      );
+    return waited > limit;
+  };
+  const OVER = Symbol("over");
+  let counting: ReturnType<typeof setInterval> | undefined;
+  const over = new Promise<typeof OVER>((resolve) => {
+    counting = setInterval(() => count() && resolve(OVER), COUNT_EVERY);
+  });
+  let thrown: unknown;
+  let pending = false;
+  try {
+    for (;;) {
+      try {
+        const value = await Promise.race([Promise.resolve().then(read), over]);
+        pending = value === OVER;
+        if (pending) break;
+        thrown = undefined;
+        if (value) return value as NonNullable<T>;
+      } catch (error) {
+        thrown = error;
+      }
+      if (count()) break;
+      await new Promise((r) => setTimeout(r, every));
     }
-    await new Promise((r) => setTimeout(r, every));
+  } finally {
+    clearInterval(counting);
   }
+  // Asked of what may be stuck as well: it has five seconds to answer.
+  const state = await Promise.race([
+    Promise.resolve()
+      .then(hint)
+      .catch(() => undefined),
+    new Promise<undefined>((r) => setTimeout(() => r(undefined), 5000)),
+  ]);
+  throw new Error(
+    [
+      `timed out waiting for: ${read}`,
+      pending ? "; its last reading did not come back" : "",
+      state === undefined ? "" : `; ${state}`,
+      thrown === undefined ? "" : `; last error: ${thrown instanceof Error ? thrown.message : thrown}`,
+    ].join(""),
+  );
 }

@@ -7,8 +7,10 @@ export default defineConfig({
     name: "desktop",
     include: ["src/**/*.test.ts"],
     environment: "node",
-    testTimeout: process.env.CI ? 60_000 : 5000,
-    hookTimeout: process.env.CI ? 60_000 : 10_000,
+    // Longer than a wait within a test (a minute at least, test-wait.ts), so that it's the wait that says what is stuck.
+    testTimeout: process.env.CI ? 240_000 : 5000,
+    hookTimeout: process.env.CI ? 240_000 : 10_000,
+    expect: { poll: { timeout: process.env.CI ? 60_000 : 1000 } },
     globalSetup: ["../../scripts/test-temp.ts"],
   },
 });

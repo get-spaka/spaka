@@ -146,18 +146,13 @@ describe("the gallery of blocks", () => {
       expect(card.y + card.height).toBeLessThanOrEqual(card.vh + 1);
       expect(Math.abs(card.x - (card.vw - card.width - card.x))).toBeLessThan(2);
       expect(card.backdrop).toMatch(/rgba\(9, 9, 11, 0\.55\)/);
-      writeFileSync(
-        join(runsDir, "peek.png"),
-        Buffer.from(
-          await launched.app.evaluate(async () =>
-            // biome-ignore lint/suspicious/noExplicitAny: the main process's globals, set for checks
-            ((await (globalThis as any).spaka.peek.view.webContents.capturePage()) as Electron.NativeImage)
-              .toPNG()
-              .toString("base64"),
-          ),
-          "base64",
-        ),
-      );
+      const picture = await launched.app.evaluate(async () => {
+        // biome-ignore lint/suspicious/noExplicitAny: the main process's globals, set for checks
+        const { webContents } = (globalThis as any).spaka.peek.view;
+        const image: Electron.NativeImage | undefined = await webContents.capturePage().catch(() => undefined);
+        return image?.toPNG().toString("base64");
+      });
+      if (picture) writeFileSync(join(runsDir, "peek.png"), Buffer.from(picture, "base64"));
       // The block keeps its own colors on its card, as its thumbnail shows them.
       const banner = await launched.app.evaluate(async () => {
         // biome-ignore lint/suspicious/noExplicitAny: the main process's globals, set for checks

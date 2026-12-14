@@ -59,6 +59,11 @@ test("a machine stopped for a minute does not use the wait up (Q818)", async () 
   ).rejects.toThrow(/timed out/);
 });
 
+test("a reading that never comes back is given up with the wait", async () => {
+  const { until } = await waits("");
+  await expect(until(() => new Promise<boolean>(() => {}), 100)).rejects.toThrow(/did not come back/);
+});
+
 test("on CI no limit is under a minute", async () => {
   const there = await waits("true");
   expect([there.slow(2000), there.slow(30_000)]).toEqual([60_000, 120_000]);

@@ -252,7 +252,8 @@ jobs:
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           command -v xvfb-run || (sudo apt-get update && sudo apt-get install -y xvfb)
       # What the checks install from npm, kept from one run to the next (e2e/shared-packages.ts, Q818).
-      - uses: actions/cache@v6
+      - id: packages
+        uses: actions/cache/restore@v6
         with:
           path: .cache/e2e-packages
           key: e2e-packages-${{ runner.os }}-${{ hashFiles('apps/desktop/templates/*/pnpm-lock.yaml', 'apps/desktop/src/main/packages/pnpm.json', 'apps/desktop/src/main/packages/rolldown/pnpm-lock.yaml') }}
@@ -263,6 +264,12 @@ jobs:
         run: xvfb-run -a --server-args="-screen 0 1920x1080x24" node scripts/checks.ts --config e2e/vitest.config.ts --exclude "**/packaged.e2e.ts" --shard ${{ matrix.shard }} --reporter=default --reporter=github-actions --reporter=json --outputFile.json=${{ github.workspace }}/e2e/.runs/report.json
         env:
           GH_TOKEN: ${{ github.token }}
+      # Saved once whole alone (prepared.txt is written last): what is saved under a key is never written again.
+      - if: ${{ !cancelled() && steps.packages.outputs.cache-hit != 'true' && hashFiles('.cache/e2e-packages/prepared.txt') != '' }}
+        uses: actions/cache/save@v6
+        with:
+          path: .cache/e2e-packages
+          key: ${{ steps.packages.outputs.cache-primary-key }}
       - name: Keep the checks' pictures, their report and the logs of those that failed
         if: always()
         uses: actions/upload-artifact@v7
@@ -324,7 +331,8 @@ jobs:
           version: 0.17.0
       - run: pnpm install --frozen-lockfile
       # What the checks install from npm, kept from one run to the next (e2e/shared-packages.ts, Q818).
-      - uses: actions/cache@v6
+      - id: packages
+        uses: actions/cache/restore@v6
         with:
           path: .cache/e2e-packages
           key: e2e-packages-${{ runner.os }}-${{ hashFiles('apps/desktop/templates/*/pnpm-lock.yaml', 'apps/desktop/src/main/packages/pnpm.json', 'apps/desktop/src/main/packages/rolldown/pnpm-lock.yaml') }}
@@ -342,6 +350,12 @@ jobs:
         run: node scripts/checks.ts --config e2e/vitest.config.ts --exclude "**/packaged.e2e.ts" --shard ${{ matrix.shard }} --reporter=default --reporter=github-actions --reporter=json --outputFile.json=${{ github.workspace }}/e2e/.runs/report.json
         env:
           GH_TOKEN: ${{ github.token }}
+      # Saved once whole alone (prepared.txt is written last): what is saved under a key is never written again.
+      - if: ${{ !cancelled() && steps.packages.outputs.cache-hit != 'true' && hashFiles('.cache/e2e-packages/prepared.txt') != '' }}
+        uses: actions/cache/save@v6
+        with:
+          path: .cache/e2e-packages
+          key: ${{ steps.packages.outputs.cache-primary-key }}
       - name: Keep the checks' pictures, their report and the logs of those that failed
         if: always()
         uses: actions/upload-artifact@v7

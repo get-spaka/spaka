@@ -141,6 +141,7 @@ export async function launchApp({
     // where a runner can stop for that long; 30 seconds on a maker's computer.
     window.setDefaultTimeout(process.env.CI ? PATIENCE : 30_000);
     await window.waitForLoadState("domcontentloaded");
+    await app.evaluate(tellNavigations).catch(() => {});
   } catch (error) {
     // An app that never showed its window: its logs kept, and it is closed.
     keep(kept, `${checkName()}-launch`);
@@ -172,6 +173,23 @@ export async function launchApp({
       rmSync(scratch, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     },
   };
+}
+
+/**
+ * Run in the app: what its preview loads, and what cuts it short, told in its output with the time. A check that
+ * waits for a page that never comes is explained by them (Q818).
+ */
+function tellNavigations() {
+  // biome-ignore lint/suspicious/noExplicitAny: the main process's globals, set for checks
+  const contents = (globalThis as any).spaka?.preview?.view.webContents as Electron.WebContents | undefined;
+  if (!contents) return;
+  const tell = (what: string) => console.log(`[preview ${new Date().toISOString().slice(11, 23)}] ${what}`);
+  contents.on("did-start-navigation", (d) => d.isMainFrame && !d.isSameDocument && tell(`goes to ${d.url}`));
+  contents.on("did-navigate", (_event, url) => tell(`is at ${url}`));
+  contents.on("did-stop-loading", () => tell("has stopped loading"));
+  contents.on("did-fail-load", (_event, code, text, url, main) => main && tell(`failed: ${url} ${code} ${text}`));
+  contents.on("unresponsive", () => tell("does not respond"));
+  contents.on("render-process-gone", (_event, d) => tell(`its process is gone: ${d.reason}`));
 }
 
 type Kept = { dataDir: string; logs: string[]; keptAs?: string };

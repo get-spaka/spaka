@@ -50,3 +50,12 @@ jobs:
           SEED: ${{ github.event.inputs.seed || (github.event_name == 'pull_request' && '1') || '' }}
           # About a sixth of what a runner gives the same checks in ci.yml.
           SPAKA_SLOW_CPUS: "0.7"
+          SPAKA_E2E_RUNS: ${{ runner.temp }}/runs
+      - name: Keep the logs and the pictures of the checks
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: slow-checks-${{ matrix.shard }}
+          path: ${{ runner.temp }}/runs
+          if-no-files-found: ignore
+          retention-days: 7

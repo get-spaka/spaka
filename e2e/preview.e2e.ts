@@ -112,7 +112,7 @@ describe("a project folder in the preview", () => {
     // The step done, nothing moves: the line comes back after a moment, then counts.
     await event({ type: "activity", activity: { id: "w", label: "Write theme.css", state: "done" } });
     await thinking.waitFor({ timeout: slow(3000) });
-    await expect.poll(() => thinking.textContent(), { timeout: slow(8000) }).toMatch(/^Thinking…\d+ s$/);
+    await expect.poll(() => thinking.textContent(), { timeout: slow(8000) }).toMatch(/^Thinking…([5-9]|\d{2,}) s$/);
     await event({ type: "turn-end", status: "done" });
     await thinking.waitFor({ state: "detached" });
   });
@@ -293,9 +293,14 @@ describe("a project folder in the preview", () => {
     const tip = await launched.app.evaluate(async () => {
       // biome-ignore lint/suspicious/noExplicitAny: the main process's globals, set for checks
       const { view } = (globalThis as any).spaka.tips;
-      return { bounds: view.getBounds(), png: (await view.webContents.capturePage()).toPNG().toString("base64") };
+      return {
+        bounds: view.getBounds(),
+        png: (await view.webContents.capturePage().catch(() => undefined))?.toPNG().toString("base64") as
+          | string
+          | undefined,
+      };
     });
-    writeFileSync(join(runsDir, "tooltip-over-page.png"), Buffer.from(tip.png, "base64"));
+    if (tip.png) writeFileSync(join(runsDir, "tooltip-over-page.png"), Buffer.from(tip.png, "base64"));
     expect(tip.bounds.height).toBeGreaterThan(20);
     // A long one goes onto several lines, as the interface lays it out.
     await w.getByTestId("mode-edit").hover();
@@ -311,9 +316,14 @@ describe("a project folder in the preview", () => {
       const lines = await view.webContents.executeJavaScript(
         "Math.round(document.querySelector('#tip span').getBoundingClientRect().height / parseFloat(getComputedStyle(document.querySelector('#tip')).lineHeight))",
       );
-      return { lines, png: (await view.webContents.capturePage()).toPNG().toString("base64") };
+      return {
+        lines,
+        png: (await view.webContents.capturePage().catch(() => undefined))?.toPNG().toString("base64") as
+          | string
+          | undefined,
+      };
     });
-    writeFileSync(join(runsDir, "tooltip-over-page-long.png"), Buffer.from(long.png, "base64"));
+    if (long.png) writeFileSync(join(runsDir, "tooltip-over-page-long.png"), Buffer.from(long.png, "base64"));
     expect(long.lines).toBeGreaterThan(1);
     // Radix keeps it while the pointer may be on its way to it: the next move closes it.
     await w.mouse.move(400, 500, { steps: 4 });

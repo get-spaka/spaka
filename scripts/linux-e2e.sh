@@ -19,7 +19,8 @@
 # system, would not run. Only what changed is copied again on the next run.
 # SPAKA_E2E_WORKERS (default 1) is passed through:
 #   SPAKA_E2E_WORKERS=2 scripts/linux-e2e.sh e2e/shell.e2e.ts
-# The checks' pictures stay in the volume, under /work/e2e/.runs.
+# The checks' pictures and the logs of those that failed stay in the volume, under /work/e2e/.runs;
+# SPAKA_E2E_RUNS=<folder> copies them there once the checks have ended.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -58,6 +59,7 @@ fi
 # Spaka's sandbox needs both (ADR 0025).
 name="spaka-e2e-linux-$$"
 if [ -n "$slow" ]; then
+  count=$(mktemp)
   # Frozen from outside: nothing in the container runs meanwhile, and its clock goes on.
   (
     RANDOM=${SPAKA_SLOW_SEED:-1}
@@ -65,15 +67,24 @@ if [ -n "$slow" ]; then
     # Not while the app is built: the checks alone are to be slowed.
     until docker exec "$name" test -e /tmp/checks-started 2>/dev/null; do sleep 1; done
     docker update --cpus "${SPAKA_SLOW_CPUS:-0.25}" "$name" >/dev/null
+    frozen=0
     while sleep $((8 + RANDOM % 15)); do
-      docker pause "$name" >/dev/null 2>&1 || exit 0
+      if ! said=$(docker pause "$name" 2>&1); then
+        # The checks have ended, or the machine can't be frozen: then they run at their usual pace, which is to be known.
+        if docker exec "$name" true 2>/dev/null; then echo "linux-e2e: the container could not be frozen: $said" >&2; fi
+        exit 0
+      fi
       sleep $((2 + RANDOM % 7))
       docker unpause "$name" >/dev/null 2>&1 || exit 0
+      frozen=$((frozen + 1))
+      echo "$frozen" >"$count"
     done
   ) &
   freezer=$!
-  trap 'kill "$freezer" 2>/dev/null || true; wait "$freezer" 2>/dev/null || true' EXIT
+  trap 'kill "$freezer" 2>/dev/null || true; wait "$freezer" 2>/dev/null || true
+    n=$(cat "$count"); rm -f "$count"; echo "linux-e2e: the machine was frozen ${n:-0} times"' EXIT
 fi
+status=0
 docker run --rm --init --name "$name" ${interactive[@]+"${interactive[@]}"} \
   --cpus "${SPAKA_LINUX_CPUS:-2}" --memory "${SPAKA_LINUX_MEMORY:-3g}" --shm-size 1g \
   --security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
@@ -91,4 +102,9 @@ pnpm install --frozen-lockfile --reporter=silent
 pnpm --filter @spaka/desktop build >/dev/null
 pnpm background-electron >/dev/null
 touch /tmp/checks-started
-'"$command" linux-e2e "$@"
+'"$command" linux-e2e "$@" || status=$?
+if [ -n "${SPAKA_E2E_RUNS:-}" ]; then
+  mkdir -p "$SPAKA_E2E_RUNS"
+  docker run --rm -v spaka-e2e-linux-work:/work:ro "$image" tar -C /work/e2e -cf - .runs | tar -C "$SPAKA_E2E_RUNS" --strip-components 1 -xf - || true
+fi
+exit "$status"

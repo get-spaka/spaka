@@ -921,6 +921,7 @@ export class Preview {
         this.chromeHidden?.();
         this.chromeHidden = undefined;
       }
+      if (message.type === "reload") this.reload();
       if (message.type === "loaded") {
         this.title = message.title;
         this.shownHtml = this.route !== null ? this.server.servedPage(this.route) : undefined;

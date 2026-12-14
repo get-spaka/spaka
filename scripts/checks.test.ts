@@ -58,6 +58,22 @@ test("a file that fails twice fails the run", () => {
   expect(summary).toBe("");
 }, 60_000);
 
+test("a test that failed, then skipped at the second try, fails the run", () => {
+  const marker = JSON.stringify(join(dir, "marker"));
+  const { status, out } = checks({
+    "offline.test.mjs": `import { existsSync, writeFileSync } from "node:fs";
+import { expect, test } from "vitest";
+const online = !existsSync(${marker});
+writeFileSync(${marker}, "");
+test("fine", () => {});
+test.skipIf(!online)("broken", () => expect(1).toBe(2));
+`,
+  });
+  expect(status, out).toBe(1);
+  expect(out).toContain("not run at the second: broken");
+  expect(out).not.toContain("::warning title=Flaky");
+}, 60_000);
+
 test("an error outside of any test fails the run, whatever else is run again", () => {
   const { status, out } = checks({
     "once.test.mjs": ONCE(join(dir, "marker")),
@@ -71,7 +87,13 @@ test("fine", async () => { void Promise.reject(new Error("nobody waited")); awai
 
 test("a run cut short, or many files failing at once, stands", () => {
   const files = (n: number) => Array.from({ length: n }, (_, i) => ({ file: `/r/${i}.test.ts`, tests: ["t"] }));
-  const failed = (more: Partial<Failed>): Failed => ({ complete: true, outside: 0, files: files(1), ...more });
+  const failed = (more: Partial<Failed>): Failed => ({
+    complete: true,
+    outside: 0,
+    files: files(1),
+    passed: {},
+    ...more,
+  });
   expect(again(failed({}))).toEqual(["/r/0.test.ts"]);
   expect(again(failed({ files: files(MOST) }))).toHaveLength(MOST);
   expect(again(failed({ files: files(MOST + 1) }))).toBeUndefined();

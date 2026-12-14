@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { type LaunchedApp, launchApp, SLOW } from "./app.ts";
@@ -13,7 +13,7 @@ import { previewDriver } from "./preview-driver.ts";
 describe("a site's scripts", () => {
   let launched: LaunchedApp;
   let path: string;
-  const { invoke, until, page } = previewDriver(() => launched);
+  const { invoke, until, page, settled } = previewDriver(() => launched);
   const write = (file: string, text: string) => {
     mkdirSync(join(path, file, ".."), { recursive: true });
     writeFileSync(join(path, file), text);
@@ -127,6 +127,35 @@ export function stop() {
     await until(() => page(`document.querySelector("spaka-editor")?.dataset.mode === "visitor"`));
     await until(() => page("window.__version === 2 && window.__lib === 1"));
     expect(await animation()).toBe("rise");
+  });
+
+  test("a page opened just as edit mode begins is the one shown: the page left does not come back (Q818)", async () => {
+    write("pages/hours.liquid", home("Opening hours"));
+    await until(() => page("fetch('/hours').then((r) => r.ok)"));
+    const modules = () => page("window.__version === 2 && document.documentElement.hasAttribute('data-spaka-moving')");
+    // The page is busy as it's told to leave visitor mode, for which it's loaded again, and as the next one is ready.
+    for (let i = 0; i < 3; i++) {
+      await until(modules);
+      await launched.app.evaluate(async () => {
+        // biome-ignore lint/suspicious/noExplicitAny: the main process's globals, set for checks
+        const { preview } = (globalThis as any).spaka;
+        void preview.view.webContents.executeJavaScript(
+          "setTimeout(() => { const from = performance.now(); while (performance.now() - from < 400); }), true",
+        );
+        await new Promise((r) => setTimeout(r, 50));
+        preview.setMode("edit");
+        await preview.navigate("/hours", true);
+      });
+      await settled();
+      expect(await page("[location.pathname, document.querySelector('h1').textContent]")).toEqual([
+        "/hours",
+        "Opening hours",
+      ]);
+      await invoke("preview:set-mode", "visitor");
+      await invoke("preview:navigate", "/");
+      await until(() => page("location.pathname === '/'"));
+    }
+    rmSync(join(path, "pages/hours.liquid"));
   });
 
   test("a script of the page reaches nothing of the app (ADR 0011)", async () => {

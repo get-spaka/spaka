@@ -19,6 +19,7 @@ import { basename, dirname, join } from "node:path";
 import { type CanUseTool, query } from "@anthropic-ai/claude-agent-sdk";
 import { expect, test } from "vitest";
 import { Skills } from "../skills/skills";
+import { slow } from "../test-wait";
 import { agentBinary, cleanEnv, confinement, shellToolFor } from "./confinement";
 import { instructionsFor, type SkillListing, SPAKA_INSTRUCTIONS } from "./instructions";
 import { piAskTool, piFileTools, piPlanTool, piSpakaTools } from "./pi/tools";
@@ -227,5 +228,5 @@ measure(
     process.stdout.write(`${lines.join("\n")}\n`);
     expect(families.claude.length).toBeGreaterThan(0);
   },
-  120_000,
+  slow(120_000),
 );

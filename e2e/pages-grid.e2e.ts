@@ -168,14 +168,28 @@ describe("all pages as thumbnails", () => {
     await zoom.waitFor({ state: "detached" });
     expect(await main((u) => u.preview.currentView)).toBe("page");
     await until(async () => (await main((u) => u.preview.state())).route === "/about");
-    const landing = await main((u) => u.preview.landings.at(-1));
-    // The page was loaded and drawn out of sight meanwhile (Q142); on a runner too slow for that, the app goes on
-    // without waiting, after 600 ms.
-    expect(landing).toMatchObject({ route: "/about" });
-    if (!process.env.CI) {
-      expect(landing.drawn).toBe(true);
-      expect(landing.ms).toBeLessThan(1000);
-    }
+    const landed = () =>
+      main((u) => u.preview.landings.at(-1)) as Promise<{ route: string; drawn: boolean; ms: number }>;
+    // The page is loaded and drawn out of sight meanwhile (Q142). The app goes on without waiting after 600 ms: on a
+    // machine that stops, the zoom is made again, until it lands on a page drawn in that time.
+    await until(
+      async () => {
+        const landing = await landed();
+        expect(landing).toMatchObject({ route: "/about" });
+        if (landing.drawn) return true;
+        const before = await main((u) => u.preview.landings.length);
+        await w.getByTestId("view-pages").click();
+        await until(async () => (await w.locator('[data-testid="page-thumb"] img').count()) === 4);
+        await zoom.waitFor({ state: "detached" });
+        await w.locator('[data-testid="page-thumb"][data-route="/about"] button').click();
+        await until(async () => (await main((u) => u.preview.landings.length)) > before);
+        await zoom.waitFor({ state: "detached" });
+        return false;
+      },
+      20_000,
+      { hint: async () => `the last landing is ${JSON.stringify(await landed())}` },
+    );
+    if (!process.env.CI) expect((await landed()).ms).toBeLessThan(1000);
     // The page scrolls without a scrollbar taking its width, as its thumbnail (Q143).
     const widths = await main((u) =>
       u.preview.view.webContents.executeJavaScript(

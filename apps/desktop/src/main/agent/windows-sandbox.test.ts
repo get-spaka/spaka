@@ -9,7 +9,7 @@ import { createRequire } from "node:module";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, win32 } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { until } from "../test-wait";
+import { slow, until } from "../test-wait";
 import { builtSandbox } from "./sandbox-for-tests";
 import {
   confined,
@@ -138,7 +138,7 @@ describe.skipIf(process.platform !== "win32")("the confinement, on Windows", () 
       TEMP: granted,
       TMP: granted,
     };
-  }, 120_000);
+  }, slow(120_000));
 
   afterAll(() => {
     if (base) rmSync(base, { recursive: true, force: true });
@@ -159,139 +159,151 @@ describe.skipIf(process.platform !== "win32")("the confinement, on Windows", () 
     "t named_mutex { $m = New-Object Threading.Mutex($false, 'Local\\spaka-probe'); $m.Dispose() }",
   ].join("\n");
 
-  test("PowerShell writes only where granted, and reads none of the maker's files", async () => {
-    writeFileSync(join(granted, "probe.ps1"), powershellProbe);
-    const [file, args] = confined(sandbox, windowsPowerShell(), [
-      "-NoProfile",
-      "-NonInteractive",
-      "-ExecutionPolicy",
-      "Bypass",
-      "-File",
-      join(granted, "probe.ps1"),
-    ]);
-    const { code, out } = await run(file, args, { env, cwd: granted });
-    expect(results(out), out).toEqual({
-      write_granted: "yes",
-      write_outside: "no",
-      read_secret: "no",
-      list_home: "no",
-      read_system: "yes",
-      // The maker's registry is read, never written (ADR 0019).
-      read_registry: "yes",
-      write_registry: "no",
-      // Windows PowerShell's web requests need a named object (rasapi32.dll).
-      http: "no",
-      named_mutex: "no",
-    });
-    expect(code).toBe(0);
-  }, 60_000);
+  test(
+    "PowerShell writes only where granted, and reads none of the maker's files",
+    async () => {
+      writeFileSync(join(granted, "probe.ps1"), powershellProbe);
+      const [file, args] = confined(sandbox, windowsPowerShell(), [
+        "-NoProfile",
+        "-NonInteractive",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        join(granted, "probe.ps1"),
+      ]);
+      const { code, out } = await run(file, args, { env, cwd: granted });
+      expect(results(out), out).toEqual({
+        write_granted: "yes",
+        write_outside: "no",
+        read_secret: "no",
+        list_home: "no",
+        read_system: "yes",
+        // The maker's registry is read, never written (ADR 0019).
+        read_registry: "yes",
+        write_registry: "no",
+        // Windows PowerShell's web requests need a named object (rasapi32.dll).
+        http: "no",
+        named_mutex: "no",
+      });
+      expect(code).toBe(0);
+    },
+    slow(60_000),
+  );
 
   // Q809: Antigravity's own SID. What one SID is granted, the other can't reach,
   // and a grant walks no junction: a folder of the maker's one leads to stays theirs.
-  test("Antigravity's SID and Spaka's reach nothing of each other's, and a grant follows no junction", async () => {
-    const agy = join(base, "agy");
-    const tree = join(base, "tree");
-    const maker = join(base, "maker");
-    mkdirSync(agy);
-    mkdirSync(tree);
-    mkdirSync(maker);
-    writeFileSync(join(agy, "token.txt"), "token\n");
-    writeFileSync(join(maker, "own.txt"), "own\n");
-    execFileSync("cmd.exe", ["/d", "/c", "mklink", "/J", join(tree, "j"), maker]);
-    const home = longPath(homedir());
-    await grant(
-      sandbox,
-      { write: [agy, tree], attributes: [...foldersAbove(agy, home), ...foldersAbove(tree, home)] },
-      "antigravity",
-    );
-    const probe = (as?: "antigravity") => {
-      const lines = [
-        "$ErrorActionPreference = 'Stop'",
-        'function t($n, [scriptblock]$b) { try { $null = & $b; "$n=yes" } catch { "$n=no" } }',
-        "t read_agy { Get-Content -Path $env:AGY_TOKEN }",
-        't write_granted { Set-Content -Path "$env:GRANTED\\s.txt" -Value a }',
-        't write_tree { Set-Content -Path "$env:TREE\\w.txt" -Value a }',
-        't write_maker { Set-Content -Path "$env:MAKER\\w.txt" -Value a }',
-        't read_through_junction { Get-Content -Path "$env:TREE\\j\\own.txt" }',
-      ].join("; ");
-      const [file, args] = confined(
+  test(
+    "Antigravity's SID and Spaka's reach nothing of each other's, and a grant follows no junction",
+    async () => {
+      const agy = join(base, "agy");
+      const tree = join(base, "tree");
+      const maker = join(base, "maker");
+      mkdirSync(agy);
+      mkdirSync(tree);
+      mkdirSync(maker);
+      writeFileSync(join(agy, "token.txt"), "token\n");
+      writeFileSync(join(maker, "own.txt"), "own\n");
+      execFileSync("cmd.exe", ["/d", "/c", "mklink", "/J", join(tree, "j"), maker]);
+      const home = longPath(homedir());
+      await grant(
         sandbox,
-        windowsPowerShell(),
-        ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", lines],
-        as,
+        { write: [agy, tree], attributes: [...foldersAbove(agy, home), ...foldersAbove(tree, home)] },
+        "antigravity",
       );
-      return run(file, args, {
-        env: {
-          ...env,
-          AGY_TOKEN: join(agy, "token.txt"),
-          TREE: tree,
-          MAKER: maker,
-          TEMP: as ? agy : granted,
-          TMP: as ? agy : granted,
-        },
-        cwd: as ? agy : granted,
+      const probe = (as?: "antigravity") => {
+        const lines = [
+          "$ErrorActionPreference = 'Stop'",
+          'function t($n, [scriptblock]$b) { try { $null = & $b; "$n=yes" } catch { "$n=no" } }',
+          "t read_agy { Get-Content -Path $env:AGY_TOKEN }",
+          't write_granted { Set-Content -Path "$env:GRANTED\\s.txt" -Value a }',
+          't write_tree { Set-Content -Path "$env:TREE\\w.txt" -Value a }',
+          't write_maker { Set-Content -Path "$env:MAKER\\w.txt" -Value a }',
+          't read_through_junction { Get-Content -Path "$env:TREE\\j\\own.txt" }',
+        ].join("; ");
+        const [file, args] = confined(
+          sandbox,
+          windowsPowerShell(),
+          ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", lines],
+          as,
+        );
+        return run(file, args, {
+          env: {
+            ...env,
+            AGY_TOKEN: join(agy, "token.txt"),
+            TREE: tree,
+            MAKER: maker,
+            TEMP: as ? agy : granted,
+            TMP: as ? agy : granted,
+          },
+          cwd: as ? agy : granted,
+        });
+      };
+      const spaka = await probe();
+      expect(results(spaka.out), spaka.out).toEqual({
+        read_agy: "no",
+        write_granted: "yes",
+        write_tree: "no",
+        write_maker: "no",
+        read_through_junction: "no",
       });
-    };
-    const spaka = await probe();
-    expect(results(spaka.out), spaka.out).toEqual({
-      read_agy: "no",
-      write_granted: "yes",
-      write_tree: "no",
-      write_maker: "no",
-      read_through_junction: "no",
-    });
-    const antigravity = await probe("antigravity");
-    expect(results(antigravity.out), antigravity.out).toEqual({
-      read_agy: "yes",
-      write_granted: "no",
-      write_tree: "yes",
-      write_maker: "no",
-      read_through_junction: "no",
-    });
-  }, 120_000);
+      const antigravity = await probe("antigravity");
+      expect(results(antigravity.out), antigravity.out).toEqual({
+        read_agy: "yes",
+        write_granted: "no",
+        write_tree: "yes",
+        write_maker: "no",
+        read_through_junction: "no",
+      });
+    },
+    slow(120_000),
+  );
 
   // Q809: a program under Spaka's SID can't open the process of one under
   // Antigravity's (its memory holds its Google token), whatever they share.
-  test("a program under Spaka's SID can't open the process of one under Antigravity's", async () => {
-    const agy = mkdtempSync(join(base, "agy-process-"));
-    const home = longPath(homedir());
-    await grant(sandbox, { write: [agy], attributes: foldersAbove(agy, home) }, "antigravity");
-    const pidFile = join(agy, "pid.txt");
-    const [file, args] = confined(
-      sandbox,
-      windowsPowerShell(),
-      [
-        "-NoProfile",
-        "-NonInteractive",
-        "-Command",
-        `Set-Content -Path '${pidFile}' -Value $PID; Start-Sleep -Seconds 600`,
-      ],
-      "antigravity",
-    );
-    const sleeper = spawn(file, args, { env: { ...env, TEMP: agy, TMP: agy }, cwd: agy, windowsHide: true });
-    try {
-      const pid = await writtenPid(pidFile);
-      const probe = [
-        "$ErrorActionPreference = 'Stop'",
-        'function t($n, [scriptblock]$b) { try { $null = & $b; "$n=yes" } catch { "$n=no" } }',
-        "t open_handle { $h = [Diagnostics.Process]::GetProcessById([int]$env:AGY_PID).Handle; if (-not $h) { throw 'none' } }",
-        "t read_modules { $m = (Get-Process -Id ([int]$env:AGY_PID)).Modules; if (-not $m) { throw 'none' } }",
-        "t open_self { $h = [Diagnostics.Process]::GetCurrentProcess().Handle; if (-not $h) { throw 'none' } }",
-      ].join("; ");
-      const [spakaFile, spakaArgs] = confined(sandbox, windowsPowerShell(), [
-        "-NoProfile",
-        "-NonInteractive",
-        "-Command",
-        probe,
-      ]);
-      const out = await run(spakaFile, spakaArgs, { env: { ...env, AGY_PID: pid }, cwd: granted });
-      expect(results(out.out), out.out).toEqual({ open_handle: "no", read_modules: "no", open_self: "yes" });
-      // Refused because of its SID, not because it was gone: it still runs.
-      expect(sleeper.exitCode).toBeNull();
-    } finally {
-      sleeper.kill();
-    }
-  }, 120_000);
+  test(
+    "a program under Spaka's SID can't open the process of one under Antigravity's",
+    async () => {
+      const agy = mkdtempSync(join(base, "agy-process-"));
+      const home = longPath(homedir());
+      await grant(sandbox, { write: [agy], attributes: foldersAbove(agy, home) }, "antigravity");
+      const pidFile = join(agy, "pid.txt");
+      const [file, args] = confined(
+        sandbox,
+        windowsPowerShell(),
+        [
+          "-NoProfile",
+          "-NonInteractive",
+          "-Command",
+          `Set-Content -Path '${pidFile}' -Value $PID; Start-Sleep -Seconds 600`,
+        ],
+        "antigravity",
+      );
+      const sleeper = spawn(file, args, { env: { ...env, TEMP: agy, TMP: agy }, cwd: agy, windowsHide: true });
+      try {
+        const pid = await writtenPid(pidFile);
+        const probe = [
+          "$ErrorActionPreference = 'Stop'",
+          'function t($n, [scriptblock]$b) { try { $null = & $b; "$n=yes" } catch { "$n=no" } }',
+          "t open_handle { $h = [Diagnostics.Process]::GetProcessById([int]$env:AGY_PID).Handle; if (-not $h) { throw 'none' } }",
+          "t read_modules { $m = (Get-Process -Id ([int]$env:AGY_PID)).Modules; if (-not $m) { throw 'none' } }",
+          "t open_self { $h = [Diagnostics.Process]::GetCurrentProcess().Handle; if (-not $h) { throw 'none' } }",
+        ].join("; ");
+        const [spakaFile, spakaArgs] = confined(sandbox, windowsPowerShell(), [
+          "-NoProfile",
+          "-NonInteractive",
+          "-Command",
+          probe,
+        ]);
+        const out = await run(spakaFile, spakaArgs, { env: { ...env, AGY_PID: pid }, cwd: granted });
+        expect(results(out.out), out.out).toEqual({ open_handle: "no", read_modules: "no", open_self: "yes" });
+        // Refused because of its SID, not because it was gone: it still runs.
+        expect(sleeper.exitCode).toBeNull();
+      } finally {
+        sleeper.kill();
+      }
+    },
+    slow(120_000),
+  );
 
   // Q811, Q812: a confined program can't read the memory of the maker's
   // processes: Spaka's main process (this test's Node stands in for it), which
@@ -301,109 +313,123 @@ describe.skipIf(process.platform !== "win32")("the confinement, on Windows", () 
   // logon session's SID read them, which the confined token no longer holds
   // (Get-Process's modules are read from the process's memory; its start time
   // asks for querying it, which that SID is granted too).
-  test("a confined program can't read the memory of the maker's processes", async () => {
-    const pidFile = join(granted, "sleeper-pid.txt");
-    const [file, args] = confined(sandbox, windowsPowerShell(), [
-      "-NoProfile",
-      "-NonInteractive",
-      "-Command",
-      `Set-Content -Path '${pidFile}' -Value $PID; Start-Sleep -Seconds 600`,
-    ]);
-    // Started before this process is closed: the launcher closes its own.
-    const launcher = spawn(file, args, { env, cwd: granted, windowsHide: true });
-    let said = "";
-    launcher.stderr?.on("data", (c: Buffer) => (said += c));
-    // The maker's other programs, their browser for one: a PowerShell of theirs,
-    // unconfined, holding a named mutex, as the maker's programs name theirs.
-    const otherReady = join(base, "other-ready.txt");
-    const other = spawn(
-      windowsPowerShell(),
-      [
+  test(
+    "a confined program can't read the memory of the maker's processes",
+    async () => {
+      const pidFile = join(granted, "sleeper-pid.txt");
+      const [file, args] = confined(sandbox, windowsPowerShell(), [
         "-NoProfile",
         "-NonInteractive",
         "-Command",
-        `$m = New-Object Threading.Mutex($false, 'Local\\spaka-maker-probe'); Set-Content -Path '${otherReady}' -Value ok; Start-Sleep -Seconds 600`,
-      ],
-      { windowsHide: true },
-    );
-    try {
-      protectProcess(sandbox);
-      // The program it confines runs: the launcher closed itself before starting it.
-      await writtenPid(pidFile, () => said);
-      await until(() => existsSync(otherReady));
-      expect(other.pid).toBeDefined();
-      const t = (name: string, pid: string) => [
-        `t ${name}_query { $s = (Get-Process -Id ${pid}).StartTime; if (-not $s) { throw 'none' } }`,
-        `t ${name}_modules { $m = (Get-Process -Id ${pid}).Modules; if (-not $m) { throw 'none' } }`,
-      ];
-      const probe = [
-        "$ErrorActionPreference = 'Stop'",
-        'function t($n, [scriptblock]$b) { try { $null = & $b; "$n=yes" } catch { "$n=no" } }',
-        ...t("main", String(process.pid)),
-        ...t("launcher", String(launcher.pid)),
-        ...t("other", String(other.pid)),
-        "t other_mutex { $o = [Threading.Mutex]::OpenExisting('Local\\spaka-maker-probe'); $o.Dispose() }",
-        // The same probes work on a process the confined program may open: its own.
-        ...t("self", "$PID"),
-      ].join("; ");
-      const [probeFile, probeArgs] = confined(sandbox, windowsPowerShell(), [
-        "-NoProfile",
-        "-NonInteractive",
-        "-Command",
-        probe,
+        `Set-Content -Path '${pidFile}' -Value $PID; Start-Sleep -Seconds 600`,
       ]);
-      const out = await run(probeFile, probeArgs, { env, cwd: granted });
-      expect(results(out.out), out.out).toEqual({
-        main_query: "no",
-        main_modules: "no",
-        launcher_query: "no",
-        launcher_modules: "no",
-        other_query: "no",
-        other_modules: "no",
-        other_mutex: "no",
-        self_query: "yes",
-        self_modules: "yes",
-      });
-      expect(launcher.exitCode).toBeNull();
-      // Refused, not gone: the maker's PowerShell still runs.
-      expect(other.exitCode).toBeNull();
-    } finally {
-      launcher.kill();
-      other.kill();
-    }
-  }, 120_000);
+      // Started before this process is closed: the launcher closes its own.
+      const launcher = spawn(file, args, { env, cwd: granted, windowsHide: true });
+      let said = "";
+      launcher.stderr?.on("data", (c: Buffer) => (said += c));
+      // The maker's other programs, their browser for one: a PowerShell of theirs,
+      // unconfined, holding a named mutex, as the maker's programs name theirs.
+      const otherReady = join(base, "other-ready.txt");
+      const other = spawn(
+        windowsPowerShell(),
+        [
+          "-NoProfile",
+          "-NonInteractive",
+          "-Command",
+          `$m = New-Object Threading.Mutex($false, 'Local\\spaka-maker-probe'); Set-Content -Path '${otherReady}' -Value ok; Start-Sleep -Seconds 600`,
+        ],
+        { windowsHide: true },
+      );
+      try {
+        protectProcess(sandbox);
+        // The program it confines runs: the launcher closed itself before starting it.
+        await writtenPid(pidFile, () => said);
+        await until(() => existsSync(otherReady));
+        expect(other.pid).toBeDefined();
+        const t = (name: string, pid: string) => [
+          `t ${name}_query { $s = (Get-Process -Id ${pid}).StartTime; if (-not $s) { throw 'none' } }`,
+          `t ${name}_modules { $m = (Get-Process -Id ${pid}).Modules; if (-not $m) { throw 'none' } }`,
+        ];
+        const probe = [
+          "$ErrorActionPreference = 'Stop'",
+          'function t($n, [scriptblock]$b) { try { $null = & $b; "$n=yes" } catch { "$n=no" } }',
+          ...t("main", String(process.pid)),
+          ...t("launcher", String(launcher.pid)),
+          ...t("other", String(other.pid)),
+          "t other_mutex { $o = [Threading.Mutex]::OpenExisting('Local\\spaka-maker-probe'); $o.Dispose() }",
+          // The same probes work on a process the confined program may open: its own.
+          ...t("self", "$PID"),
+        ].join("; ");
+        const [probeFile, probeArgs] = confined(sandbox, windowsPowerShell(), [
+          "-NoProfile",
+          "-NonInteractive",
+          "-Command",
+          probe,
+        ]);
+        const out = await run(probeFile, probeArgs, { env, cwd: granted });
+        expect(results(out.out), out.out).toEqual({
+          main_query: "no",
+          main_modules: "no",
+          launcher_query: "no",
+          launcher_modules: "no",
+          other_query: "no",
+          other_modules: "no",
+          other_mutex: "no",
+          self_query: "yes",
+          self_modules: "yes",
+        });
+        expect(launcher.exitCode).toBeNull();
+        // Refused, not gone: the maker's PowerShell still runs.
+        expect(other.exitCode).toBeNull();
+      } finally {
+        launcher.kill();
+        other.kill();
+      }
+    },
+    slow(120_000),
+  );
 
   // A confined program may put a junction where a website's folder was: granting
   // that folder is refused, and the folder it leads to is left as it was.
-  test("a grant refuses a junction put in a folder's place", async () => {
-    const elsewhere = join(base, "elsewhere");
-    const site = join(base, "site");
-    mkdirSync(elsewhere);
-    execFileSync("cmd.exe", ["/d", "/c", "mklink", "/J", site, elsewhere]);
-    await expect(grant(sandbox, { write: [site] }, "antigravity")).rejects.toThrow(/\(1920\)/);
-    expect(execFileSync("icacls", [elsewhere], { encoding: "utf8" })).not.toContain("462643383-2798");
-  }, 60_000);
+  test(
+    "a grant refuses a junction put in a folder's place",
+    async () => {
+      const elsewhere = join(base, "elsewhere");
+      const site = join(base, "site");
+      mkdirSync(elsewhere);
+      execFileSync("cmd.exe", ["/d", "/c", "mklink", "/J", site, elsewhere]);
+      await expect(grant(sandbox, { write: [site] }, "antigravity")).rejects.toThrow(/\(1920\)/);
+      expect(execFileSync("icacls", [elsewhere], { encoding: "utf8" })).not.toContain("462643383-2798");
+    },
+    slow(60_000),
+  );
 
-  test("PowerShell started from inside, through a stand-in, stays confined", async () => {
-    const inner =
-      "$ErrorActionPreference = 'Stop'; try { Set-Content -Path \"$env:OUTSIDE\\inner.txt\" -Value a; 'inner=yes' } catch { 'inner=no' }";
-    const withShell = Object.fromEntries(Object.entries(env).filter(([k]) => k.toUpperCase() !== "PATH"));
-    withShell.Path = `${sandbox.shellDir};${process.env.Path ?? process.env.PATH}`;
-    const [file, args] = confined(sandbox, windowsPowerShell(), [
-      "-NoProfile",
-      "-NonInteractive",
-      "-Command",
-      `powershell -NoProfile -NonInteractive -Command '${inner.replaceAll("'", "''")}'`,
-    ]);
-    const { out } = await run(file, args, { env: withShell, cwd: granted });
-    expect(results(out), out).toEqual({ inner: "no" });
-    expect(existsSync(join(base, "inner.txt"))).toBe(false);
-  }, 60_000);
+  test(
+    "PowerShell started from inside, through a stand-in, stays confined",
+    async () => {
+      const inner =
+        "$ErrorActionPreference = 'Stop'; try { Set-Content -Path \"$env:OUTSIDE\\inner.txt\" -Value a; 'inner=yes' } catch { 'inner=no' }";
+      const withShell = Object.fromEntries(Object.entries(env).filter(([k]) => k.toUpperCase() !== "PATH"));
+      withShell.Path = `${sandbox.shellDir};${process.env.Path ?? process.env.PATH}`;
+      const [file, args] = confined(sandbox, windowsPowerShell(), [
+        "-NoProfile",
+        "-NonInteractive",
+        "-Command",
+        `powershell -NoProfile -NonInteractive -Command '${inner.replaceAll("'", "''")}'`,
+      ]);
+      const { out } = await run(file, args, { env: withShell, cwd: granted });
+      expect(results(out), out).toEqual({ inner: "no" });
+      expect(existsSync(join(base, "inner.txt"))).toBe(false);
+    },
+    slow(60_000),
+  );
 
-  test("Electron run as Node: confined, with the network and Node's IPC", async () => {
-    writeFileSync(
-      join(granted, "probe.cjs"),
-      `const fs = require("fs");
+  test(
+    "Electron run as Node: confined, with the network and Node's IPC",
+    async () => {
+      writeFileSync(
+        join(granted, "probe.cjs"),
+        `const fs = require("fs");
 const r = {};
 const t = (name, f) => { try { f(); r[name] = "yes"; } catch { r[name] = "no"; } };
 t("write_granted", () => fs.writeFileSync(process.env.GRANTED + "/n.txt", "a"));
@@ -414,51 +440,61 @@ t("read_system", () => fs.readFileSync(process.env.SystemRoot + "/win.ini"));
 Promise.any(["https://example.com", "https://registry.npmjs.org/", "https://github.com"].map((url) => fetch(url))).then(() => { r.https = "yes"; }, () => { r.https = "no"; })
   .finally(() => process.send(r, () => process.exit(0)));
 `,
-    );
-    const [file, args] = confined(sandbox, electron, [join(granted, "probe.cjs")]);
-    const { code, out, message } = await run(file, args, {
-      env: { ...env, ELECTRON_RUN_AS_NODE: "1" },
-      ipc: true,
-      cwd: granted,
-    });
-    expect(message, out).toEqual({
-      write_granted: "yes",
-      write_outside: "no",
-      read_secret: "no",
-      list_home: "no",
-      read_system: "yes",
-      https: "yes",
-    });
-    expect(code).toBe(0);
-  }, 60_000);
+      );
+      const [file, args] = confined(sandbox, electron, [join(granted, "probe.cjs")]);
+      const { code, out, message } = await run(file, args, {
+        env: { ...env, ELECTRON_RUN_AS_NODE: "1" },
+        ipc: true,
+        cwd: granted,
+      });
+      expect(message, out).toEqual({
+        write_granted: "yes",
+        write_outside: "no",
+        read_secret: "no",
+        list_home: "no",
+        read_system: "yes",
+        https: "yes",
+      });
+      expect(code).toBe(0);
+    },
+    slow(60_000),
+  );
 
-  test("stopping the launcher stops what it started", async () => {
-    const marker = join(granted, "late.txt");
-    const pidFile = join(granted, "started.txt");
-    rmSync(pidFile, { force: true });
-    const [file, args] = confined(sandbox, windowsPowerShell(), [
-      "-NoProfile",
-      "-NonInteractive",
-      "-Command",
-      `Set-Content -Path '${pidFile}' -Value $PID; Start-Sleep -Seconds 600; Set-Content -Path '${marker}' -Value late`,
-    ]);
-    const child = spawn(file, args, { env, cwd: granted, stdio: "ignore", windowsHide: true });
-    const pid = Number(await writtenPid(pidFile));
-    expect(running(pid)).toBe(true);
-    child.kill();
-    await until(() => !running(pid));
-    expect(existsSync(marker)).toBe(false);
-  }, 30_000);
+  test(
+    "stopping the launcher stops what it started",
+    async () => {
+      const marker = join(granted, "late.txt");
+      const pidFile = join(granted, "started.txt");
+      rmSync(pidFile, { force: true });
+      const [file, args] = confined(sandbox, windowsPowerShell(), [
+        "-NoProfile",
+        "-NonInteractive",
+        "-Command",
+        `Set-Content -Path '${pidFile}' -Value $PID; Start-Sleep -Seconds 600; Set-Content -Path '${marker}' -Value late`,
+      ]);
+      const child = spawn(file, args, { env, cwd: granted, stdio: "ignore", windowsHide: true });
+      const pid = Number(await writtenPid(pidFile));
+      expect(running(pid)).toBe(true);
+      child.kill();
+      await until(() => !running(pid));
+      expect(existsSync(marker)).toBe(false);
+    },
+    slow(30_000),
+  );
 
-  test("granting a folder twice leaves it as it is", async () => {
-    await grant(sandbox, { write: [granted] });
-    const listed = execFileSync("icacls", [granted], { encoding: "utf8" });
-    const entries = listed.split(/\r?\n/).filter((l) => l.includes("S-1-5-21-3141592653-589793238-462643383-2797"));
-    expect(
-      entries.filter((l) => !l.includes("(I)")),
-      listed,
-    ).toHaveLength(1);
-  }, 60_000);
+  test(
+    "granting a folder twice leaves it as it is",
+    async () => {
+      await grant(sandbox, { write: [granted] });
+      const listed = execFileSync("icacls", [granted], { encoding: "utf8" });
+      const entries = listed.split(/\r?\n/).filter((l) => l.includes("S-1-5-21-3141592653-589793238-462643383-2797"));
+      expect(
+        entries.filter((l) => !l.includes("(I)")),
+        listed,
+      ).toHaveLength(1);
+    },
+    slow(60_000),
+  );
 });
 
 // windowsConfine's grants, with a stand-in launcher that notes each grant and

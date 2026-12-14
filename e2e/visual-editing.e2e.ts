@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { slow } from "../apps/desktop/src/main/test-wait.ts";
 import { type LaunchedApp, launchApp, SLOW } from "./app.ts";
 import { previewDriver } from "./preview-driver.ts";
 
@@ -395,6 +396,7 @@ describe("editing in the preview", () => {
       await launched.app.evaluate(() => (globalThis as any).spaka.preview.setPaused(false));
       await click("h1");
       await until(() => drawn(".bar"));
+      const started = performance.now();
       const shown = await launched.app.evaluate(async () => {
         // biome-ignore lint/suspicious/noExplicitAny: the main process's globals, set for checks
         const preview = (globalThis as any).spaka.preview;
@@ -409,6 +411,7 @@ describe("editing in the preview", () => {
         return during;
       });
       expect(shown).toBe("chromechrome");
+      expect(performance.now() - started).toBeLessThan(slow(1000));
       await until(() => drawn(".bar"));
     },
   );

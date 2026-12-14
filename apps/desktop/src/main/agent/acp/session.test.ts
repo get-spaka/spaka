@@ -135,7 +135,7 @@ function session(command = () => ({ cmd: process.execPath, args: [agentFile] }),
       ended = resolve;
       s.send(text);
     });
-  // Under the test's own 5 s, so that a wait that fails says so.
+  // Under the test's own limit, here as on CI, so that a wait that fails says so.
   const until = (test: () => boolean) => waitUntil(test, 4000, { every: 25 });
   return { s, turn, events, agentEvents, items: () => items, until };
 }

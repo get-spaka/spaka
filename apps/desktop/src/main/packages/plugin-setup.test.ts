@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { build } from "rolldown";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import type { PluginRecord } from "../../shared/ipc";
+import { slow } from "../test-wait";
 import { readSetupState, runSetup, type SetupRun } from "./plugin-setup";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -23,7 +24,7 @@ beforeAll(async () => {
     logLevel: "silent",
     output: { file: hostFile, format: "esm" },
   });
-}, 60_000);
+}, slow(60_000));
 
 afterAll(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
 
@@ -60,9 +61,11 @@ function plugin(code: string, run: Partial<SetupRun> = {}) {
 }
 
 describe("a plugin's setup module (Q663)", () => {
-  test("is given its secrets, settings, site and store, and its state is read", async () => {
-    const trial = plugin(
-      `export function state(ctx) {
+  test(
+    "is given its secrets, settings, site and store, and its state is read",
+    async () => {
+      const trial = plugin(
+        `export function state(ctx) {
         console.log("reading", ctx.site.domain);
         return {
           rows: [
@@ -72,76 +75,94 @@ describe("a plugin's setup module (Q663)", () => {
           ],
         };
       }`,
-    );
-    const state = await trial.run({
-      secrets: { TRIAL_KEY: "k" },
-      settings: { TRIAL_FROM: "hello@true-line.spaka.page" },
-      site: { domain: "true-line.spaka.page", host: "spaka" },
-      store: { id: "d-1" },
-    });
-    expect(state).toMatchObject({
-      state: "waiting",
-      rows: [
-        { label: "Key", detail: "given", state: "ready" },
-        { label: "From hello@true-line.spaka.page", state: "waiting", action: { id: "check", label: "Check again" } },
-        { label: "Kept d-1" },
-      ],
-    });
-    expect(trial.lines).toEqual(["reading true-line.spaka.page"]);
-  }, 30_000);
+      );
+      const state = await trial.run({
+        secrets: { TRIAL_KEY: "k" },
+        settings: { TRIAL_FROM: "hello@true-line.spaka.page" },
+        site: { domain: "true-line.spaka.page", host: "spaka" },
+        store: { id: "d-1" },
+      });
+      expect(state).toMatchObject({
+        state: "waiting",
+        rows: [
+          { label: "Key", detail: "given", state: "ready" },
+          { label: "From hello@true-line.spaka.page", state: "waiting", action: { id: "check", label: "Check again" } },
+          { label: "Kept d-1" },
+        ],
+      });
+      expect(trial.lines).toEqual(["reading true-line.spaka.page"]);
+    },
+    slow(30_000),
+  );
 
-  test("an action runs, keeps what it keeps, sets DNS records through Spaka, then its state is read", async () => {
-    const set: PluginRecord[][] = [];
-    const trial = plugin(
-      `export async function act(action, ctx) {
+  test(
+    "an action runs, keeps what it keeps, sets DNS records through Spaka, then its state is read",
+    async () => {
+      const set: PluginRecord[][] = [];
+      const trial = plugin(
+        `export async function act(action, ctx) {
         await ctx.store.set("domain", action + "-1");
         await ctx.dns.set([{ type: "txt", name: "_trial.True-Line.spaka.page.", content: "v=1" }, { type: "A", name: "x", content: "1.2.3.4" }]);
       }
       export async function state(ctx) {
         return { rows: [{ label: "Domain " + ctx.store.get("domain") }], records: await ctx.dns.get(), recordsToCopy: true };
       }`,
-    );
-    const state = await trial.run({
-      call: "act",
-      action: "create",
-      dns: {
-        set: async (records) => {
-          set.push(records);
-          return true;
+      );
+      const state = await trial.run({
+        call: "act",
+        action: "create",
+        dns: {
+          set: async (records) => {
+            set.push(records);
+            return true;
+          },
+          get: async () => set.flat(),
         },
-        get: async () => set.flat(),
-      },
-    });
-    expect(trial.saved).toEqual([{ domain: "create-1" }]);
-    // Only TXT, CNAME and MX, their names in full and in lower case.
-    expect(set).toEqual([[{ type: "TXT", name: "_trial.true-line.spaka.page", content: "v=1" }]]);
-    expect(state).toMatchObject({
-      state: "ready",
-      rows: [{ label: "Domain create-1" }],
-      records: [{ type: "TXT", name: "_trial.true-line.spaka.page", content: "v=1" }],
-      recordsToCopy: true,
-    });
-  }, 30_000);
+      });
+      expect(trial.saved).toEqual([{ domain: "create-1" }]);
+      // Only TXT, CNAME and MX, their names in full and in lower case.
+      expect(set).toEqual([[{ type: "TXT", name: "_trial.true-line.spaka.page", content: "v=1" }]]);
+      expect(state).toMatchObject({
+        state: "ready",
+        rows: [{ label: "Domain create-1" }],
+        records: [{ type: "TXT", name: "_trial.true-line.spaka.page", content: "v=1" }],
+        recordsToCopy: true,
+      });
+    },
+    slow(30_000),
+  );
 
-  test("without Spaka's hosting it has no DNS, and what it throws is its failure", async () => {
-    const trial = plugin(`export function state(ctx) { if (!ctx.dns) throw new Error("no DNS here"); return {}; }`);
-    await expect(trial.run()).rejects.toThrow("no DNS here");
-  }, 30_000);
+  test(
+    "without Spaka's hosting it has no DNS, and what it throws is its failure",
+    async () => {
+      const trial = plugin(`export function state(ctx) { if (!ctx.dns) throw new Error("no DNS here"); return {}; }`);
+      await expect(trial.run()).rejects.toThrow("no DNS here");
+    },
+    slow(30_000),
+  );
 
-  test("it reads nothing outside the website's packages", async () => {
-    const outside = join(scratch, "outside.txt");
-    writeFileSync(outside, "private");
-    const trial = plugin(
-      `import { readFileSync } from "node:fs";
+  test(
+    "it reads nothing outside the website's packages",
+    async () => {
+      const outside = join(scratch, "outside.txt");
+      writeFileSync(outside, "private");
+      const trial = plugin(
+        `import { readFileSync } from "node:fs";
       export function state() { return { rows: [{ label: readFileSync(${JSON.stringify(outside)}, "utf8") }] }; }`,
-    );
-    await expect(trial.run()).rejects.toThrow(/ERR_ACCESS_DENIED|access/i);
-  }, 30_000);
+      );
+      await expect(trial.run()).rejects.toThrow(/ERR_ACCESS_DENIED|access/i);
+    },
+    slow(30_000),
+  );
 
-  test("one that takes too long is stopped", async () => {
-    const trial = plugin(`export function state() { return new Promise(() => {}); }`);
-    await expect(trial.run({ timeout: 1500 })).rejects.toThrow("more than 2 seconds");
-  }, 30_000);
+  test(
+    "one that takes too long is stopped",
+    async () => {
+      const trial = plugin(`export function state() { return new Promise(() => {}); }`);
+      await expect(trial.run({ timeout: 1500 })).rejects.toThrow("more than 2 seconds");
+    },
+    slow(30_000),
+  );
 });
 
 describe("its state, as Spaka reads it", () => {

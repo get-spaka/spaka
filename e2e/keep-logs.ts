@@ -16,7 +16,8 @@ function nameOf(task: RunnerTask): string {
   // Up to the file, named after it apart.
   for (let t: RunnerTask | undefined = task; t && t.id !== task.file?.id; t = t.suite) names.unshift(t.name);
   const file = task.file?.name.replace(/^.*[\\/]/, "").replace(/\.e2e\.ts$/, "") ?? "check";
-  const tries = task.result?.retryCount ? `-try-${task.result.retryCount + 1}` : "";
+  // The second run of scripts/checks.ts keeps its logs beside the first one's.
+  const tries = Number(process.env.SPAKA_CHECKS_TRY) > 1 ? `-try-${process.env.SPAKA_CHECKS_TRY}` : "";
   return `${file}-${slug(names.join(" ")).slice(0, 100)}${tries}`;
 }
 

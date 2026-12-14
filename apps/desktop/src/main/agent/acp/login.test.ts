@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, 
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
-import { until } from "../../test-wait";
+import { slow, until } from "../../test-wait";
 import { seatbeltAvailable } from "../pi/shell";
 import { builtSandbox } from "../sandbox-for-tests";
 import { windowsConfine } from "../windows-sandbox";
@@ -314,5 +314,5 @@ test.runIf(process.platform === "win32")(
     // Refused by the sandbox, not failed for another reason.
     expect(l.state().failed).toMatch(/EPERM|operation not permitted|denied/i);
   },
-  120_000,
+  slow(120_000),
 );

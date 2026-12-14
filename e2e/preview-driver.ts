@@ -15,8 +15,8 @@ export function previewDriver(app: () => LaunchedApp) {
       ([channel, args]) => (window as any).spaka.invoke(channel, ...args),
       [channel, args] as const,
     );
-  const until = <T>(read: () => Promise<T>, timeout = 10_000) =>
-    waitUntil(read, timeout, { hint: async () => `the preview shows ${await shown()}` });
+  const until = <T>(read: () => Promise<T>, timeout = 10_000, every?: number) =>
+    waitUntil(read, timeout, { every, hint: async () => `the preview shows ${await shown()}` });
   // biome-ignore lint/suspicious/noExplicitAny: what the page answers
   const page = (code: string): Promise<any> =>
     app().app.evaluate(
@@ -42,10 +42,18 @@ export function previewDriver(app: () => LaunchedApp) {
           await packagesIn();
           if (preview.timer || preview.pending) return false;
           await preview.pushing;
-          // Unset while a page loads.
-          return !preview.timer && !preview.pending && preview.loadedScripts !== undefined;
+          // Twice, a moment apart: a page just loaded asks for its rendering again, and for its mode.
+          const atRest = () =>
+            !preview.timer &&
+            !preview.pending &&
+            !preview.going &&
+            preview.loadedScripts !== undefined &&
+            !preview.view.webContents.isLoading();
+          if (!atRest()) return false;
+          await new Promise((r) => setTimeout(r, 100));
+          return atRest();
         }),
-      120_000,
+      30_000,
     );
   /** Input events, as the pointer and the keyboard would send them. */
   const input = (events: object[]) =>
@@ -94,9 +102,11 @@ export function previewDriver(app: () => LaunchedApp) {
     const png = await app().app.evaluate(async () => {
       // biome-ignore lint/suspicious/noExplicitAny: the main process's globals, set for checks
       const contents = (globalThis as any).spaka.preview.view.webContents as Electron.WebContents;
-      const shot = contents.capturePage(undefined, { stayHidden: true }).then((image) => {
-        return image.isEmpty() ? undefined : image.toPNG().toString("base64");
-      });
+      const shot = contents.capturePage(undefined, { stayHidden: true }).then(
+        (image) => (image.isEmpty() ? undefined : image.toPNG().toString("base64")),
+        // The graphics process had none to give ("UnknownVizError").
+        () => undefined,
+      );
       const late = new Promise<undefined>((r) => setTimeout(() => r(undefined), 10_000));
       return Promise.race([shot, late]);
     });

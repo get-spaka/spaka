@@ -358,8 +358,16 @@ describe("the media library", () => {
     const adjust = async () => {
       await page("document.querySelector('img.hero').click()");
       await until(() => control("editor-frame", "!!el"));
-      await press("editor-frame");
-      await until(() => drawn('[data-testid="frame-pop"]'));
+      // Pressed again when the page was drawn again meanwhile, its selection with it.
+      await until(
+        async () => {
+          if (await drawn('[data-testid="frame-pop"]')) return true;
+          await press("editor-frame");
+          return drawn('[data-testid="frame-pop"]');
+        },
+        10_000,
+        500,
+      );
     };
     await adjust();
     await press("frame-ratio-1-1");

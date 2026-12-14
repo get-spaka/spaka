@@ -1,6 +1,6 @@
 // A Vitest reporter for scripts/checks.ts: writes, in the file
 // SPAKA_FAILED_FILES names, the test files that failed, the tests that failed
-// in each, and whether something failed outside of any test.
+// in each, those that passed, and whether something failed outside of any test.
 import { writeFileSync } from "node:fs";
 import type { Reporter } from "vitest/node";
 
@@ -10,6 +10,8 @@ export type Failed = {
   /** Errors that belong to no test: a promise nobody waited for, a worker that stopped. */
   outside: number;
   files: { file: string; tests: string[] }[];
+  /** The tests that ran and passed, by file: one skipped is in neither list. */
+  passed: Record<string, string[]>;
 };
 
 export default class FailedFiles implements Reporter {
@@ -17,7 +19,8 @@ export default class FailedFiles implements Reporter {
     const out = process.env.SPAKA_FAILED_FILES;
     if (!out) return;
     const failed: Failed = {
-      complete: reason !== "interrupted",
+      // A file still waiting as the run ends failed nothing, and proved nothing either.
+      complete: reason !== "interrupted" && modules.every((m) => !["pending", "queued"].includes(m.state())),
       outside: errors.length,
       files: modules
         .filter((module) => !module.ok())
@@ -26,6 +29,12 @@ export default class FailedFiles implements Reporter {
           // None when the file itself failed: it did not load, or what comes before its tests did.
           tests: [...module.children.allTests("failed")].map((test) => test.fullName),
         })),
+      passed: Object.fromEntries(
+        modules.map((module) => [
+          module.moduleId,
+          [...module.children.allTests("passed")].map((test) => test.fullName),
+        ]),
+      ),
     };
     writeFileSync(out, JSON.stringify(failed));
   }

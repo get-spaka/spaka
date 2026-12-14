@@ -23,6 +23,17 @@ export function again(failed: Failed | undefined): string[] | undefined {
 }
 
 /**
+ * What the second run did not prove: each test that failed at the first must have run and passed, where a file that
+ * did not load must have passed some. One skipped the second time (npm out of reach, say) leaves its failure standing.
+ */
+export function unproved(first: Failed, second: Failed | undefined): string[] {
+  return first.files.flatMap(({ file, tests }) => {
+    const passed = second?.passed[file] ?? [];
+    return tests.length ? tests.filter((name) => !passed.includes(name)) : passed.length ? [] : [file];
+  });
+}
+
+/**
  * The second run's arguments: the first one's, without what chooses files (a
  * shard, names) or writes a report over the first one's.
  */
@@ -44,7 +55,7 @@ export function warning(title: string, message: string): string {
   return `::warning title=${clean(title).replace(/:/g, "%3A").replace(/,/g, "%2C")}::${clean(message)}`;
 }
 
-function run(args: string[], out: string): { status: number; failed?: Failed } {
+function run(args: string[], out: string, tried: number): { status: number; failed?: Failed } {
   rmSync(out, { force: true });
   const ours = join(import.meta.dirname, "failed-files.ts");
   // Vitest takes the reporters it is given in place of its own: the default one is named too.
@@ -53,7 +64,7 @@ function run(args: string[], out: string): { status: number; failed?: Failed } {
   const { status } = spawnSync(process.execPath, [vitest, "run", ...args, ...reporters, `--reporter=${ours}`], {
     cwd: join(import.meta.dirname, ".."),
     stdio: "inherit",
-    env: { ...process.env, SPAKA_FAILED_FILES: out },
+    env: { ...process.env, SPAKA_FAILED_FILES: out, SPAKA_CHECKS_TRY: String(tried) },
   });
   return { status: status ?? 1, ...(existsSync(out) ? { failed: JSON.parse(readFileSync(out, "utf8")) } : {}) };
 }
@@ -61,15 +72,20 @@ function run(args: string[], out: string): { status: number; failed?: Failed } {
 function main(args: string[]): number {
   const dir = mkdtempSync(join(tmpdir(), "spaka-checks-"));
   try {
-    const first = run(args, join(dir, "failed.json"));
+    const first = run(args, join(dir, "failed.json"), 1);
     if (first.status === 0) return 0;
     const files = again(first.failed);
     if (!files) return first.status;
     const root = join(import.meta.dirname, "..");
     const names = files.map((file) => relative(root, file).replaceAll("\\", "/"));
     console.log(`\nRun once more, from the beginning: ${names.join(", ")}\n`);
-    const second = run(secondArgs(args, names), join(dir, "failed-again.json"));
+    const second = run(secondArgs(args, names), join(dir, "failed-again.json"), 2);
     if (second.status !== 0) return second.status;
+    const still = unproved(first.failed!, second.failed);
+    if (still.length) {
+      console.error(`\nFailed at the first try and not run at the second: ${still.join("; ")}`);
+      return first.status;
+    }
     for (const [i, { tests }] of first.failed!.files.entries()) {
       const text = `It passed at its second try. Failed at the first: ${tests.join("; ") || "the file itself"}`;
       console.log(process.env.GITHUB_ACTIONS ? warning(`Flaky: ${names[i]}`, text) : `Flaky: ${names[i]}. ${text}`);

@@ -78,11 +78,24 @@ describe("the image frame on the templates' images", () => {
         // Set again at once, before the page is drawn again with what was saved: the corners
         // read then are still the template's, not the squared ones the panel left on the image.
         const saved = readFileSync(join(project.path, c.file), "utf8");
-        await click('[data-testid="editor-frame"]', true);
-        await until(() => drawn('[data-testid="frame-pop"]'));
-        await click('[data-testid="frame-pos-0-0"]', true);
-        await click('[data-testid="frame-save"]', true);
-        await until(async () => readFileSync(join(project.path, c.file), "utf8") !== saved, 20_000);
+        // On a slow machine the page may be drawn again in the middle of it, which closes the panel: set once more then.
+        const written = () => readFileSync(join(project.path, c.file), "utf8") !== saved;
+        const soon = async (done: () => Promise<boolean>) => {
+          for (let i = 0; i < 40 && !(await done()); i++) await new Promise((r) => setTimeout(r, 50));
+          return done();
+        };
+        await until(async () => {
+          if (written()) return true;
+          const open = () => drawn('[data-testid="frame-pop"]') as Promise<boolean>;
+          if (!(await open())) {
+            if (!(await drawn(".bar"))) return false;
+            await click('[data-testid="editor-frame"]', true);
+            if (!(await soon(open))) return false;
+          }
+          await click('[data-testid="frame-pos-0-0"]', true);
+          await click('[data-testid="frame-save"]', true);
+          return soon(async () => written());
+        }, 20_000);
         const again = new RegExp(`<img src="${c.src}[^>]*>`).exec(
           readFileSync(join(project.path, c.file), "utf8"),
         )?.[0];
