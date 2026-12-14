@@ -1,0 +1,168 @@
+# Spaka on Linux
+
+Plan for the issue [get-spaka/spaka#200](https://github.com/get-spaka/spaka/issues/200), "Build and distribute Spaka on Linux". Decisions Q814-Q817 (`docs/v2.0-decisions.md`, section "Linux").
+
+## Status (2026-12-12): planned, nothing built
+
+| Slice | Done | Commits |
+|---|---|---|
+| 0. The spike: the confinement on real Ubuntu runners | | |
+| 1. The sandbox, for the server modules and the Pi harness | | |
+| 2. Claude and Antigravity under it | | |
+| 3. The app at home on Linux: window, words, keyring | | |
+| 4. The .deb, installed and checked by CI | | |
+| 5. The apt repository and the release | | |
+| 6. The site, the help, the agent's own help (merged after 0.3.0) | | |
+| 7. The candidates, the real tries, 0.3.0 | | |
+
+## What Matt chose (2026-12-12)
+
+- **Q814**: a `.deb` alone for the first version: Ubuntu 24.04 and later, Debian 13, Linux Mint 22.
+- **Q815**: updates come from an apt repository of Spaka's own, signed, on R2. The app installs nothing itself.
+- **Q816**: where the sandbox does not start, no agent and no server modules. Spaka says so and how to repair it; editing by hand stays.
+- **Q817**: without a keyring, the keys and sign-ins Spaka keeps stay in memory until it quits, never written, and Spaka says so. Two sign-ins are not Spaka's to keep: Claude's and Antigravity's programs write their own in a file of Spaka's data, keyring or not. Spaka's words must not promise otherwise.
+
+Taken as defaults, to object to when reading this plan:
+
+- **x64 only**, as on Windows. Claude's binary, pnpm and Antigravity exist for arm64 too: it can follow.
+- **Labelled beta**, as decided for Linux from the start.
+- **In 0.3.0, after 0.2.1.** 0.2.1 is in its candidates and its notes say that Spaka does not run on Linux yet. Until it is out, Q813 refuses a `minor` changeset. Slices 0 to 2 can be built before that; nothing that shows Linux to makers (slices 5 to 7) goes out earlier.
+
+## What exists today
+
+Much already runs. CI plays the whole-app checks on Linux for each pull request, in eight shards under xvfb (Q753), from a development build.
+
+| Part | State on Linux |
+|---|---|
+| The interface, the preview, the exports | Run in CI under xvfb; never seen on a real desktop |
+| pnpm, Antigravity's CLI | Their `linux-x64` files are already pinned (`pnpm.json`, `antigravity-cli.json`) |
+| Claude's shell | Unconfined, in auto mode (`confinement.ts`: `SANDBOX_HOLDS` is macOS and Windows) |
+| The Pi harness's shell | None (`pi/session.ts`, `shell()`) |
+| Antigravity | Not offered (`index.ts`, `available`) |
+| Server modules | Node's `--permission` alone, which ADR 0014 says is no protection against hostile code |
+| Window | Windows' title bar, but the room for its buttons (`platform-win`) is not kept |
+| Words | Linux is called "Windows", its file manager "File Explorer" (`shared/system.ts`) |
+| Secrets | Without a keyring, Electron encrypts with a publicly known key and says nothing |
+| Package, release, update, site | Nothing; the site says "Not yet" |
+
+So the work is mostly the sandbox, then the package. **Nothing is distributed before the sandbox holds.**
+
+## Technical choices
+
+### The sandbox: bubblewrap, shipped with Spaka
+
+Bubblewrap (`bwrap`) is what Flatpak, Codex and Claude's own sandbox use. It needs no administrator at run time, but it needs unprivileged user namespaces, which Ubuntu restricts:
+
+- **Ubuntu 24.04**: `bwrap` is refused to ordinary apps.
+- **Ubuntu 25.04 and later**: it works, under an AppArmor profile that forbids a second namespace inside. Claude's own sandbox needs one, and fails there ([anthropics/claude-code#43454](https://github.com/anthropics/claude-code/issues/43454)).
+
+electron-builder's `.deb` already installs an AppArmor profile for `/opt/Spaka/spaka`, which lets it create user namespaces. A program Spaka starts from `/opt/Spaka` should keep that right, since no other profile attaches to its path. That comes from reading the kernel's source: **slice 0 must prove it**. If it fails, a second way is tried: the package, installed as root, can give Spaka's own `bwrap` a profile of its own (`appArmorProfile`). Hence:
+
+- Spaka ships **its own `bwrap`** in `/opt/Spaka/resources/sandbox/`, built from a pinned source release (sha256 checked), with its LGPL notice.
+- Spaka never touches the profile of `/usr/bin/bwrap`, which other apps rely on.
+- The package depends on `socat`, which Claude's sandbox asks for, if slice 0 keeps that sandbox. electron-builder's `depends` replaces its own list (GTK, NSS, libsecret…): the whole list is written out.
+
+**What a confined program sees**
+
+- The system read-only (`--ro-bind / /`), with a `/proc`, a `/dev` and a process space of its own.
+- Empty folders in place of the maker's home, `/root`, `/media`, `/mnt`, `/run` and `/tmp`. Back over them: the project and the agent's temporary folder, writable; the app, the `node` launcher, the skills and `hosts`, read-only; the project's `node_modules`, read-only (ADR 0013); the files DNS needs from `/run`.
+- The network, open, as elsewhere.
+- **No Unix sockets**, by a seccomp filter on `socket()`, and on the ways around it: `io_uring`, which opens sockets unseen, and the 32-bit and x32 calls. With D-Bus or the systemd user socket in reach, a confined program asks the session to run a command outside. Hiding `/run` is not enough: abstract sockets go through the open network. `socketpair`, which Node's IPC uses, stays.
+- No further user namespace, unless Claude's sandbox needs one (slice 0), no privilege, and it dies with Spaka.
+
+**One seam.** Windows already has `Confine` (`agent/windows-sandbox.ts`): a program, its arguments and the folders it needs go in, the command to start comes out. Linux gives a second implementation, `agent/linux-sandbox.ts`. The places that branch on the system (`pi/shell.ts`, `acp/spawn.ts`, `preview/server-process.ts`) take a `Confine` when given one. `sandboxAvailable`, which means "macOS", is renamed for what it says.
+
+**The check at start-up (Q816).** Spaka runs a real confined command: write inside, fail to write and read outside, fail to open a Unix socket. Finding the file is not enough, since on Ubuntu the program is there and refused. The result is kept for the session, with a "Check again"; a confined program that fails to start runs the check again, since an update can change the answer under a running app (see Updates).
+
+**A folder that does not exist yet.** macOS's rules go by path; a mount covers only what is there when the program starts. Antigravity's CLI lives as long as the session: started before the first `add_package`, it could write the new `node_modules` (ADR 0013). Spaka makes the folder before it starts the CLI, and never mounts through a link the agent could have put in its place.
+
+**Files Spaka reads back.** `brain-file.ts` refuses a link at any step of the path on macOS, and only at the last step on Linux, which was accepted because Antigravity is not offered there. Before it is, they are read without following any link (`openat2` with `RESOLVE_NO_SYMLINKS`, or through a confined program, as on Windows). The same for `packages/runtime/src/node.ts`.
+
+**Known differences from macOS**, to write in the ADR: a server module's process cannot be held to one executable by bubblewrap (Node's `--permission` already refuses child processes), and what is readable to all outside the home stays readable.
+
+**Set aside**: Landlock alone (no namespace needed, but it only grants, and Ubuntu 24.04's first kernel covers neither signals nor sockets); Flatpak (refuses nested namespaces); the system's `bwrap` (the two cases above).
+
+### Updates (Q815)
+
+- The package writes Spaka's public key in `/usr/share/keyrings` and its source in `/etc/apt/sources.list.d/spaka.sources`. Removing the package removes both.
+- The repository is static files on R2, at `apt.spaka.app`: the packages and their index, signed. Two suites: `stable`, and `candidate`, which gets the `-rc` versions **and** the stable ones, so that a tester is not left on the last candidate. A package registers `candidate` when its own version is one, `stable` otherwise.
+- electron-updater is switched off on Linux: it would see the `.deb` and ask for a password.
+- apt can replace the app while it runs. Spaka watches its installed version and then shows the existing "Update ready", whose Restart only restarts (Q378). No new screen. The version is read from the app's own files: the package's is written `0.3.0~rc.1`, which would never equal `0.3.0-rc.1`.
+- **The update must not break the running app's sandbox.** electron-builder's removal script also runs on an upgrade: it unloads the AppArmor profile, and the running Spaka may not get it back, so that its next shell command is refused until a restart. Spaka's own script keeps the profile during an upgrade. Slice 0 tries it.
+
+## Slices
+
+Each is a pull request on `main`, with its changeset and its reviewer (Q779). Slices 1 and 2 form a stack; 3 can go in parallel with them.
+
+### 0. The spike
+
+On GitHub's `ubuntu-24.04` runner, and on Ubuntu 26.04 (a runner if GitHub has one, else a virtual machine). **The namespace restriction stays on**, where `e2e-linux` turns it off today. A throwaway `.deb` installs an app, its profile and `bwrap` in `/opt/Spaka`. Questions:
+
+1. Does `bwrap` from `/opt/Spaka`, started by the app, get its namespaces on both versions?
+2. Do Electron run as Node, its IPC, bash, git and Node's `fetch` work inside? What does starting cost?
+3. Do the refusals hold: the home, another process's memory, D-Bus, `systemd-run --user`, an abstract socket?
+4. **Claude**: its own sandbox with Spaka's `bwrap` first on the PATH, or its sandbox off and its shell started through Spaka's, as on Windows? The second gives one confinement to all agents; the first is Anthropic's, with a hole if Unix sockets have to be allowed. Tried with the real binary against a fake API, as `claude-windows.test.ts` does.
+5. Does Antigravity's CLI run confined, its pseudo-terminal included?
+
+6. Does the running app keep its sandbox while `apt` upgrades the package?
+7. Without a keyring, what does Electron's asynchronous encryption return, and how can Spaka tell? `getSelectedStorageBackend()` goes by the desktop's name, not by whether a keyring answers.
+
+Ends with a report in `docs/spikes/linux-sandbox.md` and an ADR that amends 0007 and 0014. **If question 1 fails both ways, the plan stops there and comes back to Matt.**
+
+### 1. The sandbox, the server modules, the Pi harness
+
+- `scripts/build-sandbox.mjs` builds `bwrap` and the filter on Linux too, cached in CI as the Windows launcher is.
+- `agent/linux-sandbox.ts`: the arguments, the start-up check. Tests on Linux only, after `windows-sandbox.test.ts`: each refusal and each allowance above, a project reached by a link, a home outside `/home`.
+- The server modules and the Pi harness's bash go through it. `server-process.test.ts` and `agent-pi-replay.e2e.ts` stop skipping Linux.
+- These are unit tests, run by CI's `test` job, where a `bwrap` in the checkout has no profile: the job gives it one, or lifts the restriction as `e2e-linux` does. `scripts/linux-e2e.sh` lets the container create namespaces.
+
+### 2. Claude and Antigravity
+
+- Claude as slice 0 concluded. `SANDBOX_HOLDS` takes Linux: no more auto mode, commands granted as on macOS (Q221). A test with the real binary.
+- Antigravity offered on Linux, under the same sandbox, its home readable by it alone, once its files are read back without following a link. `agent-antigravity`, `welcome` and `screens-sheet` stop skipping Linux.
+
+### 3. The app at home on Linux
+
+- **Visual proposals first** (AGENTS.md), two screens: the sandbox does not start, with what to do (Q816); no keyring (Q817). Matt picks.
+- The agent and the server modules refused without the sandbox, each with its reason; editing by hand, the theme and the export of a website without server modules still work. A static export runs each page's `load` (Q503): refused too, with that reason, when a page has one.
+- Where no keyring answers, found as slice 0 says, secrets stay in memory: no file is written, and an existing one is left alone. It is the vault (`index.ts`) that knows, for `sealed.ts` and for `git-sync.ts`, which writes a repository's token itself.
+- The window's buttons: on Linux the desktop puts them left or right. The room is read from `env(titlebar-area-*)` rather than fixed at 144 pixels.
+- `SYSTEM_NAME` and `FILE_MANAGER` for Linux, in the interface and the menus.
+
+### 4. The .deb
+
+- `build.linux` in `apps/desktop/package.json`: target `deb`, x64, executable `spaka`, icon, category, maintainer `spaka-team@proton.me`. Scripts `dist:linux` and `package:linux`.
+- The install and removal scripts start from electron-builder's, to keep its AppArmor part, and add the key and the source. A test fails if electron-builder's own version changes under us.
+- **A CI job that installs the `.deb`** on Ubuntu 24.04 (and 26.04 if there is a runner), the restriction left on, then runs `packaged.e2e.ts` from `/opt/Spaka`: Chromium's sandbox on, a server module and a shell command confined, then a clean removal. Linux's runners being cheap, on each pull request that changes the app.
+
+### 5. The apt repository and the release
+
+- A script makes the repository's index from the `.deb` files and signs it; tested by `apt` in a container, with a wrong signature refused.
+- `release.yml`: `ubuntu-24.04` joins the build, the `.deb` joins the draft release and the list of required files. Once the release is published, a job sends the package and the index to R2, the index last, so that an interrupted run never announces a missing file.
+- **Left to Matt**, with the steps written in `docs/releasing.md`: create the GPG key and keep a copy offline, create the R2 bucket, its domain `apt.spaka.app` and its token, and enter the secrets in the `release` environment. Claude never reads them.
+
+### 6. The site and the help
+
+- `apps/site/src/lib/release.ts` reads the `.deb`; the Download button and the download page gain Linux. Visual proposals for the card.
+- In English and French: install, FAQ, security, privacy; `README.md`; the `spaka-help` skill, which tells makers that Linux does not exist. The blog's posts keep their date's facts.
+- 0.3.0's notes, in the voice of `VOICE.md`.
+- The site goes online at each push to `main`: this pull request is merged only once 0.3.0 is published, or the help would describe a download that does not exist.
+
+### 7. The candidates and 0.3.0
+
+- `0.3.0-rc.0`, installed from its page, then `rc.1` through apt, from the `candidate` suite.
+- **A real try**, which CI cannot replace: an x64 PC or virtual machine, Ubuntu 24.04 and 26.04 on GNOME, Wayland. Install, connect an account, make a website and an app, publish, update. On KDE (Debian 13): the keyring and the window's buttons.
+- Then `0.3.0`, the issue closed, "Not verified yet" brought up to date.
+
+## The risks
+
+| Risk | What we do |
+|---|---|
+| The right to namespaces does not pass to Spaka's `bwrap` | Slice 0 says so before anything is built |
+| Claude's own sandbox changes or breaks with an SDK update | Prefer Spaka's, if slice 0 allows it; the test with the real binary runs in CI |
+| The signing key is lost or leaks | Offline copy; `docs/releasing.md` says how to replace it |
+| A hardened kernel or another distribution | Spaka refuses cleanly (Q816), never unconfined |
+
+## Not in this plan
+
+Fedora and other `.rpm` systems, AppImage, Flatpak, Snap, arm64, filtering the network.
