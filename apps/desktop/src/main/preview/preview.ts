@@ -865,7 +865,12 @@ export class Preview {
         this.openOutside(details.url);
       }
     });
+    // `going` ends as its page is there, however long what it shows takes to load, or as another page is gone to.
+    contents.on("did-start-navigation", (details) => {
+      if (details.isMainFrame && !details.isSameDocument && details.url !== this.going) this.going = undefined;
+    });
     const navigated = (url: string) => {
+      if (url === this.going) this.going = undefined;
       if (!url.startsWith(this.origin)) return;
       this.route = new URL(url).pathname;
       this.emit();

@@ -9,7 +9,7 @@ export type Failed = {
   complete: boolean;
   /** Errors that belong to no test: a promise nobody waited for, a worker that stopped. */
   outside: number;
-  files: { file: string; tests: string[] }[];
+  files: { file: string; tests: string[] /** Not run, their suite having failed before them. */; kept: string[] }[];
   /** The tests that ran and passed, by file: one skipped is in neither list. */
   passed: Record<string, string[]>;
 };
@@ -28,6 +28,11 @@ export default class FailedFiles implements Reporter {
           file: module.moduleId,
           // None when the file itself failed: it did not load, or what comes before its tests did.
           tests: [...module.children.allTests("failed")].map((test) => test.fullName),
+          kept: [...module.children.allSuites()]
+            .filter((suite) => suite.errors().length > 0)
+            .flatMap((suite) => [...suite.children.allTests("skipped")])
+            .filter((test) => !["skip", "todo"].includes(test.options.mode))
+            .map((test) => test.fullName),
         })),
       passed: Object.fromEntries(
         modules.map((module) => [

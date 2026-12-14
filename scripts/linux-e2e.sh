@@ -20,13 +20,18 @@
 # SPAKA_E2E_WORKERS (default 1) is passed through:
 #   SPAKA_E2E_WORKERS=2 scripts/linux-e2e.sh e2e/shell.e2e.ts
 # The checks' pictures and the logs of those that failed stay in the volume, under /work/e2e/.runs;
-# SPAKA_E2E_RUNS=<folder> copies them there once the checks have ended.
+# `scripts/linux-e2e.sh --runs <folder>` copies them into a folder, of a run cut short too.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 image=spaka-e2e-linux
 
 docker build -q -t "$image" "$root/scripts/linux-e2e" >/dev/null
+if [ "${1:-}" = "--runs" ]; then
+  mkdir -p "$2"
+  docker run --rm -v spaka-e2e-linux-work:/work:ro "$image" tar -C /work/e2e -cf - .runs | tar -C "$2" --strip-components 1 -xf -
+  exit
+fi
 # Docker's disk is shared with every other container of the machine: one filled up stops their databases.
 free_mb=$(docker run --rm --entrypoint df "$image" -Pm / | awk 'NR == 2 { print $4 }')
 if [ "$free_mb" -lt "${SPAKA_DOCKER_FREE_MB:-8000}" ]; then
@@ -84,7 +89,6 @@ if [ -n "$slow" ]; then
   trap 'kill "$freezer" 2>/dev/null || true; wait "$freezer" 2>/dev/null || true
     n=$(cat "$count"); rm -f "$count"; echo "linux-e2e: the machine was frozen ${n:-0} times"' EXIT
 fi
-status=0
 docker run --rm --init --name "$name" ${interactive[@]+"${interactive[@]}"} \
   --cpus "${SPAKA_LINUX_CPUS:-2}" --memory "${SPAKA_LINUX_MEMORY:-3g}" --shm-size 1g \
   --security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
@@ -102,9 +106,4 @@ pnpm install --frozen-lockfile --reporter=silent
 pnpm --filter @spaka/desktop build >/dev/null
 pnpm background-electron >/dev/null
 touch /tmp/checks-started
-'"$command" linux-e2e "$@" || status=$?
-if [ -n "${SPAKA_E2E_RUNS:-}" ]; then
-  mkdir -p "$SPAKA_E2E_RUNS"
-  docker run --rm -v spaka-e2e-linux-work:/work:ro "$image" tar -C /work/e2e -cf - .runs | tar -C "$SPAKA_E2E_RUNS" --strip-components 1 -xf - || true
-fi
-exit "$status"
+'"$command" linux-e2e "$@"

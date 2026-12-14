@@ -26,7 +26,12 @@ const lockfiles = () =>
 /** What the folder holds once prepared: it's made again when one of these changes. */
 function wanted(): string {
   const hash = createHash("sha256").update(`${process.platform}-${process.arch}`);
-  for (const file of [join(sources, "pnpm.json"), join(sources, "rolldown/pnpm-lock.yaml"), ...lockfiles()])
+  for (const file of [
+    import.meta.filename,
+    join(sources, "pnpm.json"),
+    join(sources, "rolldown/pnpm-lock.yaml"),
+    ...lockfiles(),
+  ])
     hash.update("\0").update(readFileSync(file));
   return hash.digest("hex");
 }
@@ -80,6 +85,9 @@ export default async function setup() {
     await insist(() => ensurePnpm(folders), over);
     await insist(() => ensureRolldown({ folders, nodeBinDir: dirname(process.execPath) }), over);
     for (const lockfile of lockfiles()) await insist(() => install(folders, lockfile, scratch, stopped.signal), over);
+    // pnpm notes there the websites it installed in, for its own cleaning: these are gone.
+    for (const version of readdirSync(folders.store))
+      rmSync(join(folders.store, version, "projects"), { recursive: true, force: true });
     writeFileSync(DONE, now);
     console.log(`The checks' packages fetched from npm in ${Math.round((Date.now() - started) / 1000)} s`);
   } catch (error) {

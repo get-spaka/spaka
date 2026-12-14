@@ -1,4 +1,6 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { type LaunchedApp, launchApp, SLOW } from "./app.ts";
@@ -156,6 +158,55 @@ export function stop() {
       await until(() => page("location.pathname === '/'"));
     }
     rmSync(join(path, "pages/hours.liquid"));
+  });
+
+  test("edit mode keeps the page a link led to, while the one before was still loading (Q818)", async () => {
+    // An image that never comes: a page with it never stops loading.
+    const silent = createServer(() => {});
+    await new Promise<void>((r) => silent.listen(0, "127.0.0.1", r));
+    const image = `<img src="http://127.0.0.1:${(silent.address() as AddressInfo).port}/never.png" alt="">`;
+    write(
+      "pages/first.liquid",
+      home("First").replace("</main>", `<a id="next" href="/second">Next</a>${image}</main>`),
+    );
+    write("pages/second.liquid", home("Second").replace("</main>", `${image}</main>`));
+    await until(() => page("fetch('/second').then((r) => r.ok)"));
+    // The page's own frame: webContents.executeJavaScript waits for a page to have loaded.
+    const inFrame = (code: string) =>
+      launched.app.evaluate(
+        // biome-ignore lint/suspicious/noExplicitAny: the main process's globals, set for checks
+        (_electron, code) => (globalThis as any).spaka.preview.view.webContents.mainFrame.executeJavaScript(code),
+        code,
+      );
+    const shows = (title: string, moving: boolean) =>
+      until(() =>
+        inFrame(
+          `document.querySelector("h1")?.textContent === "${title}" && document.documentElement.hasAttribute("data-spaka-moving") === ${moving}`,
+        ),
+      );
+    try {
+      await launched.app.evaluate(() => {
+        // biome-ignore lint/suspicious/noExplicitAny: the main process's globals, set for checks
+        void (globalThis as any).spaka.preview.navigate("/first", true);
+      });
+      await shows("First", true);
+      await inFrame("document.getElementById('next').click(), true");
+      await shows("Second", true);
+      await invoke("preview:set-mode", "edit");
+      await until(async () => !(await inFrame("document.documentElement.hasAttribute('data-spaka-moving')")));
+      await until(() => inFrame("!!document.querySelector('h1')"));
+      expect(await inFrame("[location.pathname, document.querySelector('h1').textContent]")).toEqual([
+        "/second",
+        "Second",
+      ]);
+    } finally {
+      silent.closeAllConnections();
+      silent.close();
+      for (const name of ["first", "second"]) rmSync(join(path, `pages/${name}.liquid`));
+      await invoke("preview:set-mode", "visitor");
+      await invoke("preview:navigate", "/");
+      await until(() => page("location.pathname === '/'"));
+    }
   });
 
   test("a script of the page reaches nothing of the app (ADR 0011)", async () => {

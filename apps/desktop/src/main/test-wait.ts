@@ -59,17 +59,23 @@ export async function until<T>(
       }
       if (count()) break;
       await new Promise((r) => setTimeout(r, every));
+      // Counted again before reading again: a reading begun is one that is waited for.
+      if (count()) break;
     }
   } finally {
     clearInterval(counting);
   }
   // Asked of what may be stuck as well: it has five seconds to answer.
+  let asking: ReturnType<typeof setTimeout> | undefined;
   const state = await Promise.race([
     Promise.resolve()
       .then(hint)
       .catch(() => undefined),
-    new Promise<undefined>((r) => setTimeout(() => r(undefined), 5000)),
+    new Promise<undefined>((r) => {
+      asking = setTimeout(() => r(undefined), 5000);
+    }),
   ]);
+  clearTimeout(asking);
   throw new Error(
     [
       `timed out waiting for: ${read}`,

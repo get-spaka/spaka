@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
+import { slow } from "../apps/desktop/src/main/test-wait.ts";
 import { again, MOST, secondArgs, warning } from "./checks.ts";
 import type { Failed } from "./failed-files.ts";
 
@@ -41,52 +42,95 @@ test("made once", () => {
 });
 `;
 
-test("a file that fails is run again in a new process; passed then, it is told as flaky (Q818)", () => {
-  const { status, out, summary } = checks({ "once.test.mjs": ONCE(join(dir, "marker")) });
-  expect(status, out).toBe(0);
-  expect(out).toMatch(/::warning title=Flaky%3A .*once\.test\.mjs::It passed at its second try\..*made once/);
-  expect(summary).toContain("made once");
-}, 60_000);
+test(
+  "a file that fails is run again in a new process; passed then, it is told as flaky (Q818)",
+  () => {
+    const { status, out, summary } = checks({ "once.test.mjs": ONCE(join(dir, "marker")) });
+    expect(status, out).toBe(0);
+    expect(out).toMatch(/::warning title=Flaky%3A .*once\.test\.mjs::It passed at its second try\..*made once/);
+    expect(summary).toContain("made once");
+  },
+  slow(60_000),
+);
 
-test("a file that fails twice fails the run", () => {
-  const { status, out, summary } = checks({
-    "broken.test.mjs": `import { expect, test } from "vitest";\ntest("broken", () => expect(1).toBe(2));\n`,
-  });
-  expect(status).toBe(1);
-  expect(out).toContain("Run once more");
-  expect(out).not.toContain("::warning title=Flaky");
-  expect(summary).toBe("");
-}, 60_000);
+test(
+  "a file that fails twice fails the run",
+  () => {
+    const { status, out, summary } = checks({
+      "broken.test.mjs": `import { expect, test } from "vitest";\ntest("broken", () => expect(1).toBe(2));\n`,
+    });
+    expect(status).toBe(1);
+    expect(out).toContain("Run once more");
+    expect(out).not.toContain("::warning title=Flaky");
+    expect(summary).toBe("");
+  },
+  slow(60_000),
+);
 
-test("a test that failed, then skipped at the second try, fails the run", () => {
-  const marker = JSON.stringify(join(dir, "marker"));
-  const { status, out } = checks({
-    "offline.test.mjs": `import { existsSync, writeFileSync } from "node:fs";
+test(
+  "a test that failed, then skipped at the second try, fails the run",
+  () => {
+    const marker = JSON.stringify(join(dir, "marker"));
+    const { status, out } = checks({
+      "offline.test.mjs": `import { existsSync, writeFileSync } from "node:fs";
 import { expect, test } from "vitest";
 const online = !existsSync(${marker});
 writeFileSync(${marker}, "");
 test("fine", () => {});
 test.skipIf(!online)("broken", () => expect(1).toBe(2));
 `,
-  });
-  expect(status, out).toBe(1);
-  expect(out).toContain("not run at the second: broken");
-  expect(out).not.toContain("::warning title=Flaky");
-}, 60_000);
+    });
+    expect(status, out).toBe(1);
+    expect(out).toContain("not run at the second: broken");
+    expect(out).not.toContain("::warning title=Flaky");
+  },
+  slow(60_000),
+);
 
-test("an error outside of any test fails the run, whatever else is run again", () => {
-  const { status, out } = checks({
-    "once.test.mjs": ONCE(join(dir, "marker")),
-    "outside.test.mjs": `import { test } from "vitest";
+test(
+  "a suite that could not start, then skipped at the second try, fails the run; started then, it passes",
+  () => {
+    const marker = JSON.stringify(join(dir, "marker"));
+    const suite = (skip: string) => `import { existsSync, writeFileSync } from "node:fs";
+import { beforeAll, describe, test } from "vitest";
+const again = existsSync(${marker});
+writeFileSync(${marker}, "");
+test("fine", () => {});
+describe.skipIf(${skip})("suite", () => {
+  beforeAll(() => { if (!again) throw new Error("not started"); });
+  test("inner", () => {});
+  test.skip("never", () => {});
+});
+`;
+    const skipped = checks({ "suite.test.mjs": suite("again") });
+    expect(skipped.status, skipped.out).toBe(1);
+    expect(skipped.out).toContain("not run at the second: suite > inner");
+    rmSync(join(dir, "marker"));
+    const started = checks({ "suite.test.mjs": suite("false") });
+    expect(started.status, started.out).toBe(0);
+    expect(started.out).toContain("::warning title=Flaky");
+  },
+  slow(60_000),
+);
+
+test(
+  "an error outside of any test fails the run, whatever else is run again",
+  () => {
+    const { status, out } = checks({
+      "once.test.mjs": ONCE(join(dir, "marker")),
+      "outside.test.mjs": `import { test } from "vitest";
 test("fine", async () => { void Promise.reject(new Error("nobody waited")); await new Promise((r) => setTimeout(r, 20)); });
 `,
-  });
-  expect(status, out).not.toBe(0);
-  expect(out).not.toContain("Run once more");
-}, 60_000);
+    });
+    expect(status, out).not.toBe(0);
+    expect(out).not.toContain("Run once more");
+  },
+  slow(60_000),
+);
 
 test("a run cut short, or many files failing at once, stands", () => {
-  const files = (n: number) => Array.from({ length: n }, (_, i) => ({ file: `/r/${i}.test.ts`, tests: ["t"] }));
+  const files = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({ file: `/r/${i}.test.ts`, tests: ["t"], kept: [] }));
   const failed = (more: Partial<Failed>): Failed => ({
     complete: true,
     outside: 0,

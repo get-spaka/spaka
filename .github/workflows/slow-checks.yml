@@ -42,6 +42,8 @@ jobs:
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       # Each night's freezes are others: the night's date gives them, and the log says which.
       - name: Check the whole app on a slowed machine
+        # Less than the job: a run cut short has its logs kept too.
+        timeout-minutes: 38
         run: |
           export SPAKA_SLOW_SEED="${SEED:-$(date +%Y%m%d)}"
           echo "SPAKA_SLOW_SEED=$SPAKA_SLOW_SEED"
@@ -50,7 +52,8 @@ jobs:
           SEED: ${{ github.event.inputs.seed || (github.event_name == 'pull_request' && '1') || '' }}
           # About a sixth of what a runner gives the same checks in ci.yml.
           SPAKA_SLOW_CPUS: "0.7"
-          SPAKA_E2E_RUNS: ${{ runner.temp }}/runs
+      - if: ${{ failure() }}
+        run: scripts/linux-e2e.sh --runs "${{ runner.temp }}/runs"
       - name: Keep the logs and the pictures of the checks
         if: ${{ failure() }}
         uses: actions/upload-artifact@v7

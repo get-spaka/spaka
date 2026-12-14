@@ -23,13 +23,14 @@ export function again(failed: Failed | undefined): string[] | undefined {
 }
 
 /**
- * What the second run did not prove: each test that failed at the first must have run and passed, where a file that
- * did not load must have passed some. One skipped the second time (npm out of reach, say) leaves its failure standing.
+ * What the second run did not prove: each test that failed at the first, or that its suite kept from running, must
+ * have run and passed, where a file that did not load must have passed some. One skipped the second time (npm out of reach, say) leaves its failure standing.
  */
 export function unproved(first: Failed, second: Failed | undefined): string[] {
-  return first.files.flatMap(({ file, tests }) => {
+  return first.files.flatMap(({ file, tests, kept }) => {
     const passed = second?.passed[file] ?? [];
-    return tests.length ? tests.filter((name) => !passed.includes(name)) : passed.length ? [] : [file];
+    const owed = [...new Set([...tests, ...kept])];
+    return owed.length ? owed.filter((name) => !passed.includes(name)) : passed.length ? [] : [file];
   });
 }
 
@@ -86,8 +87,9 @@ function main(args: string[]): number {
       console.error(`\nFailed at the first try and not run at the second: ${still.join("; ")}`);
       return first.status;
     }
-    for (const [i, { tests }] of first.failed!.files.entries()) {
-      const text = `It passed at its second try. Failed at the first: ${tests.join("; ") || "the file itself"}`;
+    for (const [i, { tests, kept }] of first.failed!.files.entries()) {
+      const what = [...tests, ...(kept.length ? [`what comes before ${kept.join("; ")}`] : [])].join("; ");
+      const text = `It passed at its second try. Failed at the first: ${what || "the file itself"}`;
       console.log(process.env.GITHUB_ACTIONS ? warning(`Flaky: ${names[i]}`, text) : `Flaky: ${names[i]}. ${text}`);
       if (process.env.GITHUB_STEP_SUMMARY)
         appendFileSync(process.env.GITHUB_STEP_SUMMARY, `- **Flaky: \`${names[i]}\`.** ${text}\n`);

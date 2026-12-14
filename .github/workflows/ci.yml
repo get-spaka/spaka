@@ -256,7 +256,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: .cache/e2e-packages
-          key: e2e-packages-${{ runner.os }}-${{ hashFiles('apps/desktop/templates/*/pnpm-lock.yaml', 'apps/desktop/src/main/packages/pnpm.json', 'apps/desktop/src/main/packages/rolldown/pnpm-lock.yaml') }}
+          key: e2e-packages-${{ runner.os }}-${{ hashFiles('e2e/shared-packages.ts', 'apps/desktop/templates/*/pnpm-lock.yaml', 'apps/desktop/src/main/packages/pnpm.json', 'apps/desktop/src/main/packages/rolldown/pnpm-lock.yaml') }}
       - name: Build the app
         run: pnpm --filter @spaka/desktop build && pnpm background-electron
       - name: Check the whole app, shard ${{ matrix.shard }}
@@ -335,7 +335,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: .cache/e2e-packages
-          key: e2e-packages-${{ runner.os }}-${{ hashFiles('apps/desktop/templates/*/pnpm-lock.yaml', 'apps/desktop/src/main/packages/pnpm.json', 'apps/desktop/src/main/packages/rolldown/pnpm-lock.yaml') }}
+          key: e2e-packages-${{ runner.os }}-${{ hashFiles('e2e/shared-packages.ts', 'apps/desktop/templates/*/pnpm-lock.yaml', 'apps/desktop/src/main/packages/pnpm.json', 'apps/desktop/src/main/packages/rolldown/pnpm-lock.yaml') }}
       - name: Build the app
         run: pnpm --filter @spaka/desktop build && pnpm background-electron
       # A Windows runner's screen is 1024×768, smaller than the app's window: Windows shrinks the window to it.
