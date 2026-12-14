@@ -14,6 +14,7 @@ import { afterEach, beforeEach, expect, test } from "vitest";
 import { applyEvent, type ConversationEvent, type ConversationItem } from "../../../shared/conversation";
 import type { ProjectInfo } from "../../../shared/ipc";
 import { en } from "../../../shared/strings/en";
+import { until as waitUntil } from "../../test-wait";
 import { PLAN_APPROVED, PLAN_REFUSED } from "../questions";
 import type { SpakaTools } from "../spaka-tools";
 import type { AgentEvent } from "../stream";
@@ -134,11 +135,8 @@ function session(command = () => ({ cmd: process.execPath, args: [agentFile] }),
       ended = resolve;
       s.send(text);
     });
-  const until = async (test: () => boolean) => {
-    // Under the test's own 5 s, so that a wait that fails says so.
-    for (let i = 0; i < 160 && !test(); i++) await new Promise((r) => setTimeout(r, 25));
-    expect(test()).toBe(true);
-  };
+  // Under the test's own limit, here as on CI, so that a wait that fails says so.
+  const until = (test: () => boolean) => waitUntil(test, 4000, { every: 25 });
   return { s, turn, events, agentEvents, items: () => items, until };
 }
 

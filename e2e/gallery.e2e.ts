@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { slow } from "../apps/desktop/src/main/test-wait.ts";
 import { PALETTES } from "../apps/desktop/src/shared/palettes.ts";
 import { type LaunchedApp, launchApp, runsDir, SLOW } from "./app.ts";
 import { previewDriver } from "./preview-driver.ts";
@@ -52,7 +53,7 @@ describe("the gallery of blocks", () => {
       expect(await groups.count()).toBe(new Set(blocks.map((b) => b.kind)).size);
       // The first ones on screen are drawn.
       const first = launched.window.locator('[data-testid="block"] img').first();
-      await first.waitFor({ timeout: 20_000 });
+      await first.waitFor({ timeout: slow(20_000) });
       expect(await first.getAttribute("src")).toMatch(/^data:image\/png;base64,/);
       await until(async () => (await launched.window.locator('[data-testid="block"] img').count()) >= 4, 20_000);
       await launched.capture("gallery-tab");
@@ -125,8 +126,12 @@ describe("the gallery of blocks", () => {
       const p = await peek();
       expect(p.visible).toBe(true);
       expect(p.top).toBe(true);
-      // Over the preview's column, the block on a backdrop, almost the column's width, whole and centered.
-      expect(p.bounds).toEqual(p.preview);
+      // Over the preview's column, the block on a backdrop, almost the column's width, whole and centered. The
+      // preview itself is kept out of the window while its page loads, then comes back in its place.
+      await until(async () => {
+        const { bounds, preview } = await peek();
+        return JSON.stringify(bounds) === JSON.stringify(preview);
+      }, 10_000);
       const card = await launched.app.evaluate(async () => {
         // biome-ignore lint/suspicious/noExplicitAny: the main process's globals, set for checks
         const contents = (globalThis as any).spaka.peek.view.webContents as Electron.WebContents;
@@ -141,18 +146,13 @@ describe("the gallery of blocks", () => {
       expect(card.y + card.height).toBeLessThanOrEqual(card.vh + 1);
       expect(Math.abs(card.x - (card.vw - card.width - card.x))).toBeLessThan(2);
       expect(card.backdrop).toMatch(/rgba\(9, 9, 11, 0\.55\)/);
-      writeFileSync(
-        join(runsDir, "peek.png"),
-        Buffer.from(
-          await launched.app.evaluate(async () =>
-            // biome-ignore lint/suspicious/noExplicitAny: the main process's globals, set for checks
-            ((await (globalThis as any).spaka.peek.view.webContents.capturePage()) as Electron.NativeImage)
-              .toPNG()
-              .toString("base64"),
-          ),
-          "base64",
-        ),
-      );
+      const picture = await launched.app.evaluate(async () => {
+        // biome-ignore lint/suspicious/noExplicitAny: the main process's globals, set for checks
+        const { webContents } = (globalThis as any).spaka.peek.view;
+        const image: Electron.NativeImage | undefined = await webContents.capturePage().catch(() => undefined);
+        return image?.toPNG().toString("base64");
+      });
+      if (picture) writeFileSync(join(runsDir, "peek.png"), Buffer.from(picture, "base64"));
       // The block keeps its own colors on its card, as its thumbnail shows them.
       const banner = await launched.app.evaluate(async () => {
         // biome-ignore lint/suspicious/noExplicitAny: the main process's globals, set for checks
@@ -324,7 +324,7 @@ describe("the gallery of blocks", () => {
 const CONTRAST_CHECK = `new Promise((done) => {
   const started = Date.now();
   const styled = () => [...document.querySelectorAll("style")].some((s) => !s.hasAttribute("data-spaka-runtime") && s.textContent.length > 0);
-  const wait = () => styled() || Date.now() - started > 3000 ? requestAnimationFrame(() => requestAnimationFrame(() => done(check()))) : setTimeout(wait, 30);
+  const wait = () => styled() || Date.now() - started > ${slow(3000)} ? requestAnimationFrame(() => requestAnimationFrame(() => done(check()))) : setTimeout(wait, 30);
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 1;
   const ctx = canvas.getContext("2d", { willReadFrequently: true });

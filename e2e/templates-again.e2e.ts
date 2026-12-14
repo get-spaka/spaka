@@ -69,7 +69,8 @@ const SETTLED = `async (most) => {
   const moving = () =>
     document.getAnimations().some((a) => a.playState === "running" && a.effect?.getComputedTiming().endTime !== Infinity);
   let last = hiddenNow().join("\\n");
-  for (const started = Date.now(); Date.now() - started < most; ) {
+  // The most it waits for a page that never rests; four times as long on CI, whose runners are slower (Q818).
+  for (const started = Date.now(); Date.now() - started < most * ${SLOW}; ) {
     await wait(300);
     const now = hiddenNow().join("\\n");
     if (now === last && !moving()) return;

@@ -12,6 +12,7 @@ import {
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
+import { slow } from "../../test-wait";
 import { builtSandbox } from "../sandbox-for-tests";
 import { windowsConfine } from "../windows-sandbox";
 import { AgyAccount, besideHome, readUsage, tokenFile, usageReset } from "./account";
@@ -354,7 +355,7 @@ test.runIf(process.platform === "win32")(
     });
     expect(await a.name("gemini-4-hydrogen", "Name it.", "Ma boulangerie", 60_000)).toBe("Chez Léa");
   },
-  120_000,
+  slow(120_000),
 );
 
 // The quota, asked of `agy usage --json` under the same restricted token, its home granted.
@@ -374,5 +375,5 @@ test.runIf(process.platform === "win32")(
     expect(await a.quotaUsedUp()).toBe(true);
     expect(a.status().quotaUntil).toBe(Date.parse("2026-12-10T21:46:00Z"));
   },
-  120_000,
+  slow(120_000),
 );

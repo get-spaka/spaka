@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { slow, until } from "../apps/desktop/src/main/test-wait.ts";
 import { type LaunchedApp, launchApp, SLOW } from "./app.ts";
 
 // A website kept in step with its git repository (Q725-Q729, Q736, Q737),
@@ -64,17 +65,6 @@ describe.skipIf(!hasGit)("a website kept in step with its git repository", () =>
       await button().click();
     await w.getByTestId("git-sync-now").click();
   };
-  const until = async (read: () => unknown | Promise<unknown>, timeout = 15_000) => {
-    const started = Date.now();
-    for (;;) {
-      const value = await Promise.resolve()
-        .then(read)
-        .catch(() => undefined);
-      if (value) return value;
-      if (Date.now() - started > timeout * SLOW) throw new Error(`timed out waiting for: ${read}`);
-      await new Promise((r) => setTimeout(r, 100));
-    }
-  };
 
   beforeAll(async () => {
     scratch = mkdtempSync(join(tmpdir(), "spaka-git-sync-"));
@@ -89,7 +79,7 @@ describe.skipIf(!hasGit)("a website kept in step with its git repository", () =>
     await w
       .locator('[data-testid="agent-message"][data-status="done"]')
       .first()
-      .waitFor({ timeout: 60_000 * SLOW });
+      .waitFor({ timeout: slow(60_000) });
     path = (await invoke<{ path: string }>("projects:current")).path;
     expect(await invoke("git-sync:connect", { url: repo })).toBe("started");
   }, 120_000 * SLOW);

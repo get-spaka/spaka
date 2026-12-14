@@ -9,6 +9,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, w
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
+import { slow } from "../test-wait";
 import { checkTemplate } from "./check";
 import { pagePicture, shownPages } from "./large";
 import { TemplateLibrary } from "./library";
@@ -135,7 +136,7 @@ function snapshotOf(out: string, catalogue: PublishedCatalogue): string {
 }
 
 // A publish checks and zips whole templates: longer than a test's usual time on a slow runner.
-describe("the templates of a packaged app, from templates.spaka.app (Q560)", { timeout: 60_000 }, () => {
+describe("the templates of a packaged app, from templates.spaka.app (Q560)", { timeout: slow(60_000) }, () => {
   test("listed from the catalogue shipped, their pictures with it, offline", async () => {
     const { out, catalogue } = await published();
     const { fetch, asked, state } = server(out);

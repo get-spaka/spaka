@@ -3,6 +3,7 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { extname, join, normalize } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { until } from "../apps/desktop/src/main/test-wait.ts";
 import { type LaunchedApp, launchApp, runsDir, SLOW } from "./app.ts";
 
 // A site that styles daisyUI's buttons in its own `@layer components` looks
@@ -31,16 +32,6 @@ describe("a site's own button styles", () => {
       ([channel, args]) => (window as any).spaka.invoke(channel, ...args),
       [channel, args] as const,
     );
-  const until = async (read: () => Promise<unknown>, timeout = 15_000) => {
-    timeout *= SLOW;
-    const started = Date.now();
-    for (;;) {
-      const value = await read().catch(() => undefined);
-      if (value) return value;
-      if (Date.now() - started > timeout) throw new Error(`timed out waiting for: ${read}`);
-      await new Promise((r) => setTimeout(r, 50));
-    }
-  };
   const inPreview = (code: string) => main((u, code) => u.preview.view.webContents.executeJavaScript(code), code);
   /** What each button looks like, by id. */
   const READ = `(() => Object.fromEntries([...document.querySelectorAll("[data-check]")].map((b) => {

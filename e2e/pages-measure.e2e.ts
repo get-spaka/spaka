@@ -5,10 +5,12 @@
 // of all of Spaka's processes, how soon every page has its picture, and
 // whether the agent can still look at the page while the thumbnails are shown. Runs only when
 // asked (SPAKA_MEASURE_GRID=1); writes e2e/.runs/pages-measure.json.
+
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
+import { slow } from "../apps/desktop/src/main/test-wait.ts";
 import { type LaunchedApp, launchApp, runsDir, SLOW } from "./app.ts";
 import { writePagesRecording } from "./fixtures/pages-recording.ts";
 
@@ -40,7 +42,7 @@ describe.skipIf(process.env.SPAKA_MEASURE_GRID !== "1")("the cost of the All pag
       const started = Date.now();
       await invoke("conversation:send", "A climbing gym in Grenoble, ten pages.");
       if (view === "pages") {
-        await w.getByTestId("view-pages").waitFor({ timeout: 30_000 });
+        await w.getByTestId("view-pages").waitFor({ timeout: slow(30_000) });
         await invoke("preview:set-view", "pages");
       }
       let peak = 0;

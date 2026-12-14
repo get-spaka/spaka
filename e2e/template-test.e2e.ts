@@ -41,7 +41,14 @@ test("Rollcall's tests pass in the preview, the Node export and the Cloudflare e
   // The preview keeps the e-mails and reads them; the exports send none and skip that test (Q667).
   expect(run.out).toMatch(/── preview ──[\s\S]*Tests\s+7 passed \(7\)/);
   expect(run.out.match(/Tests\s+6 passed \| 1 skipped \(7\)/g)).toHaveLength(2);
-  expect(run.out).toContain(`E-mail kept by Spaka's preview, not sent: "Tomorrow" to chloe@example.com.`);
+  // Ben, Chloe and Dan race for the last two places: which two get one changes from one run to the next.
+  const reminded = [
+    ...run.out.matchAll(/E-mail kept by Spaka's preview, not sent: "Tomorrow" to (\w+)@example\.com\./g),
+  ];
+  const names = reminded.map((m) => m[1]);
+  expect(names).toContain("anne");
+  expect(names.filter((name) => ["ben", "chloe", "dan"].includes(name!))).toHaveLength(2);
+  expect(names).toHaveLength(3);
   expect(leftCopies()).toEqual([]);
 }, 300_000);
 

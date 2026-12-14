@@ -6,6 +6,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, write
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
+import { slow } from "../test-wait";
 import { changelogProblems, checkTemplate } from "./check";
 import {
   type Bucket,
@@ -86,7 +87,7 @@ function memoryBucket() {
 }
 
 // A publish checks and zips whole templates: longer than a test's usual time on a slow runner.
-describe("publishing the templates", { timeout: 60_000 }, () => {
+describe("publishing the templates", { timeout: slow(60_000) }, () => {
   test("from no catalogue: each template's files in its version's folder, then the catalogue, last", async () => {
     const root = checkout();
     const plan = await planPublish(root, NONE, OFFLINE);
@@ -400,20 +401,24 @@ describe("a template's CHANGELOG.md (Q560, Q561)", () => {
     ]);
   });
 
-  test("required of a finished template, and never a warning of what it holds", async () => {
-    const root = checkout();
-    const files = readTemplateFolder(join(root, "reel"));
-    const version = JSON.parse(files.get("template.json")!.toString("utf8")).version;
-    const { errors, warnings } = await checkTemplate(files, { finished: true });
-    expect(errors).toEqual([]);
-    expect(warnings.join("\n")).not.toMatch(/CHANGELOG/);
-    files.delete(CHANGELOG);
-    expect((await checkTemplate(files, { finished: true })).errors).toContainEqual(
-      expect.stringMatching(new RegExp(`CHANGELOG\\.md is missing: add "## ${version.replace(/\./g, "\\.")}"`)),
-    );
-    // An imported template need not have one.
-    expect((await checkTemplate(files)).errors.join("\n")).not.toMatch(/CHANGELOG/);
-  }, 60_000);
+  test(
+    "required of a finished template, and never a warning of what it holds",
+    async () => {
+      const root = checkout();
+      const files = readTemplateFolder(join(root, "reel"));
+      const version = JSON.parse(files.get("template.json")!.toString("utf8")).version;
+      const { errors, warnings } = await checkTemplate(files, { finished: true });
+      expect(errors).toEqual([]);
+      expect(warnings.join("\n")).not.toMatch(/CHANGELOG/);
+      files.delete(CHANGELOG);
+      expect((await checkTemplate(files, { finished: true })).errors).toContainEqual(
+        expect.stringMatching(new RegExp(`CHANGELOG\\.md is missing: add "## ${version.replace(/\./g, "\\.")}"`)),
+      );
+      // An imported template need not have one.
+      expect((await checkTemplate(files)).errors.join("\n")).not.toMatch(/CHANGELOG/);
+    },
+    slow(60_000),
+  );
 });
 
 describe("a pull request's check (Q560)", () => {

@@ -14,6 +14,7 @@ import { createRequire } from "node:module";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
+import { slow } from "../../test-wait";
 import { nodeLauncher, withPathFirst } from "../confinement";
 import { builtSandbox, linuxConfineForTests } from "../sandbox-for-tests";
 import { windowsConfine, windowsPowerShell } from "../windows-sandbox";
@@ -173,55 +174,76 @@ describe.runIf(process.platform === "win32")("on Windows, PowerShell under Spaka
     const confine = windowsConfine(builtSandbox(), homedir(), { write: [tmp] });
     await confine.ready;
     windows = { confine, powershell: windowsPowerShell(), tmp };
-  }, 120_000);
+  }, slow(120_000));
   afterAll(() => {
     if (base) rmSync(base, { recursive: true, force: true });
   });
   const winEnv = () => ({ ...process.env }) as Record<string, string>;
   const project = () => mkdtempSync(join(base, "site-"));
 
-  test("runs a command in the project folder, its output in UTF-8, and node", async () => {
-    const projectDir = project();
-    const ran = await runShell(
-      "Set-Content -Path note.txt -Value 'bonjour café'; Get-Content note.txt; node -e \"console.log(1 + 1)\"",
-      { projectDir, readable: [], windows },
-      winEnv(),
-    );
-    expect(ran.output.replaceAll("\r\n", "\n")).toBe("bonjour café\n2\n");
-    expect(ran.code).toBe(0);
-    expect(readFileSync(join(projectDir, "note.txt"), "utf8").trim()).toBe("bonjour café");
-  }, 60_000);
+  test(
+    "runs a command in the project folder, its output in UTF-8, and node",
+    async () => {
+      const projectDir = project();
+      const ran = await runShell(
+        "Set-Content -Path note.txt -Value 'bonjour café'; Get-Content note.txt; node -e \"console.log(1 + 1)\"",
+        { projectDir, readable: [], windows },
+        winEnv(),
+      );
+      expect(ran.output.replaceAll("\r\n", "\n")).toBe("bonjour café\n2\n");
+      expect(ran.code).toBe(0);
+      expect(readFileSync(join(projectDir, "note.txt"), "utf8").trim()).toBe("bonjour café");
+    },
+    slow(60_000),
+  );
 
-  test("writes nowhere but the project and the agent's temporary folder", async () => {
-    const projectDir = project();
-    const ran = await runShell(
-      [
-        `Set-Content -Path '${join(base, "outside.txt")}' -Value x`,
-        "Set-Content -Path (Join-Path $env:TEMP 'kept.txt') -Value kept",
-      ].join("; "),
-      { projectDir, readable: [], windows },
-      winEnv(),
-    );
-    expect(ran.output).toMatch(/denied/i);
-    expect(ran.output).not.toContain("CLIXML");
-    expect(existsSync(join(base, "outside.txt"))).toBe(false);
-    expect(readFileSync(join(windows.tmp, "kept.txt"), "utf8").trim()).toBe("kept");
-  }, 60_000);
+  test(
+    "writes nowhere but the project and the agent's temporary folder",
+    async () => {
+      const projectDir = project();
+      const ran = await runShell(
+        [
+          `Set-Content -Path '${join(base, "outside.txt")}' -Value x`,
+          "Set-Content -Path (Join-Path $env:TEMP 'kept.txt') -Value kept",
+        ].join("; "),
+        { projectDir, readable: [], windows },
+        winEnv(),
+      );
+      expect(ran.output).toMatch(/denied/i);
+      expect(ran.output).not.toContain("CLIXML");
+      expect(existsSync(join(base, "outside.txt"))).toBe(false);
+      expect(readFileSync(join(windows.tmp, "kept.txt"), "utf8").trim()).toBe("kept");
+    },
+    slow(60_000),
+  );
 
-  test("ends with the code of its last command, and leaves no script behind", async () => {
-    const place = { projectDir: project(), readable: [], windows };
-    expect((await runShell('node -e "process.exit(3)"', place, winEnv())).code).toBe(3);
-    expect((await runShell("Get-Item -Path nothing-here", place, winEnv())).code).toBe(1);
-    expect((await runShell("Get-Item -Path nothing-here; 'then'", place, winEnv())).code).toBe(0);
-    expect(readdirSync(windows.tmp).filter((f) => f.endsWith(".ps1"))).toEqual([]);
-  }, 60_000);
+  test(
+    "ends with the code of its last command, and leaves no script behind",
+    async () => {
+      const place = { projectDir: project(), readable: [], windows };
+      expect((await runShell('node -e "process.exit(3)"', place, winEnv())).code).toBe(3);
+      expect((await runShell("Get-Item -Path nothing-here", place, winEnv())).code).toBe(1);
+      expect((await runShell("Get-Item -Path nothing-here; 'then'", place, winEnv())).code).toBe(0);
+      expect(readdirSync(windows.tmp).filter((f) => f.endsWith(".ps1"))).toEqual([]);
+    },
+    slow(60_000),
+  );
 
-  test("stops a command that takes too long, with what it started", async () => {
-    const ran = await runShell("Start-Sleep -Seconds 20", { projectDir: project(), readable: [], windows }, winEnv(), {
-      timeoutMs: 2000,
-    });
-    expect(ran.timedOut).toBe(true);
-  }, 60_000);
+  test(
+    "stops a command that takes too long, with what it started",
+    async () => {
+      const ran = await runShell(
+        "Start-Sleep -Seconds 20",
+        { projectDir: project(), readable: [], windows },
+        winEnv(),
+        {
+          timeoutMs: 2000,
+        },
+      );
+      expect(ran.timedOut).toBe(true);
+    },
+    slow(60_000),
+  );
 });
 
 describe.runIf(process.platform === "linux")("on Linux, bash under Spaka's sandbox (ADR 0025)", () => {
@@ -232,48 +254,60 @@ describe.runIf(process.platform === "linux")("on Linux, bash under Spaka's sandb
     const tmp = join(base, "agent-tmp");
     mkdirSync(tmp);
     linux = { confine: linuxConfineForTests(base), tmp };
-  }, 120_000);
+  }, slow(120_000));
   afterAll(() => {
     if (base) rmSync(base, { recursive: true, force: true });
   });
   const place = () => ({ projectDir: mkdtempSync(join(base, "site-")), readable: [appDir], linux });
 
-  test("writes in the project and its temporary folder only, and reads none of the maker's other files", async () => {
-    const at = place();
-    const ok = await runShell(
-      'echo bonjour > note.txt && cat note.txt && echo kept > "$TMPDIR/kept.txt" && pwd',
-      at,
-      env,
-    );
-    expect(ok).toMatchObject({ code: 0, output: `bonjour\n${realpathSync(at.projectDir)}\n` });
-    expect(readFileSync(join(at.projectDir, "note.txt"), "utf8")).toBe("bonjour\n");
-    // Its next command finds it again.
-    expect((await runShell("cat /tmp/kept.txt", at, env)).output).toBe("kept\n");
-    const probe = join(homedir(), `spaka-sandbox-probe-${Date.now()}`);
-    expect((await runShell(`echo x > ${JSON.stringify(probe)}`, at, env)).code).not.toBe(0);
-    expect(existsSync(probe)).toBe(false);
-    const allowed = await runShell(`head -c 1 ${JSON.stringify(join(appDir, "package.json"))}`, at, env);
-    expect(allowed).toMatchObject({ code: 0, output: "{" });
-  }, 60_000);
+  test(
+    "writes in the project and its temporary folder only, and reads none of the maker's other files",
+    async () => {
+      const at = place();
+      const ok = await runShell(
+        'echo bonjour > note.txt && cat note.txt && echo kept > "$TMPDIR/kept.txt" && pwd',
+        at,
+        env,
+      );
+      expect(ok).toMatchObject({ code: 0, output: `bonjour\n${realpathSync(at.projectDir)}\n` });
+      expect(readFileSync(join(at.projectDir, "note.txt"), "utf8")).toBe("bonjour\n");
+      // Its next command finds it again.
+      expect((await runShell("cat /tmp/kept.txt", at, env)).output).toBe("kept\n");
+      const probe = join(homedir(), `spaka-sandbox-probe-${Date.now()}`);
+      expect((await runShell(`echo x > ${JSON.stringify(probe)}`, at, env)).code).not.toBe(0);
+      expect(existsSync(probe)).toBe(false);
+      const allowed = await runShell(`head -c 1 ${JSON.stringify(join(appDir, "package.json"))}`, at, env);
+      expect(allowed).toMatchObject({ code: 0, output: "{" });
+    },
+    slow(60_000),
+  );
 
-  test("runs the app's node", async () => {
-    data = mkdtempSync(join(tmpdir(), "spaka-data-"));
-    const launcher = nodeLauncher(data, "linux", createRequire(import.meta.url)("electron") as unknown as string);
-    const ran = await runShell(
-      "node -e 'console.log(process.versions.node)'",
-      { ...place(), readable: launcher.readable },
-      withPathFirst(env, launcher.binDir, "linux"),
-    );
-    expect(ran, ran.output).toMatchObject({ code: 0 });
-    expect(ran.output).toMatch(/^\d+\.\d+\.\d+\n$/);
-  }, 60_000);
+  test(
+    "runs the app's node",
+    async () => {
+      data = mkdtempSync(join(tmpdir(), "spaka-data-"));
+      const launcher = nodeLauncher(data, "linux", createRequire(import.meta.url)("electron") as unknown as string);
+      const ran = await runShell(
+        "node -e 'console.log(process.versions.node)'",
+        { ...place(), readable: launcher.readable },
+        withPathFirst(env, launcher.binDir, "linux"),
+      );
+      expect(ran, ran.output).toMatchObject({ code: 0 });
+      expect(ran.output).toMatch(/^\d+\.\d+\.\d+\n$/);
+    },
+    slow(60_000),
+  );
 
-  test("leaves the installed packages as they are, and stops a command that runs too long", async () => {
-    const at = place();
-    await runShell("echo x > node_modules/x; rmdir node_modules; ln -s /tmp node_modules", at, env);
-    expect(readdirSync(join(at.projectDir, "node_modules"))).toEqual([]);
-    expect((await runShell("sleep 20", at, env, { timeoutMs: 500 })).timedOut).toBe(true);
-  }, 60_000);
+  test(
+    "leaves the installed packages as they are, and stops a command that runs too long",
+    async () => {
+      const at = place();
+      await runShell("echo x > node_modules/x; rmdir node_modules; ln -s /tmp node_modules", at, env);
+      expect(readdirSync(join(at.projectDir, "node_modules"))).toEqual([]);
+      expect((await runShell("sleep 20", at, env, { timeoutMs: 500 })).timedOut).toBe(true);
+    },
+    slow(60_000),
+  );
 
   test("says why when the sandbox does not start, and runs nothing", async () => {
     const at = place();

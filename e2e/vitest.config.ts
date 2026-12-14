@@ -1,11 +1,13 @@
 import { availableParallelism } from "node:os";
 import { defineConfig } from "vitest/config";
+import { slow } from "../apps/desktop/src/main/test-wait.ts";
 import DurationSequencer from "./sequencer.ts";
 
 // Checks that drive the whole app, launched in the background (see app.ts).
-// On CI's runners, much slower than a maker's computer, a check has a minute
-// and a half rather than one, an expect.poll fifteen seconds rather than
-// vitest's one, and a check that fails is run once more.
+// On CI's runners, much slower than a maker's computer, a check has four
+// minutes rather than one, an expect.poll a minute rather than
+// vitest's one. The limits end what is stuck, never what is slow (Q818); a file
+// that fails there is run once more, from its beginning, by scripts/checks.ts.
 //
 // Several files run at once, each with an app of its own: its own data and
 // projects folders, its servers on ports the system gives, its temporary
@@ -22,15 +24,14 @@ export default defineConfig({
     name: "e2e",
     root: import.meta.dirname,
     include: ["**/*.e2e.ts"],
-    testTimeout: process.env.CI ? 90_000 : 60_000,
-    hookTimeout: process.env.CI ? 90_000 : 60_000,
-    expect: { poll: { timeout: process.env.CI ? 15_000 : 1_000 } },
-    retry: process.env.CI ? 1 : 0,
+    testTimeout: slow(60_000),
+    hookTimeout: slow(60_000),
+    expect: { poll: { timeout: slow(1_000) } },
     fileParallelism: workers > 1,
     maxWorkers: workers,
     sequence: { sequencer: DurationSequencer },
     // The run's temporary files, the app's among them, go in a folder of its own, removed at its end (Q563).
-    globalSetup: ["../scripts/test-temp.ts"],
+    globalSetup: ["../scripts/test-temp.ts", "./shared-packages.ts"],
     // A check that fails keeps the logs of the apps it launched (Q778).
     setupFiles: ["./keep-logs.ts"],
   },

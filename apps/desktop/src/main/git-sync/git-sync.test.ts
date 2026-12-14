@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import type { Vault } from "../connectors/connectors";
+import { slow } from "../test-wait";
 import type { Identity } from "./engine";
 import { type ConnectRequest, FIRST_COMMIT, GitSync, SPAKA, SPAKA_ON_GITHUB, spakaFor, tokenUser } from "./git-sync";
 import { type FoundGit, findGit, withoutRepositoryEnv } from "./system-git";
@@ -133,28 +134,32 @@ describe.each(engines)("%s", (_, git) => {
   // The longest of these (three clones and a push through git http-backend), and the first: on a Windows runner it
   // also pays for git's first starts, beyond the 15 s of CI. A first attempt stopped at its time goes on in the
   // background and pushes into its retry's repository, which then finds it no longer empty (#136).
-  test("opened from its repository on another computer: the same project, its files, in step (Q730, Q731)", async () => {
-    await connect(sync());
-    // A developer's own file, which Spaka doesn't sync, doesn't make it look changed (Q724).
-    const dev = developer();
-    write(".github/workflows/deploy.yml", "on: push\n", dev);
-    sh(dev, "add", "-A");
-    sh(dev, "commit", "-qm", "Deploy on push");
-    sh(dev, "push", "-q", "origin", "main");
-    const there = elsewhere();
-    const seen: unknown[] = [];
-    const opened = await there.s.clone({ url: server.url(name), maker }, (found) => {
-      seen.push(found);
-      return there.folder;
-    });
-    expect(seen).toEqual([{ id: project.id, name: "Bakery" }]);
-    expect(opened).toEqual({ id: project.id, name: "Bakery", path: there.folder });
-    expect(readFileSync(join(there.folder, "pages/index.liquid"), "utf8")).toBe("<h1>A bakery</h1>\n");
-    expect(readFileSync(join(there.folder, ".github/workflows/deploy.yml"), "utf8")).toBe("on: push\n");
-    expect(there.s.settings(project.id)).toMatchObject({ branch: "main", lastSynced: 2_000 });
-    expect(there.s.settings(project.id)?.diverged).toBeUndefined();
-    expect(existsSync(join(there.data, project.id, "git"))).toBe(true);
-  }, 45_000);
+  test(
+    "opened from its repository on another computer: the same project, its files, in step (Q730, Q731)",
+    async () => {
+      await connect(sync());
+      // A developer's own file, which Spaka doesn't sync, doesn't make it look changed (Q724).
+      const dev = developer();
+      write(".github/workflows/deploy.yml", "on: push\n", dev);
+      sh(dev, "add", "-A");
+      sh(dev, "commit", "-qm", "Deploy on push");
+      sh(dev, "push", "-q", "origin", "main");
+      const there = elsewhere();
+      const seen: unknown[] = [];
+      const opened = await there.s.clone({ url: server.url(name), maker }, (found) => {
+        seen.push(found);
+        return there.folder;
+      });
+      expect(seen).toEqual([{ id: project.id, name: "Bakery" }]);
+      expect(opened).toEqual({ id: project.id, name: "Bakery", path: there.folder });
+      expect(readFileSync(join(there.folder, "pages/index.liquid"), "utf8")).toBe("<h1>A bakery</h1>\n");
+      expect(readFileSync(join(there.folder, ".github/workflows/deploy.yml"), "utf8")).toBe("on: push\n");
+      expect(there.s.settings(project.id)).toMatchObject({ branch: "main", lastSynced: 2_000 });
+      expect(there.s.settings(project.id)?.diverged).toBeUndefined();
+      expect(existsSync(join(there.data, project.id, "git"))).toBe(true);
+    },
+    slow(45_000),
+  );
 
   test.skipIf(!git)("opened from its repository: a path that steps out of the folder is not written", async () => {
     const g = (input: string | undefined, ...args: string[]) =>

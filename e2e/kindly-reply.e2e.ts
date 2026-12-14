@@ -143,17 +143,17 @@ describe("Kindly's reply card", () => {
         });
         await win.loadURL(url);
         const run = (code: string) => win.webContents.executeJavaScript(code);
-        for (let i = 0; i < 100 && !(await run("!!window.htmx")); i++) await new Promise((r) => setTimeout(r, 50));
+        for (let i = 0; i < 1200 && !(await run("!!window.htmx")); i++) await new Promise((r) => setTimeout(r, 50));
         const filled = await run(fill);
         let sealed = null;
-        for (let i = 0; i < 200 && !sealed; i++) {
+        for (let i = 0; i < 1200 && !sealed; i++) {
           await new Promise((r) => setTimeout(r, 50));
           sealed = await run(sealedCode);
         }
         // Once the sealing has come to rest (about 3 s; longer on a busy runner), for its picture and the seal's
         // place: the seal falls from one and a half times its size, over the lines until it lands.
         let rested = await run(atRest);
-        for (let i = 0; i < 300 && !rested; i++) {
+        for (let i = 0; i < 1200 && !rested; i++) {
           await new Promise((r) => setTimeout(r, 50));
           rested = await run(atRest);
         }

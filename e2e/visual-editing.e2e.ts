@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { slow } from "../apps/desktop/src/main/test-wait.ts";
 import { type LaunchedApp, launchApp, SLOW } from "./app.ts";
 import { previewDriver } from "./preview-driver.ts";
 
@@ -16,6 +17,15 @@ describe("editing in the preview", () => {
   let path: string;
   const { invoke, until, page, input, center, click, typeText, key, drawn, picture } = previewDriver(() => launched);
   const home = () => readFileSync(join(path, "pages/index.liquid"), "utf8");
+  /** Selects what contains the selected element, and waits for the bar drawn for it: a click too many goes past it. */
+  const up = async () => {
+    const drawnAgain = page(`new Promise((done) => {
+      const bar = document.querySelector('spaka-editor').shadowRoot.querySelector('.bar');
+      new MutationObserver((_, seen) => { seen.disconnect(); done(true); }).observe(bar, { childList: true });
+    })`);
+    await click('[data-testid="editor-parent"]', true);
+    await drawnAgain;
+  };
   beforeAll(async () => {
     launched = await launchApp();
     await launched.window.getByTestId("message-input").waitFor();
@@ -115,8 +125,7 @@ describe("editing in the preview", () => {
         `!!document.querySelector('spaka-editor').shadowRoot.querySelector('[data-testid="editor-down"]')`,
       );
       if (isSection) break;
-      await click('[data-testid="editor-parent"]', true);
-      await new Promise((r) => setTimeout(r, 150));
+      await up();
     }
     await picture("editor-section-selected");
     await click('[data-testid="editor-down"]', true);
@@ -136,8 +145,7 @@ describe("editing in the preview", () => {
         await page(`!!document.querySelector('spaka-editor').shadowRoot.querySelector('[data-testid="editor-drag"]')`)
       )
         break;
-      await click('[data-testid="editor-parent"]', true);
-      await new Promise((r) => setTimeout(r, 150));
+      await up();
     }
     const from = await center('[data-testid="editor-drag"]', true);
     const bottom = (await page(
@@ -319,7 +327,7 @@ describe("editing in the preview", () => {
         id = projectId;
       };
       (globalThis as { stopWait?: () => Promise<boolean> }).stopWait = async () => {
-        for (let i = 0; i < 100 && !id; i++) await new Promise((r) => setTimeout(r, 50));
+        for (let i = 0; i < 1200 && !id; i++) await new Promise((r) => setTimeout(r, 50));
         agent.stop = stop;
         return typeof id === "string" && id.length > 0;
       };
@@ -388,7 +396,7 @@ describe("editing in the preview", () => {
       await launched.app.evaluate(() => (globalThis as any).spaka.preview.setPaused(false));
       await click("h1");
       await until(() => drawn(".bar"));
-      const started = Date.now();
+      const started = performance.now();
       const shown = await launched.app.evaluate(async () => {
         // biome-ignore lint/suspicious/noExplicitAny: the main process's globals, set for checks
         const preview = (globalThis as any).spaka.preview;
@@ -403,7 +411,7 @@ describe("editing in the preview", () => {
         return during;
       });
       expect(shown).toBe("chromechrome");
-      expect(Date.now() - started).toBeLessThan(1000);
+      expect(performance.now() - started).toBeLessThan(slow(1000));
       await until(() => drawn(".bar"));
     },
   );
