@@ -160,6 +160,43 @@ export function stop() {
     rmSync(join(path, "pages/hours.liquid"));
   });
 
+  test("edit mode keeps the page a link is still leading to (Q818)", async () => {
+    write("pages/second.liquid", home("Second"));
+    write(
+      "pages/index.liquid",
+      home("Bread since 1953").replace("</main>", `<a id="next" href="/second">Next</a></main>`),
+    );
+    await until(() => page("fetch('/second').then((r) => r.ok)"));
+    await until(() =>
+      page("!!document.getElementById('next') && document.documentElement.hasAttribute('data-spaka-moving')"),
+    );
+    await settled();
+    await launched.app.evaluate(async () => {
+      // biome-ignore lint/suspicious/noExplicitAny: the main process's globals, set for checks
+      const { preview } = (globalThis as any).spaka;
+      const contents = preview.view.webContents as Electron.WebContents;
+      // The website's server takes half a second for the page, as one with a server module may.
+      const http = preview.server.server as import("node:http").Server;
+      const [answer] = http.listeners("request") as ((req: { url?: string }, res: object) => void)[];
+      http.removeAllListeners("request");
+      http.on("request", (req, res) => void setTimeout(() => answer!(req, res), req.url === "/second" ? 500 : 0));
+      const there = new Promise<void>((r) => contents.once("did-stop-loading", () => r()));
+      contents.once("did-start-navigation", () => preview.setMode("edit"));
+      await contents.executeJavaScript("document.getElementById('next').click(), true");
+      await there;
+      http.removeAllListeners("request");
+      http.on("request", answer!);
+    });
+    await settled();
+    expect(await page("[location.pathname, document.querySelector('h1').textContent]")).toEqual(["/second", "Second"]);
+    await invoke("preview:set-mode", "visitor");
+    await invoke("preview:navigate", "/");
+    await until(() => page("location.pathname === '/'"));
+    write("pages/index.liquid", home("Bread since 1953"));
+    rmSync(join(path, "pages/second.liquid"));
+    await until(() => page("!document.getElementById('next')"));
+  });
+
   test("edit mode keeps the page a link led to, while the one before was still loading (Q818)", async () => {
     // An image that never comes: a page with it never stops loading.
     const silent = createServer(() => {});
@@ -173,11 +210,21 @@ export function stop() {
     await until(() => page("fetch('/second').then((r) => r.ok)"));
     // The page's own frame: webContents.executeJavaScript waits for a page to have loaded.
     const inFrame = (code: string) =>
-      launched.app.evaluate(
+      launched.app.evaluate(async (_electron, code) => {
         // biome-ignore lint/suspicious/noExplicitAny: the main process's globals, set for checks
-        (_electron, code) => (globalThis as any).spaka.preview.view.webContents.mainFrame.executeJavaScript(code),
-        code,
-      );
+        const contents = (globalThis as any).spaka.preview.view.webContents as Electron.WebContents;
+        // A document that another replaces never answers: asked again then.
+        let replaced = () => {};
+        const gone = new Promise<undefined>((r) => {
+          replaced = () => r(undefined);
+        });
+        contents.once("did-navigate", replaced);
+        try {
+          return await Promise.race([contents.mainFrame.executeJavaScript(code), gone]);
+        } finally {
+          contents.removeListener("did-navigate", replaced);
+        }
+      }, code);
     const shows = (title: string, moving: boolean) =>
       until(() =>
         inFrame(
@@ -193,12 +240,11 @@ export function stop() {
       await inFrame("document.getElementById('next').click(), true");
       await shows("Second", true);
       await invoke("preview:set-mode", "edit");
-      await until(async () => !(await inFrame("document.documentElement.hasAttribute('data-spaka-moving')")));
-      await until(() => inFrame("!!document.querySelector('h1')"));
-      expect(await inFrame("[location.pathname, document.querySelector('h1').textContent]")).toEqual([
-        "/second",
-        "Second",
-      ]);
+      const shown = () =>
+        inFrame(
+          "!document.documentElement.hasAttribute('data-spaka-moving') && document.querySelector('h1') && [location.pathname, document.querySelector('h1').textContent]",
+        );
+      expect(await until(shown)).toEqual(["/second", "Second"]);
     } finally {
       silent.closeAllConnections();
       silent.close();

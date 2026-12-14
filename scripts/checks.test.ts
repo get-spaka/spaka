@@ -130,12 +130,12 @@ test("fine", async () => { void Promise.reject(new Error("nobody waited")); awai
 
 test("a run cut short, or many files failing at once, stands", () => {
   const files = (n: number) =>
-    Array.from({ length: n }, (_, i) => ({ file: `/r/${i}.test.ts`, tests: ["t"], kept: [] }));
+    Array.from({ length: n }, (_, i) => ({ file: `/r/${i}.test.ts`, tests: [{ id: "1", name: "t" }], kept: [] }));
   const failed = (more: Partial<Failed>): Failed => ({
     complete: true,
     outside: 0,
     files: files(1),
-    passed: {},
+    passed: [],
     ...more,
   });
   expect(again(failed({}))).toEqual(["/r/0.test.ts"]);

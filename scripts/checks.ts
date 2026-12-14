@@ -27,10 +27,11 @@ export function again(failed: Failed | undefined): string[] | undefined {
  * have run and passed, where a file that did not load must have passed some. One skipped the second time (npm out of reach, say) leaves its failure standing.
  */
 export function unproved(first: Failed, second: Failed | undefined): string[] {
+  const passed = new Set(second?.passed);
   return first.files.flatMap(({ file, tests, kept }) => {
-    const passed = second?.passed[file] ?? [];
-    const owed = [...new Set([...tests, ...kept])];
-    return owed.length ? owed.filter((name) => !passed.includes(name)) : passed.length ? [] : [file];
+    const owed = [...tests, ...kept];
+    if (owed.length) return owed.filter((test) => !passed.has(test.id)).map((test) => test.name);
+    return passed.size ? [] : [file];
   });
 }
 
@@ -88,7 +89,8 @@ function main(args: string[]): number {
       return first.status;
     }
     for (const [i, { tests, kept }] of first.failed!.files.entries()) {
-      const what = [...tests, ...(kept.length ? [`what comes before ${kept.join("; ")}`] : [])].join("; ");
+      const namesOf = (list: { name: string }[]) => list.map((test) => test.name).join("; ");
+      const what = [namesOf(tests), kept.length ? `what comes before ${namesOf(kept)}` : ""].filter(Boolean).join("; ");
       const text = `It passed at its second try. Failed at the first: ${what || "the file itself"}`;
       console.log(process.env.GITHUB_ACTIONS ? warning(`Flaky: ${names[i]}`, text) : `Flaky: ${names[i]}. ${text}`);
       if (process.env.GITHUB_STEP_SUMMARY)

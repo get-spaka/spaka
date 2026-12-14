@@ -65,9 +65,17 @@ async function install(folders: PnpmFolders, lockfile: string, scratch: string, 
   if (!run.ok) throw new Error(`${lockfile}: ${run.report.errors.map((e) => e.message).join(" ") || "pnpm stopped"}`);
 }
 
+/** Empties what pnpm notes of the websites it installed in, for its own cleaning: those of a run go with it. */
+function forgetSites() {
+  const { store } = pnpmFolders(SHARED);
+  for (const version of existsSync(store) ? readdirSync(store) : [])
+    rmSync(join(store, version, "projects"), { recursive: true, force: true });
+}
+
 export default async function setup() {
   const now = wanted();
-  if (existsSync(DONE) && readFileSync(DONE, "utf8") === now) return;
+  // As the run ends too, before CI keeps the folder.
+  if (existsSync(DONE) && readFileSync(DONE, "utf8") === now) return forgetSites;
   const started = Date.now();
   const folders = pnpmFolders(SHARED);
   const scratch = mkdtempSync(join(tmpdir(), "spaka-e2e-packages-"));
@@ -85,9 +93,7 @@ export default async function setup() {
     await insist(() => ensurePnpm(folders), over);
     await insist(() => ensureRolldown({ folders, nodeBinDir: dirname(process.execPath) }), over);
     for (const lockfile of lockfiles()) await insist(() => install(folders, lockfile, scratch, stopped.signal), over);
-    // pnpm notes there the websites it installed in, for its own cleaning: these are gone.
-    for (const version of readdirSync(folders.store))
-      rmSync(join(folders.store, version, "projects"), { recursive: true, force: true });
+    forgetSites();
     writeFileSync(DONE, now);
     console.log(`The checks' packages fetched from npm in ${Math.round((Date.now() - started) / 1000)} s`);
   } catch (error) {
@@ -97,4 +103,5 @@ export default async function setup() {
     clearTimeout(limit);
     rmSync(scratch, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
+  return forgetSites;
 }

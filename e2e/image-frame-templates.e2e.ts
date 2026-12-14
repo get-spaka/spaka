@@ -45,18 +45,21 @@ describe("the image frame on the templates' images", () => {
             `(() => { const el = document.querySelector(${JSON.stringify(`img[src^="${c.src}"]`)}); return ${read}; })()`,
           );
         await until(() => img("!!el?.complete"), 60_000);
-        await img("(el.scrollIntoView({ block: 'center' }), true)");
         expect(await img("getComputedStyle(el).borderRadius")).not.toBe("0px");
-        const at = (await until(() =>
-          img(
-            "(() => { const r = el.getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; })()",
-          ),
-        )) as { x: number; y: number };
-        await input([
-          { type: "mouseMove", ...at },
-          { type: "mouseDown", ...at, button: "left", clickCount: 1 },
-          { type: "mouseUp", ...at, button: "left", clickCount: 1 },
-        ]);
+        const select = async () => {
+          await img("(el.scrollIntoView({ block: 'center' }), true)");
+          const at = (await until(() =>
+            img(
+              "(() => { const r = el.getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; })()",
+            ),
+          )) as { x: number; y: number };
+          await input([
+            { type: "mouseMove", ...at },
+            { type: "mouseDown", ...at, button: "left", clickCount: 1 },
+            { type: "mouseUp", ...at, button: "left", clickCount: 1 },
+          ]);
+        };
+        await select();
         await until(() =>
           page(`!!document.querySelector('spaka-editor').shadowRoot.querySelector('[data-testid="editor-frame"]')`),
         );
@@ -88,7 +91,12 @@ describe("the image frame on the templates' images", () => {
           if (written()) return true;
           const open = () => drawn('[data-testid="frame-pop"]') as Promise<boolean>;
           if (!(await open())) {
-            if (!(await drawn(".bar"))) return false;
+            // Its place in the file moved as it was saved: another element may be selected in its stead, or none.
+            const button = `document.querySelector('spaka-editor').shadowRoot.querySelector('[data-testid="editor-frame"]')`;
+            if (!(await drawn(".bar")) || !(await page(`!!${button}`))) {
+              await select();
+              if (!(await soon(() => page(`!!${button}`) as Promise<boolean>))) return false;
+            }
             await click('[data-testid="editor-frame"]', true);
             if (!(await soon(open))) return false;
           }

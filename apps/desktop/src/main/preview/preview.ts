@@ -865,9 +865,11 @@ export class Preview {
         this.openOutside(details.url);
       }
     });
-    // `going` ends as its page is there, however long what it shows takes to load, or as another page is gone to.
+    // `going` is the page on its way, whoever asked for it: navigate(), a link, the page itself. It ends as that
+    // page is there, however long what it shows takes to load.
     contents.on("did-start-navigation", (details) => {
-      if (details.isMainFrame && !details.isSameDocument && details.url !== this.going) this.going = undefined;
+      if (!details.isMainFrame || details.isSameDocument) return;
+      this.going = details.url.startsWith(`${this.origin}/`) ? details.url : undefined;
     });
     const navigated = (url: string) => {
       if (url === this.going) this.going = undefined;
