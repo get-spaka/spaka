@@ -2,8 +2,8 @@
 // that has server modules, started at the first page or form that needs one.
 // Spaka's Node (Electron run as Node) runs out/hosts/modules.mjs under Node's
 // permissions, reading the project and writing only the site's folder and
-// database in Spaka's data; on macOS, inside a sandbox profile of Spaka's own
-// too. Its environment holds the site's secrets alone. It answers over Node's
+// database in Spaka's data; inside Spaka's sandbox too, a profile on macOS, a
+// restricted token on Windows, bubblewrap on Linux. Its environment holds the site's secrets alone. It answers over Node's
 // IPC channel, and is started again once server/, package.json or the
 // lockfile change. A site whose modules have scheduled tasks keeps it
 // running while the site is open: the tasks run there at their time (Q637).
@@ -21,7 +21,7 @@ import {
   type OutboxMail,
   wireRequest,
 } from "@spaka/runtime/node";
-import { confinedProfile, sandboxAvailable } from "../agent/pi/shell";
+import { confinedProfile, seatbeltAvailable } from "../agent/pi/shell";
 import type { Confine } from "../agent/windows-sandbox";
 import { log } from "../log";
 
@@ -54,7 +54,7 @@ export type ServerProcessOptions = {
   readable?: string[];
   /** Checks: how many milliseconds a minute of the scheduled tasks lasts (Q705); unset, a real minute. */
   taskMinuteMs?: number;
-  /** On Windows, Spaka's sandbox (ADR 0019, Q610), which runs the process under a restricted token. */
+  /** On Windows and Linux, Spaka's sandbox (ADR 0019, Q610; ADR 0025), which the process runs in. */
   confine?: Confine;
   platform?: NodeJS.Platform;
   /** How long a call may take before the process is stopped and started again. */
@@ -405,7 +405,7 @@ export class ServerProcess implements ServerHost {
       join(db, "data.sqlite"),
     ];
     const [file, args] =
-      sandboxAvailable(platform) && platform === process.platform
+      seatbeltAvailable(platform) && platform === process.platform
         ? [
             "/usr/bin/sandbox-exec",
             [
@@ -419,10 +419,11 @@ export class ServerProcess implements ServerHost {
               ...node,
             ],
           ]
-        : this.o.confine && platform === "win32"
+        : this.o.confine && platform !== "darwin"
           ? await this.confined(executable, node, {
               write: [files, db],
               read: [root, hostDir, ...(this.o.readable ?? [])],
+              ipc: true,
             })
           : [executable, node];
     const secrets = this.o.secrets?.() ?? {};
@@ -489,7 +490,7 @@ export class ServerProcess implements ServerHost {
     });
   }
 
-  /** The command under Windows's sandbox, its folders granted; refused if the process was stopped meanwhile. */
+  /** The command under Windows' or Linux's sandbox, its folders granted; refused if the process was stopped meanwhile. */
   private async confined(...[file, args, needs]: Parameters<Confine>): Promise<[string, string[]]> {
     const restarts = this.restarts;
     const command = await this.o.confine!(file, args, needs);

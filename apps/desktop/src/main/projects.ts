@@ -56,6 +56,11 @@ export class Projects {
       .sort((a, b) => b.updatedAt - a.updatedAt);
   }
 
+  /** The folders of every known project, there or not. */
+  folders(): string[] {
+    return this.entries().map((e) => e.path);
+  }
+
   /** When the project's website last changed: its history's latest snapshot, if it has one. */
   private changedAt(id: string): number | undefined {
     try {

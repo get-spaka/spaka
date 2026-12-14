@@ -6,7 +6,7 @@ import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "rolldown";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { builtSandbox } from "../agent/sandbox-for-tests";
+import { builtSandbox, linuxConfineForTests } from "../agent/sandbox-for-tests";
 import { type Confine, windowsConfine } from "../agent/windows-sandbox";
 import { ServerProcess, type ServerSaid } from "./server-process";
 
@@ -16,7 +16,7 @@ const electron = createRequire(import.meta.url)("electron") as string;
 let hostFile = "";
 let scratch = "";
 const processes: ServerProcess[] = [];
-// On Windows, every check runs the process under Spaka's sandbox, as the app does (ADR 0019, Q610).
+// On Windows and Linux, every check runs the process under Spaka's sandbox, as the app does (ADR 0019, Q610; ADR 0025).
 let confine: Confine | undefined;
 
 beforeAll(async () => {
@@ -35,6 +35,7 @@ beforeAll(async () => {
     await sandboxed.ready;
     confine = sandboxed;
   }
+  if (process.platform === "linux") confine = linuxConfineForTests(scratch);
 }, 120_000);
 
 afterAll(() => {
@@ -59,7 +60,7 @@ function site(files: Record<string, string>, options: { secrets?: Record<string,
     dbFile: join(root, "..", `${basename(root)}-db`, "data.sqlite"),
     hostFile,
     executable: electron,
-    readable: [electron.replace(/\/Contents\/MacOS\/[^/]+$/, "")],
+    readable: [process.platform === "linux" ? dirname(electron) : electron.replace(/\/Contents\/MacOS\/[^/]+$/, "")],
     data: () => ({
       list: async (name) => [{ title: `a record of ${name}` }],
       add: async (name, fields) => {
@@ -356,6 +357,8 @@ describe("the preview's server process (ADR 0014)", () => {
                   .filter(
                     (k) =>
                       !k.startsWith("__CF") &&
+                      // The folder it starts in, which Linux's sandbox says.
+                      k !== "PWD" &&
                       !/^(systemroot|windir|temp|tmp|homedrive|homepath|logonserver|path|systemdrive|userdomain|username|userprofile)$/i.test(
                         k,
                       ),
@@ -388,31 +391,28 @@ describe("the preview's server process (ADR 0014)", () => {
 
   // Node's permissions follow a link placed in the project to outside it
   // (docs/spikes/packages.md); the operating system's confinement does not.
-  test.runIf(process.platform === "darwin" || process.platform === "win32")(
-    "reads nothing outside the project through a link placed in it",
-    async () => {
-      const outside = mkdtempSync(join(homedir(), ".spaka-server-link-"));
-      writeFileSync(join(outside, "secret.txt"), "the maker's file");
-      try {
-        const { server, root } = site({
-          "server/link.js": `
+  test("reads nothing outside the project through a link placed in it", async () => {
+    const outside = mkdtempSync(join(homedir(), ".spaka-server-link-"));
+    writeFileSync(join(outside, "secret.txt"), "the maker's file");
+    try {
+      const { server, root } = site({
+        "server/link.js": `
             import { readFileSync } from "node:fs";
             import { join } from "node:path";
             export async function load(args) {
               try { return readFileSync(join(args.root, "linked", "secret.txt"), "utf8"); } catch (e) { return e.code ?? e.message; }
             }`,
-        });
-        // A junction on Windows, which needs no privilege; a link to a folder elsewhere.
-        symlinkSync(outside, join(root, "linked"), process.platform === "win32" ? "junction" : "dir");
-        const seen = await server.load("link", { root: realpathSync(root) });
-        expect(seen).not.toBe("the maker's file");
-        expect(seen).toMatch(/^(EPERM|EACCES|ERR_ACCESS_DENIED)$/);
-      } finally {
-        rmSync(outside, { recursive: true, force: true });
-      }
-    },
-    30_000,
-  );
+      });
+      // A junction on Windows, which needs no privilege; a link to a folder elsewhere.
+      symlinkSync(outside, join(root, "linked"), process.platform === "win32" ? "junction" : "dir");
+      const seen = await server.load("link", { root: realpathSync(root) });
+      expect(seen).not.toBe("the maker's file");
+      // On Linux what the link leads to is not there.
+      expect(seen).toMatch(/^(EPERM|EACCES|ENOENT|ERR_ACCESS_DENIED)$/);
+    } finally {
+      rmSync(outside, { recursive: true, force: true });
+    }
+  }, 30_000);
 
   test("says where a module failed, what it printed, and starts again after one that hangs or a crash", async () => {
     const { server, said } = site(

@@ -4,12 +4,14 @@
 // and Spaka's own Node, not the maker's other files: the same confinement as
 // the official binary's sandbox gives Claude (confinement.ts). On Windows it
 // runs Windows PowerShell under Spaka's restricted token, the same as Claude's
-// PowerShell tool there (ADR 0019, Q606).
+// PowerShell tool there (ADR 0019, Q606). On Linux it runs bash under Spaka's
+// bubblewrap (ADR 0025).
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { realpathSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { systemTmp } from "../confinement";
+import type { LinuxConfine } from "../linux-sandbox";
 import { type Confine, longPath } from "../windows-sandbox";
 
 export type ShellPlace = {
@@ -20,6 +22,8 @@ export type ShellPlace = {
   skillsDir?: string;
   /** On Windows, Spaka's sandbox and the PowerShell it runs the commands in (Q606). */
   windows?: WindowsShell;
+  /** On Linux, Spaka's sandbox (ADR 0025). */
+  linux?: LinuxShell;
 };
 
 export type WindowsShell = {
@@ -30,8 +34,14 @@ export type WindowsShell = {
   tmp: string;
 };
 
-/** Whether this system has the sandbox-exec profile the shell runs in: macOS. */
-export const sandboxAvailable = (platform = process.platform) => platform === "darwin";
+export type LinuxShell = {
+  confine: LinuxConfine;
+  /** The agent's temporary folder, /tmp for its commands: the maker's own /tmp is hidden from them. */
+  tmp: string;
+};
+
+/** Whether this system has sandbox-exec (Seatbelt), whose profile the shell runs in: macOS. */
+export const seatbeltAvailable = (platform = process.platform) => platform === "darwin";
 
 const real = (path: string) => {
   try {
@@ -147,7 +157,17 @@ async function shellCommand(
   place: ShellPlace,
   env: Record<string, string>,
 ): Promise<{ file: string; args: string[]; env: Record<string, string>; script?: string }> {
-  const { windows } = place;
+  const { windows, linux } = place;
+  if (linux) {
+    const [file, args] = await linux.confine("/bin/bash", ["-c", command], {
+      write: [place.projectDir],
+      read: [...place.readable, ...(place.skillsDir ? [place.skillsDir] : [])],
+      // The website's installed packages: Spaka alone writes them (ADR 0013).
+      readOnly: [join(real(place.projectDir), "node_modules")],
+      tmp: linux.tmp,
+    });
+    return { file, args, env: { ...env, TMPDIR: "/tmp", PWD: real(place.projectDir) } };
+  }
   if (!windows)
     return {
       file: "/usr/bin/sandbox-exec",
@@ -167,8 +187,8 @@ async function shellCommand(
 
 /**
  * Runs one command in the project folder, confined: bash in the sandbox on
- * macOS, PowerShell under Spaka's sandbox on Windows; its output, cut to the
- * last 30,000 characters.
+ * macOS and Linux, PowerShell under Spaka's sandbox on Windows; its output, cut
+ * to the last 30,000 characters.
  */
 export async function runShell(
   command: string,

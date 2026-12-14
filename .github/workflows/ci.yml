@@ -153,20 +153,20 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
-      # Spaka's sandbox launcher for Windows (ADR 0019), kept from a run whose source was the same:
-      # zig's first build takes one to two minutes on a runner (Q704).
-      - name: Restore Spaka's sandbox launcher
+      # Spaka's sandbox for Windows (ADR 0019) and Linux (ADR 0025), kept from a run whose source was the
+      # same: zig's first build takes one to two minutes on a runner (Q704).
+      - name: Restore Spaka's sandbox
         id: sandbox
-        if: runner.os == 'Windows'
+        if: runner.os != 'macOS'
         uses: actions/cache@v6
         with:
           path: |
             apps/desktop/out/sandbox
             apps/desktop/out/sandbox.sha256
-          key: sandbox-${{ hashFiles('apps/desktop/native/windows-sandbox/**', 'apps/desktop/scripts/build-sandbox.mjs') }}-zig-0.17.0
+          key: sandbox-${{ runner.os }}-${{ hashFiles('apps/desktop/native/**', 'apps/desktop/scripts/build-sandbox.mjs', 'apps/desktop/scripts/build-linux-sandbox.mjs') }}-zig-0.17.0
       # zig builds it otherwise (scripts/build-sandbox.mjs).
       - uses: mlugg/setup-zig@v2
-        if: runner.os == 'Windows' && steps.sandbox.outputs.cache-hit != 'true'
+        if: runner.os != 'macOS' && steps.sandbox.outputs.cache-hit != 'true'
         with:
           version: 0.17.0
       - run: pnpm install --frozen-lockfile
@@ -179,6 +179,16 @@ jobs:
       - name: Build Spaka's sandbox launcher
         if: runner.os == 'Windows'
         run: node apps/desktop/scripts/build-sandbox.mjs --required
+      # Ubuntu refuses user namespaces to a program without a profile that allows them: this one is as
+      # the package's will be, so that the tests run with the restriction on.
+      - name: Build Spaka's sandbox for Linux, and let it start
+        if: runner.os == 'Linux'
+        run: |
+          node apps/desktop/scripts/build-linux-sandbox.mjs --required
+          printf 'abi <abi/4.0>,\ninclude <tunables/global>\nprofile spaka-sandbox "%s" flags=(unconfined) {\n  userns,\n}\n' \
+            "$PWD/apps/desktop/out/sandbox/bwrap" | sudo tee /etc/apparmor.d/spaka-sandbox
+          sudo apparmor_parser -r /etc/apparmor.d/spaka-sandbox
+          sysctl kernel.apparmor_restrict_unprivileged_userns
       - run: pnpm exec vitest run ${{ github.ref == 'refs/heads/main' && '--bail 1' || '' }}
       - name: Package the app, unsigned
         if: runner.os != 'Linux'
@@ -200,9 +210,8 @@ jobs:
   # runners are the quickest to come, the cheapest and the most numerous (twenty
   # at once, against five macOS for the whole organization), so a pull request
   # learns in a few minutes, from eight shards, what its change broke. The app
-  # runs on a virtual screen (xvfb); its server modules unconfined, Linux having
-  # neither macOS's sandbox-exec nor Spaka's launcher for Windows, which the
-  # checks on macOS and Windows keep checking (Q753).
+  # runs on a virtual screen (xvfb), its agent's shell and its server modules
+  # under Spaka's bubblewrap (ADR 0025).
   e2e-linux:
     needs: changes
     if: needs.changes.outputs.tests == 'true'
@@ -222,6 +231,19 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
+      - name: Restore Spaka's sandbox
+        id: sandbox
+        uses: actions/cache@v6
+        with:
+          path: |
+            apps/desktop/out/sandbox
+            apps/desktop/out/sandbox.sha256
+          key: sandbox-${{ runner.os }}-${{ hashFiles('apps/desktop/native/**', 'apps/desktop/scripts/build-sandbox.mjs', 'apps/desktop/scripts/build-linux-sandbox.mjs') }}-zig-0.17.0
+      # zig builds it otherwise, with the app (scripts/build-linux-sandbox.mjs).
+      - uses: mlugg/setup-zig@v2
+        if: steps.sandbox.outputs.cache-hit != 'true'
+        with:
+          version: 0.17.0
       - run: pnpm install --frozen-lockfile
       # Ubuntu keeps unprivileged programs from the user namespaces Electron's own sandbox starts in.
       - name: Let Electron start its sandbox, and give it a virtual screen
@@ -287,7 +309,7 @@ jobs:
           path: |
             apps/desktop/out/sandbox
             apps/desktop/out/sandbox.sha256
-          key: sandbox-${{ hashFiles('apps/desktop/native/windows-sandbox/**', 'apps/desktop/scripts/build-sandbox.mjs') }}-zig-0.17.0
+          key: sandbox-${{ runner.os }}-${{ hashFiles('apps/desktop/native/**', 'apps/desktop/scripts/build-sandbox.mjs', 'apps/desktop/scripts/build-linux-sandbox.mjs') }}-zig-0.17.0
       # zig builds Spaka's sandbox launcher for Windows (ADR 0019, scripts/build-sandbox.mjs) when it was not kept.
       - uses: mlugg/setup-zig@v2
         if: runner.os == 'Windows' && steps.sandbox.outputs.cache-hit != 'true'

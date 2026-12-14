@@ -56,7 +56,7 @@ import {
 } from "./context";
 import { familyOf, lightestThinking, type PiAccount, parseModelId, piModel, thinkingFor } from "./models";
 import type { PiRecorder } from "./replay";
-import { sandboxAvailable, type WindowsShell } from "./shell";
+import { type LinuxShell, seatbeltAvailable, type WindowsShell } from "./shell";
 import {
   type Answered,
   canonicalTool,
@@ -86,10 +86,12 @@ export type PiDeps = {
   skills?: SessionDeps["skills"];
   /** How requests name the app to providers. */
   identity?: ClientIdentity;
-  /** Whether the agent gets a shell: in Spaka's sandbox, on macOS (Q278) and Windows (Q606). */
+  /** Whether the agent gets a shell: in Spaka's sandbox, on macOS (Q278), Windows (Q606) and Linux (ADR 0025). */
   shell?: boolean;
   /** On Windows, Spaka's sandbox and the PowerShell the shell is (ADR 0019). */
   windowsShell?: WindowsShell;
+  /** On Linux, Spaka's sandbox (ADR 0025). */
+  linuxShell?: LinuxShell;
   /** The maker's connectors that are on for a project (ADR 0010, Q277), with their secrets. */
   connectorServers?: {
     servers(project: { id: string; path: string }): Record<string, McpConfig>;
@@ -305,13 +307,15 @@ export class PiSession implements AgentRunner {
 
   /**
    * The agent's shell, in Spaka's sandbox: bash under its sandbox-exec
-   * profile on macOS (Q278), PowerShell under its restricted token on Windows
-   * (Q606); elsewhere none.
+   * profile on macOS (Q278) or its bubblewrap on Linux (ADR 0025), PowerShell
+   * under its restricted token on Windows (Q606).
    */
   private shell(skillsDir: string | undefined) {
     if (this.deps.shell === false) return undefined;
     const place = { projectDir: this.project.path, readable: this.deps.readable, skillsDir };
-    if (sandboxAvailable()) return { place, env: this.deps.env };
+    if (seatbeltAvailable()) return { place, env: this.deps.env };
+    const linux = process.platform === "linux" ? this.deps.linuxShell : undefined;
+    if (linux) return { place: { ...place, linux }, env: this.deps.env };
     const windows = process.platform === "win32" ? this.deps.windowsShell : undefined;
     return windows ? { place: { ...place, windows }, env: this.deps.env } : undefined;
   }

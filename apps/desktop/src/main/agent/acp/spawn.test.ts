@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, test } from "vitest";
-import { sandboxAvailable } from "../pi/shell";
+import { seatbeltAvailable } from "../pi/shell";
 import { agyProfile } from "./spawn";
 
 let dir: string | undefined;
@@ -12,7 +12,7 @@ afterEach(() => {
   dir = undefined;
 });
 
-test.runIf(sandboxAvailable())(
+test.runIf(seatbeltAvailable())(
   "Antigravity's sandbox: it writes the website, never its installed packages (ADR 0013)",
   () => {
     dir = realpathSync(mkdtempSync(join(tmpdir(), "spaka-agy-")));
