@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { query } from "@anthropic-ai/claude-agent-sdk";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { Skills } from "../skills/skills";
+import { slow } from "../test-wait";
 import { agentBinary, cleanEnv } from "./confinement";
 import { fakeApi } from "./fake-messages-api";
 import { AgentSession } from "./session";
@@ -82,5 +83,5 @@ test.skipIf(process.platform === "win32")(
     expect(JSON.stringify(api.seen.messages)).toContain("Write warmly.");
     for (const name of ["PreToolUse", "PostToolUse", "inline"]) expect(existsSync(join(ran, name)), name).toBe(false);
   },
-  120_000,
+  slow(120_000),
 );

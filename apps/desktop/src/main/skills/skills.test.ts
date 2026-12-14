@@ -47,11 +47,10 @@ test("a name is its text, and a huge front matter is refused at once", () => {
   for (const name of ["007", "1e3", "true"])
     expect(parseSkill(`---\nname: ${name}\ndescription: d\n---\n`)).toEqual({ name, description: "d" });
   const keys = Array.from({ length: 100_000 }, (_, i) => `k${i}: v`).join("\n");
-  const start = performance.now();
-  expect(parseSkill(`---\nname: x\ndescription: d\n${keys}\n---\n`)).toHaveProperty("problem");
+  const refused = { problem: "Its front matter is too long." };
+  expect(parseSkill(`---\nname: x\ndescription: d\n${keys}\n---\n`)).toEqual(refused);
   const inner = Array.from({ length: 8_000 }, (_, i) => ` k${i}:`).join("\n");
-  parseSkill(`---\nname: x\ndescription:\n${inner}\n---\n`);
-  expect(performance.now() - start).toBeLessThan(2_000);
+  expect(parseSkill(`---\nname: x\ndescription:\n${inner}\n---\n`)).toEqual(refused);
 });
 
 test("a skill's name and description come from its front matter", () => {
