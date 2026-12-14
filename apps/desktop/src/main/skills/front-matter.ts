@@ -13,37 +13,50 @@ export type SkillFront = {
 };
 
 const FRONT = /^---\r?\n([\s\S]*?)\r?\n---/;
+/** Far more than a skill says of itself: past it, the text is not a front matter to read. */
+const MAX_FRONT = 64 * 1024;
 
 /** A skill's name and description, from the text of its SKILL.md. */
 export function parseSkill(text: string): SkillFront | { problem: string } {
   const front = FRONT.exec(text)?.[1];
   if (!front) return { problem: "SKILL.md does not start with a front matter block (--- … ---)." };
-  const fields = fieldsOf(front);
-  const said = (key: string) => {
-    const value = fields[key];
-    return typeof value === "string" || typeof value === "number" ? String(value).replace(/\s+/g, " ").trim() : "";
-  };
+  if (front.length > MAX_FRONT) return { problem: "Its front matter is too long." };
+  const said = (key: string) => field(front, key).replace(/\s+/g, " ").trim();
   const name = said("name");
   if (!SKILL_NAME.test(name) || name.length > 64)
     return { problem: "Its name must be lowercase letters, digits and hyphens, at most 64 characters." };
   if (!said("description")) return { problem: "SKILL.md has no description." };
   // Claude's own field for when to read it: told with the rest, to every agent.
   const description = [said("description"), said("when_to_use")].filter(Boolean).join(" ");
-  return { name, description, ...(fields["disable-model-invocation"] === true ? { manual: true as const } : {}) };
+  const manual = /^(true|yes|on)$/i.test(said("disable-model-invocation"));
+  return { name, description, ...(manual ? { manual: true as const } : {}) };
 }
 
-function fieldsOf(front: string): Record<string, unknown> {
+/**
+ * One field of a front matter: its line and the indented ones that follow, read
+ * as YAML by itself, so that a mistake in another field takes nothing from it.
+ * What is not YAML, often a colon in a description with no quotes ("Use it for:
+ * menus"), is the text as it is written.
+ */
+function field(front: string, key: string): string {
+  const lines = front.split(/\r?\n/);
+  const starts = new RegExp(`^(["']?)${key}\\1[ \\t]*:(?=\\s|$)`);
+  // Written twice, the last one counts, as for the agents' kits.
+  const at = lines.findLastIndex((line) => starts.test(line));
+  if (at < 0) return "";
+  const rest = lines.slice(at + 1);
+  const end = rest.findIndex((line) => /^\S/.test(line));
+  const value = [lines[at]!.replace(starts, ""), ...(end < 0 ? rest : rest.slice(0, end))];
   try {
-    const fields: unknown = parse(front, { logLevel: "error" });
-    if (fields && typeof fields === "object") return fields as Record<string, unknown>;
-  } catch {
-    // Often a colon in a description with no quotes, "Use it for: menus": each line is then a field, as it is written.
-  }
-  const lines = front.split(/\r?\n/).flatMap((line) => {
-    const [, key, value] = /^([\w-]+):[ \t]*(.*)$/.exec(line) ?? [];
-    return key ? [[key, value!.trim().replace(/^(["'])([\s\S]*)\1$/, "$2")] as const] : [];
-  });
-  return Object.fromEntries(lines);
+    // Every plain value as its text: 007 is a name, not seven.
+    const read: unknown = parse(`_:${value.join("\n")}`, { schema: "failsafe", uniqueKeys: false, logLevel: "error" });
+    const text = (read as { _?: unknown })._;
+    if (typeof text === "string") return text;
+  } catch {}
+  return value
+    .join(" ")
+    .trim()
+    .replace(/^(["'])([\s\S]*)\1$/, "$2");
 }
 
 /**
@@ -57,6 +70,10 @@ export function skillFile({ name, description, manual }: SkillFront, body: strin
   const head = [`name: ${name}`, `description: ${quoted}`, ...(manual ? ["disable-model-invocation: true"] : [])];
   return `---\n${head.join("\n")}\n---\n\n${body.trimStart()}`;
 }
+
+/** A skill's description as Spaka lists it to the agents that have no field of their own for one the maker alone starts. */
+export const listedAs = ({ description, manual }: SkillFront) =>
+  manual ? `${description} (Only when the maker asks for this skill.)` : description;
 
 /** The text of a SKILL.md after its front matter. */
 export const skillBody = (text: string) => text.replace(FRONT, "");
