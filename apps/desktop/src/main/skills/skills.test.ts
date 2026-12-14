@@ -70,6 +70,25 @@ test("adding copies the folder in, replacing a skill of the same name; removing 
   expect(() => skills.remove("app", "../x")).toThrow();
 });
 
+test("of a skill's front matter, the agent gets the name and the description alone", () => {
+  const skills = join(project, ".spaka/skills");
+  skill(skills, "tone", "d");
+  writeFileSync(
+    join(skills, "tone", "SKILL.md"),
+    '---\r\nname: tone\r\nhooks: {}\r\ndescription: "Warm: a \\"shop\\""\r\nallowed-tools: Bash\r\n---\r\nWrite warmly.\r\n---\r\nmore',
+  );
+  skill(skills, "unclosed", "d");
+  writeFileSync(
+    join(skills, "unclosed", "SKILL.md"),
+    "---\nname: unclosed\ndescription: d\n---x\nhooks: {}\n---\nText.",
+  );
+  const { dir } = new Skills(bundled, app).assemble(project, join(root, "assembled"));
+  const read = (name: string) => readFileSync(join(dir, "project", "skills", name, "SKILL.md"), "utf8");
+  expect(read("tone")).toMatch(/^---\nname: tone\ndescription: ".*"\n---\n\nWrite warmly\.\r\n---\r\nmore$/);
+  // What follows the front matter Spaka read is text, whatever it looks like.
+  expect(read("unclosed")).toBe('---\nname: unclosed\ndescription: "d"\n---\n\nx\nhooks: {}\n---\nText.');
+});
+
 test("the assembled plugins hold skill folders only: no links, no hidden files", () => {
   const secret = join(root, "secret.txt");
   writeFileSync(secret, "secret");

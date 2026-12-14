@@ -95,6 +95,8 @@ export function confinement({
       disableClaudeAiConnectors: true,
       syncClaudeAiSkills: false,
       syncClaudeAiPlugins: false,
+      // A skill is read: the agent runs its scripts with its shell, or not at all (ADR 0010).
+      disableSkillShellExecution: true,
       // The binary's memory is keyed by the enclosing git repository.
       autoMemoryEnabled: false,
       // A question waits for the maker as long as it takes (Q283).

@@ -137,7 +137,10 @@ export class Skills {
       );
       for (const skill of skills) {
         try {
-          copySkill(skill.path, join(plugin, "skills", skill.name));
+          const target = join(plugin, "skills", skill.name);
+          copySkill(skill.path, target);
+          const file = join(target, "SKILL.md");
+          writeFileSync(file, textOnly(skill, readFileSync(file, "utf8")));
           enabled.push(`${origin}:${skill.name}`);
         } catch {
           // A skill too large or unreadable is left out; the others still load.
@@ -177,6 +180,17 @@ export class Skills {
     if (!projectDir) throw new Error("No project is open.");
     return join(projectDir, PROJECT_SKILLS);
   }
+}
+
+/**
+ * A skill's SKILL.md as the agent gets it, whoever wrote it: its name, its
+ * description and its text. The kits read other fields, each its own, which
+ * may do more than tell the agent something. Its closing line is written anew:
+ * "---x" closes it for Spaka, not for every reader.
+ */
+function textOnly({ name, description }: { name: string; description: string }, text: string): string {
+  const body = text.replace(/^---\r?\n[\s\S]*?\r?\n---/, "");
+  return `---\nname: ${name}\ndescription: ${JSON.stringify(description)}\n---\n\n${body.trimStart()}`;
 }
 
 /** The skills the website's plugins' notes make, those with a note. */
