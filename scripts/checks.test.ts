@@ -128,6 +128,36 @@ test("fine", async () => { void Promise.reject(new Error("nobody waited")); awai
   slow(60_000),
 );
 
+test(
+  "a file that could not start, and a test with another's name, are owed their own pass",
+  () => {
+    const marker = JSON.stringify(join(dir, "marker"));
+    const before = `import { existsSync, writeFileSync } from "node:fs";
+import { beforeAll, expect, test } from "vitest";
+const again = existsSync(${marker});
+writeFileSync(${marker}, "");
+`;
+    const file = checks({
+      "file.test.mjs": `${before}beforeAll(() => { if (!again) throw new Error("not started"); });
+test("fine", () => {});
+test.skipIf(again)("inner", () => {});
+`,
+    });
+    expect(file.status, file.out).toBe(1);
+    expect(file.out).toContain("not run at the second: inner");
+    rmSync(join(dir, "file.test.mjs"));
+    rmSync(join(dir, "marker"));
+    const twins = checks({
+      "twins.test.mjs": `${before}test("twin", () => {});
+test.skipIf(again)("twin", () => expect(1).toBe(2));
+`,
+    });
+    expect(twins.status, twins.out).toBe(1);
+    expect(twins.out).toContain("not run at the second: twin");
+  },
+  slow(60_000),
+);
+
 test("a run cut short, or many files failing at once, stands", () => {
   const files = (n: number) =>
     Array.from({ length: n }, (_, i) => ({ file: `/r/${i}.test.ts`, tests: [{ id: "1", name: "t" }], kept: [] }));
