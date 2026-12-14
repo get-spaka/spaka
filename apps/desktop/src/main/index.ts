@@ -81,7 +81,7 @@ import { AgentAuth } from "./agent/auth";
 import { claudeModelName, claudeReplacement } from "./agent/claude-models";
 import { agentBinary, appBundle, cleanEnv, nodeLauncher, withPathFirst } from "./agent/confinement";
 import { instructionsFor } from "./agent/instructions";
-import { emptied, linuxConfine, linuxSandbox, makersFolders } from "./agent/linux-sandbox";
+import { freshFolder, linuxConfine, linuxSandbox, placesToHide } from "./agent/linux-sandbox";
 import { namingModelFor, namingOffered } from "./agent/naming";
 import { PiAccounts } from "./agent/pi/accounts";
 import { VaultSignIns } from "./agent/pi/connectors";
@@ -575,10 +575,10 @@ async function main() {
   // program that needs it waits for the answer, and is refused when it is no (Q816).
   const linux = linuxTools
     ? (() => {
-        // The agent's own temporary folder, emptied at each start: the system's is every account's.
+        // The agent's own temporary folder, made anew at each start: the system's is every account's.
         const tmp = join(userData, "agent-tmp");
-        const notEmptied = emptied(tmp);
-        if (notEmptied) log("app", "agent's temporary folder not emptied", { error: notEmptied });
+        const notFresh = freshFolder(tmp);
+        if (notFresh) log("app", "agent's temporary folder not made anew", { error: notFresh });
         // The maker's folders that the desktop may have outside the home.
         const named = (
           ["appData", "desktop", "documents", "downloads", "music", "pictures", "videos"] as const
@@ -591,13 +591,15 @@ async function main() {
         });
         const confine = linuxConfine(linuxTools, {
           // The projects opened from elsewhere too: one's agent sees no other.
-          hidden: () => [
-            homedir(),
-            userData,
-            env.projectsDir,
-            ...makersFolders(process.env, named),
-            ...projects.folders(),
-          ],
+          hidden: () =>
+            placesToHide({
+              home: homedir(),
+              dataDir: userData,
+              projectsDir: env.projectsDir,
+              projects: projects.folders(),
+              named,
+              env: process.env,
+            }),
           checkDir: userData,
           node: { executable: process.execPath, readable: [appBundle()] },
         });

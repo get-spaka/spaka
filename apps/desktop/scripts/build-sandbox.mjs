@@ -8,7 +8,7 @@
 // to two minutes (Q704).
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildLinuxSandbox } from "./build-linux-sandbox.mjs";
@@ -51,6 +51,8 @@ try {
   process.exit(0);
 }
 
+// Nothing of Linux's sandbox, built here before, ships with the Windows app.
+if (existsSync(join(out, "bwrap"))) rmSync(out, { recursive: true });
 mkdirSync(join(out, "shell"), { recursive: true });
 execFileSync(
   "zig",

@@ -5,8 +5,8 @@
 // command outside. Nothing runs unconfined where it does not start (Q816): a
 // real confined program is tried before the first one.
 import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import {
-  chmodSync,
   closeSync,
   existsSync,
   lstatSync,
@@ -16,11 +16,12 @@ import {
   readdirSync,
   readFileSync,
   realpathSync,
+  renameSync,
   rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, isAbsolute, join } from "node:path";
+import { basename, dirname, isAbsolute, join } from "node:path";
 import type { Grants } from "./windows-sandbox";
 
 export type LinuxSandbox = {
@@ -113,7 +114,36 @@ function linksTo(path: string, found = new Map<string, string>()): Map<string, s
 
 const real = (path: string) => (existsSync(path) ? realpathSync(path) : path);
 
-const isFolder = (path: string) => !!statSync(path, { throwIfNoEntry: false })?.isDirectory();
+/** The folders no mount may replace whole: the system would go with them. */
+const holdsSystem = (dir: string) =>
+  ["/usr", "/etc", "/opt", "/var/lib"].map(real).some((system) => inside(system, dir));
+
+/**
+ * Where to mount an empty folder for a place to be hidden: its real path, or
+ * none when there is no folder there. A place that cannot be looked at (rights
+ * taken away, a loop of links, a dead network disk) is hidden with the nearest
+ * folder above it that can, rather than left to a program that may give the
+ * rights back, and without refusing every program for it.
+ */
+function emptyPlace(dir: string): string | undefined {
+  for (let at = dir; ; at = dirname(at)) {
+    try {
+      const found = statSync(at, { throwIfNoEntry: false });
+      if (at === dir) return found?.isDirectory() ? realpathSync(at) : undefined;
+      const above = realpathSync(at);
+      return holdsSystem(above) ? undefined : above;
+    } catch {
+      if (dirname(at) === at) return undefined;
+    }
+  }
+}
+
+/** The folders between `top` and `dir`, both left out, outermost first. */
+function between(top: string, dir: string): string[] {
+  const folders: string[] = [];
+  for (let at = dirname(dir); at !== top && inside(at, top); at = dirname(at)) folders.unshift(at);
+  return folders;
+}
 
 /**
  * bubblewrap's arguments, up to the program's own. `hidden` are the places
@@ -123,25 +153,39 @@ const isFolder = (path: string) => !!statSync(path, { throwIfNoEntry: false })?.
  */
 export function bwrapArgs(needs: LinuxNeeds, hidden: string[] = []): string[] {
   const readable = (needs.read ?? []).filter((dir) => existsSync(dir));
-  // One inside another too: a folder given to read may hold it.
-  const empty = [...HIDDEN, ...hidden].filter(isFolder).map((dir) => realpathSync(dir));
   const write = (needs.write ?? []).map((dir) => realpathSync(dir));
   const tmp = needs.tmp ? realpathSync(needs.tmp) : undefined;
   const read = [...readable.map((dir) => realpathSync(dir)), ...resolver()];
   // One mount a place: the last said here wins.
-  const mounts = new Map<string, string[]>();
-  for (const dir of empty) mounts.set(dir, ["--tmpfs", dir]);
+  const mounts = new Map<string, [string, ...string[]]>();
   for (const dir of read) mounts.set(dir, ["--ro-bind", dir, dir]);
   if (tmp) mounts.set("/tmp", ["--bind", tmp, "/tmp"]);
   for (const dir of [...write, ...(tmp ? [tmp] : [])]) mounts.set(dir, ["--bind", dir, dir]);
   for (const dir of (needs.readOnly ?? []).map(fixedFolder)) mounts.set(dir, ["--ro-bind", dir, dir]);
+  /** The innermost mount that holds a path. */
+  const over = (path: string) =>
+    [...mounts]
+      .filter(([dir]) => inside(path, dir))
+      .reduce<[string, string[]] | undefined>(
+        (best, mount) => (best && depth(best[0]) >= depth(mount[0]) ? best : mount),
+        undefined,
+      );
+  const empty = [...new Set([...HIDDEN, ...hidden].flatMap((dir) => emptyPlace(dir) ?? []))];
+  for (const dir of empty.sort((a, b) => depth(a) - depth(b))) {
+    if (mounts.has(dir)) continue;
+    const [top, [kind, source]] = over(dir) ?? ["/", ["--ro-bind", "/"]];
+    // Already in an empty place, or in /tmp, which is another folder: its name is not shown either.
+    if (kind === "--tmpfs" || source !== top) continue;
+    mounts.set(dir, ["--tmpfs", dir]);
+    // In a folder the program writes (a project that holds another), those on the way are mounted on
+    // themselves: moved or removed, they would take the place elsewhere, where the next program finds it.
+    if (kind === "--bind") for (const at of between(top, dir)) if (!mounts.has(at)) mounts.set(at, ["--bind", at, at]);
+  }
   const ordered = [...mounts].sort(([a], [b]) => depth(a) - depth(b));
   // The links in an emptied place, which went with the rest.
   const links = new Map<string, string>();
-  for (const path of [...hidden, ...readable, ...(needs.write ?? []), ...(needs.tmp ? [needs.tmp] : [])])
-    linksTo(path, links);
-  const shown = (path: string) => ordered.findLast(([dir]) => inside(path, dir))?.[1][0];
-  const lost = [...links].filter(([link]) => shown(link) === "--tmpfs");
+  for (const path of [...readable, ...(needs.write ?? []), ...(needs.tmp ? [needs.tmp] : [])]) linksTo(path, links);
+  const lost = [...links].filter(([link]) => over(link)?.[1][0] === "--tmpfs");
   return [
     ...["--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc"],
     ...ordered.flatMap(([, mount]) => mount),
@@ -154,45 +198,61 @@ export function bwrapArgs(needs: LinuxNeeds, hidden: string[] = []): string[] {
 }
 
 /**
- * The folders a program keeps the maker's files and settings in, when the
- * desktop has them elsewhere than in the home: those its environment names, and
- * `named` (Documents and the like). Never one that holds the system.
+ * The places to hide from every confined program of the app, but the folders
+ * each is given: the home, Spaka's data, the projects, and the folders the
+ * desktop has the maker's files and settings in when they are elsewhere, those
+ * its environment names and `named` (Documents and the like). Never one that
+ * holds the system.
  */
-export function makersFolders(env: NodeJS.ProcessEnv, named: string[] = []): string[] {
-  const kept = ["CONFIG", "DATA", "CACHE", "STATE", "RUNTIME"].map(
-    (kind) => env[`XDG_${kind}_${kind === "RUNTIME" ? "DIR" : "HOME"}`],
+export function placesToHide(places: {
+  home: string;
+  dataDir: string;
+  projectsDir: string;
+  projects: string[];
+  named: string[];
+  env: NodeJS.ProcessEnv;
+}): string[] {
+  const { home, dataDir, projectsDir, projects, named, env } = places;
+  const settings = ["XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME", "XDG_RUNTIME_DIR"];
+  const elsewhere = [...settings.map((name) => env[name] ?? ""), ...named].filter(
+    (dir) => isAbsolute(dir) && !holdsSystem(real(dir)),
   );
-  return [...kept, ...named].filter((dir): dir is string => {
-    if (!dir || !isAbsolute(dir) || !isFolder(dir)) return false;
-    const at = realpathSync(dir);
-    return !["/usr", "/etc", "/opt", "/var/lib"].map(real).some((system) => inside(system, at) || inside(at, system));
-  });
+  return [...new Set([home, dataDir, projectsDir, ...elsewhere, ...projects])];
 }
 
 /**
- * Empties a folder of Spaka's that confined programs wrote in, or makes it.
- * They may have left folders nobody may write in, which rmSync refuses to
- * empty: their rights are given back first. Never throws; what could not be
- * done is returned, to be logged.
+ * A folder of Spaka's that confined programs write in, made anew. What they
+ * left is moved aside at once, whatever it is, and removed in the background by
+ * the system's own chmod and rm: a tree made to be endless, or without rights,
+ * neither keeps Spaka from starting nor stays in reach. Never throws; what
+ * could not be done is returned, to be logged.
  */
-export function emptied(dir: string): string | undefined {
-  const open = (at: string) => {
-    if (!lstatSync(at, { throwIfNoEntry: false })?.isDirectory()) return;
-    chmodSync(at, 0o700);
-    for (const name of readdirSync(at)) open(join(at, name));
-  };
+export function freshFolder(dir: string): string | undefined {
   let failed: string | undefined;
-  try {
-    open(dir);
-    rmSync(dir, { recursive: true, force: true });
-  } catch (error) {
-    failed = (error as Error).message;
-  }
-  try {
-    mkdirSync(dir, { recursive: true, mode: 0o700 });
-  } catch (error) {
-    failed ??= (error as Error).message;
-  }
+  const attempt = (f: () => void) => {
+    try {
+      f();
+    } catch (error) {
+      failed ??= (error as Error).message;
+    }
+  };
+  const parent = dirname(dir);
+  const aside = `${basename(dir)}-old-`;
+  attempt(() => {
+    // Beside it: moved into another folder, it would need rights a program may have taken away.
+    if (lstatSync(dir, { throwIfNoEntry: false })) renameSync(dir, join(parent, `${aside}${randomUUID()}`));
+  });
+  attempt(() => mkdirSync(dir, { recursive: true, mode: 0o700 }));
+  attempt(() => {
+    // Those of an earlier start too, stopped before its end.
+    const old = readdirSync(parent).filter((name) => name.startsWith(aside));
+    if (!old.length) return;
+    const command = 'chmod -R u+rwX "$@" 2>/dev/null; exec rm -rf "$@"';
+    const paths = old.map((name) => join(parent, name));
+    const child = spawn("/bin/sh", ["-c", command, "sh", ...paths], { stdio: "ignore", detached: true });
+    child.on("error", () => {});
+    child.unref();
+  });
   return failed;
 }
 
@@ -319,7 +379,8 @@ export function linuxConfine(
 ): LinuxConfine & { check: () => Promise<void> } {
   let held: Promise<void> | undefined;
   const check = () => {
-    const mine = checkLinuxSandbox(sandbox, options.checkDir, options.node, options.hidden());
+    // Whatever goes wrong, the places to hide included, is a check that failed.
+    const mine = (async () => checkLinuxSandbox(sandbox, options.checkDir, options.node, options.hidden()))();
     held = mine;
     mine.catch(() => {
       if (held === mine) held = undefined;

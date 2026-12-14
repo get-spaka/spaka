@@ -13,6 +13,7 @@ import {
   openSync,
   readdirSync,
   readFileSync,
+  readlinkSync,
   realpathSync,
   renameSync,
   rmSync,
@@ -28,11 +29,11 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } fr
 import {
   checkLinuxSandbox,
   confinedOnLinux,
-  emptied,
+  freshFolder,
   type LinuxNeeds,
   type LinuxSandbox,
   linuxConfine,
-  makersFolders,
+  placesToHide,
 } from "./linux-sandbox";
 import { builtLinuxSandbox } from "./sandbox-for-tests";
 
@@ -44,11 +45,10 @@ describe.skipIf(process.platform === "win32")("Spaka's own folders", () => {
     dir = realpathSync(mkdtempSync(join(tmpdir(), "spaka-linux-folders-")));
   });
   afterEach(() => {
-    emptied(dir);
     rmSync(dir, { recursive: true, force: true });
   });
 
-  test("the agent's temporary folder is emptied though a program left folders nobody may write in, and no link is followed", () => {
+  test("the agent's temporary folder is made anew whatever a program left in it, and no link is followed", async () => {
     const tmp = join(dir, "agent-tmp");
     const outside = join(dir, "outside");
     mkdirSync(join(tmp, "a", "b"), { recursive: true });
@@ -57,22 +57,43 @@ describe.skipIf(process.platform === "win32")("Spaka's own folders", () => {
     chmodSync(outside, 0o500);
     writeFileSync(join(tmp, "a", "b", "c"), "c");
     symlinkSync(outside, join(tmp, "a", "link"));
+    // Deeper than a path can say.
+    spawnSync(
+      "/bin/sh",
+      [
+        "-c",
+        `i=0; while [ $i -lt 30 ]; do mkdir ${"d".repeat(200)} && cd -P ${"d".repeat(200)} || exit; i=$((i+1)); done`,
+      ],
+      { cwd: tmp },
+    );
     chmodSync(join(tmp, "a", "b"), 0o555);
     chmodSync(join(tmp, "a"), 0);
-    expect(emptied(tmp)).toBeUndefined();
+    chmodSync(tmp, 0o500);
+    expect(freshFolder(tmp)).toBeUndefined();
     expect(readdirSync(tmp)).toEqual([]);
+    expect(statSync(tmp).mode & 0o777).toBe(0o700);
+    await expect.poll(() => readdirSync(dir).sort(), { timeout: 20_000 }).toEqual(["agent-tmp", "outside"]);
     expect(readdirSync(outside)).toEqual(["kept"]);
     expect(statSync(outside).mode & 0o777).toBe(0o500);
-  });
+    chmodSync(outside, 0o700);
+  }, 30_000);
 
-  test("what could not be emptied is said, never thrown", () => {
+  test("what could not be done is said, never thrown", () => {
     writeFileSync(join(dir, "file"), "");
-    expect(emptied(join(dir, "file", "agent-tmp"))).toContain("ENOTDIR");
+    expect(freshFolder(join(dir, "file", "agent-tmp"))).toContain("ENOTDIR");
   });
 
-  test("the maker's folders elsewhere than in the home are known, the system's left alone", () => {
+  test("the maker's folders elsewhere than in the home are hidden, never one that holds the system", () => {
     const env = { XDG_CONFIG_HOME: dir, XDG_DATA_HOME: "/usr", XDG_CACHE_HOME: "relative", XDG_STATE_HOME: "/" };
-    expect(makersFolders(env, [join(dir, "none"), "/etc"])).toEqual([dir]);
+    const places = { home: "/home/m", dataDir: "/home/m/.config/Spaka", projectsDir: "/home/m/Documents/Spaka" };
+    expect(placesToHide({ ...places, projects: ["/data/site"], named: ["/opt/me/documents", "/etc"], env })).toEqual([
+      "/home/m",
+      "/home/m/.config/Spaka",
+      "/home/m/Documents/Spaka",
+      dir,
+      "/opt/me/documents",
+      "/data/site",
+    ]);
   });
 });
 
@@ -190,7 +211,10 @@ describe.runIf(process.platform === "linux")("a confined program", () => {
       });
     const command = ["-c", "cat <&4; echo; echo $(ls /proc/self/fd)"];
     try {
-      expect(await given("/bin/bash", command)).toMatch(/^the maker's\n0 1 2 3 4 5\b/);
+      // Among others the shell that started the tests may have left open.
+      const [text, open] = (await given("/bin/bash", command)).split("\n");
+      expect(text).toBe("the maker's");
+      expect(open!.split(" ")).toEqual(expect.arrayContaining(["3", "4", "5"]));
       const confine = (needs: LinuxNeeds) => confinedOnLinux(sandbox, "/bin/bash", command, needs, [homedir()]);
       // ls's own last one, the folder it lists.
       expect(await given(...confine({ write: [site] }))).toBe("0 1 2 3");
@@ -231,12 +255,82 @@ describe.runIf(process.platform === "linux")("a confined program", () => {
     // By the name it was given, though ~/Documents was not asked for.
     expect(
       (
-        await bash(`cat ${home}/Documents/sites/a/made.txt`, { write: [a, join(home, "Documents/sites/a")] }, [
-          home,
-          disk,
-        ])
+        await bash(
+          `cat ${home}/Documents/sites/a/made.txt`,
+          { write: [a, join(home, "Documents/sites/a")], tmp: undefined },
+          [home, disk],
+        )
       ).out,
     ).toBe("x");
+  }, 60_000);
+
+  describe("a project that holds another", () => {
+    // Where /tmp hides nothing: the checks' own folder is in there.
+    let outer: string;
+    let inner: string;
+    beforeEach(() => {
+      outer = join(site, "clients");
+      inner = join(outer, "x", "deep", "site-b");
+      mkdirSync(inner, { recursive: true });
+      writeFileSync(join(inner, "secret"), "theirs");
+      writeFileSync(join(outer, "x", "own.txt"), "own");
+    });
+    const run = (command: string) => bash(command, { write: [outer] }, [homedir(), outer, inner]);
+
+    test("works in its own folders, and neither sees the other nor takes it elsewhere", async () => {
+      expect((await run("cat x/own.txt && echo y > x/deep/mine.txt && ls -A x/deep/site-b")).out).toBe("own");
+      expect(readFileSync(join(outer, "x", "deep", "mine.txt"), "utf8")).toBe("y\n");
+      for (const command of ["mv x y", "mv x/deep y", "mv x/deep/site-b y", "rm -rf x", "echo x > x/deep/site-b/a"])
+        expect((await run(command)).code, command).not.toBe(0);
+      expect(readdirSync(inner)).toEqual(["secret"]);
+    }, 60_000);
+
+    test("keeps no one from starting, and opens nothing, by taking rights away or leaving a loop of links", async () => {
+      expect((await run("chmod 0 x/deep")).code).toBe(0);
+      try {
+        expect(await bash("echo started", {}, [homedir(), outer, inner])).toEqual({ code: 0, out: "started" });
+        expect((await run("chmod 700 x/deep; cat x/deep/site-b/secret")).out).not.toContain("theirs");
+      } finally {
+        chmodSync(join(outer, "x", "deep"), 0o700);
+      }
+      rmSync(inner, { recursive: true });
+      symlinkSync(inner, inner);
+      expect(await bash("echo started", {}, [homedir(), outer, inner])).toEqual({ code: 0, out: "started" });
+    }, 60_000);
+  });
+
+  test("is not told the names of the other projects", async () => {
+    const all = mkdtempSync(join(base, "projects-"));
+    for (const name of ["mine", "the-secret-client"]) mkdirSync(join(all, name));
+    const hidden = [homedir(), all, join(all, "mine"), join(all, "the-secret-client")];
+    const ran = await bash(
+      `ls -A ${all}; cat /proc/self/mountinfo`,
+      { write: [join(all, "mine")], tmp: undefined },
+      hidden,
+    );
+    expect(ran.out).toMatch(/^mine\n/);
+    expect(ran.out).not.toContain("the-secret-client");
+  }, 60_000);
+
+  test("resolves names as the system does", async () => {
+    const outside = readFileSync("/etc/resolv.conf", "utf8").trim();
+    expect(await bash("cat /etc/resolv.conf")).toEqual({ code: 0, out: outside });
+  }, 60_000);
+
+  test("sees no crash dump, mail or spool, has no right of its own, nor the maker's terminal or shared memory", async () => {
+    const places = ["/var/crash", "/var/lib/systemd/coredump", "/var/mail", "/var/spool"].filter((at) =>
+      existsSync(at),
+    );
+    expect(places).toContain("/var/spool");
+    expect((await start("/bin/bash", ["-c", "ls -A /var/spool"], site)).out).not.toBe("");
+    for (const at of places) expect(await bash(`ls -A ${at}/`), at).toEqual({ code: 0, out: "" });
+    const status = (await bash("cat /proc/self/status")).out;
+    for (const kind of ["CapInh", "CapPrm", "CapEff", "CapBnd", "CapAmb"])
+      expect(status).toMatch(new RegExp(`^${kind}:\\s+0+$`, "m"));
+    expect(status).toMatch(/^NoNewPrivs:\s+1$/m);
+    expect((await bash("readlink /proc/self/ns/ipc")).out).not.toBe(readlinkSync("/proc/self/ns/ipc"));
+    // Its session: 0 would be one outside, the terminal Spaka was started from.
+    expect(Number((await bash("cut -d' ' -f6 /proc/self/stat")).out)).toBeGreaterThan(0);
   }, 60_000);
 
   test("sees no other process, and leaves none behind", async () => {
@@ -400,6 +494,21 @@ print("userns", "yes" if libc.unshare(0x10000000) == 0 else ctypes.get_errno())
       const seen = { ...node, readable: [...node.readable, base] };
       await expect(checkLinuxSandbox(sandbox, base, seen)).rejects.toThrow("reaches the other folders");
     }, 60_000);
+
+    test("says when the launcher leaves Spaka's open files to the program", async () => {
+      const launcher = join(mkdtempSync(join(base, "launcher-")), "leaves-all");
+      writeFileSync(launcher, '#!/bin/sh\nexec 9<"$2"; shift 2; exec "$@"\n', { mode: 0o755 });
+      await expect(checkLinuxSandbox({ ...sandbox, launcher }, base, node, [homedir()])).rejects.toThrow("open files");
+    }, 60_000);
+
+    test("a place to hide that cannot be told is a check that failed, not an error of Spaka's", async () => {
+      const hidden = () => {
+        throw new Error("no list");
+      };
+      const confine = linuxConfine(sandbox, { ...options(), hidden });
+      await expect(confine.check()).rejects.toThrow("no list");
+      await expect(confine("/bin/true", [])).rejects.toThrow("no list");
+    });
 
     test("refused, every program is refused with its reason, until a later check passes", async () => {
       // A folder for this try alone: written through a link an earlier one left, it would replace the real one.
