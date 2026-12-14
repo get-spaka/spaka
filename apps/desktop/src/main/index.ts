@@ -594,17 +594,18 @@ async function main() {
             return [];
           }
         });
+        // The projects opened from elsewhere too: one's agent sees no other.
+        const hidden = () =>
+          placesToHide({
+            home: homedir(),
+            dataDir: userData,
+            projectsDir: env.projectsDir,
+            projects: projects.folders(),
+            named,
+            env: process.env,
+          });
         const confine = linuxConfine(linuxTools, {
-          // The projects opened from elsewhere too: one's agent sees no other.
-          hidden: () =>
-            placesToHide({
-              home: homedir(),
-              dataDir: userData,
-              projectsDir: env.projectsDir,
-              projects: projects.folders(),
-              named,
-              env: process.env,
-            }),
+          hidden,
           checkDir: userData,
           node: { executable: process.execPath, readable: [appBundle()] },
         });
@@ -617,7 +618,7 @@ async function main() {
           tmp,
           // Claude's shell, its arguments in a folder of Spaka's that no confined program sees.
           claude: claudeShell(linuxTools, confine, join(userData, "agent-shell"), { read: launcher.readable, tmp }),
-          agy: { confine, tmp: agyTmp },
+          agy: { confine, tmp: agyTmp, hidden },
         };
       })()
     : undefined;

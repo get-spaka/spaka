@@ -135,7 +135,8 @@ describe.runIf(process.platform === "linux")("Claude's Bash tool under Spaka's s
       ].join("\n"),
       // A quote, a heredoc and a line that fails, as the model writes them.
       "cat <<'EOF' > it.txt\nit's \"here\" $HOME\nEOF\ncat it.txt; pwd; cat /tmp/kept.txt; exit 3",
-      { command: "sleep 0.2; echo later > later.txt", run_in_background: true },
+      { command: "echo later > later.txt", run_in_background: true },
+      "for i in $(seq 50); do [ -s later.txt ] && break; sleep 0.1; done",
     ]);
     expect(first!.split("\n").filter((l) => /^\w+=/.test(l))).toEqual([
       "write_project=yes",
@@ -151,6 +152,7 @@ describe.runIf(process.platform === "linux")("Claude's Bash tool under Spaka's s
     expect(second).toContain(`it's "here" $HOME\n${project}\na`);
     expect(second).toContain("Exit code 3");
     expect(third).toContain("background");
+    expect(readFileSync(join(project, "later.txt"), "utf8")).toBe("later\n");
     expect(readFileSync(join(project, "written.txt"), "utf8")).toBe("a\n");
     expect(existsSync(join(base, "outside.txt"))).toBe(false);
     expect(readdirSync(join(project, "node_modules"))).toEqual([]);

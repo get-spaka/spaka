@@ -30,6 +30,7 @@ import {
   questionTexts,
   readPlan,
 } from "./session";
+import type { AgyPlace } from "./spawn";
 
 let dir: string;
 let project: ProjectInfo;
@@ -103,7 +104,11 @@ const questionCard = (items: ConversationItem[]) => {
   return part?.kind === "question" ? part.card : undefined;
 };
 
-function session(command = () => ({ cmd: process.execPath, args: [agentFile] }), turnChecks: TurnChecks = checks) {
+function session(
+  command = () => ({ cmd: process.execPath, args: [agentFile] }),
+  turnChecks: TurnChecks = checks,
+  place?: AgyPlace,
+) {
   let items: ConversationItem[] = [];
   const events: ConversationEvent[] = [];
   const agentEvents: AgentEvent[] = [];
@@ -117,6 +122,7 @@ function session(command = () => ({ cmd: process.execPath, args: [agentFile] }),
       kit: () => ({ tools, checks: turnChecks }),
       instructions: (family) => `Spaka's instructions for ${family}.`,
       sandbox: false,
+      place,
       readable: [],
     },
     {
@@ -475,6 +481,23 @@ test("a failed tool is shown as failed; the CLI ending in the middle of a turn f
   expect(agentEvents).toContainEqual({ kind: "tool-result", id: "c1", name: "Bash", isError: true, text: "exit 1" });
   // In the maker's words; the CLI's own reason goes to the log.
   expect(events.at(-1)).toMatchObject({ type: "turn-end", status: "failed", error: en.errors.agentStopped });
+});
+
+test("a project opened where the CLI would see it starts it again at the next message, and no other does", async () => {
+  script({ resumable: ["s-new"], turns: [[], [], [], []] });
+  const hidden = ["/home/x"];
+  const place: AgyPlace = { confine: async (file, args) => [file, args], tmp: dir, hidden: () => [...hidden] };
+  const { turn } = session(undefined, undefined, place);
+  await turn("First");
+  hidden.push("/home/x/Spaka/other");
+  await turn("Second");
+  expect(received("initialize")).toHaveLength(1);
+  hidden.push("/srv/web/b");
+  await turn("Third");
+  expect(received("initialize")).toHaveLength(2);
+  await turn("Fourth");
+  expect(received("initialize")).toHaveLength(2);
+  expect(received("session/resume")).toMatchObject([{ sessionId: "s-new" }]);
 });
 
 // The sandbox keeps the folder it was started with read-only, not its path (ADR 0025).

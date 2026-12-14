@@ -28,6 +28,7 @@ import { type AssembledSkills, readSkill } from "../../skills/skills";
 import { outcomeOf } from "../account-trouble";
 import { Activities } from "../activity";
 import type { InstructionsFamily, SkillListing } from "../instructions";
+import { seesMore } from "../linux-sandbox";
 import { ASK_TOOL, PLAN_APPROVED, PLAN_REFUSED, PLAN_WRITERS, Waits } from "../questions";
 import type { AgentKit, AgentRunner, PlanDecision } from "../runner";
 import type { SessionDeps, SessionHandlers } from "../session";
@@ -244,6 +245,8 @@ export class AcpSession implements AgentRunner {
 
   /** On Linux, the website's node_modules the CLI was started with. */
   private packages: PackagesFolder | undefined;
+  /** On Linux, the places emptied for it when it started. */
+  private hidden: string[] | undefined;
 
   private modelId() {
     return this.project.model.slice(ANTIGRAVITY.length + 1);
@@ -289,6 +292,8 @@ export class AcpSession implements AgentRunner {
     }
     this.mcp = mcp;
     const { cmd, args, readable } = await step(Promise.resolve(this.deps.command()));
+    // Before it starts: a project opened meanwhile starts it again, for nothing at worst.
+    this.hidden = this.deps.place?.hidden?.();
     const child = await spawnAgy({
       cmd,
       args,
@@ -486,6 +491,11 @@ export class AcpSession implements AgentRunner {
     try {
       if (this.packages?.replaced()) {
         this.log("the website's node_modules was replaced: the CLI starts again");
+        this.teardown();
+      }
+      const hidden = this.ready && this.hidden && this.deps.place?.hidden?.();
+      if (hidden && seesMore(this.hidden!, hidden, this.project.path)) {
+        this.log("another project was opened, which the CLI would see: it starts again");
         this.teardown();
       }
       this.start();

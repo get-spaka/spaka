@@ -240,6 +240,20 @@ export function bwrapArgs(needs: LinuxNeeds, hidden: string[] = []): string[] {
 }
 
 /**
+ * Whether a program started with the places `before` emptied, for `project`,
+ * sees one of `now` as it is: a project opened since, from outside the others.
+ */
+export function seesMore(before: string[], now: string[], project: string): boolean {
+  const own = [project, realpathSync(project)];
+  return now.some(
+    (place) =>
+      !before.includes(place) &&
+      // In an emptied place it is already out of sight, but for what the project holds, given back with it.
+      (own.some((dir) => inside(place, dir)) || !before.some((dir) => inside(place, dir))),
+  );
+}
+
+/**
  * The places to hide from every confined program of the app, but the folders
  * each is given: the home, Spaka's data, the projects, and the folders the
  * desktop has the maker's files and settings in when they are elsewhere, those

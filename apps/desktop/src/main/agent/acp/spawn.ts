@@ -20,7 +20,12 @@ export const ACP_ENV = { AGY_CLI_FORCE_FILE_TOKEN_STORAGE: "1", AGY_CLI_DISABLE_
  * On Windows and Linux, Spaka's sandbox: its confinement (under its own SID on
  * Windows, Q809), and its temporary folder.
  */
-export type AgyPlace = { confine: LinuxConfine; tmp: string };
+export type AgyPlace = {
+  confine: LinuxConfine;
+  tmp: string;
+  /** On Linux, the places emptied for a program started now (placesToHide). */
+  hidden?: () => string[];
+};
 
 /** Whether the CLI cannot run as asked: under Spaka's sandbox, which this computer lacks (Q795). */
 export function sandboxMissing(o: { sandbox: boolean; place?: AgyPlace }): boolean {
