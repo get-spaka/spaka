@@ -200,7 +200,8 @@ function runScripts(root: Element) {
  * Whether the page moves: in visitor mode its animations play and its
  * modules start; otherwise it shows its final state, to be edited (Q242).
  * Leaving visitor mode loads the page again, for the HTML its modules have
- * not changed.
+ * not changed: asked of the app, which knows whether another page is being
+ * opened. By itself, the page would cancel that, and come back.
  */
 let moving = false;
 function setMoving(on: boolean) {
@@ -209,7 +210,7 @@ function setMoving(on: boolean) {
   if (on) {
     document.documentElement.setAttribute("data-spaka-moving", "");
     pageWorld("window.__spakaStart && window.__spakaStart.go()");
-  } else if (document.querySelector("script[data-wait]")) location.reload();
+  } else if (document.querySelector("script[data-wait]")) send({ type: "reload" });
   else document.documentElement.removeAttribute("data-spaka-moving");
 }
 

@@ -12,6 +12,7 @@ import {
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
+import { slow } from "../../test-wait";
 import { builtSandbox } from "../sandbox-for-tests";
 import { windowsConfine } from "../windows-sandbox";
 import { readBrainFile, readConfined } from "./brain-file";
@@ -79,5 +80,5 @@ test.runIf(process.platform === "win32")(
     const empty = await readBrainFile(home, join(brain, "s1", "empty.md"), 1000, windows);
     expect("bytes" in empty && empty.bytes.length).toBe(0);
   },
-  120_000,
+  slow(120_000),
 );

@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
+import { slow, until } from "../apps/desktop/src/main/test-wait.ts";
 import { type LaunchedApp, launchApp, runsDir, SLOW } from "./app.ts";
 import { fakeHosting } from "./fake-hosting.ts";
 import { writeAdaptationRecording } from "./fixtures/adaptation-recording.ts";
@@ -113,15 +114,6 @@ body{margin:0;background:#808080;display:flex;gap:16px;padding:16px;width:max-co
       [channel, args] as const,
     ) as Promise<T>;
 
-  const until = async (read: () => Promise<unknown>, timeout = 20_000) => {
-    timeout *= SLOW;
-    const started = Date.now();
-    for (;;) {
-      if (await read().catch(() => false)) return;
-      if (Date.now() - started > timeout) throw new Error(`timed out waiting for: ${read}`);
-      await new Promise((r) => setTimeout(r, 100));
-    }
-  };
   const turnsDone = (launched: LaunchedApp, n: number) =>
     until(
       async () => (await launched.window.locator('[data-testid="agent-message"][data-status="done"]').count()) >= n,
@@ -187,7 +179,7 @@ body{margin:0;background:#808080;display:flex;gap:16px;padding:16px;width:max-co
             rmSync(join(path, "pages/contact.liquid"), { force: true });
           }
         }
-        await w.getByTestId("tour").waitFor({ timeout: 20_000 });
+        await w.getByTestId("tour").waitFor({ timeout: slow(20_000) });
         for (let i = 0; i < 5; i++) {
           const name = await w.getByTestId("tour").getAttribute("data-step");
           await step(launched, `tour-${i + 1}-${name}`, async () => {});
@@ -266,7 +258,7 @@ body{margin:0;background:#808080;display:flex;gap:16px;padding:16px;width:max-co
         await until(async () => (await invoke<{ status: string }>(launched, "spaka:account")).status === "signed-in");
         await step(launched, "publish-spaka-success", async () => {
           await w.getByTestId("spaka-publish").click();
-          await w.getByTestId("spaka-success").waitFor({ timeout: 60_000 });
+          await w.getByTestId("spaka-success").waitFor({ timeout: slow(60_000) });
         });
         await step(launched, "publish-spaka-online", async () => {
           await w.getByTestId("spaka-done").click();
@@ -367,7 +359,7 @@ body{margin:0;background:#808080;display:flex;gap:16px;padding:16px;width:max-co
         });
         let w = launched.window;
         try {
-          await w.getByTestId("welcome").waitFor({ timeout: 30_000 });
+          await w.getByTestId("welcome").waitFor({ timeout: slow(30_000) });
           await step(launched, "welcome-google-ai-browser", async () => {
             await w.getByTestId("welcome-antigravity-open").click();
             await w.getByTestId("welcome-antigravity-open-page").waitFor();

@@ -2,6 +2,7 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { until } from "../apps/desktop/src/main/test-wait.ts";
 import { type LaunchedApp, launchApp, SLOW } from "./app.ts";
 import { writeQuestionsRecording } from "./fixtures/questions-recording.ts";
 
@@ -14,16 +15,6 @@ import { writeQuestionsRecording } from "./fixtures/questions-recording.ts";
 // launch never shows one.
 describe("the agent's questions", () => {
   let launched: LaunchedApp;
-  const until = async (read: () => Promise<unknown>, timeout = 15_000) => {
-    timeout *= SLOW;
-    const started = Date.now();
-    for (;;) {
-      const value = await read().catch(() => undefined);
-      if (value) return value;
-      if (Date.now() - started > timeout) throw new Error(`timed out waiting for: ${read}`);
-      await new Promise((r) => setTimeout(r, 50));
-    }
-  };
   const invoke = <T = unknown>(channel: string, ...args: unknown[]): Promise<T> =>
     launched.window.evaluate(
       // biome-ignore lint/suspicious/noExplicitAny: the preload's bridge

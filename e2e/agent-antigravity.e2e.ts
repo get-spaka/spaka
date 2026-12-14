@@ -13,6 +13,7 @@
 // signed in once in .cache/agy-check-data, the browser opening for it the first
 // time. Writes e2e/.runs/agent-antigravity.json: each turn's time, and with the
 // real CLI the plan's Gemini limits before and after (`agy usage --json`).
+
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
@@ -20,6 +21,7 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { readUsage, tokenFile } from "../apps/desktop/src/main/agent/acp/account.ts";
 import { FAKE_AGENT, type FakeScript } from "../apps/desktop/src/main/agent/acp/fake-agent.ts";
 import { agyProgram } from "../apps/desktop/src/main/agent/antigravity-cli.ts";
+import { slow, until } from "../apps/desktop/src/main/test-wait.ts";
 import { type LaunchedApp, LINUX, launchApp, runsDir, SLOW } from "./app.ts";
 import { maker, say } from "./real-maker.ts";
 
@@ -91,15 +93,6 @@ describe("Google AI's agent, Antigravity", () => {
   let dataDir = "";
   const m = maker(() => launched);
   const report: Record<string, unknown> = { real: REAL, turns: [] as unknown[] };
-  const until = async (read: () => Promise<unknown>, timeout = 30_000) => {
-    const started = Date.now();
-    for (;;) {
-      const value = await read().catch(() => undefined);
-      if (value) return value;
-      if (Date.now() - started > timeout * SLOW) throw new Error(`timed out waiting for: ${read}`);
-      await new Promise((r) => setTimeout(r, 200));
-    }
-  };
   const lastAgent = () => m.w().locator('[data-testid="agent-message"]').last();
   const status = () => lastAgent().getAttribute("data-status");
   const agentCount = () => m.w().locator('[data-testid="agent-message"]').count();
@@ -232,7 +225,7 @@ describe("Google AI's agent, Antigravity", () => {
       await new Promise((r) => setTimeout(r, ANSWER_AFTER));
       expect(await status()).toBe("working");
       await m.answerRecommended();
-      await m.waitingQuestion().waitFor({ state: "detached", timeout: 30_000 * SLOW });
+      await m.waitingQuestion().waitFor({ state: "detached", timeout: slow(30_000) });
       expect((await m.drive({}, (REAL ? 900_000 : 60_000) * SLOW)).last.status).toBe("done");
       if (!REAL)
         expect(fakeLines().find((l) => l.answered?.method === "elicitation/create")?.answered.result).toMatchObject({

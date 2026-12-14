@@ -20,6 +20,7 @@
 // set as GEMINI_API_KEY in the terminal or the repository's .env, in the development build
 // (SPAKA_REAL_PI=1): a website, its card answered, then a plan built, then
 // the same Ember case (SPAKA_QUESTIONS_CASE=ember runs it alone).
+
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
@@ -28,6 +29,7 @@ import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { devKey as key } from "../apps/desktop/src/main/dev-keys.ts";
+import { slow } from "../apps/desktop/src/main/test-wait.ts";
 import { agentConfigDir, type LaunchedApp, launchApp, runsDir, SLOW } from "./app.ts";
 import { maker, say, siteText, walk } from "./real-maker.ts";
 
@@ -55,7 +57,10 @@ const EMBER_MESSAGE =
  * the visit page, which gets the call button. Each turn ends without a card.
  */
 async function emberCase(m: ReturnType<typeof maker>, timeout: number) {
-  await m.w().getByTestId("conversation").waitFor({ timeout: 300_000 });
+  await m
+    .w()
+    .getByTestId("conversation")
+    .waitFor({ timeout: slow(300_000) });
   const project = await m.invoke<{ path: string; template?: { id: string; version: string } }>("projects:current");
   const read = (f: string) => (existsSync(join(project.path, f)) ? readFileSync(join(project.path, f), "utf8") : "");
   const same = (f: string) => read(f) === readFileSync(join(EMBER, f), "utf8");

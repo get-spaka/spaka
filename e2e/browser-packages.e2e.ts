@@ -173,7 +173,7 @@ describe.skipIf(!online)("the packages a site's scripts import", () => {
       });
       await view.webContents.loadURL(`${origin}/`);
       const effects = async () => view.webContents.executeJavaScript("window.__effects");
-      for (let i = 0; i < 200 && !(await effects()); i++) await new Promise((r) => setTimeout(r, 50));
+      for (let i = 0; i < 2400 && !(await effects()); i++) await new Promise((r) => setTimeout(r, 50));
       const answer = {
         effects: await effects(),
         chars: await view.webContents.executeJavaScript("document.querySelectorAll('h1 .char').length"),

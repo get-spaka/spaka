@@ -24,16 +24,22 @@ function fixture(): string {
   const lines = bakery.map((l) => JSON.parse(l));
   const start = lines.find((l) => l.m.type === "stream_event" && l.m.event.type === "message_start")!.m;
   const block = lines.find((l) => l.m.type === "stream_event" && l.m.event.type === "content_block_start")!.m;
-  const event = (t: number, e: object) => JSON.stringify({ t, m: { ...start, event: e } });
+  const event = (t: number, e: object, hold?: string) =>
+    JSON.stringify({ t, ...(hold ? { hold } : {}), m: { ...start, event: e } });
   const turn = [
     JSON.stringify({ t: 50, m: start }),
     JSON.stringify({ t: 80, m: block }),
     ...PIECES.map((text, i) =>
-      event(400 + i * 500, { type: "content_block_delta", index: 0, delta: { type: "text_delta", text } }),
+      event(
+        400 + i * 100,
+        { type: "content_block_delta", index: 0, delta: { type: "text_delta", text } },
+        // Waits for the check with the bold cut in the middle (Q818).
+        i === 1 ? "cut" : undefined,
+      ),
     ),
-    event(400 + PIECES.length * 500, { type: "content_block_stop", index: 0 }),
+    event(400 + PIECES.length * 100, { type: "content_block_stop", index: 0 }),
     JSON.stringify({
-      t: 450 + PIECES.length * 500,
+      t: 450 + PIECES.length * 100,
       m: {
         type: "result",
         subtype: "success",
@@ -71,6 +77,8 @@ describe("the agent's Markdown in the conversation", () => {
     expect(await last().getAttribute("data-status")).toBe("working");
     expect(await last().textContent()).not.toContain("**");
     expect(await last().locator('[data-streamdown="strong"]').textContent()).toBe("upd");
+    // biome-ignore lint/suspicious/noExplicitAny: the main process's objects, set for checks
+    await launched.app.evaluate(() => (globalThis as any).spaka.replayHolds.release("cut"));
   });
 
   test("once done: bold, a list, inline code, a table and links", async () => {

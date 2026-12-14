@@ -140,6 +140,8 @@ export class Preview {
   private following = true;
   /** The address a navigation is going to, until the page has loaded. */
   private going: string | undefined;
+  /** The page shown left visitor mode with another on its way: it's to be loaded again if that one never comes. */
+  private reloadsIfStays = false;
   readonly errors: { message: string; source?: string; at: number }[] = [];
   /**
    * How the page answers the pointer (Q99), and whether editing waits for the
@@ -865,12 +867,25 @@ export class Preview {
         this.openOutside(details.url);
       }
     });
+    // `going` is the page on its way, whoever asked for it: navigate(), a link, the page itself. It ends as that
+    // page is there, however long what it shows takes to load.
+    contents.on("did-start-navigation", (details) => {
+      if (!details.isMainFrame || details.isSameDocument) return;
+      this.going = details.url.startsWith(`${this.origin}/`) ? details.url : undefined;
+    });
+    contents.on("did-redirect-navigation", (details) => {
+      if (details.isMainFrame && this.going) this.going = details.url;
+    });
     const navigated = (url: string) => {
+      if (url === this.going) this.going = undefined;
       if (!url.startsWith(this.origin)) return;
       this.route = new URL(url).pathname;
       this.emit();
     };
-    contents.on("did-navigate", (_event, url) => navigated(url));
+    contents.on("did-navigate", (_event, url) => {
+      this.reloadsIfStays = false;
+      navigated(url);
+    });
     // A new document may come with a new renderer, which starts without the device's size.
     contents.on("did-start-navigation", (details) => {
       if (details.isMainFrame && !details.isSameDocument && this.device) this.emulate();
@@ -882,6 +897,9 @@ export class Preview {
     contents.on("did-stop-loading", () => {
       this.loading = false;
       this.going = undefined;
+      // The page on its way never came: an answer without a page, a download.
+      if (this.reloadsIfStays) this.reload();
+      this.reloadsIfStays = false;
       this.title = contents.getTitle();
       this.emit();
       // Loading a page takes the keyboard from the interface (ADR 0008): give it back.
@@ -920,6 +938,11 @@ export class Preview {
       if (message.type === "chrome-hidden") {
         this.chromeHidden?.();
         this.chromeHidden = undefined;
+      }
+      // Told its mode as it loads, the page on its way needs nothing: started again, a form sent would be lost.
+      if (message.type === "reload") {
+        if (this.going) this.reloadsIfStays = true;
+        else this.reload();
       }
       if (message.type === "loaded") {
         this.title = message.title;

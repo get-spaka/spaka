@@ -1,0 +1,64 @@
+# The whole-app checks on a bad runner (Q818): most of its processor taken away,
+# and the whole machine frozen for a few seconds now and then, as CI's runners
+# are at times. A check that depends on the machine's speed fails here, every
+# night and on the pull requests that change the checks, rather than one day on
+# someone's pull request. No second try: what fails here is to be made sturdy.
+name: Slow checks
+on:
+  schedule:
+    - cron: "43 2 * * *"
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: "Which series of freezes (SPAKA_SLOW_SEED)"
+        default: "1"
+  pull_request:
+    paths:
+      - "e2e/**"
+      - "scripts/linux-e2e.sh"
+      - "scripts/linux-e2e/**"
+      - "apps/desktop/src/main/test-wait.ts"
+      - ".github/workflows/slow-checks.yml"
+concurrency:
+  group: slow-checks-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  slow:
+    name: Slow checks (${{ matrix.shard }}/10)
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      # Ubuntu keeps unprivileged programs from the user namespaces Spaka's sandbox and Electron's start in.
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      # Each night's freezes are others: the night's date gives them, and the log says which.
+      - name: Check the whole app on a slowed machine
+        # Less than the job: a run cut short has its logs kept too.
+        timeout-minutes: 38
+        run: |
+          export SPAKA_SLOW_SEED="${SEED:-$(date +%Y%m%d)}"
+          echo "SPAKA_SLOW_SEED=$SPAKA_SLOW_SEED"
+          scripts/linux-e2e.sh --slow --shard ${{ matrix.shard }}/10
+        env:
+          SEED: ${{ github.event.inputs.seed || (github.event_name == 'pull_request' && '1') || '' }}
+          # About a sixth of what a runner gives the same checks in ci.yml.
+          SPAKA_SLOW_CPUS: "0.7"
+      - if: ${{ failure() }}
+        run: scripts/linux-e2e.sh --runs "${{ runner.temp }}/runs"
+      - name: Keep the logs and the pictures of the checks
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: slow-checks-${{ matrix.shard }}
+          path: ${{ runner.temp }}/runs
+          if-no-files-found: ignore
+          retention-days: 7

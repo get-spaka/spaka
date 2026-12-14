@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runInNewContext } from "node:vm";
 import { describe, expect, test } from "vitest";
+import { slow } from "../test-wait";
 import { comparePictures, eagerImagesScript, fixedClockScript, shootClock, stillPageScript } from "./pictures";
 
 const WEDNESDAY = "2027-04-14T09:30:00-05:00";
@@ -43,8 +44,9 @@ describe("the shoot's clock", () => {
       })`,
       { Intl },
     );
-    expect(Math.abs(read.made - at)).toBeLessThan(1000);
-    expect(Math.abs(read.now - at)).toBeLessThan(1000);
+    // That instant, give or take the time this test takes, on a machine that stops at times too.
+    expect(Math.abs(read.made - at)).toBeLessThan(slow(1000));
+    expect(Math.abs(read.now - at)).toBeLessThan(slow(1000));
     expect(read.called).toContain("2027");
     expect(read.given).toBe(0);
     expect(read.parsed).toBe(Date.parse("2020-01-01T00:00:00Z"));

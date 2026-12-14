@@ -10,6 +10,7 @@
 // SPAKA_TEMPLATES_LOCAL=1 serves the templates of this checkout's submodule,
 // published into a folder as the templates' CI would, in place of
 // templates.spaka.app: a template not yet merged is adapted the same way.
+
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
@@ -19,6 +20,7 @@ import { join, relative } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { sentencesOf, templateTexts } from "../apps/desktop/src/main/templates/adapt.ts";
 import { readTemplateFolder } from "../apps/desktop/src/main/templates/reader.ts";
+import { slow } from "../apps/desktop/src/main/test-wait.ts";
 import { agentConfigDir, type LaunchedApp, launchApp, runsDir, SLOW } from "./app.ts";
 import { maker } from "./real-maker.ts";
 
@@ -210,7 +212,7 @@ describe.skipIf(!real).each(CASES.filter((c) => !only || c.name === only))(
         await w.getByTestId("message-input").fill(message);
         const started = Date.now();
         await w.getByTestId("message-input").press("Enter");
-        await w.getByTestId("conversation").waitFor({ timeout: 120_000 });
+        await w.getByTestId("conversation").waitFor({ timeout: slow(120_000) });
         // Every page kept on the card of pages, its questions answered with the
         // recommended choice, then Continue for each page after the first (Q303).
         const m = maker(() => launched);

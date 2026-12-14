@@ -2,7 +2,8 @@ import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, renameSync,
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { type LaunchedApp, launchApp, SLOW } from "./app.ts";
+import { slow, until } from "../apps/desktop/src/main/test-wait.ts";
+import { type LaunchedApp, launchApp } from "./app.ts";
 
 // The start screen (Q245, Q249, Q263, Q264): with no website open, the sidebar
 // and one large panel of templates. Chips filter them, originals first with
@@ -29,16 +30,6 @@ describe("the start screen", () => {
       (_electron, code) => eval(code),
       code,
     ) as Promise<T>;
-  const until = async <T>(read: () => Promise<T>, timeout = 15_000): Promise<T> => {
-    timeout *= SLOW;
-    const started = Date.now();
-    for (;;) {
-      const value = await read().catch(() => undefined);
-      if (value) return value;
-      if (Date.now() - started > timeout) throw new Error(`timed out waiting for: ${read}`);
-      await new Promise((r) => setTimeout(r, 100));
-    }
-  };
 
   beforeAll(async () => {
     launched = await launchApp();
@@ -290,7 +281,8 @@ describe("the start screen", () => {
     await expect(w.getByTestId("mode-select").count()).resolves.toBe(0);
     await w.getByTestId("message-input").fill("A ceramics studio in Lisbon.");
     await w.getByTestId("message-input").press("Enter");
-    await w.getByTestId("conversation").waitFor();
+    // Once its packages are installed, from npm when no check of this run has had them yet.
+    await w.getByTestId("conversation").waitFor({ timeout: slow(60_000) });
     await w.getByTestId("preview").waitFor();
     await expect(w.getByTestId("start").count()).resolves.toBe(0);
     await expect(w.getByTestId("project-name").textContent()).resolves.toBe("A ceramics studio in Lisbon");
@@ -360,7 +352,10 @@ describe("the start screen", () => {
     const first = await w.getByTestId("block").first().getAttribute("data-block");
     expect(ids).toContain(first);
     await expect(w.locator('[data-testid="blocks-group"] [data-block="team-reel-pile"]').count()).resolves.toBe(0);
-    await design.locator("img").first().waitFor({ timeout: 20_000 });
+    await design
+      .locator("img")
+      .first()
+      .waitFor({ timeout: slow(20_000) });
     await launched.capture("start-design-blocks");
 
     // Dragged into the home page, below its first section.

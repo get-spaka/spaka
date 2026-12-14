@@ -4,7 +4,9 @@
 //
 // A recording is a JSON Lines file: one line per message of the agent's
 // stream, `{ t, m }`, where `t` is the time since the maker's message in
-// milliseconds. Each turn ends with the stream's `result` message.
+// milliseconds. Each turn ends with the stream's `result` message. A line that
+// has a `hold` waits before it plays for the check to let it go (replayHolds):
+// the check looks at what the app shows at that point, however long it takes.
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute } from "node:path";
 import type { ModelInfo, Query, SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
@@ -19,7 +21,7 @@ import {
   SPAKA_SERVER,
 } from "./spaka-tools";
 
-type Line = { t: number; m: Record<string, unknown> & { type: string } };
+type Line = { t: number; hold?: string; m: Record<string, unknown> & { type: string } };
 
 export class Recorder {
   private turnStart = Date.now();
@@ -61,15 +63,49 @@ const MODELS: ModelInfo[] = [
   },
 ];
 
+/** The points a playback waits at: for checks, which read where it waits and let it go on (Q818). */
+export class ReplayHolds {
+  /** Where the playback waits now. */
+  at: string | undefined;
+  private go: (() => void) | undefined;
+  /** Let go before the playback came there. */
+  private readonly ahead = new Set<string>();
+
+  wait(name: string): Promise<void> {
+    if (this.ahead.delete(name)) return Promise.resolve();
+    this.at = name;
+    return new Promise((resolve) => {
+      this.go = resolve;
+    });
+  }
+
+  /**
+   * Lets the playback go on from `name`, now or as it comes there: a check that looks at what precedes a hold may
+   * be done before the playback is at it. Without a name, from where it waits, if it does.
+   */
+  release(name = this.at) {
+    if (name === undefined) return;
+    if (name !== this.at) {
+      this.ahead.add(name);
+      return;
+    }
+    const go = this.go;
+    this.at = undefined;
+    this.go = undefined;
+    go?.();
+  }
+}
+export const replayHolds = new ReplayHolds();
+
+/** What the played-back agent received, message by message: for checks of what Spaka tells it. */
+export const replayed: string[] = [];
+
 /**
  * A stand-in for the SDK's `query()` that plays a recording back: each message
  * the maker sends gets the next recorded turn, at its recorded pace divided by
  * `speed`. The files the agent wrote are written again, in the project being
  * checked, so that the preview sees them as it would.
  */
-/** What the played-back agent received, message by message: for checks of what Spaka tells it. */
-export const replayed: string[] = [];
-
 export function replayQuery(file: string, speed = 1) {
   const turns = readTurns(file);
   let next = 0;
@@ -117,6 +153,11 @@ export function replayQuery(file: string, speed = 1) {
                 resolve();
               };
             });
+          if (line.hold && !closed && !interrupted) {
+            wake = () => replayHolds.release();
+            await replayHolds.wait(line.hold);
+            start = Date.now() - line.t / speed;
+          }
           wake = undefined;
           if (closed) return;
           if (interrupted) {

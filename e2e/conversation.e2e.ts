@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { type LaunchedApp, launchApp, SLOW } from "./app.ts";
+import { until } from "../apps/desktop/src/main/test-wait.ts";
+import { type LaunchedApp, launchApp } from "./app.ts";
 
 // The conversation with a recorded agent (fixtures/bakery.jsonl): the first
 // message creates the project, the agent's words and activity are shown, the
@@ -14,16 +15,6 @@ describe("a conversation with the agent", () => {
       (_electron, code) => (globalThis as any).spaka.preview.view.webContents.executeJavaScript(code),
       code,
     );
-  const until = async (read: () => Promise<unknown>, timeout = 10_000) => {
-    timeout *= SLOW;
-    const started = Date.now();
-    for (;;) {
-      const value = await read().catch(() => undefined);
-      if (value) return value;
-      if (Date.now() - started > timeout) throw new Error(`timed out waiting for: ${read}`);
-      await new Promise((r) => setTimeout(r, 50));
-    }
-  };
   const project = () =>
     launched.window.evaluate(() =>
       // biome-ignore lint/suspicious/noExplicitAny: the preload's bridge

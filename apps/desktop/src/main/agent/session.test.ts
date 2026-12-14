@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { applyEvent, type ConversationEvent, type ConversationItem } from "../../shared/conversation";
 import { lookText } from "../preview/look-steps";
 import { Skills } from "../skills/skills";
+import { until } from "../test-wait";
 import { activityDetail, activityLabel, lookedLabel } from "./activity";
 import { modelChoices, projectNameFrom } from "./agent";
 import { findSignInUrl, parseAuthStatus } from "./auth";
@@ -19,7 +20,7 @@ import { KEEP_IMAGE_TOOL } from "./spaka-tools";
 type Turn = Record<string, unknown>[] | "throw" | "hang";
 
 function fakeQuery(turns: Turn[]) {
-  const runs: { options: Record<string, unknown>; calls: unknown[]; abort?: () => void }[] = [];
+  const runs: { options: Record<string, unknown>; calls: unknown[]; abort?: () => void; hanging?: boolean }[] = [];
   const query = (params: { prompt: AsyncIterable<unknown>; options: Record<string, unknown> }) => {
     const run: (typeof runs)[number] = { options: params.options, calls: [] as unknown[] };
     runs.push(run);
@@ -31,6 +32,7 @@ function fakeQuery(turns: Turn[]) {
         if (turn === "hang") {
           await new Promise<void>((resolve) => {
             interrupted = resolve;
+            run.hanging = true;
           });
           yield { type: "result", subtype: "error_during_execution", is_error: true, result: "" };
           continue;
@@ -203,11 +205,11 @@ test("a conversation that cannot be resumed starts afresh with the same message"
 });
 
 test("stopping a turn, and an agent that stops on its own", async () => {
-  const { s, items, turnEnd } = session(["hang", "throw"]);
+  const { s, fake, items, turnEnd } = session(["hang", "throw"]);
   s.start();
   let ended = turnEnd();
   s.send("Build it");
-  await new Promise((r) => setTimeout(r, 10));
+  await until(() => fake.runs[0]?.hanging);
   expect(s.busy).toBe(true);
   await s.stop();
   await ended;
@@ -279,8 +281,7 @@ test("a sign-in failure says so", async () => {
     },
   );
   s.send("Hi");
-  await new Promise((r) => setTimeout(r, 20));
-  expect(asked).toBeGreaterThan(0);
+  await until(() => asked > 0 && (items.at(-1) as { status?: string } | undefined)?.status === "failed");
   expect(items.at(-1)).toMatchObject({ status: "failed", error: expect.stringMatching(/not signed in/) });
   // Its account's trouble, for the start screen and the bar over the message box (Q776).
   expect(outcomes).toContain("claude:denied");
@@ -312,7 +313,7 @@ test("a turn that fails on the network says Claude did not answer (Q776)", async
     },
   );
   s.send("Hi");
-  await new Promise((r) => setTimeout(r, 20));
+  await until(() => (items.at(-1) as { status?: string } | undefined)?.status === "failed");
   expect(outcomes).toEqual(["claude:no-answer"]);
   expect(items.at(-1)).toMatchObject({ status: "failed", error: expect.stringMatching(/couldn't reach/) });
   s.close();
@@ -493,7 +494,7 @@ test("the agent can be told more than the maker typed", async () => {
     { onConversation: (e) => (items = applyEvent(items, e)) },
   );
   s.send("Make it blue", "[Spaka: went back]\n\nMake it blue");
-  await new Promise((r) => setTimeout(r, 10));
+  await until(() => pushed.length);
   expect(pushed).toEqual(["[Spaka: went back]\n\nMake it blue"]);
   expect(items[0]).toMatchObject({ kind: "maker", text: "Make it blue" });
 });

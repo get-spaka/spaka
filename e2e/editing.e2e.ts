@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { until } from "../apps/desktop/src/main/test-wait.ts";
 import { type LaunchedApp, launchApp, SLOW } from "./app.ts";
 
 // Edits by hand (Q90, Q91, Q94), with the recorded agent: written by the app
@@ -15,16 +16,6 @@ describe("edits by hand", () => {
       ([channel, args]) => (window as any).spaka.invoke(channel, ...args),
       [channel, args] as const,
     );
-  const until = async (read: () => Promise<unknown>, timeout = 10_000) => {
-    timeout *= SLOW;
-    const started = Date.now();
-    for (;;) {
-      const value = await read().catch(() => undefined);
-      if (value) return value;
-      if (Date.now() - started > timeout) throw new Error(`timed out waiting for: ${read}`);
-      await new Promise((r) => setTimeout(r, 50));
-    }
-  };
   const home = () => readFileSync(join(path, "pages/index.liquid"), "utf8");
   const inPreview = (code: string) =>
     launched.app.evaluate(

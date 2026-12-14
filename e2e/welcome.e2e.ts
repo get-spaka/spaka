@@ -2,6 +2,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
+import { until } from "../apps/desktop/src/main/test-wait.ts";
 import { type LaunchedApp, launchApp, SLOW } from "./app.ts";
 import { writeFakeAgy } from "./fixtures/fake-agy.ts";
 
@@ -19,16 +20,6 @@ describe("the welcome screen", () => {
       [channel, args] as const,
     );
   const settings = () => JSON.parse(readFileSync(join(launched!.dataDir, "settings.json"), "utf8"));
-  const until = async (read: () => Promise<unknown>, timeout = 10_000) => {
-    timeout *= SLOW;
-    const started = Date.now();
-    for (;;) {
-      const value = await read().catch(() => undefined);
-      if (value) return value;
-      if (Date.now() - started > timeout) throw new Error(`timed out waiting for: ${read}`);
-      await new Promise((r) => setTimeout(r, 50));
-    }
-  };
   // A fresh installation: Claude's binary is asked whether it is signed in, which a replayed agent skips.
   const fresh = async (env: Record<string, string> = {}) => {
     launched = await launchApp({ welcome: true, env: { SPAKA_AGENT_REPLAY: "", ...env } });

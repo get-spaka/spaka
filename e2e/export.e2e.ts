@@ -4,6 +4,7 @@ import type { AddressInfo } from "node:net";
 import { extname, join, normalize } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { slug } from "../apps/desktop/src/main/projects.ts";
+import { until } from "../apps/desktop/src/main/test-wait.ts";
 import { type LaunchedApp, launchApp, runsDir, SLOW } from "./app.ts";
 
 /** The checks that place or capture the preview's native view: a CI runner's hidden window does not lay it out as a screen does. */
@@ -36,19 +37,9 @@ describe("exporting the website", () => {
       ([channel, args]) => (window as any).spaka.invoke(channel, ...args),
       [channel, args] as const,
     );
-  const until = async (read: () => Promise<unknown>, timeout = 15_000) => {
-    timeout *= SLOW;
-    const started = Date.now();
-    for (;;) {
-      const value = await read().catch(() => undefined);
-      if (value) return value;
-      if (Date.now() - started > timeout) throw new Error(`timed out waiting for: ${read}`);
-      await new Promise((r) => setTimeout(r, 50));
-    }
-  };
   const inPreview = (code: string) => main((u, code) => u.preview.view.webContents.executeJavaScript(code), code);
   /** The preview's picture against the page at this address, loaded in a view of the same size. */
-  const likePreview = (address: string) =>
+  const compared = (address: string) =>
     main(async (u, address, electron) => {
       // The served page goes into a view of its own, the preview's size, without
       // the preview's script (which would put the preview's rendering back in).
@@ -92,6 +83,16 @@ describe("exporting the website", () => {
         pngs: [preview.toPNG().toString("base64"), exported.toPNG().toString("base64")],
       };
     }, address);
+  /** The same, once both pages are drawn to the end: compared again until they are alike, or no longer wait to be. */
+  const likePreview = async (address: string) => {
+    let diff = await compared(address);
+    const alike = async () => {
+      if (diff.differing >= 0.01) diff = await compared(address);
+      return diff.differing < 0.01;
+    };
+    await until(alike, 5000).catch(() => {});
+    return diff;
+  };
 
   beforeAll(async () => {
     rmSync(out, { recursive: true, force: true });
@@ -164,7 +165,6 @@ describe("exporting the website", () => {
   test.runIf(ON_A_SCREEN)("the exported page, served as files, looks like the preview", async () => {
     await main((u) => u.preview.navigate("/"));
     await until(() => inPreview("location.pathname === '/' && !!document.querySelector('h1')"));
-    await new Promise((r) => setTimeout(r, 800));
     const diff = await likePreview(`${siteOrigin}/`);
     mkdirSync(runsDir, { recursive: true });
     if (diff.pngs[0]) writeFileSync(join(runsDir, "export-preview.png"), Buffer.from(diff.pngs[0], "base64"));
@@ -199,7 +199,6 @@ describe("exporting the website", () => {
         await invoke("export:run", outBase, "static");
         await main((u) => u.preview.navigate("/"));
         await until(() => inPreview("location.pathname === '/' && !!document.querySelector('h1')"));
-        await new Promise((r) => setTimeout(r, 800));
         const diff = await likePreview(`${siteOrigin}/margot/`);
         if (diff.pngs[1]) writeFileSync(join(runsDir, "export-base-served.png"), Buffer.from(diff.pngs[1], "base64"));
         process.stdout.write(

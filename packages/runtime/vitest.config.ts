@@ -1,12 +1,15 @@
 import { defineConfig } from "vitest/config";
 
-// CI's runners are much slower than a maker's computer, and stall at times: a test failed there is run once more.
+// CI's runners are much slower than a maker's computer, and stop at times for seconds: the limits end what is
+// stuck, never what is slow (Q818). A file that fails there is run once more, from its beginning (scripts/checks.ts).
 export default defineConfig({
   test: {
     name: "runtime",
     include: ["src/**/*.test.ts"],
-    testTimeout: process.env.CI ? 15_000 : 5000,
-    retry: process.env.CI ? 1 : 0,
+    // Longer than a wait within a test (a minute at least, test-wait.ts), so that it's the wait that says what is stuck.
+    testTimeout: process.env.CI ? 240_000 : 5000,
+    hookTimeout: process.env.CI ? 240_000 : 10_000,
+    expect: { poll: { timeout: process.env.CI ? 60_000 : 1000 } },
     globalSetup: ["../../scripts/test-temp.ts"],
   },
 });

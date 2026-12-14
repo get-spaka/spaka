@@ -2,6 +2,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { slow } from "../apps/desktop/src/main/test-wait.ts";
 import { type LaunchedApp, launchApp, SLOW } from "./app.ts";
 import { type FakeHosting, fakeHosting } from "./fake-hosting.ts";
 import { previewDriver } from "./preview-driver.ts";
@@ -85,7 +86,7 @@ describe("the Publish dialog at spaka.page", () => {
     await launched.capture("publish-spaka-steps");
     await w.keyboard.press("Escape");
     expect(await w.getByTestId("export-dialog").count()).toBe(1);
-    await w.getByTestId("spaka-success").waitFor({ timeout: 30_000 });
+    await w.getByTestId("spaka-success").waitFor({ timeout: slow(30_000) });
     expect(await w.getByTestId("spaka-url").textContent()).toBe("bakery.spaka.page");
     expect(await w.getByTestId("spaka-qr").locator("svg").count()).toBe(1);
     expect(hosting.finalized).toHaveLength(1);
@@ -106,7 +107,7 @@ describe("the Publish dialog at spaka.page", () => {
     await w.getByTestId("publish-popover-details").click();
     await w.getByTestId("spaka-online").waitFor();
     await w.getByTestId("spaka-update").click();
-    await w.getByTestId("spaka-success").waitFor({ timeout: 30_000 });
+    await w.getByTestId("spaka-success").waitFor({ timeout: slow(30_000) });
     expect(hosting.finalized).toHaveLength(2);
     await w.getByTestId("spaka-done").click();
     // What visitors sent is read in the Content tab.
@@ -121,7 +122,7 @@ describe("the Publish dialog at spaka.page", () => {
     await w.getByTestId("spaka-update").click();
     await w.getByTestId("spaka-publishing").waitFor();
     await w.getByTestId("spaka-cancel-publish").click();
-    await w.getByTestId("spaka-online").waitFor({ timeout: 30_000 });
+    await w.getByTestId("spaka-online").waitFor({ timeout: slow(30_000) });
     expect(await w.getByTestId("export-error").textContent()).toBe(
       "Publishing was stopped. The version online is the one before.",
     );
@@ -211,7 +212,7 @@ describe("the Publish dialog at spaka.page", () => {
     hosting.failNext();
     await w.getByTestId("export-open").click();
     await w.getByTestId("publish-popover-publish").click();
-    await w.getByTestId("publish-popover-retry").waitFor({ timeout: 30_000 });
+    await w.getByTestId("publish-popover-retry").waitFor({ timeout: slow(30_000) });
     expect(await w.getByTestId("publish-popover-state").textContent()).toContain("Not published");
     await settled();
     await launched.capture("publish-state-failed");

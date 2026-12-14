@@ -10,10 +10,12 @@
 //     GEMINI_API_KEY set in the terminal or in the repository's .env (never printed).
 //
 // Writes e2e/.runs/agent-looks-<agent>.json.
+
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { devKey as key } from "../apps/desktop/src/main/dev-keys.ts";
+import { slow, until } from "../apps/desktop/src/main/test-wait.ts";
 import { agentConfigDir, type LaunchedApp, launchApp, runsDir, SLOW } from "./app.ts";
 
 const configDir = agentConfigDir();
@@ -102,16 +104,6 @@ for (const { agent, run } of CASES)
         ([channel, args]) => (window as any).spaka.invoke(channel, ...args),
         [channel, args] as const,
       );
-    const until = async (read: () => Promise<unknown>, timeout: number) => {
-      timeout *= SLOW;
-      const started = Date.now();
-      for (;;) {
-        const value = await read().catch(() => undefined);
-        if (value) return value;
-        if (Date.now() - started > timeout) throw new Error(`timed out waiting for: ${read}`);
-        await new Promise((r) => setTimeout(r, 500));
-      }
-    };
 
     beforeAll(async () => {
       mkdirSync(runsDir, { recursive: true });
@@ -126,7 +118,7 @@ for (const { agent, run } of CASES)
               },
             })
           : await launchApp({ env: { SPAKA_AGENT_REPLAY: "" } });
-      await launched.window.getByTestId("message-input").waitFor({ timeout: 60_000 });
+      await launched.window.getByTestId("message-input").waitFor({ timeout: slow(60_000) });
       if (agent === "claude") await until(async () => (await invoke("agent:status")).auth === "signed-in", 30_000);
       else {
         const gemini = key("GEMINI_API_KEY");

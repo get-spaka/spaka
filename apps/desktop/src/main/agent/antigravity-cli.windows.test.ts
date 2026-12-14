@@ -8,6 +8,7 @@ import { mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { slow } from "../test-wait";
 import { connect } from "./acp/connection";
 import { ensureAgy } from "./antigravity-cli";
 import { builtSandbox } from "./sandbox-for-tests";
@@ -26,7 +27,7 @@ describe.runIf(probe)("the Antigravity CLI on Windows (slice 2's first try)", ()
     program = await ensureAgy(join(base, "data"));
     console.log(`[agy] downloaded and checked in ${Date.now() - started} ms: ${program}`);
     sandbox = builtSandbox();
-  }, 600_000);
+  }, slow(600_000));
   afterAll(() => {
     if (base) rmSync(base, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
   });
@@ -100,10 +101,14 @@ describe.runIf(probe)("the Antigravity CLI on Windows (slice 2's first try)", ()
     return result;
   }
 
-  test("unconfined, then under Spaka's sandbox: it starts and answers ACP", async () => {
-    const free = await run("unconfined", false);
-    const boxed = await run("confined", true);
-    expect(free.initialize).toBeTruthy();
-    expect(boxed.initialize).toBeTruthy();
-  }, 600_000);
+  test(
+    "unconfined, then under Spaka's sandbox: it starts and answers ACP",
+    async () => {
+      const free = await run("unconfined", false);
+      const boxed = await run("confined", true);
+      expect(free.initialize).toBeTruthy();
+      expect(boxed.initialize).toBeTruthy();
+    },
+    slow(600_000),
+  );
 });
