@@ -218,6 +218,7 @@ export class AgentSession implements AgentRunner {
           withLinuxShell(
             withPlanGuard(extra.hooks, () => this.mode === "plan"),
             (command) => this.confinedCommand(command, skills?.dir),
+            () => this.mode === "plan",
           ),
           () => {
             const note = this.answerNote;
@@ -633,17 +634,20 @@ function withPlanGuard(hooks: Record<string, unknown> | undefined, planning: () 
 }
 
 /**
- * The project's hooks, plus, on Linux, one before each shell command, whatever
- * the mode and whoever grants it: the command is confined, or refused (ADR 0025).
+ * The project's hooks, plus, on Linux, one before each shell command, whoever
+ * grants it: the command is confined, or refused (ADR 0025). In plan mode it is
+ * refused (Q286), the binary's own list of commands that only read set aside.
  */
 function withLinuxShell(
   hooks: Record<string, unknown> | undefined,
   confined: (command: string) => Promise<string>,
+  planning: () => boolean,
   platform: NodeJS.Platform = process.platform,
 ) {
   if (platform !== "linux") return hooks;
   const before = (hooks?.PreToolUse as HookList | undefined) ?? [];
   const decide = async (input: { command?: unknown }) => {
+    if (planning()) return { permissionDecision: "deny" as const, permissionDecisionReason: PLAN_REFUSED };
     try {
       const command = await confined(String(input.command ?? ""));
       return { updatedInput: { ...input, command } };

@@ -766,6 +766,30 @@ test("the Build / Plan selector changes the agent's mode for the next message; o
   ]);
 });
 
+test.runIf(process.platform === "linux")("on Linux, a command is refused in plan mode, and never readied", async () => {
+  let readied = 0;
+  const linuxShell = {
+    env: () => ({}),
+    prepare: async () => {
+      readied++;
+      return "guard; ";
+    },
+  };
+  const decision = async (mode?: "plan") => {
+    const { s, fake } = session([], { linuxShell }, mode);
+    s.start();
+    const hooks = fake.runs.at(-1)!.options.hooks as Record<string, { hooks: ((i: unknown) => Promise<unknown>)[] }[]>;
+    const said = await hooks.PreToolUse!.at(-1)!.hooks[0]!({ tool_input: { command: "ls" } });
+    s.close();
+    return said;
+  };
+  expect(await decision("plan")).toMatchObject({
+    hookSpecificOutput: { permissionDecision: "deny", permissionDecisionReason: PLAN_REFUSED },
+  });
+  expect(readied).toBe(0);
+  expect(await decision()).toMatchObject({ hookSpecificOutput: { updatedInput: { command: "guard; ls" } } });
+});
+
 test("in plan mode the hooks that grant what the agent asks for stand aside", async () => {
   const granted = { hookSpecificOutput: { hookEventName: "PermissionRequest", decision: { behavior: "allow" } } };
   const { s, fake } = session(

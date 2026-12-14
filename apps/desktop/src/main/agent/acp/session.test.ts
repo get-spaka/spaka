@@ -4,7 +4,6 @@ import {
   mkdtempSync,
   readFileSync,
   realpathSync,
-  renameSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -489,8 +488,8 @@ test.runIf(process.platform === "linux")(
     await turn("First");
     await turn("Second");
     expect(received("initialize")).toHaveLength(1);
-    // Moved aside, not removed: its inode can't be given to the new one.
-    renameSync(packages, join(dir, "old-packages"));
+    // Removed and made again at once, as by hand: the new one would be given the old one's number.
+    rmSync(packages, { recursive: true });
     mkdirSync(packages);
     await turn("Third");
     expect(received("initialize")).toHaveLength(2);

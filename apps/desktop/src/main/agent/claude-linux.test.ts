@@ -1,12 +1,16 @@
 // Claude's real binary on Linux in Spaka's own session (ADR 0025): its Bash
 // tool runs through the stand-in, under Spaka's sandbox, and is refused where it
 // would not be. A local server plays the Messages API. No key, no model.
+
+import { spawnSync } from "node:child_process";
 import {
   chmodSync,
+  closeSync,
   copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
+  openSync,
   readdirSync,
   readFileSync,
   realpathSync,
@@ -20,7 +24,7 @@ import { dirname, join } from "node:path";
 import { query } from "@anthropic-ai/claude-agent-sdk";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { agentBinary, cleanEnv, nodeLauncher, withPathFirst } from "./confinement";
-import { fakeApi } from "./fake-messages-api";
+import { type FakeCall, fakeApi } from "./fake-messages-api";
 import { type ClaudeShell, claudeShell, type LinuxSandbox, linuxConfine } from "./linux-sandbox";
 import { builtLinuxSandbox } from "./sandbox-for-tests";
 import { AgentSession } from "./session";
@@ -47,7 +51,7 @@ describe.runIf(process.platform === "linux")("Claude's Bash tool under Spaka's s
 
   /** One message to Claude, which runs these commands: what each answered. */
   async function ask(
-    commands: (string | Record<string, unknown>)[],
+    commands: FakeCall[],
     { mode, shell, own = sandbox }: { mode?: "plan"; shell?: ClaudeShell | null; own?: LinuxSandbox } = {},
   ): Promise<string[]> {
     const launcher = nodeLauncher(base, "linux", electron);
@@ -150,6 +154,35 @@ describe.runIf(process.platform === "linux")("Claude's Bash tool under Spaka's s
     expect(readFileSync(join(project, "written.txt"), "utf8")).toBe("a\n");
     expect(existsSync(join(base, "outside.txt"))).toBe(false);
     expect(readdirSync(join(project, "node_modules"))).toEqual([]);
+  }, 120_000);
+
+  test("a program that starts the maker's shell finds one there", async () => {
+    const [ran] = await ask([`script -qec 'echo from the terminal' /dev/null; "$SHELL" -c 'echo from $0'`]);
+    expect(ran).toContain("from the terminal");
+    expect(ran).toContain("from /bin/bash");
+  }, 120_000);
+
+  test("gives a command none of the files its own binary has open", async () => {
+    const secret = openSync(join(base, "secret.txt"), "r");
+    const args = join(base, "by-hand.args");
+    const bash = ["-c", "ls /proc/self/fd | wc -l; cat <&7"];
+    const given = { ...process.env, SPAKA_SANDBOX_ARGS: args };
+    try {
+      const confine = linuxConfine(sandbox, {
+        hidden: () => [base],
+        checkDir: base,
+        node: { executable: electron, readable: [dirname(electron)] },
+      });
+      const shell = claudeShell(sandbox, confine, base, { tmp });
+      await shell.prepare({ id: "by-hand", path: project });
+      const stdio = ["ignore", "pipe", "pipe", ...Array(8).fill(secret)] as never;
+      const ran = spawnSync(sandbox.shell, bash, { cwd: project, env: given, stdio, encoding: "utf8" });
+      // The three standard ones, and the one ls reads the list with.
+      expect(ran.stdout.trim()).toBe("4");
+      expect(ran.stderr).toContain("Bad file descriptor");
+    } finally {
+      closeSync(secret);
+    }
   }, 120_000);
 
   test("in plan mode, runs nothing: the agent reads with its reading tools", async () => {

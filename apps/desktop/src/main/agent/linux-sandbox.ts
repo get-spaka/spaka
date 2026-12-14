@@ -476,7 +476,9 @@ export function claudeShell(
         readOnly: [join(realpathSync(path), "node_modules")],
         ...(always.tmp ? { tmp: always.tmp } : {}),
       });
-      const command = [filter!, bwrap!, "--setenv", "SPAKA_CONFINED", mark, ...args];
+      // In there, SHELL is bash itself: the stand-in finds neither its arguments nor the right to start another sandbox.
+      const env = ["--setenv", "SPAKA_CONFINED", mark, "--setenv", "SHELL", "/bin/bash"];
+      const command = [filter!, bwrap!, ...env, ...args];
       mkdirSync(dir, { recursive: true, mode: 0o700 });
       const written = `${file(id)}-${randomUUID()}`;
       writeFileSync(written, command.map((part) => `${part}\0`).join(""), { mode: 0o600 });

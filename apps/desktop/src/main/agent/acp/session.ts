@@ -6,7 +6,18 @@
 // events the conversation and the live preview already follow (stream.ts).
 // The CLI writes each file whole (Q790): the preview shows it as soon as the
 // call that writes it is known.
-import { appendFileSync, lstatSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  closeSync,
+  constants,
+  fstatSync,
+  lstatSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { z } from "zod";
 import type { AgentQuestion, ConversationEvent, QuestionAnswer } from "../../../shared/conversation";
@@ -134,14 +145,36 @@ export async function readPlan(
 }
 
 /**
- * On Linux, which folder the website's node_modules is. The sandbox keeps that
- * one read-only, not its path (ADR 0025): made again while the CLI runs, the
- * new one would be writable.
+ * On Linux, the website's node_modules as it is when the CLI starts. The
+ * sandbox keeps that folder read-only, not its path (ADR 0025): made again
+ * while the CLI runs, the new one would be writable. It is held open, so that
+ * its number is given to no other folder.
  */
-function packagesFolder(project: string): string | undefined {
-  if (process.platform !== "linux") return undefined;
-  const info = lstatSync(join(project, "node_modules"), { throwIfNoEntry: false });
-  return info ? `${info.dev}:${info.ino}` : "none";
+class PackagesFolder {
+  private readonly path: string;
+  private readonly fd: number | undefined;
+
+  constructor(project: string) {
+    this.path = join(project, "node_modules");
+    try {
+      this.fd = openSync(this.path, constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW);
+    } catch {
+      this.fd = undefined;
+    }
+  }
+
+  /** Whether what is there now is not that folder. */
+  replaced(): boolean {
+    const now = lstatSync(this.path, { throwIfNoEntry: false });
+    // There was none: only when the CLI runs without the sandbox, which makes it (checks).
+    if (this.fd === undefined) return !!now;
+    const held = fstatSync(this.fd);
+    return !now || now.dev !== held.dev || now.ino !== held.ino;
+  }
+
+  close() {
+    if (this.fd !== undefined) closeSync(this.fd);
+  }
 }
 
 /** The calls whose line and preview wait for their file's path: one outside the website is Antigravity's own, not shown. */
@@ -209,8 +242,8 @@ export class AcpSession implements AgentRunner {
     } catch {}
   }
 
-  /** On Linux, the website's node_modules the CLI was started with (packagesFolder). */
-  private packages: string | undefined;
+  /** On Linux, the website's node_modules the CLI was started with. */
+  private packages: PackagesFolder | undefined;
 
   private modelId() {
     return this.project.model.slice(ANTIGRAVITY.length + 1);
@@ -270,7 +303,7 @@ export class AcpSession implements AgentRunner {
       mcp.close();
       throw gone();
     }
-    this.packages = packagesFolder(this.project.path);
+    if (process.platform === "linux") this.packages = new PackagesFolder(this.project.path);
     const conn = connect(child, {
       onUpdate: (p) => this.onUpdate(p),
       onRequest: (m, p) => this.onRequest(m, p),
@@ -451,7 +484,7 @@ export class AcpSession implements AgentRunner {
       return true;
     };
     try {
-      if (this.ready && this.packages !== undefined && this.packages !== packagesFolder(this.project.path)) {
+      if (this.packages?.replaced()) {
         this.log("the website's node_modules was replaced: the CLI starts again");
         this.teardown();
       }
@@ -783,6 +816,8 @@ export class AcpSession implements AgentRunner {
     this.generation++;
     this.waits.cancelAll();
     this.planWaits.cancelAll();
+    this.packages?.close();
+    this.packages = undefined;
     const conn = this.conn;
     this.conn = undefined;
     conn?.close();
