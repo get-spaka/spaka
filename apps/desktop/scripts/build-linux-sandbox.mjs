@@ -1,6 +1,7 @@
 // Builds Spaka's sandbox for Linux (ADR 0025) into out/sandbox: bwrap, from
-// bubblewrap's pinned source, linked statically with zig cc; filter.bpf, the
-// seccomp filter it is given; and bubblewrap's licence. Run by
+// bubblewrap's pinned source, and spaka-sandbox, which starts it
+// (native/linux-sandbox/launch.c), linked statically with zig cc; filter.bpf,
+// the seccomp filter it is given; and the licences of what they hold. Run by
 // build-sandbox.mjs on Linux, or from any system with --arch x64 or arm64.
 // Without zig it says so and stops without failing, unless --required: Spaka
 // then starts without its sandbox, and refuses what needs it (Q816).
@@ -91,23 +92,39 @@ function filter({ audit, socket, socketpair, keys }) {
   return bytes;
 }
 
+/** What ships beside bwrap: whose it is, where its source is, and how to build it again. */
+const notice = (
+  url,
+) => `bwrap is bubblewrap ${VERSION}, unmodified, under the GNU Lesser General Public License, version 2.1 or
+later (COPYING.bubblewrap). Its source: ${url}
+(sha256 ${SHA256}).
+Spaka builds it with apps/desktop/scripts/build-linux-sandbox.mjs and apps/desktop/native/linux-sandbox/, at
+https://github.com/get-spaka/spaka, where a changed bubblewrap can be built the same way.
+
+bwrap and spaka-sandbox are linked with musl, under the MIT licence (COPYRIGHT.musl).
+`;
+
 export async function buildLinuxSandbox({ arch = process.arch, required = false } = {}) {
   const here = dirname(fileURLToPath(import.meta.url));
   const native = join(here, "../native/linux-sandbox");
   const out = join(here, "../out/sandbox");
   const target = TARGETS[arch];
   if (!target) throw new Error(`build-linux-sandbox: no sandbox for ${arch}.`);
-  const files = [join(out, "bwrap"), join(out, "filter.bpf"), join(out, "COPYING.bubblewrap")];
+  const files = ["bwrap", "spaka-sandbox", "filter.bpf", "NOTICE", "COPYING.bubblewrap", "COPYRIGHT.musl"].map((name) =>
+    join(out, name),
+  );
   // Beside the folder, which the app ships whole.
   const stamp = `${out}.sha256`;
   const hash = createHash("sha256").update(arch);
-  for (const file of [join(native, "config.h"), join(native, "sys/capability.h"), fileURLToPath(import.meta.url)])
-    hash.update(readFileSync(file));
+  const own = ["config.h", "sys/capability.h", "launch.c"].map((name) => join(native, name));
+  for (const file of [...own, fileURLToPath(import.meta.url)]) hash.update(readFileSync(file));
   const source = hash.digest("hex");
   if (files.every((file) => existsSync(file)) && existsSync(stamp) && readFileSync(stamp, "utf8") === source)
     return console.log("build-linux-sandbox: already built from this source.");
+  /** zig's own files, musl's notice among them. */
+  let zigLib = "";
   try {
-    execFileSync("zig", ["version"], { stdio: "ignore" });
+    zigLib = /\.?"?lib_dir"?\s*[=:]\s*"([^"]+)"/.exec(execFileSync("zig", ["env"], { encoding: "utf8" }))?.[1] ?? "";
   } catch {
     const message =
       "build-linux-sandbox: zig is not installed (https://ziglang.org/download/), so Spaka's sandbox is not built";
@@ -132,7 +149,18 @@ export async function buildLinuxSandbox({ arch = process.arch, required = false 
       cwd: work,
       stdio: "inherit",
     });
+    execFileSync(
+      "zig",
+      ["cc", "-target", target.zig, "-D_GNU_SOURCE", "-O2", "-s", "-static", "-Wall", "-Werror"].concat([
+        "-o",
+        join(out, "spaka-sandbox"),
+        join(native, "launch.c"),
+      ]),
+      { cwd: work, stdio: "inherit" },
+    );
     writeFileSync(join(out, "filter.bpf"), filter(target));
+    copyFileSync(join(zigLib, "libc/musl/COPYRIGHT"), join(out, "COPYRIGHT.musl"));
+    writeFileSync(join(out, "NOTICE"), notice(url));
     copyFileSync(join(work, "COPYING"), join(out, "COPYING.bubblewrap"));
     writeFileSync(stamp, source);
   } finally {

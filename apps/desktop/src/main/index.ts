@@ -5,7 +5,6 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
-  rmSync,
   statSync,
   watch,
   writeFileSync,
@@ -82,7 +81,7 @@ import { AgentAuth } from "./agent/auth";
 import { claudeModelName, claudeReplacement } from "./agent/claude-models";
 import { agentBinary, appBundle, cleanEnv, nodeLauncher, withPathFirst } from "./agent/confinement";
 import { instructionsFor } from "./agent/instructions";
-import { linuxConfine, linuxSandbox } from "./agent/linux-sandbox";
+import { emptied, linuxConfine, linuxSandbox, makersFolders } from "./agent/linux-sandbox";
 import { namingModelFor, namingOffered } from "./agent/naming";
 import { PiAccounts } from "./agent/pi/accounts";
 import { VaultSignIns } from "./agent/pi/connectors";
@@ -578,11 +577,27 @@ async function main() {
     ? (() => {
         // The agent's own temporary folder, emptied at each start: the system's is every account's.
         const tmp = join(userData, "agent-tmp");
-        rmSync(tmp, { recursive: true, force: true });
-        mkdirSync(tmp, { recursive: true, mode: 0o700 });
-        mkdirSync(env.projectsDir, { recursive: true });
+        const notEmptied = emptied(tmp);
+        if (notEmptied) log("app", "agent's temporary folder not emptied", { error: notEmptied });
+        // The maker's folders that the desktop may have outside the home.
+        const named = (
+          ["appData", "desktop", "documents", "downloads", "music", "pictures", "videos"] as const
+        ).flatMap((name) => {
+          try {
+            return [app.getPath(name)];
+          } catch {
+            return [];
+          }
+        });
         const confine = linuxConfine(linuxTools, {
-          hidden: [homedir(), userData, env.projectsDir],
+          // The projects opened from elsewhere too: one's agent sees no other.
+          hidden: () => [
+            homedir(),
+            userData,
+            env.projectsDir,
+            ...makersFolders(process.env, named),
+            ...projects.folders(),
+          ],
           checkDir: userData,
           node: { executable: process.execPath, readable: [appBundle()] },
         });

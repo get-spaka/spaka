@@ -423,6 +423,7 @@ export class ServerProcess implements ServerHost {
           ? await this.confined(executable, node, {
               write: [files, db],
               read: [root, hostDir, ...(this.o.readable ?? [])],
+              ipc: true,
             })
           : [executable, node];
     const secrets = this.o.secrets?.() ?? {};

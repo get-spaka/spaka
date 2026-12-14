@@ -63,6 +63,8 @@ export type Grants = {
   read?: string[];
   /** Folders whose attributes alone they may read: those above the others, which Node reads each of. */
   attributes?: string[];
+  /** The program talks to Spaka over Node's IPC: Linux's sandbox closes the channel otherwise (linux-sandbox.ts). */
+  ipc?: boolean;
 };
 
 /** The launcher's arguments for some grants. */

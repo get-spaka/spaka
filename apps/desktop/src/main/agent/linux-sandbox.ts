@@ -4,21 +4,28 @@
 // a seccomp filter refuses the sockets through which the desktop would run a
 // command outside. Nothing runs unconfined where it does not start (Q816): a
 // real confined program is tried before the first one.
-import { execFile } from "node:child_process";
+import { spawn } from "node:child_process";
 import {
+  chmodSync,
+  closeSync,
   existsSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
+  openSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, isAbsolute, join } from "node:path";
 import type { Grants } from "./windows-sandbox";
 
 export type LinuxSandbox = {
+  /** What starts bubblewrap (native/linux-sandbox/launch.c). */
+  launcher: string;
   /** Spaka's bubblewrap. */
   bwrap: string;
   /** The seccomp filter it is given. */
@@ -27,7 +34,7 @@ export type LinuxSandbox = {
 
 /** The sandbox in a folder: the app's resources/sandbox, or out/sandbox in a checkout. */
 export function linuxSandbox(dir: string): LinuxSandbox {
-  return { bwrap: join(dir, "bwrap"), filter: join(dir, "filter.bpf") };
+  return { launcher: join(dir, "spaka-sandbox"), bwrap: join(dir, "bwrap"), filter: join(dir, "filter.bpf") };
 }
 
 /** What a confined program needs, besides the system. */
@@ -85,28 +92,60 @@ function fixedFolder(dir: string): string {
 }
 
 /**
+ * The links on the way to a folder, each with the real path it leads to: a
+ * confined program is given the real folders, and paths written through a link
+ * (~/Documents on another disk) go on working only if the link is there too.
+ */
+function linksTo(path: string, found = new Map<string, string>()): Map<string, string> {
+  let at = "/";
+  for (const part of path.split("/").filter(Boolean)) {
+    const next = join(at, part);
+    if (!lstatSync(next, { throwIfNoEntry: false })?.isSymbolicLink()) {
+      at = next;
+      continue;
+    }
+    if (!existsSync(next)) break;
+    at = realpathSync(next);
+    found.set(next, at);
+  }
+  return found;
+}
+
+const real = (path: string) => (existsSync(path) ? realpathSync(path) : path);
+
+const isFolder = (path: string) => !!statSync(path, { throwIfNoEntry: false })?.isDirectory();
+
+/**
  * bubblewrap's arguments, up to the program's own. `hidden` are the places
  * emptied besides HIDDEN: the maker's home, wherever it is, Spaka's data and
  * the projects. Mounts go from the outermost folder in, so that each shows
  * over those that hold it.
  */
 export function bwrapArgs(needs: LinuxNeeds, hidden: string[] = []): string[] {
+  const readable = (needs.read ?? []).filter((dir) => existsSync(dir));
   // One inside another too: a folder given to read may hold it.
-  const emptied = [...HIDDEN, ...hidden].filter((dir) => existsSync(dir)).map((dir) => realpathSync(dir));
+  const empty = [...HIDDEN, ...hidden].filter(isFolder).map((dir) => realpathSync(dir));
   const write = (needs.write ?? []).map((dir) => realpathSync(dir));
   const tmp = needs.tmp ? realpathSync(needs.tmp) : undefined;
-  const read = [...(needs.read ?? []).filter((dir) => existsSync(dir)).map((dir) => realpathSync(dir)), ...resolver()];
+  const read = [...readable.map((dir) => realpathSync(dir)), ...resolver()];
   // One mount a place: the last said here wins.
   const mounts = new Map<string, string[]>();
-  for (const dir of emptied) mounts.set(dir, ["--tmpfs", dir]);
+  for (const dir of empty) mounts.set(dir, ["--tmpfs", dir]);
   for (const dir of read) mounts.set(dir, ["--ro-bind", dir, dir]);
   if (tmp) mounts.set("/tmp", ["--bind", tmp, "/tmp"]);
   for (const dir of [...write, ...(tmp ? [tmp] : [])]) mounts.set(dir, ["--bind", dir, dir]);
   for (const dir of (needs.readOnly ?? []).map(fixedFolder)) mounts.set(dir, ["--ro-bind", dir, dir]);
   const ordered = [...mounts].sort(([a], [b]) => depth(a) - depth(b));
+  // The links in an emptied place, which went with the rest.
+  const links = new Map<string, string>();
+  for (const path of [...hidden, ...readable, ...(needs.write ?? []), ...(needs.tmp ? [needs.tmp] : [])])
+    linksTo(path, links);
+  const shown = (path: string) => ordered.findLast(([dir]) => inside(path, dir))?.[1][0];
+  const lost = [...links].filter(([link]) => shown(link) === "--tmpfs");
   return [
     ...["--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc"],
     ...ordered.flatMap(([, mount]) => mount),
+    ...lost.flatMap(([link, to]) => ["--symlink", to, link]),
     // An empty folder takes no file either: it would vanish with the program, without a word.
     ...ordered.flatMap(([dir, [kind]]) => (kind === "--tmpfs" ? ["--remount-ro", dir] : [])),
     ...["--unshare-user", "--unshare-pid", "--unshare-ipc", "--unshare-cgroup-try", "--disable-userns"],
@@ -115,22 +154,62 @@ export function bwrapArgs(needs: LinuxNeeds, hidden: string[] = []): string[] {
 }
 
 /**
- * Opens the filter on a descriptor bubblewrap inherits, then becomes
- * bubblewrap: the command is then a program and its arguments, as on the other
- * systems, whoever starts it. Without the filter, it stops there.
+ * The folders a program keeps the maker's files and settings in, when the
+ * desktop has them elsewhere than in the home: those its environment names, and
+ * `named` (Documents and the like). Never one that holds the system.
  */
-const WITH_FILTER = 'exec 9<"$1" || exit 1; shift; exec "$@"';
+export function makersFolders(env: NodeJS.ProcessEnv, named: string[] = []): string[] {
+  const kept = ["CONFIG", "DATA", "CACHE", "STATE", "RUNTIME"].map(
+    (kind) => env[`XDG_${kind}_${kind === "RUNTIME" ? "DIR" : "HOME"}`],
+  );
+  return [...kept, ...named].filter((dir): dir is string => {
+    if (!dir || !isAbsolute(dir) || !isFolder(dir)) return false;
+    const at = realpathSync(dir);
+    return !["/usr", "/etc", "/opt", "/var/lib"].map(real).some((system) => inside(system, at) || inside(at, system));
+  });
+}
 
-/** The program and arguments that run `file` confined. */
+/**
+ * Empties a folder of Spaka's that confined programs wrote in, or makes it.
+ * They may have left folders nobody may write in, which rmSync refuses to
+ * empty: their rights are given back first. Never throws; what could not be
+ * done is returned, to be logged.
+ */
+export function emptied(dir: string): string | undefined {
+  const open = (at: string) => {
+    if (!lstatSync(at, { throwIfNoEntry: false })?.isDirectory()) return;
+    chmodSync(at, 0o700);
+    for (const name of readdirSync(at)) open(join(at, name));
+  };
+  let failed: string | undefined;
+  try {
+    open(dir);
+    rmSync(dir, { recursive: true, force: true });
+  } catch (error) {
+    failed = (error as Error).message;
+  }
+  try {
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
+  } catch (error) {
+    failed ??= (error as Error).message;
+  }
+  return failed;
+}
+
+/**
+ * The program and arguments that run `file` confined: the launcher, which
+ * closes what Spaka's own process has open but the standard streams, and the
+ * channel on descriptor 3 when the program has one, then bubblewrap.
+ */
 export function confinedOnLinux(
-  { bwrap, filter }: LinuxSandbox,
+  { launcher, bwrap, filter }: LinuxSandbox,
   file: string,
   args: string[],
   needs: LinuxNeeds,
   hidden: string[] = [],
 ): [string, string[]] {
   const command = [bwrap, ...bwrapArgs(needs, hidden), "--seccomp", "9", "--", file, ...args];
-  return ["/bin/sh", ["-c", WITH_FILTER, "spaka-sandbox", filter, ...command]];
+  return [launcher, [needs.ipc ? "4" : "3", filter, ...command]];
 }
 
 /** Spaka's Node, which the check runs: the app's executable, and the folder it loads its libraries from. */
@@ -140,14 +219,47 @@ export type CheckNode = { executable: string; readable: string[] };
 const TRY = `
 const fs = require("node:fs");
 const can = (f) => { try { f(); return true; } catch { return false; } };
-const [inside, outside] = process.argv.slice(1);
+const [inside, outside, kept] = process.argv.slice(1);
+const leaked = (fd) => { try { const { dev, ino } = fs.fstatSync(Number(fd)); return dev + ":" + ino === kept; } catch { return false; } };
 const said = {
   write: can(() => fs.writeFileSync(inside + "/written", "x")),
   read: can(() => fs.readFileSync(outside + "/kept")),
   escape: can(() => fs.writeFileSync(outside + "/written", "x")),
+  leaked: fs.readdirSync("/proc/self/fd").some(leaked),
 };
 require("node:net").connect("/nowhere").on("error", (error) => console.log(JSON.stringify({ ...said, socket: error.code })));
 `;
+
+/** Runs the check's program with `leaked` open on descriptor 3, as Electron leaves its own; what it printed. */
+function tried(file: string, args: string[], cwd: string, leaked: string): Promise<string> {
+  const fd = openSync(leaked, "r");
+  try {
+    const child = spawn(file, args, {
+      cwd,
+      env: { ELECTRON_RUN_AS_NODE: "1" },
+      stdio: ["ignore", "pipe", "pipe", fd],
+      timeout: 30_000,
+      killSignal: "SIGKILL",
+    });
+    const said = { out: "", err: "" };
+    child.stdout!.on("data", (chunk) => {
+      said.out += chunk;
+    });
+    child.stderr!.on("data", (chunk) => {
+      said.err += chunk;
+    });
+    return new Promise((done, failed) => {
+      child.on("error", failed);
+      child.on("close", (code, signal) =>
+        code === 0
+          ? done(said.out)
+          : failed(new Error(said.err.trim().split("\n").at(-1) || `the sandbox stopped (${code ?? signal})`)),
+      );
+    });
+  } finally {
+    closeSync(fd);
+  }
+}
 
 /**
  * Runs a real confined program, with a folder it may write and one it must
@@ -160,34 +272,28 @@ export async function checkLinuxSandbox(
   node: CheckNode,
   hidden: string[] = [],
 ): Promise<void> {
-  if (!existsSync(sandbox.bwrap) || !existsSync(sandbox.filter))
+  if (![sandbox.launcher, sandbox.bwrap, sandbox.filter].every((file) => existsSync(file)))
     throw new Error("Spaka's sandbox is missing from the app");
   const place = mkdtempSync(join(realpathSync(dir), "sandbox-check-"));
   try {
     const [open, closed] = [join(place, "inside"), join(place, "outside")];
     for (const at of [open, closed]) mkdirSync(at);
     writeFileSync(join(closed, "kept"), "kept");
+    const { dev, ino } = statSync(join(closed, "kept"));
     const [file, args] = confinedOnLinux(
       sandbox,
       realpathSync(node.executable),
-      ["-e", TRY, open, closed],
+      ["-e", TRY, open, closed, `${dev}:${ino}`],
       { write: [open], read: node.readable },
       hidden,
     );
-    const out = await new Promise<string>((done, failed) =>
-      execFile(
-        file,
-        args,
-        { cwd: open, env: { ELECTRON_RUN_AS_NODE: "1" }, timeout: 30_000, killSignal: "SIGKILL" },
-        (error, stdout, stderr) =>
-          error ? failed(new Error(String(stderr).trim().split("\n").at(-1) || error.message)) : done(String(stdout)),
-      ),
-    );
-    const said = JSON.parse(out) as { write: boolean; read: boolean; escape: boolean; socket: string };
+    const out = await tried(file, args, open, join(closed, "kept"));
+    const said = JSON.parse(out) as { write: boolean; read: boolean; escape: boolean; leaked: boolean; socket: string };
     const kept = readFileSync(join(closed, "kept"), "utf8") === "kept" && !existsSync(join(closed, "written"));
     if (!said.write || !existsSync(join(open, "written")))
       throw new Error("a confined program cannot write its folder");
     if (said.read || said.escape || !kept) throw new Error("a confined program reaches the other folders");
+    if (said.leaked) throw new Error("a confined program is given Spaka's open files");
     if (said.socket !== "EPERM") throw new Error("a confined program can open a Unix socket");
   } finally {
     rmSync(place, { recursive: true, force: true });
@@ -204,8 +310,8 @@ export type LinuxConfine = (file: string, args: string[], needs?: LinuxNeeds) =>
 export function linuxConfine(
   sandbox: LinuxSandbox,
   options: {
-    /** Places emptied besides the system's own: the maker's home, Spaka's data, the projects. */
-    hidden: string[];
+    /** Places emptied besides the system's own, asked for each program: the maker's home, Spaka's data, the projects. */
+    hidden: () => string[];
     /** A folder of Spaka's, in one of those, where the check makes its own. */
     checkDir: string;
     node: CheckNode;
@@ -213,7 +319,7 @@ export function linuxConfine(
 ): LinuxConfine & { check: () => Promise<void> } {
   let held: Promise<void> | undefined;
   const check = () => {
-    const mine = checkLinuxSandbox(sandbox, options.checkDir, options.node, options.hidden);
+    const mine = checkLinuxSandbox(sandbox, options.checkDir, options.node, options.hidden());
     held = mine;
     mine.catch(() => {
       if (held === mine) held = undefined;
@@ -222,7 +328,7 @@ export function linuxConfine(
   };
   const confine: LinuxConfine = async (file, args, needs = {}) => {
     await (held ?? check());
-    return confinedOnLinux(sandbox, file, args, needs, options.hidden);
+    return confinedOnLinux(sandbox, file, args, needs, options.hidden());
   };
   return Object.assign(confine, { check });
 }

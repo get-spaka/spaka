@@ -20,7 +20,7 @@ export function builtSandbox(): WindowsSandbox {
 
 export function builtLinuxSandbox(): LinuxSandbox {
   const sandbox = linuxSandbox(join(desktop, "out/sandbox"));
-  if (!existsSync(sandbox.bwrap) || !existsSync(sandbox.filter))
+  if (![sandbox.launcher, sandbox.bwrap, sandbox.filter].every((file) => existsSync(file)))
     execFileSync(process.execPath, [join(desktop, "scripts/build-linux-sandbox.mjs"), "--required"], {
       stdio: "inherit",
     });
@@ -31,7 +31,7 @@ export function builtLinuxSandbox(): LinuxSandbox {
 export function linuxConfineForTests(checkDir: string) {
   const executable = createRequire(import.meta.url)("electron") as unknown as string;
   return linuxConfine(builtLinuxSandbox(), {
-    hidden: [homedir()],
+    hidden: () => [homedir()],
     checkDir,
     node: { executable, readable: [dirname(executable)] },
   });
