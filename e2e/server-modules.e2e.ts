@@ -3,6 +3,7 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { slow } from "../apps/desktop/src/main/test-wait.ts";
 import { type LaunchedApp, launchApp, SLOW } from "./app.ts";
 import { previewDriver } from "./preview-driver.ts";
 
@@ -231,7 +232,7 @@ describe("a site's server modules in the preview", () => {
     // The note comes once the reset is over, which on Windows waits for the old process to let go of the
     // database; an error there shows in the check's failure.
     const note = w.getByTestId("site-database-note");
-    await note.waitFor({ timeout: 30_000 * SLOW });
+    await note.waitFor({ timeout: slow(30_000) });
     expect(await note.textContent()).toMatch(/^Made again at /);
     await w.getByTestId("site-settings-done").click();
 

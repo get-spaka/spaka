@@ -495,9 +495,10 @@ describe("the preview's server process (ADR 0014)", () => {
 
   test("a load that a restart cuts short is answered by the new process; an action is never made twice", async () => {
     const { root, server } = site({
-      "server/slow.js": "export async function load() { await new Promise((r) => setTimeout(r, 400)); return 'old'; }",
+      "server/slow.js":
+        "export async function load() { await new Promise((r) => setTimeout(r, 20_000)); return 'old'; }",
       "server/count.js":
-        "let n = 0; export async function action() { n++; await new Promise((r) => setTimeout(r, 400)); return n; }",
+        "let n = 0; export async function action() { n++; await new Promise((r) => setTimeout(r, 20_000)); return n; }",
     });
     expect(await server.kinds("slow")).toEqual(["load"]);
     const loading = server.load("slow", {});

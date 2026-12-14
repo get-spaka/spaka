@@ -1,5 +1,6 @@
 import type { Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { slow } from "../apps/desktop/src/main/test-wait.ts";
 import { type LaunchedApp, launchApp, SLOW } from "./app.ts";
 import { type FakeGitHub, fakeGitHub } from "./fake-github.ts";
 import { previewDriver } from "./preview-driver.ts";
@@ -73,7 +74,7 @@ describe("publishing on GitHub Pages", () => {
     expect(await w.getByTestId("github-connect").textContent()).toContain("Code entered · camille-roux");
     await capture("install");
     gh.install("selected");
-    await w.getByTestId("github-card").waitFor({ timeout: 15_000 * SLOW });
+    await w.getByTestId("github-card").waitFor({ timeout: slow(15_000) });
     expect(await w.getByTestId("github-line").textContent()).toContain("Connected as camille-roux");
     expect(await w.getByTestId("github-name").inputValue()).toBe("a-bakery-in-lyon");
     await until(
@@ -114,7 +115,7 @@ describe("publishing on GitHub Pages", () => {
     await w.keyboard.press("Escape");
     expect(await w.getByTestId("export-dialog").count()).toBe(1);
     gh.finishBuild();
-    await w.getByTestId("github-success").waitFor({ timeout: 30_000 * SLOW });
+    await w.getByTestId("github-success").waitFor({ timeout: slow(30_000) });
     const host = new URL(gh.url).host;
     expect(await w.getByTestId("github-url").textContent()).toBe(`${host}/a-bakery-in-lyon`);
     await capture("success");
@@ -144,7 +145,7 @@ describe("publishing on GitHub Pages", () => {
     await w.getByTestId("github-online").waitFor();
     gh.writes.length = 0;
     await w.getByTestId("github-update").click();
-    await w.getByTestId("github-success").waitFor({ timeout: 30_000 * SLOW });
+    await w.getByTestId("github-success").waitFor({ timeout: slow(30_000) });
     expect(gh.writes).toEqual([]);
     await w.getByTestId("github-done").click();
     await w.keyboard.press("Escape");

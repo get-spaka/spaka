@@ -3,24 +3,17 @@
 // is never shown), and a throwaway data folder and projects folder, so that a
 // check never touches the maker's own.
 import { execFileSync } from "node:child_process";
-import {
-  cpSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  renameSync,
-  rmSync,
-  statSync,
-  symlinkSync,
-  writeFileSync,
-} from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { _electron, type ElectronApplication, type Page } from "playwright";
 import { expect } from "vitest";
 import { checkouts } from "../apps/desktop/src/main/dev-keys.ts";
+import { pnpmFolders } from "../apps/desktop/src/main/packages/pnpm.ts";
+import { PATIENCE, until } from "../apps/desktop/src/main/test-wait.ts";
 import { backgroundElectron, backgroundPackagedApp } from "../scripts/background-electron.ts";
+import { withoutSecrets } from "./kept-logs.ts";
+import { SHARED } from "./shared-packages.ts";
 
 const appDir = join(import.meta.dirname, "../apps/desktop");
 export const runsDir = join(import.meta.dirname, ".runs");
@@ -36,8 +29,11 @@ export function agentConfigDir(): string {
   return found ?? join(import.meta.dirname, "../.cache/agent-config");
 }
 
-/** How much longer every wait is on CI's runners, much slower than a maker's computer. */
-export const SLOW = process.env.CI ? 3 : 1;
+/**
+ * How much longer a whole check may take on CI's runners, much slower than a maker's computer. A wait within a
+ * check has its limit from test-wait.ts (Q818).
+ */
+export const SLOW = process.env.CI ? 4 : 1;
 
 /**
  * Whether the checks' window is shown, without the focus: on Windows a window
@@ -50,13 +46,6 @@ export const SHOWN = !!process.env.CI && (process.platform === "win32" || proces
 
 /** The same on Windows alone, for what goes wrong only with the window shown there. */
 export const SHOWN_ON_WINDOWS = SHOWN && process.platform === "win32";
-
-/**
- * On CI's macOS runners, slower since 2026-12-05, a few checks wait in vain at
- * random (issue #126): they are skipped there until they are made sturdy, and
- * still run everywhere else.
- */
-export const FLAKY_ON_MACOS_CI = !!process.env.CI && process.platform === "darwin";
 
 /** Whether the app shows macOS's shortcuts (⌘) or the others' (Ctrl). */
 export const MAC = process.platform === "darwin";
@@ -148,9 +137,9 @@ export async function launchApp({
   let window: Page;
   try {
     window = await interfacePage(app);
-    // An action that waits (a click, a waitFor) gives up in 20 seconds on CI, where a check stuck costs runner time;
-    // 30 on a maker's computer, where the checks with a real agent wait for it.
-    window.setDefaultTimeout(process.env.CI ? 20_000 : 30_000);
+    // An action that waits (a click, a waitFor) gives up what is stuck, never what is slow (Q818): a minute on CI,
+    // where a runner can stop for that long; 30 seconds on a maker's computer.
+    window.setDefaultTimeout(process.env.CI ? PATIENCE : 30_000);
     await window.waitForLoadState("domcontentloaded");
   } catch (error) {
     // An app that never showed its window: its logs kept, and it is closed.
@@ -179,7 +168,6 @@ export async function launchApp({
       if (current?.failed()) keep(kept, current.name);
       open.delete(kept);
       await app.close();
-      keepPnpm(dataDir);
       // What the app started (a template's packages installing) may still write there a moment: tried again.
       rmSync(scratch, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     },
@@ -219,66 +207,44 @@ function keep(app: Kept, name: string) {
   app.keptAs = name;
   const file = join(runsDir, name);
   mkdirSync(runsDir, { recursive: true });
-  writeFileSync(`${file}.output.log`, app.logs.join(""));
+  writeFileSync(`${file}.output.log`, withoutSecrets(app.logs.join("")));
   const log = join(app.dataDir, "logs", "main.log");
   const kept = existsSync(log);
-  if (kept) cpSync(log, `${file}.main.log`);
+  if (kept) writeFileSync(`${file}.main.log`, withoutSecrets(readFileSync(log, "utf8")));
   console.warn(`the app's logs are in ${kept ? `${file}.main.log and ` : ""}${file}.output.log`);
 }
 
 /**
- * Spaka's pnpm (ADR 0013) for the whole run, in the run's folder (Q563): each
- * app would otherwise download the program and every package again, into a
- * data folder of its own. The program a first app downloaded is copied into
- * the next apps' data folders (a copy: some checks put a fake pnpm there), and
- * pnpm's store and cache are the run's, which pnpm lets several installs use
- * at once. Outside a run's folder, each app keeps its own.
+ * Spaka's pnpm (ADR 0013), its store and its cache, fetched before the first check (shared-packages.ts, Q818):
+ * each app would otherwise download the program and every package again, into a data folder of its own. The
+ * program is copied (some checks put a fake pnpm there); the store and the cache are shared, which pnpm lets
+ * several installs do at once.
  */
-const sharedPnpm = process.env.SPAKA_TESTS_TMP ? join(process.env.SPAKA_TESTS_TMP, "spaka-pnpm") : undefined;
-/** A program smaller than this is a check's fake pnpm, a script, and not kept for the others. */
-const REAL_PNPM = 1024 * 1024;
-
 function sharePnpm(dataDir: string) {
-  if (!sharedPnpm) return;
-  const tools = join(sharedPnpm, "tools");
-  if (existsSync(tools)) cpSync(tools, join(dataDir, "tools"), { recursive: true });
-  mkdirSync(join(dataDir, "pnpm"), { recursive: true });
-  for (const name of ["store", "cache"]) {
-    mkdirSync(join(sharedPnpm, name), { recursive: true });
-    // A junction on Windows, which needs no rights a symbolic link would.
-    symlinkSync(join(sharedPnpm, name), join(dataDir, "pnpm", name), "junction");
+  const { program, store, cache } = pnpmFolders(SHARED);
+  const own = pnpmFolders(dataDir);
+  if (existsSync(program)) {
+    mkdirSync(dirname(own.program), { recursive: true });
+    cpSync(program, own.program);
   }
-}
-
-/** The program this app downloaded, kept for the run's next apps, moved into place whole. */
-function keepPnpm(dataDir: string) {
-  const tools = join(dataDir, "tools");
-  if (!sharedPnpm || !existsSync(tools)) return;
-  for (const name of readdirSync(tools)) {
-    const kept = join(sharedPnpm, "tools", name);
-    const program = readdirSync(join(tools, name)).find((file) => /^pnpm(\.exe)?$/.test(file));
-    if (!name.startsWith("pnpm-") || existsSync(kept) || !program) continue;
-    if (statSync(join(tools, name, program)).size < REAL_PNPM) continue;
-    const partial = `${kept}.partial-${process.pid}`;
-    cpSync(join(tools, name), partial, { recursive: true });
-    try {
-      renameSync(partial, kept);
-    } catch {
-      rmSync(partial, { recursive: true, force: true });
-    }
+  mkdirSync(dirname(own.store), { recursive: true });
+  for (const [shared, place] of [
+    [store, own.store],
+    [cache, own.cache],
+  ] as const) {
+    mkdirSync(shared, { recursive: true });
+    // A junction on Windows, which needs no rights a symbolic link would.
+    symlinkSync(shared, place, "junction");
   }
 }
 
 /** The interface's page: Playwright also lists the preview's view as a window. */
-async function interfacePage(app: ElectronApplication): Promise<Page> {
-  const started = Date.now();
-  for (;;) {
-    const found = app.windows().find((page) => /renderer\/index\.html|^http:\/\/localhost/.test(page.url()));
-    if (found) return found;
-    if (Date.now() - started > 20_000)
-      throw new Error(`no interface window among: ${app.windows().map((p) => p.url())}`);
-    await new Promise((resolve) => setTimeout(resolve, 50));
-  }
+function interfacePage(app: ElectronApplication): Promise<Page> {
+  return until(
+    () => app.windows().find((page) => /renderer\/index\.html|^http:\/\/localhost/.test(page.url())),
+    20_000,
+    { hint: () => `the windows are: ${app.windows().map((p) => p.url())}` },
+  );
 }
 
 /** Opens the settings panel over the window (Q123) from the sidebar's button. */

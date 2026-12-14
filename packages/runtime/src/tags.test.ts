@@ -43,7 +43,8 @@ describe("an opening tag", () => {
     const tag = `<img${" a=\"x\" b='y' c=z d".repeat(5000)}`;
     const start = performance.now();
     expect(tag.match(openingTags("img"))).toBeNull();
-    expect(performance.now() - start).toBeLessThan(500);
+    // A reading that goes back over the tag takes minutes; a CI runner may stop for seconds.
+    expect(performance.now() - start).toBeLessThan(process.env.CI ? 15_000 : 500);
   });
 
   test("of another element is not taken for it", () => {

@@ -3,10 +3,12 @@
 // SPAKA_PI_RECORD, is played back. Only the model's replies are recorded:
 // its tool calls run for real, so the files, the gallery's blocks, the
 // checks and the preview are the app's, as with a real model.
+
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { until } from "../apps/desktop/src/main/test-wait.ts";
 import { type LaunchedApp, launchApp, SLOW } from "./app.ts";
 
 const recorded = join(import.meta.dirname, "fixtures/pi-florist.jsonl");
@@ -46,16 +48,6 @@ describe.skipIf(!existsSync(fixture))("Spaka's own harness, played back", () => 
       ([channel, args]) => (window as any).spaka.invoke(channel, ...args),
       [channel, args] as const,
     );
-  const until = async (read: () => Promise<unknown>, timeout: number) => {
-    timeout *= SLOW;
-    const started = Date.now();
-    for (;;) {
-      const value = await read().catch(() => undefined);
-      if (value) return value;
-      if (Date.now() - started > timeout) throw new Error(`timed out waiting for: ${read}`);
-      await new Promise((r) => setTimeout(r, 100));
-    }
-  };
   /** Sends a message, waits for the end of its turn, and answers the agent's item. */
   const turn = async (text: string, settings?: unknown, during?: () => Promise<void>) => {
     const before = await launched.window.getByTestId("agent-message").count();

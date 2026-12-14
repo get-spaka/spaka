@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { type LaunchedApp, runsDir, SLOW } from "./app.ts";
+import { until as waitUntil } from "../apps/desktop/src/main/test-wait.ts";
+import { type LaunchedApp, runsDir } from "./app.ts";
 
 /**
  * Driving the preview as the maker would, in the background: input events
@@ -14,17 +15,8 @@ export function previewDriver(app: () => LaunchedApp) {
       ([channel, args]) => (window as any).spaka.invoke(channel, ...args),
       [channel, args] as const,
     );
-  const until = async (read: () => Promise<unknown>, timeout = 10_000) => {
-    timeout *= SLOW;
-    const started = Date.now();
-    for (;;) {
-      const value = await read().catch(() => undefined);
-      if (value) return value;
-      if (Date.now() - started > timeout)
-        throw new Error(`timed out waiting for: ${read}; the preview shows ${await shown()}`);
-      await new Promise((r) => setTimeout(r, 50));
-    }
-  };
+  const until = <T>(read: () => Promise<T>, timeout = 10_000) =>
+    waitUntil(read, timeout, { hint: async () => `the preview shows ${await shown()}` });
   // biome-ignore lint/suspicious/noExplicitAny: what the page answers
   const page = (code: string): Promise<any> =>
     app().app.evaluate(
@@ -36,6 +28,24 @@ export function previewDriver(app: () => LaunchedApp) {
   const shown = () =>
     page("JSON.stringify([location.href, document.title, document.querySelector('h1')?.textContent])").catch(
       () => "nothing that answers",
+    );
+  /**
+   * Waits for the website just opened to be at rest: its packages installed, and its page loaded with them. The
+   * page loads again when they come in (preview.ts), which takes away what was selected in it (Q818).
+   */
+  const settled = () =>
+    until(
+      () =>
+        app().app.evaluate(async () => {
+          // biome-ignore lint/suspicious/noExplicitAny: the main process's globals, set for checks
+          const { preview, packagesIn } = (globalThis as any).spaka;
+          await packagesIn();
+          if (preview.timer || preview.pending) return false;
+          await preview.pushing;
+          // Unset while a page loads.
+          return !preview.timer && !preview.pending && preview.loadedScripts !== undefined;
+        }),
+      120_000,
     );
   /** Input events, as the pointer and the keyboard would send them. */
   const input = (events: object[]) =>
@@ -96,5 +106,5 @@ export function previewDriver(app: () => LaunchedApp) {
     else console.warn(`no picture ${name}: the preview did not give one in 10 seconds`);
   };
 
-  return { invoke, until, page, input, center, click, typeText, key, drawn, picture };
+  return { invoke, until, page, input, center, click, typeText, key, drawn, picture, settled };
 }

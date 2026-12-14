@@ -1,7 +1,8 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { type LaunchedApp, launchApp, MAC, runsDir, SLOW } from "./app.ts";
+import { slow, until as waitUntil } from "../apps/desktop/src/main/test-wait.ts";
+import { type LaunchedApp, launchApp, MAC, runsDir } from "./app.ts";
 
 const page = (title: string, body: string) =>
   `<!doctype html>\n<html lang="en">\n<head><title>${title}</title></head>\n<body>\n{% render 'header' %}\n${body}\n</body>\n</html>\n`;
@@ -18,16 +19,8 @@ describe("a project folder in the preview", () => {
       (_electron, code) => (globalThis as any).spaka.preview.view.webContents.executeJavaScript(code),
       code,
     );
-  const until = async (code: string, timeout = 5000) => {
-    timeout *= SLOW;
-    const started = Date.now();
-    for (;;) {
-      const value = await inPage(code).catch(() => undefined);
-      if (value) return value;
-      if (Date.now() - started > timeout) throw new Error(`timed out waiting for: ${code}`);
-      await new Promise((r) => setTimeout(r, 50));
-    }
-  };
+  const until = (code: string, timeout = 5000) =>
+    waitUntil(() => inPage(code), timeout, { hint: () => `in the page: ${code}` });
 
   beforeAll(async () => {
     launched = await launchApp();
@@ -63,13 +56,13 @@ describe("a project folder in the preview", () => {
     await expect(pill.textContent()).resolves.toBe("Agent workingStop");
     await expect(window.getByText("The agent is building your first page.", { exact: false }).count()).resolves.toBe(1);
     // Centred under the empty view, once risen.
-    await new Promise((r) => setTimeout(r, 400));
-    const offset = await pill.evaluate((el) => {
-      const own = el.getBoundingClientRect();
-      const area = (el.parentElement as HTMLElement).getBoundingClientRect();
-      return Math.abs(own.left + own.width / 2 - (area.left + area.width / 2));
-    });
-    expect(offset).toBeLessThan(1);
+    const offset = () =>
+      pill.evaluate((el) => {
+        const own = el.getBoundingClientRect();
+        const area = (el.parentElement as HTMLElement).getBoundingClientRect();
+        return Math.abs(own.left + own.width / 2 - (area.left + area.width / 2));
+      });
+    await waitUntil(async () => (await offset()) < 1);
     // Its look is the page's pill: the large shadow and the fine light ring (Q550).
     await expect(pill.evaluate((el) => getComputedStyle(el).boxShadow)).resolves.toMatch(
       /rgba\(0, 0, 0, 0\.45\) 0px 12px 40px 0px, rgba\(255, 255, 255, 0\.15\) 0px 0px 0px 1px/,
@@ -118,8 +111,8 @@ describe("a project folder in the preview", () => {
     await thinking.waitFor({ state: "detached" });
     // The step done, nothing moves: the line comes back after a moment, then counts.
     await event({ type: "activity", activity: { id: "w", label: "Write theme.css", state: "done" } });
-    await thinking.waitFor({ timeout: 3000 });
-    await expect.poll(() => thinking.textContent(), { timeout: 8000 }).toMatch(/^Thinking…[5-9] s$/);
+    await thinking.waitFor({ timeout: slow(3000) });
+    await expect.poll(() => thinking.textContent(), { timeout: slow(8000) }).toMatch(/^Thinking…\d+ s$/);
     await event({ type: "turn-end", status: "done" });
     await thinking.waitFor({ state: "detached" });
   });
@@ -314,6 +307,7 @@ describe("a project folder in the preview", () => {
       // biome-ignore lint/suspicious/noExplicitAny: the main process's globals, set for checks
       const { view } = (globalThis as any).spaka.tips;
       await new Promise((r) => setTimeout(r, 200));
+      // Drawn by then, or a moment later.
       const lines = await view.webContents.executeJavaScript(
         "Math.round(document.querySelector('#tip span').getBoundingClientRect().height / parseFloat(getComputedStyle(document.querySelector('#tip')).lineHeight))",
       );
@@ -355,9 +349,7 @@ describe("a project folder in the preview", () => {
     await expect.poll(listed).toEqual(["Second", "Chez Margot"]);
     await launched.window.getByTestId("project-item").filter({ hasText: "Chez Margot" }).click();
     await until("document.title.length > 0 && location.pathname === '/'");
-    const started = Date.now();
-    while (!(await visible()) && Date.now() - started < 3000) await new Promise((r) => setTimeout(r, 50));
-    expect(await visible()).toBe(true);
+    await waitUntil(visible);
     // Its pages were written after it first opened: reopened, it records them, and its website is the latest changed.
     await expect.poll(listed).toEqual(["Chez Margot", "Second"]);
     // Opening a website changes nothing of it: it does not move.

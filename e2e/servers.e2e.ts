@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { slow } from "../apps/desktop/src/main/test-wait.ts";
 import { type LaunchedApp, launchApp, runsDir, SLOW } from "./app.ts";
 import { previewDriver } from "./preview-driver.ts";
 
@@ -188,7 +189,7 @@ describe("the Node and Cloudflare exports, run", () => {
     expect(await w.getByTestId("publish-token").count()).toBe(0);
     expect(await w.getByTestId("elsewhere-line").textContent()).toContain("server of your own");
     await w.getByTestId("export-save").click();
-    await w.getByTestId("export-result").waitFor({ timeout: 30_000 });
+    await w.getByTestId("export-result").waitFor({ timeout: slow(30_000) });
     expect(await w.getByTestId("guide-step").evaluateAll((els) => els.map((e) => e.getAttribute("data-id")))).toEqual([
       "save",
       "docker",

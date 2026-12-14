@@ -9,6 +9,7 @@ import { createRequire } from "node:module";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, win32 } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { until } from "../test-wait";
 import { builtSandbox } from "./sandbox-for-tests";
 import {
   confined,
@@ -67,6 +68,19 @@ describe("the launcher's arguments", () => {
     expect(foldersAbove("D:\\Sites\\x", home, win32)).toEqual([]);
   });
 });
+
+/** The process a program wrote in `file`: while it writes, Windows refuses to read it (EBUSY), which is not ready yet. */
+const writtenPid = (file: string, hint?: () => unknown) =>
+  until(() => /^\d+$/.exec(readFileSync(file, "utf8").trim())?.[0], 20_000, { every: 100, ...(hint ? { hint } : {}) });
+
+const running = (pid: number) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "EPERM";
+  }
+};
 
 type Probe = Record<string, string>;
 
@@ -239,8 +253,7 @@ describe.skipIf(process.platform !== "win32")("the confinement, on Windows", () 
   // Q809: a program under Spaka's SID can't open the process of one under
   // Antigravity's (its memory holds its Google token), whatever they share.
   test("a program under Spaka's SID can't open the process of one under Antigravity's", async () => {
-    const agy = join(base, "agy-process");
-    mkdirSync(agy);
+    const agy = mkdtempSync(join(base, "agy-process-"));
     const home = longPath(homedir());
     await grant(sandbox, { write: [agy], attributes: foldersAbove(agy, home) }, "antigravity");
     const pidFile = join(agy, "pid.txt");
@@ -251,16 +264,13 @@ describe.skipIf(process.platform !== "win32")("the confinement, on Windows", () 
         "-NoProfile",
         "-NonInteractive",
         "-Command",
-        `Set-Content -Path '${pidFile}' -Value $PID; Start-Sleep -Seconds 60`,
+        `Set-Content -Path '${pidFile}' -Value $PID; Start-Sleep -Seconds 600`,
       ],
       "antigravity",
     );
     const sleeper = spawn(file, args, { env: { ...env, TEMP: agy, TMP: agy }, cwd: agy, windowsHide: true });
     try {
-      const written = () => existsSync(pidFile) && /^\d+$/.test(readFileSync(pidFile, "utf8").trim());
-      for (let i = 0; i < 200 && !written(); i++) await new Promise((r) => setTimeout(r, 100));
-      const pid = readFileSync(pidFile, "utf8").trim();
-      expect(pid).toMatch(/^\d+$/);
+      const pid = await writtenPid(pidFile);
       const probe = [
         "$ErrorActionPreference = 'Stop'",
         'function t($n, [scriptblock]$b) { try { $null = & $b; "$n=yes" } catch { "$n=no" } }',
@@ -297,7 +307,7 @@ describe.skipIf(process.platform !== "win32")("the confinement, on Windows", () 
       "-NoProfile",
       "-NonInteractive",
       "-Command",
-      `Set-Content -Path '${pidFile}' -Value $PID; Start-Sleep -Seconds 60`,
+      `Set-Content -Path '${pidFile}' -Value $PID; Start-Sleep -Seconds 600`,
     ]);
     // Started before this process is closed: the launcher closes its own.
     const launcher = spawn(file, args, { env, cwd: granted, windowsHide: true });
@@ -312,19 +322,16 @@ describe.skipIf(process.platform !== "win32")("the confinement, on Windows", () 
         "-NoProfile",
         "-NonInteractive",
         "-Command",
-        `$m = New-Object Threading.Mutex($false, 'Local\\spaka-maker-probe'); Set-Content -Path '${otherReady}' -Value ok; Start-Sleep -Seconds 60`,
+        `$m = New-Object Threading.Mutex($false, 'Local\\spaka-maker-probe'); Set-Content -Path '${otherReady}' -Value ok; Start-Sleep -Seconds 600`,
       ],
       { windowsHide: true },
     );
     try {
       protectProcess(sandbox);
       // The program it confines runs: the launcher closed itself before starting it.
-      const written = () => existsSync(pidFile) && /^\d+$/.test(readFileSync(pidFile, "utf8").trim());
-      for (let i = 0; i < 200 && !written(); i++) await new Promise((r) => setTimeout(r, 100));
-      expect(written(), said).toBe(true);
-      for (let i = 0; i < 200 && !existsSync(otherReady); i++) await new Promise((r) => setTimeout(r, 100));
+      await writtenPid(pidFile, () => said);
+      await until(() => existsSync(otherReady));
       expect(other.pid).toBeDefined();
-      expect(existsSync(otherReady)).toBe(true);
       const t = (name: string, pid: string) => [
         `t ${name}_query { $s = (Get-Process -Id ${pid}).StartTime; if (-not $s) { throw 'none' } }`,
         `t ${name}_modules { $m = (Get-Process -Id ${pid}).Modules; if (-not $m) { throw 'none' } }`,
@@ -404,7 +411,7 @@ t("write_outside", () => fs.writeFileSync(process.env.OUTSIDE + "/n.txt", "a"));
 t("read_secret", () => fs.readFileSync(process.env.SECRET));
 t("list_home", () => fs.readdirSync(process.env.HOME_DIR));
 t("read_system", () => fs.readFileSync(process.env.SystemRoot + "/win.ini"));
-fetch("https://example.com").then((res) => { r.https = res.ok ? "yes" : "no"; }, () => { r.https = "no"; })
+Promise.any(["https://example.com", "https://registry.npmjs.org/", "https://github.com"].map((url) => fetch(url))).then(() => { r.https = "yes"; }, () => { r.https = "no"; })
   .finally(() => process.send(r, () => process.exit(0)));
 `,
     );
@@ -427,16 +434,19 @@ fetch("https://example.com").then((res) => { r.https = res.ok ? "yes" : "no"; },
 
   test("stopping the launcher stops what it started", async () => {
     const marker = join(granted, "late.txt");
+    const pidFile = join(granted, "started.txt");
+    rmSync(pidFile, { force: true });
     const [file, args] = confined(sandbox, windowsPowerShell(), [
       "-NoProfile",
       "-NonInteractive",
       "-Command",
-      `Start-Sleep -Seconds 5; Set-Content -Path '${marker}' -Value late`,
+      `Set-Content -Path '${pidFile}' -Value $PID; Start-Sleep -Seconds 600; Set-Content -Path '${marker}' -Value late`,
     ]);
     const child = spawn(file, args, { env, cwd: granted, stdio: "ignore", windowsHide: true });
-    await new Promise((r) => setTimeout(r, 1500));
+    const pid = Number(await writtenPid(pidFile));
+    expect(running(pid)).toBe(true);
     child.kill();
-    await new Promise((r) => setTimeout(r, 6000));
+    await until(() => !running(pid));
     expect(existsSync(marker)).toBe(false);
   }, 30_000);
 

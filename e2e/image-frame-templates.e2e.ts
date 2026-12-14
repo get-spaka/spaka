@@ -15,7 +15,7 @@ const CASES = [
 
 describe("the image frame on the templates' images", () => {
   let launched: LaunchedApp;
-  const { invoke, until, page, click, input, drawn } = previewDriver(() => launched);
+  const { invoke, until, page, click, input, drawn, settled } = previewDriver(() => launched);
   beforeAll(async () => {
     launched = await launchApp();
   }, 60_000 * SLOW);
@@ -35,8 +35,11 @@ describe("the image frame on the templates' images", () => {
         await invoke("projects:close");
         await invoke("projects:open", project.id);
         await until(() => page("!!document.querySelector('spaka-editor')"), 60_000);
+        await settled();
         await invoke("preview:set-mode", "edit");
         await invoke("preview:navigate", c.route);
+        await until(() => page(`location.pathname === ${JSON.stringify(c.route)}`));
+        await settled();
         const img = (read: string) =>
           page(
             `(() => { const el = document.querySelector(${JSON.stringify(`img[src^="${c.src}"]`)}); return ${read}; })()`,

@@ -13,12 +13,14 @@
 //   SPAKA_REAL_AGENT=1: Claude, in the packaged app (`pnpm package` first), with .cache/agent-config signed in;
 //   SPAKA_REAL_PI=1: Gemini 4 Hydrogen in Spaka's own harness, with GEMINI_API_KEY in the terminal or .env.
 // Writes e2e/.runs/agent-modes/<agent>-*.png and <agent>.json, what each turn did.
+
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { extname, join, normalize } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { devKey as key } from "../apps/desktop/src/main/dev-keys.ts";
+import { slow } from "../apps/desktop/src/main/test-wait.ts";
 import { hasDarkMode, readTheme } from "../apps/desktop/src/main/theme/theme-file.ts";
 import { lightnessOf } from "../packages/runtime/src/theme.ts";
 import { agentConfigDir, type LaunchedApp, launchApp, runsDir, SLOW } from "./app.ts";
@@ -141,7 +143,7 @@ for (const { agent, run } of CASES)
               },
             })
           : await launchApp({ env: { SPAKA_AGENT_REPLAY: "" } });
-      await launched.window.getByTestId("message-input").waitFor({ timeout: 60_000 });
+      await launched.window.getByTestId("message-input").waitFor({ timeout: slow(60_000) });
       if (agent === "claude") {
         for (const started = Date.now(); (await m.invoke<{ auth: string }>("agent:status")).auth !== "signed-in"; ) {
           if (Date.now() - started > 30_000) throw new Error("Claude is not signed in in .cache/agent-config");

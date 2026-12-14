@@ -1,5 +1,55 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { expect, test } from "vitest";
-import { relocated, withShellTool } from "./replay";
+import { until } from "../test-wait";
+import { ReplayHolds, relocated, replayHolds, replayQuery, withShellTool } from "./replay";
+
+test("a recording waits at its holds until the check lets it go, and a stop ends the wait (Q818)", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "spaka-replay-"));
+  try {
+    const file = join(dir, "held.jsonl");
+    const say = (text: string, hold?: string) => ({ t: 1, ...(hold ? { hold } : {}), m: { type: "assistant", text } });
+    const end = { t: 2, m: { type: "result", subtype: "success" } };
+    const turn = [say("one"), say("two", "middle"), end];
+    writeFileSync(file, [...turn, ...turn].map((line) => JSON.stringify(line)).join("\n"));
+    const prompt = async function* () {
+      yield { message: { content: "Hi" } };
+      yield { message: { content: "Again" } };
+    };
+    const query = replayQuery(file)({ prompt: prompt() as never, options: { cwd: dir } });
+    const seen: string[] = [];
+    const reading = (async () => {
+      for await (const m of query as AsyncIterable<{ type: string; text?: string; subtype?: string }>)
+        seen.push(m.text ?? `${m.type}:${m.subtype}`);
+    })();
+    await until(() => replayHolds.at === "middle");
+    expect(seen).toEqual(["one"]);
+    replayHolds.release();
+    await until(() => seen.length === 4 && replayHolds.at === "middle");
+    expect(seen).toEqual(["one", "two", "result:success", "one"]);
+    await query.interrupt();
+    await reading;
+    expect(seen.at(-1)).toBe("result:error_during_execution");
+    expect(replayHolds.at).toBeUndefined();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a hold let go before the playback comes to it does not stop it (Q818)", async () => {
+  const holds = new ReplayHolds();
+  holds.release("later");
+  await holds.wait("later");
+  expect(holds.at).toBeUndefined();
+  // Once: the next time, it waits again.
+  const waiting = holds.wait("later");
+  expect(holds.at).toBe("later");
+  holds.release("later");
+  await waiting;
+  holds.release();
+  expect(holds.at).toBeUndefined();
+});
 
 test("a recording's folder becomes this check's in every text, a Windows folder too", () => {
   const recorded = {

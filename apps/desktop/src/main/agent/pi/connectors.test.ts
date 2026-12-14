@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { allSealed } from "../../sealed";
+import { until } from "../../test-wait";
 import { PiConnectors, VaultSignIns } from "./connectors";
 import { answer, STDIO_SERVER } from "./mcp-test-server";
 
@@ -66,7 +67,7 @@ test("a local connector that stops is connected again at the next message", asyn
   });
   await set.connect();
   await set.tools()[0]!.execute("id", { text: "bye" });
-  for (let i = 0; i < 100 && set.status()[0]?.status === "connected"; i++) await new Promise((r) => setTimeout(r, 20));
+  await until(() => set.status()[0]?.status !== "connected", 4000);
   expect(set.status()).toEqual([
     { name: "notes", status: "failed", error: expect.stringMatching(/closed its connection/) },
   ]);
@@ -182,7 +183,7 @@ test("a remote connector asks for a sign-in; the browser's return connects it, t
   expect(page).toMatch(/\/authorize\?/);
   // The maker's browser: the authorization page sends it back to Spaka on this computer.
   await fetch(page!);
-  for (let i = 0; i < 100 && set.status()[0]?.status !== "connected"; i++) await new Promise((r) => setTimeout(r, 20));
+  await until(() => set.status()[0]?.status === "connected", 4000);
   expect(set.status()).toEqual([{ name: "crm", status: "connected" }]);
   expect(set.tools().map((t) => t.name)).toEqual(["mcp__crm__add_note", "mcp__crm__list_notes"]);
   expect(changes.length).toBeGreaterThan(0);
@@ -209,8 +210,7 @@ test("a remote connector reached with a key in its headers is not signed in to: 
 async function signInTo(set: PiConnectors, name: string) {
   const page = await set.signIn(name);
   await fetch(page!);
-  for (let i = 0; i < 100 && set.status().find((s) => s.name === name)?.status !== "connected"; i++)
-    await new Promise((r) => setTimeout(r, 20));
+  await until(() => set.status().find((s) => s.name === name)?.status === "connected", 4000);
 }
 
 test("a remote connector's kept sign-in belongs to its sign-in settings: other settings ask for a new sign-in", async () => {

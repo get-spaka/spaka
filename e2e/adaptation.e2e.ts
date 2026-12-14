@@ -4,11 +4,13 @@
 // maker; the list under the conversation, each page type in its turn after
 // Continue, one taken off by the maker; the end of the adaptation after the
 // last one.
+
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { type LaunchedApp, launchApp, SHOWN_ON_WINDOWS, SLOW } from "./app.ts";
+import { until } from "../apps/desktop/src/main/test-wait.ts";
+import { type LaunchedApp, launchApp, SHOWN_ON_WINDOWS } from "./app.ts";
 import { ENDS, writeAdaptationRecording } from "./fixtures/adaptation-recording.ts";
 
 // Not on Windows' CI runners: there, once the card of pages shows, Playwright's
@@ -24,16 +26,6 @@ describe.skipIf(SHOWN_ON_WINDOWS)("a template's adaptation, page by page", () =>
       (_electron, code) => eval(code),
       code,
     ) as Promise<T>;
-  const until = async <T>(read: () => Promise<T>, timeout = 20_000): Promise<T> => {
-    timeout *= SLOW;
-    const started = Date.now();
-    for (;;) {
-      const value = await read().catch(() => undefined);
-      if (value) return value;
-      if (Date.now() - started > timeout) throw new Error(`timed out waiting for: ${read}`);
-      await new Promise((r) => setTimeout(r, 100));
-    }
-  };
   const received = () => main<string[]>("globalThis.spaka.replayed");
   const state = () => JSON.parse(readFileSync(join(root, ".spaka/adaptation/state.json"), "utf8"));
   const status = (route: string) =>

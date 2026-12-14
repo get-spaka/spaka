@@ -2,6 +2,7 @@ import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { slow } from "../apps/desktop/src/main/test-wait.ts";
 import { type LaunchedApp, launchApp, SLOW } from "./app.ts";
 import { previewDriver } from "./preview-driver.ts";
 
@@ -36,7 +37,9 @@ describe("anonymous statistics", () => {
 
   test("a website created from no template, its message, the tour skipped", async () => {
     await invoke("conversation:send", "A bakery in Lyon. Warm colours please.");
-    await w().getByTestId("tour").waitFor({ timeout: 30_000 });
+    await w()
+      .getByTestId("tour")
+      .waitFor({ timeout: slow(30_000) });
     await w().keyboard.press("Escape");
     await until(async () => names().includes("tour_skipped"));
     expect(names()).toEqual(["launch", "site_created", "message_sent", "tour_skipped"]);

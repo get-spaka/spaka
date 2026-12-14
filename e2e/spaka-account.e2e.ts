@@ -4,6 +4,7 @@ import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import type { Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { until } from "../apps/desktop/src/main/test-wait.ts";
 import { type LaunchedApp, launchApp, SLOW } from "./app.ts";
 
 // The maker's Spaka account at the top of the settings' sidebar (Q581), signed
@@ -16,16 +17,6 @@ describe("the Spaka account", () => {
   let server: Server;
   let confirmed = false;
   const asked: { path: string; body: Record<string, unknown>; auth?: string }[] = [];
-  const until = async (read: () => Promise<unknown>, timeout = 10_000) => {
-    timeout *= SLOW;
-    const started = Date.now();
-    for (;;) {
-      const value = await read().catch(() => undefined);
-      if (value) return value;
-      if (Date.now() - started > timeout) throw new Error(`timed out waiting for: ${read}`);
-      await new Promise((r) => setTimeout(r, 50));
-    }
-  };
   const invoke = (channel: string, ...args: unknown[]) =>
     w.evaluate(
       // biome-ignore lint/suspicious/noExplicitAny: the preload's bridge
@@ -134,6 +125,8 @@ describe("the Spaka account", () => {
     await w.getByTestId("spaka-send-link").click();
     await w.getByTestId("spaka-cancel").click();
     await until(async () => (await w.getByTestId("spaka-title").textContent()) === "Your Spaka account");
+    // The one under way as it was cancelled may still come.
+    await new Promise((r) => setTimeout(r, 500));
     const polls = asked.filter((a) => a.path === "/auth/poll").length;
     await new Promise((r) => setTimeout(r, 1500));
     expect(asked.filter((a) => a.path === "/auth/poll").length).toBe(polls);

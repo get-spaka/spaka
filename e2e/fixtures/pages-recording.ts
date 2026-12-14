@@ -42,15 +42,22 @@ ${sections}
 `;
 }
 
-/** Writes a recording of one turn building `count` pages into `file`. `chunk` characters every `step` ms. */
-export function writePagesRecording(file: string, count = PAGE_NAMES.length, { chunk = 60, step = 12 } = {}) {
+/**
+ * Writes a recording of one turn building `count` pages into `file`. `chunk` characters every `step` ms. With
+ * `holds`, the playback waits for the check twice in each page (Q818), at "menu 1" and "menu 2" for the menu.
+ */
+export function writePagesRecording(
+  file: string,
+  count = PAGE_NAMES.length,
+  { chunk = 60, step = 12, holds = false } = {},
+) {
   const lines: string[] = [];
   let t = 100;
-  const line = (m: unknown) => {
-    lines.push(JSON.stringify({ t, m }));
+  const line = (m: unknown, hold?: string) => {
+    lines.push(JSON.stringify({ t, ...(hold ? { hold } : {}), m }));
     t += step;
   };
-  const event = (e: unknown) => line({ type: "stream_event", parent_tool_use_id: null, event: e });
+  const event = (e: unknown, hold?: string) => line({ type: "stream_event", parent_tool_use_id: null, event: e }, hold);
   line({
     type: "system",
     subtype: "init",
@@ -72,12 +79,20 @@ export function writePagesRecording(file: string, count = PAGE_NAMES.length, { c
     const id = `w${index + 1}`;
     event({ type: "content_block_start", index, content_block: { type: "tool_use", id, name: "Write", input: {} } });
     const json = JSON.stringify({ file_path: `${ROOT}/${path}`, content });
-    for (let at = 0; at < json.length; at += chunk)
-      event({
-        type: "content_block_delta",
-        index,
-        delta: { type: "input_json_delta", partial_json: json.slice(at, at + chunk) },
-      });
+    const page = /^pages\/(.+)\.liquid$/.exec(path)?.[1];
+    // In its second section, then in its last.
+    const points = [0.45, 0.85].map((part) => Math.floor((json.length * part) / chunk) * chunk);
+    for (let at = 0; at < json.length; at += chunk) {
+      const point = holds && page ? points.indexOf(at) : -1;
+      event(
+        {
+          type: "content_block_delta",
+          index,
+          delta: { type: "input_json_delta", partial_json: json.slice(at, at + chunk) },
+        },
+        point < 0 ? undefined : `${page} ${point + 1}`,
+      );
+    }
     event({ type: "content_block_stop", index });
     line({
       type: "assistant",

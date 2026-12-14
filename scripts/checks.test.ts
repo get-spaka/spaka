@@ -1,0 +1,104 @@
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, expect, test } from "vitest";
+import { again, MOST, secondArgs, warning } from "./checks.ts";
+import type { Failed } from "./failed-files.ts";
+
+let dir: string;
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), "spaka-checks-test-"));
+});
+afterEach(() => {
+  rmSync(dir, { recursive: true, force: true });
+});
+
+/** The checks run on a folder of test files of this test's own. */
+function checks(files: Record<string, string>) {
+  writeFileSync(join(dir, "vitest.config.mjs"), "export default { test: { include: ['**/*.test.mjs'] } };\n");
+  for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text);
+  const summary = join(dir, "summary.md");
+  writeFileSync(summary, "");
+  const env = { ...process.env, GITHUB_ACTIONS: "true", GITHUB_STEP_SUMMARY: summary, NO_COLOR: "1" };
+  for (const name of Object.keys(env)) if (name.startsWith("VITEST")) delete (env as NodeJS.ProcessEnv)[name];
+  const root = `--root=${dir}`;
+  const config = join(dir, "vitest.config.mjs");
+  const run = spawnSync(process.execPath, [join(import.meta.dirname, "checks.ts"), "--config", config, root], {
+    encoding: "utf8",
+    env,
+  });
+  return { status: run.status, out: run.stdout + run.stderr, summary: readFileSync(summary, "utf8") };
+}
+
+/** A test that passes only in a new process: what its first try left in the file's memory makes it fail. */
+const ONCE = (marker: string) => `import { existsSync, writeFileSync } from "node:fs";
+import { expect, test } from "vitest";
+test("made once", () => {
+  const before = existsSync(${JSON.stringify(marker)});
+  writeFileSync(${JSON.stringify(marker)}, "");
+  expect(before).toBe(true);
+});
+`;
+
+test("a file that fails is run again in a new process; passed then, it is told as flaky (Q818)", () => {
+  const { status, out, summary } = checks({ "once.test.mjs": ONCE(join(dir, "marker")) });
+  expect(status, out).toBe(0);
+  expect(out).toMatch(/::warning title=Flaky%3A .*once\.test\.mjs::It passed at its second try\..*made once/);
+  expect(summary).toContain("made once");
+}, 60_000);
+
+test("a file that fails twice fails the run", () => {
+  const { status, out, summary } = checks({
+    "broken.test.mjs": `import { expect, test } from "vitest";\ntest("broken", () => expect(1).toBe(2));\n`,
+  });
+  expect(status).toBe(1);
+  expect(out).toContain("Run once more");
+  expect(out).not.toContain("::warning title=Flaky");
+  expect(summary).toBe("");
+}, 60_000);
+
+test("an error outside of any test fails the run, whatever else is run again", () => {
+  const { status, out } = checks({
+    "once.test.mjs": ONCE(join(dir, "marker")),
+    "outside.test.mjs": `import { test } from "vitest";
+test("fine", async () => { void Promise.reject(new Error("nobody waited")); await new Promise((r) => setTimeout(r, 20)); });
+`,
+  });
+  expect(status, out).not.toBe(0);
+  expect(out).not.toContain("Run once more");
+}, 60_000);
+
+test("a run cut short, or many files failing at once, stands", () => {
+  const files = (n: number) => Array.from({ length: n }, (_, i) => ({ file: `/r/${i}.test.ts`, tests: ["t"] }));
+  const failed = (more: Partial<Failed>): Failed => ({ complete: true, outside: 0, files: files(1), ...more });
+  expect(again(failed({}))).toEqual(["/r/0.test.ts"]);
+  expect(again(failed({ files: files(MOST) }))).toHaveLength(MOST);
+  expect(again(failed({ files: files(MOST + 1) }))).toBeUndefined();
+  expect(again(failed({ complete: false }))).toBeUndefined();
+  expect(again(failed({ files: [] }))).toBeUndefined();
+  expect(again(undefined)).toBeUndefined();
+});
+
+test("the second run takes the failed files alone, and leaves the first one's report", () => {
+  const first = [
+    "--config",
+    "e2e/vitest.config.ts",
+    "--exclude",
+    "**/packaged.e2e.ts",
+    "--shard",
+    "3/8",
+    "--reporter=json",
+  ];
+  expect(secondArgs([...first, "--outputFile.json=r.json", "e2e/a.e2e.ts"], ["e2e/b.e2e.ts"])).toEqual([
+    "--config",
+    "e2e/vitest.config.ts",
+    "--exclude",
+    "**/packaged.e2e.ts",
+    "e2e/b.e2e.ts",
+  ]);
+});
+
+test("a warning keeps GitHub's own characters apart", () => {
+  expect(warning("Flaky: a, b", "one\ntwo 5%")).toBe("::warning title=Flaky%3A a%2C b::one%0Atwo 5%25");
+});

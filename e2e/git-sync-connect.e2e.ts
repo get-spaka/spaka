@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { slow } from "../apps/desktop/src/main/test-wait.ts";
 import { type LaunchedApp, launchApp, SLOW } from "./app.ts";
 
 // Connecting a website to a git repository (Q720-Q722, Q736), from the Git
@@ -58,7 +59,7 @@ describe.skipIf(!hasGit)("a website connected to a git repository", () => {
     await w
       .locator('[data-testid="agent-message"][data-status="done"]')
       .first()
-      .waitFor({ timeout: 60_000 * SLOW });
+      .waitFor({ timeout: slow(60_000) });
   }, 120_000 * SLOW);
   afterAll(async () => {
     await launched?.close();

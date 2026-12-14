@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { until } from "../apps/desktop/src/main/test-wait.ts";
 import { COMPONENTS } from "../apps/desktop/src/shared/open-source.ts";
 import { type LaunchedApp, launchApp, SLOW } from "./app.ts";
 
@@ -25,16 +26,6 @@ describe("the settings panel", () => {
       fn.toString(),
     ) as Promise<Awaited<T>>;
   const zoom = () => main((u) => u.win.webContents.getZoomFactor());
-  const until = async (read: () => Promise<unknown>, timeout = 10_000) => {
-    timeout *= SLOW;
-    const started = Date.now();
-    for (;;) {
-      const value = await read().catch(() => undefined);
-      if (value) return value;
-      if (Date.now() - started > timeout) throw new Error(`timed out waiting for: ${read}`);
-      await new Promise((r) => setTimeout(r, 50));
-    }
-  };
   const menuSettings = () =>
     launched.app.evaluate(({ Menu }) => {
       const item = Menu.getApplicationMenu()?.items[0]?.submenu?.items.find(

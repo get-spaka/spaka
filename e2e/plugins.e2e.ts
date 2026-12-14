@@ -2,6 +2,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { until } from "../apps/desktop/src/main/test-wait.ts";
 import { type LaunchedApp, launchApp, SLOW } from "./app.ts";
 import { bakeryBuilt, type Line, result, spakaCall, words } from "./fixtures/packages-recording.ts";
 
@@ -19,16 +20,6 @@ const VALUE = "Bonjour";
 
 describe.skipIf(process.platform === "win32")("one of Spaka's plugins", () => {
   let launched: LaunchedApp;
-  const until = async (read: () => Promise<unknown>, timeout = 15_000) => {
-    timeout *= SLOW;
-    const started = Date.now();
-    for (;;) {
-      const value = await read().catch(() => undefined);
-      if (value) return value;
-      if (Date.now() - started > timeout) throw new Error(`timed out waiting for: ${read}`);
-      await new Promise((r) => setTimeout(r, 50));
-    }
-  };
   const toolAnswers = async () =>
     (
       (await launched.app.evaluate(

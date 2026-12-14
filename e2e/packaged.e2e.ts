@@ -6,6 +6,7 @@ import { createServer } from "node:net";
 import { extname, join, normalize } from "node:path";
 import { describe, expect, test } from "vitest";
 import { parse } from "yaml";
+import { until } from "../apps/desktop/src/main/test-wait.ts";
 import { PALETTES } from "../apps/desktop/src/shared/palettes.ts";
 import { agentConfigDir, type LaunchedApp, launchApp, runsDir, SLOW } from "./app.ts";
 import { buildBlog } from "./blog-check.ts";
@@ -32,16 +33,6 @@ const invokeIn =
       ([channel, args]) => (window as any).spaka.invoke(channel, ...args),
       [channel, args] as const,
     );
-const until = async (read: () => Promise<unknown>, timeout: number) => {
-  timeout *= SLOW;
-  const started = Date.now();
-  for (;;) {
-    const value = await read().catch(() => undefined);
-    if (value) return value;
-    if (Date.now() - started > timeout) throw new Error(`timed out waiting for: ${read}`);
-    await new Promise((r) => setTimeout(r, 200));
-  }
-};
 const done = (launched: LaunchedApp, n: number, timeout: number) =>
   until(
     async () => (await launched.window.locator('[data-testid="agent-message"][data-status="done"]').count()) >= n,

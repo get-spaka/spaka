@@ -77,8 +77,11 @@ export function stop() {
     // the click is made again until what it brought stays.
     await until(async () => {
       await page("document.querySelector('#load')?.click()");
-      await new Promise((r) => setTimeout(r, 700));
-      return page("document.querySelector('.more')?.dataset.started === 'yes'");
+      // Brought and started, on a slow machine too, then still there a moment later.
+      const started = () => page("document.querySelector('.more')?.dataset.started === 'yes'");
+      for (let i = 0; i < 60 && !(await started()); i++) await new Promise((r) => setTimeout(r, 50));
+      await new Promise((r) => setTimeout(r, 300));
+      return started();
     }, 15_000 * SLOW);
   });
 

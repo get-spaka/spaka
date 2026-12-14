@@ -1,9 +1,11 @@
 // Skills with the real agent (ADR 0010). Opt-in like agent.e2e.ts:
 // SPAKA_REAL_AGENT=1, with .cache/agent-config signed in. Three short turns.
+
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { until } from "../apps/desktop/src/main/test-wait.ts";
 import { agentConfigDir, type LaunchedApp, launchApp, runsDir, SLOW } from "./app.ts";
 
 const real = process.env.SPAKA_REAL_AGENT === "1";
@@ -29,16 +31,6 @@ describe.skipIf(!real)("skills with the real agent", () => {
       ([channel, args]) => (window as any).spaka.invoke(channel, ...args),
       [channel, args] as const,
     );
-  const until = async (read: () => Promise<unknown>, timeout: number) => {
-    timeout *= SLOW;
-    const started = Date.now();
-    for (;;) {
-      const value = await read().catch(() => undefined);
-      if (value) return value;
-      if (Date.now() - started > timeout) throw new Error(`timed out waiting for: ${read}`);
-      await new Promise((r) => setTimeout(r, 200));
-    }
-  };
   const turn = async (text: string, timeout = 180_000) => {
     const before = await launched.window.getByTestId("agent-message").count();
     await invoke("conversation:send", text);
