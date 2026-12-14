@@ -298,6 +298,51 @@ describe.runIf(process.platform === "linux")("a confined program", () => {
       }
     }, 60_000);
 
+    test("does not see the other where it is known by a path through a link, its folders' rights taken away", async () => {
+      const links = mkdtempSync(join(base, "links-"));
+      const deep = join(outer, "x", "deep");
+      symlinkSync(inner, join(links, "itself"));
+      symlinkSync(deep, join(links, "its-folder"));
+      symlinkSync("links-loop", join(links, "links-loop"));
+      for (const [name, shut] of [
+        ["itself", deep],
+        ["itself", join(outer, "x")],
+        ["its-folder/site-b", deep],
+        ["its-folder/site-b", join(outer, "x")],
+      ] as const) {
+        const hidden = [homedir(), outer, join(links, name), join(links, "links-loop")];
+        const read = `chmod 700 x x/deep; cat x/deep/site-b/secret`;
+        chmodSync(shut, 0);
+        try {
+          // No other way in or out: as the agent's shell is started, then as a server module is.
+          expect((await bash(read, { write: [outer] }, hidden)).out, `${name} ${shut}`).not.toContain("theirs");
+          chmodSync(join(outer, "x"), 0o700);
+          chmodSync(deep, 0o700);
+          chmodSync(shut, 0);
+          const [file, args] = confinedOnLinux(sandbox, "/bin/cat", [join(inner, "secret")], { read: [outer] }, hidden);
+          chmodSync(shut, 0o700);
+          expect((await start(file, args, site)).out, `${name} ${shut}`).not.toContain("theirs");
+        } finally {
+          chmodSync(join(outer, "x"), 0o700);
+          chmodSync(deep, 0o700);
+        }
+        expect((await start("/bin/cat", [join(inner, "secret")], site)).out).toBe("theirs");
+      }
+    }, 60_000);
+
+    test("a link into a folder no one may enter, or a loop of links, refuses nothing", async () => {
+      const shut = mkdtempSync(join(base, "shut-"));
+      symlinkSync(join(shut, "music"), join(outer, "Music"));
+      symlinkSync("loop", join(outer, "loop"));
+      chmodSync(shut, 0);
+      try {
+        const hidden = [homedir(), join(outer, "Music"), join(outer, "loop")];
+        expect(await bash("echo started", { write: [outer] }, hidden)).toEqual({ code: 0, out: "started" });
+      } finally {
+        chmodSync(shut, 0o700);
+      }
+    }, 60_000);
+
     test("keeps no one from starting, and opens nothing, by taking rights away or leaving a loop of links", async () => {
       expect((await run("chmod 0 x/deep")).code).toBe(0);
       try {

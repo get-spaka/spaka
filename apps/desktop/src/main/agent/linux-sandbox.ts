@@ -15,6 +15,7 @@ import {
   openSync,
   readdirSync,
   readFileSync,
+  readlinkSync,
   realpathSync,
   renameSync,
   rmSync,
@@ -118,33 +119,54 @@ const real = (path: string) => (existsSync(path) ? realpathSync(path) : path);
 const holdsSystem = (dir: string) =>
   ["/usr", "/etc", "/opt", "/var/lib"].map(real).some((system) => inside(system, dir));
 
-/** What a program asked for cannot be confined. */
-class Refused extends Error {}
-
 /**
  * Where to mount an empty folder for a place to be hidden: its real path, or
- * none when there is no folder there. A place that cannot be looked at (rights
- * taken away, a loop of links, a dead network disk) is hidden with the nearest
- * folder above it that can, rather than left to a program that may give the
- * rights back, and without refusing every program for it. Throws when that
- * folder is one of those `given` to this program, which cannot be hidden from
- * it: an agent that took the rights off its own project would find there the
- * project it holds.
+ * none when there is no folder there. The path is walked one name at a time,
+ * links followed by hand, so that the folder where the walk stops is the real
+ * one, whatever links the place is named through.
+ *
+ * It stops early at a folder that lets no one in (its rights taken away) or at
+ * a name that does not answer (a dead network disk). That folder is hidden
+ * whole, rather than left to a program that may give the rights back, and
+ * without refusing every program for it. `given` are the folders this program
+ * has at their own place: one of them in there would show through, with the
+ * place perhaps, so that program is refused.
  */
-function emptyPlace(dir: string, given: (folder: string) => boolean): string | undefined {
-  for (let at = dir; ; at = dirname(at)) {
+function emptyPlace(dir: string, given: string[]): string | undefined {
+  let at = "/";
+  let folder = true;
+  let links = 0;
+  const names = dir.split("/");
+  for (let name = names.shift(); name !== undefined; name = names.shift()) {
+    if (!name || name === ".") continue;
+    if (name === "..") {
+      at = dirname(at);
+      continue;
+    }
+    const next = join(at, name);
     try {
-      const found = statSync(at, { throwIfNoEntry: false });
-      if (at === dir) return found?.isDirectory() ? realpathSync(at) : undefined;
-      const above = realpathSync(at);
-      if (given(above)) throw new Refused(`${dir} cannot be hidden: ${above} has lost its rights`);
-      // On the system's own side, read-only: no program can give the rights back there.
-      return holdsSystem(above) ? undefined : above;
+      const found = lstatSync(next, { throwIfNoEntry: false });
+      if (!found) return undefined;
+      if (found.isSymbolicLink()) {
+        // A loop leads to no folder.
+        if (++links > 40) return undefined;
+        const to = readlinkSync(next);
+        if (isAbsolute(to)) at = "/";
+        names.unshift(...to.split("/"));
+        continue;
+      }
+      folder = found.isDirectory();
+      at = next;
     } catch (error) {
-      if (error instanceof Refused) throw error;
-      if (dirname(at) === at) return undefined;
+      const shut = (error as NodeJS.ErrnoException).code === "EACCES";
+      // Past a name that does not answer, nothing given can be: only the folder that holds it counts.
+      if (given.some((own) => (shut ? inside(own, at) : own === at)))
+        throw new Error(`${dir} cannot be hidden: ${next} cannot be reached`);
+      // On the system's own side, read-only: no program can give the rights back there.
+      return holdsSystem(at) ? undefined : at;
     }
   }
+  return folder ? at : undefined;
 }
 
 /** The folders between `top` and `dir`, both left out, outermost first. */
@@ -179,7 +201,7 @@ export function bwrapArgs(needs: LinuxNeeds, hidden: string[] = []): string[] {
         (best, mount) => (best && depth(best[0]) >= depth(mount[0]) ? best : mount),
         undefined,
       );
-  const given = (dir: string) => mounts.get(dir)?.[1] === dir;
+  const given = [...mounts].flatMap(([dir, [, source]]) => (source === dir ? [dir] : []));
   const empty = [...new Set([...HIDDEN, ...hidden].flatMap((dir) => emptyPlace(dir, given) ?? []))];
   for (const dir of empty.sort((a, b) => depth(a) - depth(b))) {
     if (mounts.has(dir)) continue;
