@@ -165,7 +165,11 @@ export function stop() {
     ["the page a link leads to", "Object.assign(document.createElement('a'), { href: '/second' }).click()", "/second"],
     ["the page a form is sent to", "POST", "/second"],
     ["the page another address leads to", "location.assign('/old')", "/second"],
-    ["an answer without a page", "location.assign('/none')", "/"],
+    [
+      "an answer without a page",
+      "location.assign('/none'); setTimeout(() => history.replaceState(null, '', '#here'), 200)",
+      "/",
+    ],
   ] as const)
     test(`edit mode begins with ${what} on its way (Q818)`, async () => {
       write("pages/second.liquid", home("Second"));

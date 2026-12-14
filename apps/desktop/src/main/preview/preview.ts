@@ -878,12 +878,14 @@ export class Preview {
     });
     const navigated = (url: string) => {
       if (url === this.going) this.going = undefined;
-      this.reloadsIfStays = false;
       if (!url.startsWith(this.origin)) return;
       this.route = new URL(url).pathname;
       this.emit();
     };
-    contents.on("did-navigate", (_event, url) => navigated(url));
+    contents.on("did-navigate", (_event, url) => {
+      this.reloadsIfStays = false;
+      navigated(url);
+    });
     // A new document may come with a new renderer, which starts without the device's size.
     contents.on("did-start-navigation", (details) => {
       if (details.isMainFrame && !details.isSameDocument && this.device) this.emulate();
