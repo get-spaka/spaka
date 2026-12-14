@@ -14,7 +14,7 @@ export type SkillFront = {
 
 const FRONT = /^---\r?\n([\s\S]*?)\r?\n---/;
 /** Far more than a skill says of itself: past it, the text is not a front matter to read. */
-const MAX_FRONT = 64 * 1024;
+const MAX_FRONT = 16 * 1024;
 
 /** A skill's name and description, from the text of its SKILL.md. */
 export function parseSkill(text: string): SkillFront | { problem: string } {
@@ -25,11 +25,28 @@ export function parseSkill(text: string): SkillFront | { problem: string } {
   const name = said("name");
   if (!SKILL_NAME.test(name) || name.length > 64)
     return { problem: "Its name must be lowercase letters, digits and hyphens, at most 64 characters." };
-  if (!said("description")) return { problem: "SKILL.md has no description." };
+  const what = said("description");
+  if (!what) return { problem: "SKILL.md has no description." };
   // Claude's own field for when to read it: told with the rest, to every agent.
-  const description = [said("description"), said("when_to_use")].filter(Boolean).join(" ");
-  const manual = /^(true|yes|on)$/i.test(said("disable-model-invocation"));
+  const when = said("when_to_use");
+  // Half of a character, which YAML can spell, would make the file written anew unreadable.
+  const description = [what, /^(~|null)$/i.test(when) ? "" : when]
+    .filter(Boolean)
+    .join(" ")
+    .replace(/\p{Surrogate}/gu, "\ufffd");
+  const manual = onlyByHand(front, said(MANUAL));
   return { name, description, ...(manual ? { manual: true as const } : {}) };
+}
+
+const MANUAL = "disable-model-invocation";
+
+/**
+ * Whether the skill waits for the maker. A value this reads otherwise than the
+ * agents' kits would hand the skill to them: what does not say no says yes.
+ */
+function onlyByHand(front: string, value: string): boolean {
+  if (new RegExp(`^\\?[ \\t]+["']?${MANUAL}`, "m").test(front)) return true;
+  return !!value && !/^(false|no|off|0|~|null)$/i.test(value);
 }
 
 /**
@@ -40,13 +57,17 @@ export function parseSkill(text: string): SkillFront | { problem: string } {
  */
 function field(front: string, key: string): string {
   const lines = front.split(/\r?\n/);
-  const starts = new RegExp(`^(["']?)${key}\\1[ \\t]*:(?=\\s|$)`);
+  const starts = new RegExp(`^(["']?)${key}\\1[ \\t]*:`);
   // Written twice, the last one counts, as for the agents' kits.
   const at = lines.findLastIndex((line) => starts.test(line));
   if (at < 0) return "";
   const rest = lines.slice(at + 1);
   const end = rest.findIndex((line) => /^\S/.test(line));
-  const value = [lines[at]!.replace(starts, ""), ...(end < 0 ? rest : rest.slice(0, end))];
+  // Indented with tabs, which YAML refuses, as with spaces.
+  const more = (end < 0 ? rest : rest.slice(0, end)).map((line) =>
+    line.replace(/^\s+/, (by) => by.replaceAll("\t", "  ")),
+  );
+  const value = [lines[at]!.replace(starts, ""), ...more];
   try {
     // Every plain value as its text: 007 is a name, not seven.
     const read: unknown = parse(`_:${value.join("\n")}`, { schema: "failsafe", uniqueKeys: false, logLevel: "error" });

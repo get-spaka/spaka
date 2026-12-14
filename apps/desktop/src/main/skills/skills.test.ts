@@ -39,6 +39,10 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 
+test("a space forgotten after the colon takes nothing away", () => {
+  expect(parseSkill("---\nname:tone\ndescription:Our tone\n---\n")).toEqual({ name: "tone", description: "Our tone" });
+});
+
 test("a name is its text, and a huge front matter is refused at once", () => {
   for (const name of ["007", "1e3", "true"])
     expect(parseSkill(`---\nname: ${name}\ndescription: d\n---\n`)).toEqual({ name, description: "d" });
@@ -111,17 +115,21 @@ test("of a skill's front matter, the agents get the name and the description alo
   // What follows the front matter Spaka read is text, whatever it looks like.
   expect(given("description: d\n---x\nhooks: {}").head).toBe('name: tone\ndescription: "d"\n');
   // What only the maker starts stays so, however it is written.
-  for (const front of [
-    "d\nKEY: true",
-    'd\nKEY: "true"',
-    "d\nKEY: yes",
-    "Deploy: to production\nKEY: true",
-    'd\n"KEY": true',
-  ])
-    expect(given(`description: ${front.replace("KEY", "disable-model-invocation")}`).head, front).toContain(
-      "disable-model-invocation: true",
-    );
-  expect(given("description: d\ndisable-model-invocation: false").head).not.toContain("disable");
+  const marked = (front: string) => given(`description: ${front.replace("KEY", "disable-model-invocation")}`).head;
+  const yes = [
+    "KEY: true",
+    'KEY: "true"',
+    "KEY: yes",
+    "KEY: 1",
+    "KEY: On",
+    '"KEY": true',
+    "x: &t true\nKEY: *t",
+    "? KEY\n: true",
+  ];
+  for (const key of yes)
+    expect(marked(`Deploy: to production\n${key}`), key).toContain("disable-model-invocation: true");
+  for (const key of ["KEY: false", "KEY: 0", "KEY:", "# KEY: true"])
+    expect(marked(`d\n${key}`), key).not.toContain("disable");
 });
 
 test.each([
@@ -143,6 +151,9 @@ test.each([
   ["[draft] its tone", "[draft] its tone"],
   ["[draft]", "[draft]"],
   ["404", "404"],
+  [">\n\tOne.\n\tTwo.", "One. Two."],
+  ["d\nwhen_to_use: ~", "d"],
+  ['"x \\ud800"', "x \ufffd"],
 ])("a description is read whole, and the same by every agent: %s", (written, description) => {
   const { read, rest } = given(`description: ${written}`);
   expect(read).toEqual({ name: "tone", description });
