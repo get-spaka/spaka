@@ -22,11 +22,13 @@
 // page, and <label>-<agent>-site/: the finished website's files (without
 // node_modules and media) and every screen of each page on desktop (up to
 // 12, a record's page left out), in screens/, for a judge to read.
+
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { parse } from "yaml";
 import { devKey as key } from "../apps/desktop/src/main/dev-keys.ts";
+import { slow } from "../apps/desktop/src/main/test-wait.ts";
 import { agentConfigDir, type LaunchedApp, launchApp, runsDir, SLOW } from "./app.ts";
 import { sampleValues } from "./guestbook-check.ts";
 import { maker, walk } from "./real-maker.ts";
@@ -198,7 +200,7 @@ for (const { agent, run } of CASES)
                 env: { SPAKA_AGENT_REPLAY: "", SPAKA_AGENT_CONFIG_DIR: configDir, SPAKA_AGENT_RECORD: record },
               })
             : await launchApp({ packaged: true, env: { SPAKA_AGENT_REPLAY: "", SPAKA_PI_RECORD: record } });
-        await launched.window.getByTestId("message-input").waitFor({ timeout: 60_000 });
+        await launched.window.getByTestId("message-input").waitFor({ timeout: slow(60_000) });
         if (agent === "claude") {
           for (const started = Date.now(); (await m.invoke<{ auth: string }>("agent:status")).auth !== "signed-in"; ) {
             if (Date.now() - started > 30_000) throw new Error("Claude is not signed in in .cache/agent-config.");

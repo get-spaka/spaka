@@ -2,6 +2,7 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { until } from "../apps/desktop/src/main/test-wait.ts";
 import { type LaunchedApp, launchApp, SLOW } from "./app.ts";
 
 // An account that no longer works (Q774-Q776): the OpenAI and Gemini keys are
@@ -21,16 +22,6 @@ describe("an account that no longer works", () => {
       ([channel, args]) => (window as any).spaka.invoke(channel, ...args),
       [channel, args] as const,
     );
-  const until = async (read: () => Promise<unknown>, timeout = 10_000) => {
-    timeout *= SLOW;
-    const started = Date.now();
-    for (;;) {
-      const value = await read().catch(() => undefined);
-      if (value) return value;
-      if (Date.now() - started > timeout) throw new Error(`timed out waiting for: ${read}`);
-      await new Promise((r) => setTimeout(r, 50));
-    }
-  };
 
   beforeAll(async () => {
     server = createServer((req, res) => {

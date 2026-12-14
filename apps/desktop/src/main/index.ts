@@ -90,7 +90,7 @@ import { GCLOUD_SIGN_IN } from "./agent/pi/vertex";
 import { isGoogleSearch } from "./agent/pi/web-search";
 import { claudeExtras, SPAKA_SERVER } from "./agent/preview-tool";
 import { NOT_ANSWERED } from "./agent/questions";
-import { Recorder, replayed, replayQuery } from "./agent/replay";
+import { Recorder, replayed, replayHolds, replayQuery } from "./agent/replay";
 import type { AgentKit } from "./agent/runner";
 import { TurnChecks } from "./agent/turn-checks";
 import {
@@ -1346,9 +1346,12 @@ async function main() {
       if (current && !agent.isWorking(current.id)) void syncPackages(current);
     }, 300);
   };
+  /** For checks: ends once the packages of the website opened last are installed (Q818). */
+  let packagesIn: Promise<void> = Promise.resolve();
   /** At a website's opening: its packages installed, then their known flaws, each told once (Q521, Q538). */
   const packagesAtOpen = async (project: { id: string; path: string }) => {
-    await syncPackages(project);
+    packagesIn = syncPackages(project);
+    await packagesIn;
     let notices: ReturnType<typeof flawNotices>;
     try {
       notices = flawNotices(await packages.flaws(project.path));
@@ -2977,6 +2980,8 @@ async function main() {
         templates,
         checks,
         replayed,
+        replayHolds,
+        packagesIn: () => packagesIn,
         kitFor,
         /** The site's time (Q690), for a shoot at its template's clock: its pages here, its modules in their process. */
         clock: async (root: string, at: number | null) => {

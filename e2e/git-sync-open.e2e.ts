@@ -3,6 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { slow, until } from "../apps/desktop/src/main/test-wait.ts";
 import { type LaunchedApp, launchApp, SLOW } from "./app.ts";
 
 // A website opened from its git repository (Q730, Q731): sent by one app, as
@@ -45,17 +46,6 @@ describe.skipIf(!hasGit)("a website opened from its git repository", () => {
       // biome-ignore lint/suspicious/noExplicitAny: the preload's bridge
       (window as any).spaka.invoke("git-sync:sync"),
     );
-  const until = async (read: () => unknown | Promise<unknown>, timeout = 15_000) => {
-    const started = Date.now();
-    for (;;) {
-      const value = await Promise.resolve()
-        .then(read)
-        .catch(() => undefined);
-      if (value) return value;
-      if (Date.now() - started > timeout * SLOW) throw new Error(`timed out waiting for: ${read}`);
-      await new Promise((r) => setTimeout(r, 100));
-    }
-  };
   const openFromGit = async (url: string) => {
     const w = second.window;
     await w.getByTestId("open-from-git-start").click();
@@ -77,7 +67,7 @@ describe.skipIf(!hasGit)("a website opened from its git repository", () => {
     await w
       .locator('[data-testid="agent-message"][data-status="done"]')
       .first()
-      .waitFor({ timeout: 60_000 * SLOW });
+      .waitFor({ timeout: slow(60_000) });
     expect(
       await w.evaluate(
         // biome-ignore lint/suspicious/noExplicitAny: the preload's bridge

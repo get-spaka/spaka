@@ -16,6 +16,7 @@ Every change to what the maker sees (a component, an indicator, a dialog, a colo
 
 - The app launched for a check runs in background mode (`SPAKA_BACKGROUND=1`, as `e2e/app.ts` does): no window shown, no focus taken from the person working on the same machine.
 - A test makes its temporary files with `os.tmpdir()`, which names the run's own folder, removed when the run ends (Q563), and removes them itself when it can (`afterEach`, `afterAll`, a launched app's `close()`).
+- A test waits for what happens, never for a time, with `until` and `slow` of `apps/desktop/src/main/test-wait.ts`: its limit ends what is stuck, not what is slow (Q818). A new or changed whole-app check passes on a bad machine too: `scripts/linux-e2e.sh --slow e2e/<file>`.
 - The templates are the `apps/desktop/templates` submodule, published from get-spaka/templates.
 
 ## Pull requests

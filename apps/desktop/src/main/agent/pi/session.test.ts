@@ -14,6 +14,7 @@ import { afterEach, beforeEach, expect, test } from "vitest";
 import { applyEvent, type ConversationEvent, type ConversationItem } from "../../../shared/conversation";
 import type { ProjectInfo } from "../../../shared/ipc";
 import { FileTap } from "../../live/tap";
+import { until as waitUntil } from "../../test-wait";
 import type { SpakaTools } from "../spaka-tools";
 import type { AgentEvent } from "../stream";
 import type { TurnChecks } from "../turn-checks";
@@ -564,9 +565,7 @@ const questionCard = (items: ConversationItem[]) => {
   const part = last?.kind === "agent" ? last.parts.find((p) => p.kind === "question") : undefined;
   return part?.kind === "question" ? part.card : undefined;
 };
-const until = async (ok: () => boolean) => {
-  for (let i = 0; i < 200 && !ok(); i++) await new Promise((r) => setTimeout(r, 5));
-};
+const until = (ok: () => boolean) => waitUntil(ok, 4000, { every: 5 });
 
 test("a question waits for the maker; the answer and what was changed meanwhile reach the agent in Claude's words", async () => {
   seen.length = 0;

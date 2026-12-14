@@ -20,10 +20,12 @@
 // <label>-<agent>.json (each turn's time, its lines, its block searches and
 // placements, the theme and the files) and <label>-<agent>.md, the variety
 // table; `node e2e/agent-design-sheet.ts` sets the first screens side by side.
+
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { devKey as key } from "../apps/desktop/src/main/dev-keys.ts";
+import { slow, until } from "../apps/desktop/src/main/test-wait.ts";
 import { agentConfigDir, type LaunchedApp, launchApp, runsDir, SLOW } from "./app.ts";
 import { type DesignSite, themeTraits, varietyTable } from "./design-variety.ts";
 import { maker, walk } from "./real-maker.ts";
@@ -133,16 +135,6 @@ for (const { agent, run } of CASES)
         ([channel, args]) => (window as any).spaka.invoke(channel, ...args),
         [channel, args] as const,
       );
-    const until = async (read: () => Promise<unknown>, timeout: number) => {
-      timeout *= SLOW;
-      const started = Date.now();
-      for (;;) {
-        const value = await read().catch(() => undefined);
-        if (value) return value;
-        if (Date.now() - started > timeout) throw new Error(`timed out waiting for: ${read}`);
-        await new Promise((r) => setTimeout(r, 500));
-      }
-    };
 
     beforeAll(async () => {
       mkdirSync(shots, { recursive: true });
@@ -157,7 +149,7 @@ for (const { agent, run } of CASES)
               },
             })
           : await launchApp({ env: { SPAKA_AGENT_REPLAY: "" } });
-      await launched.window.getByTestId("message-input").waitFor({ timeout: 60_000 });
+      await launched.window.getByTestId("message-input").waitFor({ timeout: slow(60_000) });
       if (agent === "claude") await until(async () => (await invoke("agent:status")).auth === "signed-in", 30_000);
       else {
         const gemini = key("GEMINI_API_KEY");

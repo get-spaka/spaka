@@ -5,7 +5,8 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { type LaunchedApp, launchApp, SLOW } from "./app.ts";
+import { slow, until } from "../apps/desktop/src/main/test-wait.ts";
+import { type LaunchedApp, launchApp } from "./app.ts";
 
 /** A template's version in the repository's templates, of which the published folder is built. */
 const version = (id: string): string =>
@@ -28,16 +29,6 @@ describe("Spaka's templates, downloaded", () => {
       (_electron, code) => eval(code),
       code,
     ) as Promise<T>;
-  const until = async <T>(read: () => Promise<T>, timeout = 20_000): Promise<T> => {
-    timeout *= SLOW;
-    const started = Date.now();
-    for (;;) {
-      const value = await read().catch(() => undefined);
-      if (value) return value;
-      if (Date.now() - started > timeout) throw new Error(`timed out waiting for: ${read}`);
-      await new Promise((r) => setTimeout(r, 100));
-    }
-  };
   const zips = () => asked.filter((u) => u.endsWith(".zip"));
 
   beforeAll(async () => {
@@ -127,7 +118,8 @@ describe("Spaka's templates, downloaded", () => {
     await expect(main<number>("globalThis.spaka.projects.list().length")).resolves.toBe(0);
     offline = false;
     await w.getByTestId("message-input").press("Enter");
-    await w.getByTestId("conversation").waitFor();
+    // Once its packages are installed, from npm when no check of this run has had them yet.
+    await w.getByTestId("conversation").waitFor({ timeout: slow(60_000) });
     const project = await w.evaluate(() =>
       // biome-ignore lint/suspicious/noExplicitAny: the preload's bridge
       (window as any).spaka.invoke("projects:current"),

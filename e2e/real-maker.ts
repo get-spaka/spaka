@@ -1,7 +1,9 @@
 // What drives the real agents' checks like a maker: sends messages, answers
 // the agent's cards, waits for its turns, reads the conversation back.
+
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { slow } from "../apps/desktop/src/main/test-wait.ts";
 import type { LaunchedApp } from "./app.ts";
 
 /** Shown even when the checks pass. */
@@ -72,15 +74,15 @@ export function maker(get: () => LaunchedApp) {
       if (await waitingQuestion().count()) {
         questions++;
         await (on.question ?? answerRecommended)();
-        await waitingQuestion().waitFor({ state: "detached", timeout: 30_000 });
+        await waitingQuestion().waitFor({ state: "detached", timeout: slow(30_000) });
       } else if (await waitingPages().count()) {
         await (on.pages ?? (() => waitingPages().getByTestId("pages-keep").click()))();
-        await waitingPages().waitFor({ state: "detached", timeout: 30_000 });
+        await waitingPages().waitFor({ state: "detached", timeout: slow(30_000) });
       } else if (await proposedPlan().count()) {
         await get().capture(`real-plan-${plans}`);
         if (!on.plan) throw new Error("a plan the check did not expect");
         await on.plan(plans++);
-        await proposedPlan().waitFor({ state: "detached", timeout: 30_000 });
+        await proposedPlan().waitFor({ state: "detached", timeout: slow(30_000) });
       }
       if (Date.now() - started > timeout) throw new Error(`the agent did not finish in ${timeout / 60_000} minutes`);
       if (questions > 6) throw new Error("more than six cards in one turn");

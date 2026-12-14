@@ -7,10 +7,12 @@
 // - first section: a first section of the page is complete (the next one has started);
 // - full page: pages/index.liquid is on disk.
 // The first build is also filmed (e2e/.runs/measure-1.mp4).
+
 import { execFileSync } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { slow } from "../apps/desktop/src/main/test-wait.ts";
 import { agentConfigDir, type LaunchedApp, launchApp, runsDir, SLOW } from "./app.ts";
 
 const configDir = agentConfigDir();
@@ -112,7 +114,7 @@ describe.skipIf(process.env.SPAKA_MEASURE !== "1")("how fast a website takes sha
         await launched.window.getByTestId("message-input").press("Enter");
         await launched.window
           .locator('[data-testid="agent-message"]:not([data-status="working"])')
-          .waitFor({ timeout: 240_000 });
+          .waitFor({ timeout: slow(240_000) });
 
         const { samples, frames } = await launched.app.evaluate(async () => {
           // biome-ignore lint/suspicious/noExplicitAny: idem

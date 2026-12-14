@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, 
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
+import { slow, until } from "../../test-wait";
 import { seatbeltAvailable } from "../pi/shell";
 import { builtSandbox } from "../sandbox-for-tests";
 import { windowsConfine } from "../windows-sandbox";
@@ -172,9 +173,9 @@ test("Cancel, then at once a sign-in with a code: the new one runs", async () =>
 test("a logout that hangs is ended after its time", async () => {
   process.env.FAKE_LOGIN_MODE = "logoutHangs";
   l = login();
-  const t0 = Date.now();
+  // It would never end by itself: this test's own time would run out.
   await l.signOut();
-  expect(Date.now() - t0).toBeLessThan(3000);
+  expect(l.state()).toEqual({ signingIn: false });
 });
 
 test("a sign-in with a code while the browser's runs takes its place", async () => {
@@ -227,11 +228,6 @@ test("a sign-out that fails leaves no sign-in waiting on it stuck", async () => 
   expect(await signedIn).toBe(true);
   expect(l.state()).toEqual({ signingIn: false });
 });
-
-async function until(ok: () => boolean) {
-  for (let i = 0; i < 100 && !ok(); i++) await new Promise((r) => setTimeout(r, 50));
-  expect(ok()).toBe(true);
-}
 
 // Under Spaka's sandbox, as its sessions: a link they made in its home leads nowhere.
 test.runIf(seatbeltAvailable())(
@@ -318,5 +314,5 @@ test.runIf(process.platform === "win32")(
     // Refused by the sandbox, not failed for another reason.
     expect(l.state().failed).toMatch(/EPERM|operation not permitted|denied/i);
   },
-  120_000,
+  slow(120_000),
 );

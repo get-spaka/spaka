@@ -2,9 +2,11 @@
 // subscription, so they run only when asked: SPAKA_REAL_AGENT=1, with the
 // agent's configuration folder .cache/agent-config signed in once
 // (`claude auth login` with CLAUDE_CONFIG_DIR pointing at it).
+
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { until } from "../apps/desktop/src/main/test-wait.ts";
 import { agentConfigDir, type LaunchedApp, launchApp, runsDir, SLOW } from "./app.ts";
 
 const real = process.env.SPAKA_REAL_AGENT === "1";
@@ -26,16 +28,6 @@ describe.skipIf(!real)("the real agent", () => {
       ([channel, args]) => (window as any).spaka.invoke(channel, ...args),
       [channel, args] as const,
     );
-  const until = async (read: () => Promise<unknown>, timeout: number) => {
-    timeout *= SLOW;
-    const started = Date.now();
-    for (;;) {
-      const value = await read().catch(() => undefined);
-      if (value) return value;
-      if (Date.now() - started > timeout) throw new Error(`timed out waiting for: ${read}`);
-      await new Promise((r) => setTimeout(r, 200));
-    }
-  };
   /** Sends a message and waits for the end of the turn; returns the agent's item. */
   const turn = async (text: string, timeout = 240_000) => {
     const before = await launched.window.getByTestId("agent-message").count();

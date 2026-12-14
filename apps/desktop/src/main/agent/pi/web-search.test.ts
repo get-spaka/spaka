@@ -3,6 +3,7 @@ import { googleProvider } from "@earendil-works/pi-ai/providers/google";
 import { openrouterProvider } from "@earendil-works/pi-ai/providers/openrouter";
 import { expect, test } from "vitest";
 import { devKey } from "../../dev-keys";
+import { slow } from "../../test-wait";
 import { piModel } from "./models";
 import {
   canSearch,
@@ -152,7 +153,7 @@ test.skipIf(!real)(
     expect(found.text).toMatch(/\d/);
     expect(found.sources.length).toBeGreaterThan(0);
   },
-  60_000,
+  slow(60_000),
 );
 
 // With the author's real OpenRouter and Mistral keys, when asked (Q438, Q763).
@@ -182,7 +183,7 @@ for (const [name, model, keyName] of [
       expect(found.text).toMatch(/\d/);
       expect(found.sources.length).toBeGreaterThan(0);
     },
-    90_000,
+    slow(90_000),
   );
 
 test("Google's Search Suggestions are kept for the maker, the last of the stream; OpenAI has none (Q424)", async () => {

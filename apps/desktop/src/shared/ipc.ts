@@ -1785,6 +1785,8 @@ export type FromPreview =
   | { type: "loaded"; path: string; title: string }
   | { type: "rendered"; ms: number }
   | { type: "chrome-hidden" }
+  /** The page left visitor mode, and is to be loaded again without what its scripts changed (Q242). */
+  | { type: "reload" }
   /** A thumbnail of the "All pages" view was clicked, right-clicked, or the pointer came or left (Q132). */
   | { type: "thumb"; action: "click" | "menu" | "enter" | "leave" }
   /** Next or Skip on the tour's bubble drawn in the page. */

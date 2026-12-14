@@ -9,6 +9,7 @@ import { AlertTriangle, BookmarkPlus, EllipsisVertical, Moon, Sun, SunMoon } fro
 import { useEffect, useRef, useState } from "react";
 import type { DeletedPalette, FontChoice, SavedPalette, ThemeMode, ThemeValues } from "../../shared/ipc";
 import { contrast, PALETTES, type PaletteColors, parseColor, READ_TOGETHER } from "../../shared/palettes";
+import { UNDO_FOR } from "../../shared/undo";
 import { spaka } from "../lib/bridge";
 import { messageOf } from "../lib/errors";
 import { t } from "../lib/strings";
@@ -115,7 +116,7 @@ export function ThemeTab({
   const [replaced, setReplaced] = useState<{ name?: string; at: number }>();
   useEffect(() => {
     if (!replaced) return;
-    const timer = setTimeout(() => setReplaced(undefined), 8000);
+    const timer = setTimeout(() => setReplaced(undefined), UNDO_FOR);
     return () => clearTimeout(timer);
   }, [replaced]);
   // A palette of the website being renamed, and the one just deleted, which Undo puts back for 8 s (Q780).
@@ -124,7 +125,7 @@ export function ThemeTab({
   // While the agent works the tab is greyed, Undo too: the note waits, and its 8 s start again after.
   useEffect(() => {
     if (!deleted || working) return;
-    const timer = setTimeout(() => setDeleted(undefined), 8000);
+    const timer = setTimeout(() => setDeleted(undefined), UNDO_FOR);
     return () => clearTimeout(timer);
   }, [deleted, working]);
   // The agent starting ends a rename, the name as it was.

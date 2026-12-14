@@ -28,10 +28,11 @@ describe("the tour", () => {
   const capturePage = async (name: string) => {
     const png = await launched.app.evaluate(async () => {
       // biome-ignore lint/suspicious/noExplicitAny: the main process's globals, set for checks
-      const image = await (globalThis as any).spaka.preview.view.webContents.capturePage();
-      return image.toPNG().toString("base64") as string;
+      const { webContents } = (globalThis as any).spaka.preview.view;
+      const image = await webContents.capturePage().catch(() => undefined);
+      return image?.toPNG().toString("base64") as string | undefined;
     });
-    writeFileSync(join(runsDir, `${name}.png`), Buffer.from(png, "base64"));
+    if (png) writeFileSync(join(runsDir, `${name}.png`), Buffer.from(png, "base64"));
   };
 
   beforeAll(async () => {

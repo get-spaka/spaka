@@ -4,10 +4,12 @@
 // signed in. The app stays hidden; the test opens the sign-in page itself.
 // The official program keeps the token; nothing of it may land in the
 // project or in Spaka's own data.
+
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { until } from "../apps/desktop/src/main/test-wait.ts";
 import { agentConfigDir, type LaunchedApp, launchApp, runsDir, SLOW } from "./app.ts";
 
 const trial = process.env.SPAKA_REAL_AGENT === "1" && process.env.SPAKA_OAUTH_TRIAL === "1";
@@ -32,16 +34,6 @@ describe.skipIf(!trial)("signing in to a connector with the real agent", () => {
       ([channel, args]) => (window as any).spaka.invoke(channel, ...args),
       [channel, args] as const,
     );
-  const until = async (read: () => Promise<unknown>, timeout: number) => {
-    timeout *= SLOW;
-    const started = Date.now();
-    for (;;) {
-      const value = await read().catch(() => undefined);
-      if (value) return value;
-      if (Date.now() - started > timeout) throw new Error(`timed out waiting for: ${read}`);
-      await new Promise((r) => setTimeout(r, 500));
-    }
-  };
   const turn = async (text: string, timeout = 180_000) => {
     const before = await launched.window.getByTestId("agent-message").count();
     await invoke("conversation:send", text);

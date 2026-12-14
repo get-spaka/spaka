@@ -9,10 +9,12 @@
 //   pages; nothing opens during the adaptation, the tour opens once the visit
 //   page is done, and Skip ends it.
 // The statistics hold the expected events, and nothing else.
+
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
-import { agentConfigDir, type LaunchedApp, launchApp, runsDir, SLOW } from "./app.ts";
+import { slow, until } from "../apps/desktop/src/main/test-wait.ts";
+import { agentConfigDir, type LaunchedApp, launchApp, runsDir } from "./app.ts";
 import { maker, say } from "./real-maker.ts";
 
 const real = process.env.SPAKA_REAL_AGENT === "1";
@@ -43,7 +45,7 @@ describe.skipIf(!real)("the tour with the real agent, packaged", { timeout: LONG
         SPAKA_STATS_LOG: log,
       },
     });
-    await launched.window.getByTestId("start").waitFor({ timeout: 60_000 });
+    await launched.window.getByTestId("start").waitFor({ timeout: slow(60_000) });
     return log;
   };
   const events = (log: string): Logged[] =>
@@ -62,13 +64,6 @@ describe.skipIf(!real)("the tour with the real agent, packaged", { timeout: LONG
         `(() => { const b = document.querySelector("spaka-editor")?.shadowRoot?.querySelector('[data-testid="page-tour-next"]'); if (!b || getComputedStyle(b).display === "none") return false; b.click(); return true; })()`,
       ),
     );
-  const until = async (read: () => Promise<unknown>, timeout = 15_000) => {
-    timeout *= SLOW;
-    for (const started = Date.now(); !(await read()); ) {
-      if (Date.now() - started > timeout) throw new Error("timed out");
-      await new Promise((r) => setTimeout(r, 200));
-    }
-  };
 
   afterEach(async (context) => {
     writeFileSync(join(runsDir, "real-tour.json"), JSON.stringify(report, null, 2));
@@ -88,7 +83,7 @@ describe.skipIf(!real)("the tour with the real agent, packaged", { timeout: LONG
       await m.send("A website for Le Pétrin, a bakery in Lyon.");
       const turn = await m.drive({}, 1_800_000);
       expect(turn.last.status).toBe("done");
-      await tour().waitFor({ timeout: 30_000 });
+      await tour().waitFor({ timeout: slow(30_000) });
       const steps = [await step()];
       await launched!.capture("real-tour-scratch-opened");
       await m.w().getByTestId("tour-next").click();
@@ -127,7 +122,10 @@ describe.skipIf(!real)("the tour with the real agent, packaged", { timeout: LONG
       await m.send(
         "A website for Bodega Triana, a tapas and sherry bar in Seville, open in the evenings. Guests book by phone only.",
       );
-      await m.w().getByTestId("conversation").waitFor({ timeout: 300_000 });
+      await m
+        .w()
+        .getByTestId("conversation")
+        .waitFor({ timeout: slow(300_000) });
       const kept: string[] = [];
       const home = await m.drive(
         {
@@ -155,7 +153,7 @@ describe.skipIf(!real)("the tour with the real agent, packaged", { timeout: LONG
       const visit = await m.continueAdaptation(1_800_000);
       expect(visit.last.status).toBe("done");
       await until(async () => (await m.w().getByTestId("adaptation-bar").count()) === 0, 30_000);
-      await tour().waitFor({ timeout: 30_000 });
+      await tour().waitFor({ timeout: slow(30_000) });
       const opened = await step();
       await launched!.capture("real-tour-ember-opened");
       await m.w().getByTestId("tour-skip").click();

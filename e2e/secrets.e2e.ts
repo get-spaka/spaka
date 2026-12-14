@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
@@ -166,8 +166,9 @@ describe("a website's secrets", () => {
     const search = (dir: string) => {
       for (const entry of readdirSync(dir)) {
         const file = join(dir, entry);
-        const stat = statSync(file, { throwIfNoEntry: false });
-        if (!stat) continue;
+        // What a link leads to is elsewhere: the store of packages the checks share, with other checks' websites.
+        const stat = lstatSync(file, { throwIfNoEntry: false });
+        if (!stat || stat.isSymbolicLink()) continue;
         if (stat.isDirectory()) search(file);
         else if (stat.size < 20_000_000 && entry !== "site-secrets.bin") {
           const text = readFileSync(file).toString("latin1");

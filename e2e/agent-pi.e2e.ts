@@ -12,10 +12,12 @@
 // OpenRouter on OPENROUTER_API_KEY, searching with OpenRouter's web plugin and
 // generating an image (Q761, Q763, Q764); with SPAKA_REAL_PI_MISTRAL=1,
 // Mistral Large 4 on MISTRAL_API_KEY, searching with Mistral's own (Q762).
+
 import { existsSync, readdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { devKey as key } from "../apps/desktop/src/main/dev-keys.ts";
+import { until } from "../apps/desktop/src/main/test-wait.ts";
 import { type LaunchedApp, launchApp, SLOW } from "./app.ts";
 import { maker } from "./real-maker.ts";
 
@@ -74,16 +76,6 @@ describe.skipIf(!real)(`Spaka's own harness, with ${modelName} on ${account}`, (
       ([channel, args]) => (window as any).spaka.invoke(channel, ...args),
       [channel, args] as const,
     );
-  const until = async (read: () => Promise<unknown>, timeout: number) => {
-    timeout *= SLOW;
-    const started = Date.now();
-    for (;;) {
-      const value = await read().catch(() => undefined);
-      if (value) return value;
-      if (Date.now() - started > timeout) throw new Error(`timed out waiting for: ${read}`);
-      await new Promise((r) => setTimeout(r, 300));
-    }
-  };
   const asker = maker(() => launched);
   /** The turn's end; a card the agent waits on is answered with its recommended choices, as a maker who agrees. */
   const turnEnded = (before: number, timeout: number) =>

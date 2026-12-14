@@ -1,5 +1,6 @@
 import { type AssistantMessageEvent, createModels, type Tool, type ToolCall } from "@earendil-works/pi-ai";
 import { afterEach, expect, test, vi } from "vitest";
+import { slow } from "../../test-wait";
 import { parsePartialInput } from "../partial-input";
 import { piModel } from "./models";
 import { forVertex, parsePath, vertexProvider } from "./vertex";
@@ -245,5 +246,5 @@ test.skipIf(!project)(
     expect(pathAt).toBeLessThan(textAt!);
     expect(deltas).toBeGreaterThan(5);
   },
-  120_000,
+  slow(120_000),
 );
