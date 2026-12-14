@@ -121,6 +121,8 @@ describe.runIf(process.platform === "linux")("Antigravity under Spaka's sandbox 
       const second = start();
       expect(second()).toBe(false);
       // Removed and made again at once, as by a new clone: it may be given the old one's number.
+      // Its time of birth goes by the system's clock, which moves every few milliseconds.
+      await new Promise((done) => setTimeout(done, 50));
       rmSync(join(outside, "away"), { recursive: true });
       mkdirSync(join(outside, "away"));
       expect(second()).toBe(true);
