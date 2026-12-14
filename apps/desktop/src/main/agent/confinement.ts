@@ -82,8 +82,8 @@ export function confinement({
     additionalDirectories: [tmpDir, ...skills],
     // Files in the project and the temporary folder written without asking;
     // confined shell commands granted (Q221, Q607): by the binary's sandbox on
-    // macOS, Spaka's on Windows. Elsewhere auto mode's classifier stays, the
-    // only guard on unconfined commands.
+    // macOS, Spaka's on Windows and Linux. Elsewhere auto mode's classifier stays,
+    // the only guard on unconfined commands.
     permissionMode: SANDBOX_HOLDS.includes(platform) ? ("acceptEdits" as const) : ("auto" as const),
     // No user, project or local settings: nothing of the maker's own setup.
     settingSources: [] as [],
@@ -114,8 +114,8 @@ export function confinement({
         // Nor in the installed packages, which Spaka alone writes (ADR 0013): it may read them.
         deny: [...skills, `${projectDir}/node_modules`].map((dir) => `Edit(${ruleDir(dir, platform)}/**)`),
       },
-      // The binary's own sandbox, on macOS. Native Windows has none: there Spaka's
-      // confines the binary's PowerShell tool (ADR 0019).
+      // The binary's own sandbox, on macOS. Native Windows has none, and Linux's
+      // fails on Ubuntu: there Spaka's confines the binary's shell tool (ADR 0019, ADR 0025).
       sandbox: platform === "darwin" ? sandboxFor(projectDir, readable, skills) : { enabled: false },
     },
   };
@@ -142,9 +142,10 @@ export const isShellTool = (name: string) => name === "Bash" || name === "PowerS
 
 /**
  * Where the sandbox was shown to confine the agent's shell on its own, auto
- * mode off there: macOS (Q221) and, under Spaka's sandbox, Windows (Q607).
+ * mode off there: macOS (Q221) and, under Spaka's sandbox, Windows (Q607) and
+ * Linux (ADR 0025), where the session refuses a command it could not confine.
  */
-const SANDBOX_HOLDS: NodeJS.Platform[] = ["darwin", "win32"];
+const SANDBOX_HOLDS: NodeJS.Platform[] = ["darwin", "win32", "linux"];
 
 /** The binary's shell tool: Bash, or PowerShell on Windows, where Bash would be an unconfined Git Bash (Q606, Q608). */
 export const shellToolFor = (platform: NodeJS.Platform = process.platform) =>

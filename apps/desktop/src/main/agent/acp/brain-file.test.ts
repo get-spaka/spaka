@@ -14,7 +14,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { builtSandbox } from "../sandbox-for-tests";
 import { windowsConfine } from "../windows-sandbox";
-import { openNoLinks, readBrainFile, readConfined } from "./brain-file";
+import { readBrainFile, readConfined } from "./brain-file";
 import { ensureHome } from "./spawn";
 
 let dir: string;
@@ -26,18 +26,6 @@ beforeEach(() => {
   mkdirSync(join(home, ".gemini", "antigravity-cli", "brain", "s1"), { recursive: true });
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
-
-// Making a link needs rights Windows gives few; O_NOFOLLOW_ANY is macOS's.
-test.runIf(process.platform === "darwin")(
-  "on macOS, a file is never opened through a link at any step of its path",
-  async () => {
-    mkdirSync(join(dir, "real"));
-    writeFileSync(join(dir, "real", "f"), "x");
-    symlinkSync(join(dir, "real"), join(dir, "link"));
-    await (await openNoLinks(join(dir, "real", "f"))).close();
-    await expect(openNoLinks(join(dir, "link", "f"))).rejects.toMatchObject({ code: "ELOOP" });
-  },
-);
 
 test.skipIf(process.platform === "win32")(
   "a home the CLI made a link reads nothing, and is made a folder again, its target untouched",

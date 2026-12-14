@@ -51,14 +51,8 @@ describe("the welcome screen", () => {
           .locator(`[data-group="${group}"]`)
           .locator(":scope > div > [data-testid]")
           .evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")));
-      // Google AI wherever Spaka's sandbox runs it: macOS and Windows, not Linux.
-      const offered = process.platform !== "linux";
-      expect(await listed("plan")).toEqual([
-        "welcome-claude",
-        "welcome-chatgpt",
-        ...(offered ? ["welcome-antigravity"] : []),
-      ]);
-      if (offered) expect(await w.getByTestId("welcome-antigravity").textContent()).toContain("Google AI");
+      expect(await listed("plan")).toEqual(["welcome-claude", "welcome-chatgpt", "welcome-antigravity"]);
+      expect(await w.getByTestId("welcome-antigravity").textContent()).toContain("Google AI");
       expect(await listed("key")).toEqual([
         "welcome-openai",
         "welcome-gemini",
@@ -98,7 +92,7 @@ describe("the welcome screen", () => {
 
   // Q805: Google AI's sign-in stays in its row, with a fake of the CLI's own
   // `login`: waiting for the browser, then a code instead, which connects it.
-  test.skipIf(process.platform === "linux")(
+  test(
     "Google AI signs in in its row, with a code instead of the browser (Q805), then their order moved with the keys (Q808)",
     async () => {
       const dir = mkdtempSync(join(tmpdir(), "spaka-fake-agy-"));

@@ -4,6 +4,7 @@ import {
   mkdtempSync,
   readFileSync,
   realpathSync,
+  renameSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -476,6 +477,26 @@ test("a failed tool is shown as failed; the CLI ending in the middle of a turn f
   // In the maker's words; the CLI's own reason goes to the log.
   expect(events.at(-1)).toMatchObject({ type: "turn-end", status: "failed", error: en.errors.agentStopped });
 });
+
+// The sandbox keeps the folder it was started with read-only, not its path (ADR 0025).
+test.runIf(process.platform === "linux")(
+  "a website's node_modules replaced since the CLI started: the next message starts it again, its conversation resumed",
+  async () => {
+    const packages = join(project.path, "node_modules");
+    mkdirSync(packages);
+    script({ resumable: ["s-new"], turns: [[], [], []] });
+    const { turn } = session();
+    await turn("First");
+    await turn("Second");
+    expect(received("initialize")).toHaveLength(1);
+    // Moved aside, not removed: its inode can't be given to the new one.
+    renameSync(packages, join(dir, "old-packages"));
+    mkdirSync(packages);
+    await turn("Third");
+    expect(received("initialize")).toHaveLength(2);
+    expect(received("session/resume")).toMatchObject([{ sessionId: "s-new" }]);
+  },
+);
 
 test("after a restart the conversation is resumed; started over, a new one begins; one the CLI no longer knows, too", async () => {
   script({ resumable: ["s-new"], turns: [[], [], []] });

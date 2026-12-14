@@ -23,7 +23,7 @@ test("the agent writes only in the project and the temporary folder, and never a
   expect(options.cwd).toBe("/Users/x/Documents/Spaka/site");
   expect(options.permissionMode).toBe("acceptEdits");
   // Where the sandbox is not known to hold, auto mode stays (Q221).
-  expect(confinement({ projectDir: "/p", readable: [], platform: "linux" }).permissionMode).toBe("auto");
+  expect(confinement({ projectDir: "/p", readable: [], platform: "freebsd" }).permissionMode).toBe("auto");
   expect(options.settingSources).toEqual([]);
   expect(options.settings.permissions).toMatchObject({
     blockWritesOutsideWorkingDirectories: true,
@@ -62,9 +62,23 @@ test("on Windows, Spaka's sandbox confines the shell, not the binary's: no auto 
   expect(ruleDir("/Users/x/skills", "darwin")).toBe("//Users/x/skills");
 });
 
+test("on Linux, Spaka's sandbox confines the shell, not the binary's: no auto mode (ADR 0025)", () => {
+  const options = confinement({
+    projectDir: "/home/x/Spaka/site",
+    readable: [],
+    tmpDir: "/data/tmp",
+    platform: "linux",
+  });
+  expect(options.permissionMode).toBe("acceptEdits");
+  expect(options.settings.sandbox).toEqual({ enabled: false });
+  expect(options.additionalDirectories).toEqual(["/data/tmp"]);
+  expect(grantedInSandbox("Bash", { command: "rm data/x.md" }, "linux")).toBe(true);
+  expect(grantedInSandbox("Bash", { command: "ls", dangerouslyDisableSandbox: true }, "linux")).toBe(false);
+});
+
 test("without auto mode, a sandboxed command, a connector's tool or a skill is granted; nothing else (Q221)", () => {
   const ok = (tool: string, input: Record<string, unknown> = {}) => grantedInSandbox(tool, input, "darwin");
-  expect(grantedInSandbox("Bash", { command: "ls" }, "linux")).toBe(false);
+  expect(grantedInSandbox("Bash", { command: "ls" }, "freebsd")).toBe(false);
   expect(ok("Bash", { command: "cd data && rm team/emma-clarke.md" })).toBe(true);
   expect(ok("Bash", { command: "rm data/menu/*.md\nsed -i '' 's/a/b/' parts/header.liquid" })).toBe(true);
   expect(ok("Bash", { command: "cd data && git status" })).toBe(true);

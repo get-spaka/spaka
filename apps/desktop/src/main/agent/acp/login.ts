@@ -12,7 +12,7 @@
 //   standard input. For a browser that cannot come back to this computer.
 // - `agy logout` clears the token.
 import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
-import { type AgyCommand, type AgyWindows, NO_SANDBOX, sandboxMissing, spawnAgy } from "./spawn";
+import { type AgyCommand, type AgyPlace, NO_SANDBOX, sandboxMissing, spawnAgy } from "./spawn";
 
 export type AgyLoginState = {
   signingIn: boolean;
@@ -40,7 +40,7 @@ export type AgyLoginOptions = {
    */
   sandbox?: boolean;
   /** On Windows, Spaka's sandbox (ADR 0019). */
-  windows?: AgyWindows;
+  place?: AgyPlace;
   /** How long `agy logout` may take; 15 s unless said. */
   logoutTimeoutMs?: number;
 };
@@ -218,7 +218,7 @@ export class AgyLogin {
   ): Promise<ChildProcessWithoutNullStreams | undefined>;
   private async spawn(argv: string[], wanted = () => true, signal?: AbortSignal) {
     // Q795: the CLI runs nowhere outside Spaka's sandbox, its sign-in included; nothing is downloaded for nothing.
-    if (sandboxMissing({ sandbox: !!this.o.sandbox, windows: this.o.windows })) throw new Error(NO_SANDBOX);
+    if (sandboxMissing({ sandbox: !!this.o.sandbox, place: this.o.place })) throw new Error(NO_SANDBOX);
     const { cmd, args, readable } = await this.o.command(signal);
     if (!wanted()) return undefined;
     return spawnAgy({
@@ -227,7 +227,7 @@ export class AgyLogin {
       cwd: this.o.home,
       home: this.o.home,
       sandbox: !!this.o.sandbox,
-      windows: this.o.windows,
+      place: this.o.place,
       readable,
       acp: false,
     });

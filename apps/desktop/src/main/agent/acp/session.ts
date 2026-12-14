@@ -6,7 +6,7 @@
 // events the conversation and the live preview already follow (stream.ts).
 // The CLI writes each file whole (Q790): the preview shows it as soon as the
 // call that writes it is known.
-import { appendFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, lstatSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { z } from "zod";
 import type { AgentQuestion, ConversationEvent, QuestionAnswer } from "../../../shared/conversation";
@@ -26,7 +26,7 @@ import { readBrainFile } from "./brain-file";
 import { type AcpConnection, connect, rpcError } from "./connection";
 import { keepImageTool } from "./keep-image";
 import { type McpHttp, type McpTool, serveMcp } from "./mcp-http";
-import { type AgyCommand, type AgyWindows, ensureHome, NO_SANDBOX, real, sandboxMissing, spawnAgy } from "./spawn";
+import { type AgyCommand, type AgyPlace, ensureHome, NO_SANDBOX, real, sandboxMissing, spawnAgy } from "./spawn";
 
 const hasGenerateImage = (kit: AgentKit) => spakaTools(kit.tools).some((d) => d.name === "generate_image");
 
@@ -41,7 +41,7 @@ export type AcpDeps = {
   /** Antigravity's whole process under Spaka's sandbox (Q795): its profile on macOS, its token on Windows. */
   sandbox: boolean;
   /** On Windows, Spaka's sandbox (ADR 0019). */
-  windows?: AgyWindows;
+  place?: AgyPlace;
   /** Folders it may read besides the project, its own place and its install. */
   readable: string[];
   log?: (line: string) => void;
@@ -119,11 +119,11 @@ export async function readPlan(
   home: string,
   sessionId: string,
   since: number,
-  windows?: AgyWindows,
+  place?: AgyPlace,
 ): Promise<string | undefined> {
   const file = join(home, ".gemini", "antigravity-cli", "brain", sessionId, "implementation_plan.md");
   // Read as keep_image reads: no link on its path to a file of the maker's elsewhere.
-  const read = await readBrainFile(home, file, 1024 * 1024, windows).catch(() => undefined);
+  const read = await readBrainFile(home, file, 1024 * 1024, place).catch(() => undefined);
   if (!read) return undefined;
   if ("problem" in read || read.mtimeMs < since - 1000) return undefined;
   const text = read.bytes
@@ -131,6 +131,17 @@ export async function readPlan(
     .replace(/\[([^\]]*)\]\(file:\/\/[^)]*\)/g, "$1")
     .trim();
   return text || undefined;
+}
+
+/**
+ * On Linux, which folder the website's node_modules is. The sandbox keeps that
+ * one read-only, not its path (ADR 0025): made again while the CLI runs, the
+ * new one would be writable.
+ */
+function packagesFolder(project: string): string | undefined {
+  if (process.platform !== "linux") return undefined;
+  const info = lstatSync(join(project, "node_modules"), { throwIfNoEntry: false });
+  return info ? `${info.dev}:${info.ino}` : "none";
 }
 
 /** The calls whose line and preview wait for their file's path: one outside the website is Antigravity's own, not shown. */
@@ -198,6 +209,9 @@ export class AcpSession implements AgentRunner {
     } catch {}
   }
 
+  /** On Linux, the website's node_modules the CLI was started with (packagesFolder). */
+  private packages: string | undefined;
+
   private modelId() {
     return this.project.model.slice(ANTIGRAVITY.length + 1);
   }
@@ -248,7 +262,7 @@ export class AcpSession implements AgentRunner {
       cwd: this.project.path,
       home: this.deps.home,
       sandbox: this.deps.sandbox,
-      windows: this.deps.windows,
+      place: this.deps.place,
       readable: [...this.deps.readable, ...(readable ?? []), ...(skills ? [skills.dir] : [])],
     });
     if (!alive()) {
@@ -256,6 +270,7 @@ export class AcpSession implements AgentRunner {
       mcp.close();
       throw gone();
     }
+    this.packages = packagesFolder(this.project.path);
     const conn = connect(child, {
       onUpdate: (p) => this.onUpdate(p),
       onRequest: (m, p) => this.onRequest(m, p),
@@ -364,7 +379,7 @@ export class AcpSession implements AgentRunner {
     // No generate_image of Spaka's: the CLI's own makes images, and keep_image brings them in (Q798).
     const defs = hasGenerateImage(kit)
       ? spakaTools(kit.tools)
-      : [...spakaTools(kit.tools), keepImageTool(this.deps.home, this.project.path, undefined, this.deps.windows)];
+      : [...spakaTools(kit.tools), keepImageTool(this.deps.home, this.project.path, undefined, this.deps.place)];
     return defs.map((def) => ({
       name: def.name,
       description: def.description,
@@ -436,6 +451,10 @@ export class AcpSession implements AgentRunner {
       return true;
     };
     try {
+      if (this.ready && this.packages !== undefined && this.packages !== packagesFolder(this.project.path)) {
+        this.log("the website's node_modules was replaced: the CLI starts again");
+        this.teardown();
+      }
       this.start();
       await this.ready;
       if (stopped()) return;
@@ -524,7 +543,7 @@ export class AcpSession implements AgentRunner {
   /** Antigravity's plan, written this turn in its own place, on Spaka's card; the maker's Build or changes. */
   private async planned(): Promise<string | undefined> {
     const text = this.sessionId
-      ? await readPlan(this.deps.home, this.sessionId, this.promptStart, this.deps.windows)
+      ? await readPlan(this.deps.home, this.sessionId, this.promptStart, this.deps.place)
       : undefined;
     // No plan: it asked something in words, or answered a question; the turn ends.
     if (!text) return undefined;

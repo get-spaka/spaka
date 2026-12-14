@@ -14,6 +14,7 @@ import { outcomeOf, type TurnOutcome } from "./account-trouble";
 import { Activities } from "./activity";
 import { confinement, grantedInSandbox, isShellTool, shellToolFor } from "./confinement";
 import { SPAKA_INSTRUCTIONS } from "./instructions";
+import type { ClaudeShell } from "./linux-sandbox";
 import {
   ASK_TOOL,
   BAD_FORM,
@@ -62,10 +63,12 @@ export type SessionDeps = {
   env: () => Record<string, string>;
   /** Folders the sandboxed shell may read although they sit in a denied place. */
   readable: string[];
-  /** On Windows, the agent's temporary folder of Spaka's own, which its sandbox may write (ADR 0019). */
+  /** On Windows and Linux, the agent's temporary folder of Spaka's own, which its sandbox may write (ADR 0019, ADR 0025). */
   tmpDir?: string;
   /** On Windows, grants Spaka's sandbox the project and its skills before the shell needs them. */
   sandboxGrant?: (grants: { write?: string[]; read?: string[] }) => Promise<void>;
+  /** On Linux, the shell of Spaka's that confines the agent's commands (ADR 0025): without it, they are refused. */
+  linuxShell?: ClaudeShell;
   query: QueryFn;
   /** Options added to each start: Spaka's own tool server. */
   extraOptions?: (project: { id: string; path: string }) => {
@@ -197,7 +200,7 @@ export class AgentSession implements AgentRunner {
         permissionMode: this.mode === "plan" ? "plan" : confined.permissionMode,
         planModeInstructions: PLAN_INSTRUCTIONS,
         pathToClaudeCodeExecutable: this.deps.binary,
-        env: this.deps.env(),
+        env: { ...this.deps.env(), ...this.deps.linuxShell?.env(this.project.id) },
         model: this.project.model,
         effort: this.project.effort,
         systemPrompt: { type: "custom", prompt: this.deps.instructions?.() ?? SPAKA_INSTRUCTIONS, snapshot: false },
@@ -212,7 +215,10 @@ export class AgentSession implements AgentRunner {
         ...extra,
         mcpServers: { ...servers, ...extra.mcpServers },
         hooks: withAnswerNote(
-          withPlanGuard(extra.hooks, () => this.mode === "plan"),
+          withLinuxShell(
+            withPlanGuard(extra.hooks, () => this.mode === "plan"),
+            (command) => this.confinedCommand(command, skills?.dir),
+          ),
           () => {
             const note = this.answerNote;
             this.answerNote = undefined;
@@ -275,6 +281,14 @@ export class AgentSession implements AgentRunner {
     // PermissionRequest hook seeing it.
     if (isShellTool(name) && grantedInSandbox(name, input)) return { behavior: "allow" as const, updatedInput: input };
     return deny(DENY_MESSAGE);
+  }
+
+  /** On Linux, a command as it must run: after the line that stops it outside Spaka's sandbox, just readied for it. */
+  private async confinedCommand(command: string, skillsDir: string | undefined): Promise<string> {
+    const shell = this.deps.linuxShell;
+    if (!shell) throw new Error("this computer lacks it");
+    const guard = await shell.prepare(this.project, skillsDir ? { read: [skillsDir] } : {});
+    return `${guard}${command}`;
   }
 
   private async askQuestions(input: Record<string, unknown>, signal: AbortSignal) {
@@ -615,6 +629,44 @@ function withPlanGuard(hooks: Record<string, unknown> | undefined, planning: () 
             planning() ? { continue: true } : hook(...args),
       ),
     })),
+  };
+}
+
+/**
+ * The project's hooks, plus, on Linux, one before each shell command, whatever
+ * the mode and whoever grants it: the command is confined, or refused (ADR 0025).
+ */
+function withLinuxShell(
+  hooks: Record<string, unknown> | undefined,
+  confined: (command: string) => Promise<string>,
+  platform: NodeJS.Platform = process.platform,
+) {
+  if (platform !== "linux") return hooks;
+  const before = (hooks?.PreToolUse as HookList | undefined) ?? [];
+  const decide = async (input: { command?: unknown }) => {
+    try {
+      const command = await confined(String(input.command ?? ""));
+      return { updatedInput: { ...input, command } };
+    } catch (error) {
+      return {
+        permissionDecision: "deny" as const,
+        permissionDecisionReason: `Spaka's sandbox could not start: ${(error as Error).message}`,
+      };
+    }
+  };
+  return {
+    ...hooks,
+    PreToolUse: [
+      ...before,
+      {
+        matcher: "Bash",
+        hooks: [
+          async (input: { tool_input?: { command?: unknown } }) => ({
+            hookSpecificOutput: { hookEventName: "PreToolUse" as const, ...(await decide(input.tool_input ?? {})) },
+          }),
+        ],
+      },
+    ],
   };
 }
 

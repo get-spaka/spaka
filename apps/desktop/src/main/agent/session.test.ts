@@ -97,8 +97,8 @@ const writeTurn = (dir: string) => [
   { type: "result", subtype: "success", is_error: false, result: "Done.", duration_ms: 10 },
 ];
 
-/** Build mode: the sandbox alone on macOS and Windows, auto mode elsewhere (ADR 0007, Q607). */
-const BUILD_MODE = process.platform === "darwin" || process.platform === "win32" ? "acceptEdits" : "auto";
+/** Build mode: the sandbox alone confines the agent (ADR 0007, Q607, ADR 0025). */
+const BUILD_MODE = "acceptEdits";
 
 let dir: string;
 let data: string;

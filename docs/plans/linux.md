@@ -2,13 +2,13 @@
 
 Plan for the issue [get-spaka/spaka#200](https://github.com/get-spaka/spaka/issues/200), "Build and distribute Spaka on Linux". Decisions Q814-Q817 (`docs/v2.0-decisions.md`, section "Linux").
 
-## Status (2026-12-14): slices 0 and 1 done, the server modules and the Pi harness's shell confined on Linux
+## Status (2026-12-14): slices 0 to 2 done, the server modules and every agent confined on Linux
 
 | Slice | Done | Commits |
 |---|---|---|
 | 0. The spike: the confinement on real Ubuntu runners | 2026-12-14 | branch `spike/linux-sandbox` (not merged), [report](../spikes/linux-sandbox.md), [ADR 0025](../adr/0025-on-linux-spakas-own-bubblewrap-confines.md) |
-| 1. The sandbox, for the server modules and the Pi harness | 2026-12-14 | branch `feat/linux-sandbox` |
-| 2. Claude and Antigravity under it | | |
+| 1. The sandbox, for the server modules and the Pi harness | 2026-12-14 | #217 (8e49249b) |
+| 2. Claude and Antigravity under it | 2026-12-14 | branch `feat/linux-agents` |
 | 3. The app at home on Linux: window, words, keyring | | |
 | 4. The .deb, installed and checked by CI | | |
 | 5. The apt repository and the release | | |

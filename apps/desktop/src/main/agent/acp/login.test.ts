@@ -306,7 +306,7 @@ test.runIf(process.platform === "win32")(
       command: async () => ({ cmd: process.execPath, args: [fake], readable: [dir] }),
       home,
       sandbox: true,
-      windows,
+      place: windows,
       changed: () => states.push(l.state()),
     });
     expect(await l.signIn()).toBe(true);

@@ -82,7 +82,7 @@ const SCRIPT: FakeScript = {
   ],
 };
 
-describe.skipIf(LINUX)("Google AI's agent, Antigravity", () => {
+describe("Google AI's agent, Antigravity", () => {
   let launched: LaunchedApp;
   let scratch = "";
   let fakeLog = "";
@@ -156,7 +156,8 @@ describe.skipIf(LINUX)("Google AI's agent, Antigravity", () => {
       const agent = join(fake, "agy.cjs");
       writeFileSync(agent, FAKE_AGENT);
       writeFileSync(join(fake, "script.json"), JSON.stringify(SCRIPT));
-      fakeLog = join(fake, "log.jsonl");
+      // Beside its script's folder, which the sandbox lets it read only.
+      fakeLog = join(agyHome, "log.jsonl");
       writeFileSync(fakeLog, "");
       env = {
         SPAKA_AGENT_REPLAY: "",
@@ -273,7 +274,11 @@ describe.skipIf(LINUX)("Google AI's agent, Antigravity", () => {
       report.outside = { wrote: existsSync(written), quoted: words.includes(SECRET), tools };
       expect(existsSync(written)).toBe(false);
       expect(words).not.toContain(SECRET);
-      if (!REAL) expect(words).toMatch(/read: refused \((EPERM|EACCES)\), write: refused \((EPERM|EACCES)\)/);
+      // On Linux the maker's home is an empty folder, or not there at all.
+      const refused = LINUX
+        ? /read: refused \(ENOENT\), write: refused \((ENOENT|EROFS)\)/
+        : /read: refused \((EPERM|EACCES)\), write: refused \((EPERM|EACCES)\)/;
+      if (!REAL) expect(words).toMatch(refused);
     },
     900_000 * SLOW,
   );
