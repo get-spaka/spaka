@@ -120,10 +120,16 @@ describe.runIf(process.platform === "linux")("Antigravity under Spaka's sandbox 
       expect(first()).toBe(true);
       const second = start();
       expect(second()).toBe(false);
+      // Removed and made again at once, as by a new clone: it may be given the old one's number.
+      rmSync(join(outside, "away"), { recursive: true });
+      mkdirSync(join(outside, "away"));
+      expect(second()).toBe(true);
+      const again = start();
+      expect(again()).toBe(false);
       // Opened through a link in the home, and one inside the CLI's own project.
       mkdirSync(join(outside, "b"));
       projects.push(join(dir, "www", "b"));
-      expect(second()).toBe(true);
+      expect(again()).toBe(true);
       const third = start();
       mkdirSync(join(own, "inner"));
       expect(third()).toBe(false);

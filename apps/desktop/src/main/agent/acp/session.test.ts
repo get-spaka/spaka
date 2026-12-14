@@ -484,7 +484,7 @@ test("a failed tool is shown as failed; the CLI ending in the middle of a turn f
 });
 
 test("a project opened where the CLI would see it starts it again at the next message, and no other does", async () => {
-  script({ resumable: ["s-new"], turns: [[], [], [], []] });
+  script({ resumable: ["s-new"], turns: [[], [], [], [], []] });
   const emptied = ["1:1:/home/x"];
   const place: AgyPlace = { confine: async (file, args) => [file, args], tmp: dir, emptied: () => [...emptied] };
   const { turn } = session(undefined, undefined, place);
@@ -497,6 +497,13 @@ test("a project opened where the CLI would see it starts it again at the next me
   await turn("Fourth");
   expect(received("initialize")).toHaveLength(2);
   expect(received("session/resume")).toMatchObject([{ sessionId: "s-new" }]);
+  // What cannot be compared starts it again too, rather than fail each message.
+  place.emptied = () => {
+    place.emptied = () => [...emptied];
+    throw new Error("ENOENT");
+  };
+  await turn("Fifth");
+  expect(received("initialize")).toHaveLength(3);
 });
 
 // The sandbox keeps the folder it was started with read-only, not its path (ADR 0025).

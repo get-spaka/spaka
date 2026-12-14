@@ -308,8 +308,9 @@ export function emptiedPlaces(needs: LinuxNeeds, hidden: string[] = []): string[
   const args = bwrapArgs(needs, hidden);
   return args.flatMap((arg, i) => {
     if (arg !== "--tmpfs") return [];
-    const { dev, ino } = statSync(args[i + 1]!);
-    return [`${dev}:${ino}:${args[i + 1]}`];
+    // Its birth too: a folder removed gives its number to the next one made.
+    const { dev, ino, birthtimeNs } = statSync(args[i + 1]!, { bigint: true });
+    return [`${dev}:${ino}:${birthtimeNs}:${args[i + 1]}`];
   });
 }
 

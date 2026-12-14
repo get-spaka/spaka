@@ -111,7 +111,14 @@ export function watchSight(o: AgySpawn): (() => boolean) | undefined {
   mkdirSync(place.tmp, { recursive: true, mode: 0o700 });
   const now = () => place.emptied!(linuxNeeds(o, place.tmp));
   const before = new Set(now());
-  return () => now().some((at) => !before.has(at));
+  return () => {
+    try {
+      return now().some((at) => !before.has(at));
+    } catch {
+      // Nothing to compare with: started again, it says itself what is wrong, or makes the folder missing.
+      return true;
+    }
+  };
 }
 
 export async function spawnAgy(o: AgySpawn): Promise<ChildProcessWithoutNullStreams> {
