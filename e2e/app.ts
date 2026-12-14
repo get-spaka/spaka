@@ -10,7 +10,8 @@ import { _electron, type ElectronApplication, type Page } from "playwright";
 import { expect } from "vitest";
 import { checkouts } from "../apps/desktop/src/main/dev-keys.ts";
 import { pnpmFolders } from "../apps/desktop/src/main/packages/pnpm.ts";
-import { PATIENCE, until } from "../apps/desktop/src/main/test-wait.ts";
+import { PATIENCE, slow, until } from "../apps/desktop/src/main/test-wait.ts";
+import { UNDO_FOR } from "../apps/desktop/src/shared/undo.ts";
 import { backgroundElectron, backgroundPackagedApp } from "../scripts/background-electron.ts";
 import { withoutSecrets } from "./kept-logs.ts";
 import { SHARED } from "./shared-packages.ts";
@@ -142,6 +143,15 @@ export async function launchApp({
     window.setDefaultTimeout(process.env.CI ? PATIENCE : 30_000);
     await window.waitForLoadState("domcontentloaded");
     await app.evaluate(tellNavigations).catch(() => {});
+    // A note with its Undo goes by itself: it stays a minute on CI, where a runner may stop for longer than it stays.
+    await window.evaluate(
+      ([note, longer]) => {
+        const plain = globalThis.setTimeout.bind(globalThis);
+        globalThis.setTimeout = ((run: TimerHandler, wait?: number, ...args: unknown[]) =>
+          plain(run, wait === note ? longer : wait, ...args)) as typeof globalThis.setTimeout;
+      },
+      [UNDO_FOR, slow(UNDO_FOR)] as const,
+    );
   } catch (error) {
     // An app that never showed its window: its logs kept, and it is closed.
     keep(kept, `${checkName()}-launch`);

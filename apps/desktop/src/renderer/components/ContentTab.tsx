@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ContentDatasource, ContentField, ContentRecordSummary, KeptMail } from "../../shared/ipc";
+import { UNDO_FOR } from "../../shared/undo";
 import { spaka } from "../lib/bridge";
 import { messageOf } from "../lib/errors";
 import { pickImage, pickImages } from "../lib/picker";
@@ -72,7 +73,7 @@ export function ContentTab({ working, onAsk }: { working: boolean; onAsk: (text:
   }, [load]);
   useEffect(() => {
     if (!deleted) return;
-    const timer = setTimeout(() => setDeleted(undefined), 8000);
+    const timer = setTimeout(() => setDeleted(undefined), UNDO_FOR);
     return () => clearTimeout(timer);
   }, [deleted]);
 

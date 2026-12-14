@@ -6,6 +6,7 @@ import { ChevronLeft, FileText, ImageOff, Search, Trash2, Upload } from "lucide-
 import { type DragEvent, useCallback, useEffect, useRef, useState } from "react";
 import { IMAGE_MODELS } from "../../shared/image-models";
 import type { MediaFound, MediaItem } from "../../shared/ipc";
+import { UNDO_FOR } from "../../shared/undo";
 import { spaka } from "../lib/bridge";
 import { messageOf } from "../lib/errors";
 import { t } from "../lib/strings";
@@ -98,7 +99,7 @@ export function MediaLibrary({ onError }: { onError: (message: string | undefine
   const drop = useFileDrop((paths) => add(() => spaka.invoke("media:add-files", paths)));
   useEffect(() => {
     if (!deleted) return;
-    const timer = setTimeout(() => setDeleted(undefined), 8000);
+    const timer = setTimeout(() => setDeleted(undefined), UNDO_FOR);
     return () => clearTimeout(timer);
   }, [deleted]);
 

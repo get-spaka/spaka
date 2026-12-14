@@ -28,6 +28,7 @@ import type {
   ProjectInfo,
   Rect,
 } from "../../shared/ipc";
+import { UNDO_FOR } from "../../shared/undo";
 import { workingPillStyle } from "../../shared/working-pill";
 import { useCommands } from "../hooks/useCommand";
 import { useComments } from "../hooks/useMain";
@@ -184,7 +185,7 @@ export function PreviewPane({
   );
   useEffect(() => {
     if (!deleted) return;
-    const timer = setTimeout(() => setDeleted(undefined), 8000);
+    const timer = setTimeout(() => setDeleted(undefined), UNDO_FOR);
     return () => clearTimeout(timer);
   }, [deleted]);
   // The zoom between the page and the thumbnails (Q133): a picture moved from one place to the other.

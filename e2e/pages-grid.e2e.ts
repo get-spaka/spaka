@@ -33,6 +33,13 @@ describe("all pages as thumbnails", () => {
       [fn.toString(), arg] as const,
     ) as Promise<Awaited<T>>;
   const thumbs = () => launched.window.locator('[data-testid="page-thumb"]');
+  /** Does what starts a zoom, and waits for it to have begun: the interface counts them, none lasting a second. */
+  const zooming = async (start: () => Promise<unknown>) => {
+    const count = () => launched.window.evaluate(() => (window as { zoomsSeen?: number }).zoomsSeen ?? 0);
+    const before = await count();
+    await start();
+    await until(async () => (await count()) > before);
+  };
   const menuItem = (route: string, label: string) =>
     main(
       (u, [route, label]: string[]) => {
@@ -58,6 +65,15 @@ describe("all pages as thumbnails", () => {
     launched = await launchApp({ env: { SPAKA_AGENT_REPLAY: recording, SPAKA_AGENT_REPLAY_SPEED: "1" } });
     const w = launched.window;
     await w.getByTestId("message-input").waitFor();
+    await w.evaluate(() => {
+      const seen = window as { zoomsSeen?: number };
+      let shown = false;
+      new MutationObserver(() => {
+        const now = !!document.querySelector('[data-testid="preview-zoom"]');
+        if (now && !shown) seen.zoomsSeen = (seen.zoomsSeen ?? 0) + 1;
+        shown = now;
+      }).observe(document.body, { subtree: true, childList: true });
+    });
     const sent = invoke("conversation:send", "A climbing gym in Grenoble, three pages.");
     const length = () =>
       main(async (u) => {
@@ -163,8 +179,7 @@ describe("all pages as thumbnails", () => {
     const w = launched.window;
     const zoom = w.getByTestId("preview-zoom");
     await until(async () => (await w.locator('[data-testid="page-thumb"] img').count()) === 4);
-    await w.locator('[data-testid="page-thumb"][data-route="/about"] button').click();
-    await zoom.waitFor();
+    await zooming(() => w.locator('[data-testid="page-thumb"][data-route="/about"] button').click());
     await zoom.waitFor({ state: "detached" });
     expect(await main((u) => u.preview.currentView)).toBe("page");
     await until(async () => (await main((u) => u.preview.state())).route === "/about");
@@ -199,8 +214,7 @@ describe("all pages as thumbnails", () => {
     expect(widths[0]).toBe(widths[1]);
     expect(widths[2]).toBe(true);
     // Back to the thumbnails: the page shrinks into its cell, the other thumbnails fade in.
-    await w.getByTestId("view-pages").click();
-    await zoom.waitFor();
+    await zooming(() => w.getByTestId("view-pages").click());
     await new Promise((r) => setTimeout(r, 120));
     await launched.capture("pages-zoom");
     await zoom.waitFor({ state: "detached" });
@@ -228,9 +242,8 @@ describe("all pages as thumbnails", () => {
           .locator('[data-testid="page-thumb"][data-route="/about"] img')
           .evaluate((img: HTMLImageElement) => img.naturalWidth / img.naturalHeight);
       await until(async () => Math.abs((await pictureShape()) - area) < 0.03);
-      await w.locator('[data-testid="page-thumb"][data-route="/about"] button').click();
       const zoom = w.getByTestId("preview-zoom");
-      await zoom.waitFor();
+      await zooming(() => w.locator('[data-testid="page-thumb"][data-route="/about"] button').click());
       // The picture goes only once the page view is in its place over it: nothing shows between them.
       const x = await until(
         async () => {
