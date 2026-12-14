@@ -27,11 +27,11 @@ export function again(failed: Failed | undefined): string[] | undefined {
  * have run and passed, where a file that did not load must have passed some. One skipped the second time (npm out of reach, say) leaves its failure standing.
  */
 export function unproved(first: Failed, second: Failed | undefined): string[] {
-  const passed = new Set(second?.passed);
   return first.files.flatMap(({ file, tests, kept }) => {
+    const passed = second?.passed[file] ?? [];
     const owed = [...tests, ...kept];
-    if (owed.length) return owed.filter((test) => !passed.has(test.id)).map((test) => test.name);
-    return passed.size ? [] : [file];
+    if (!owed.length) return passed.length ? [] : [file];
+    return owed.filter(({ id, name }) => !passed.some((p) => p.id === id && p.name === name)).map((test) => test.name);
   });
 }
 

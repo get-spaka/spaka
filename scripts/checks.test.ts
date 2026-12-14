@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { slow } from "../apps/desktop/src/main/test-wait.ts";
-import { again, MOST, secondArgs, warning } from "./checks.ts";
+import { again, MOST, secondArgs, unproved, warning } from "./checks.ts";
 import type { Failed } from "./failed-files.ts";
 
 let dir: string;
@@ -158,6 +158,23 @@ test.skipIf(again)("twin", () => expect(1).toBe(2));
   slow(60_000),
 );
 
+test("a pass is a test's own: not another file's, nor that of the test come to its place", () => {
+  const first = (file: Partial<Failed["files"][number]>): Failed => ({
+    complete: true,
+    outside: 0,
+    files: [{ file: "/r/a.test.ts", tests: [], kept: [], ...file }],
+    passed: {},
+  });
+  const second = (passed: Failed["passed"]): Failed => ({ complete: true, outside: 0, files: [], passed });
+  const fine = { id: "a_0", name: "fine" };
+  expect(unproved(first({}), second({ "/r/a.test.ts": [], "/r/b.test.ts": [fine] }))).toEqual(["/r/a.test.ts"]);
+  expect(unproved(first({}), second({ "/r/a.test.ts": [fine] }))).toEqual([]);
+  const broken = first({ tests: [{ id: "a_0", name: "broken" }] });
+  expect(unproved(broken, second({ "/r/a.test.ts": [fine] }))).toEqual(["broken"]);
+  expect(unproved(broken, second({ "/r/a.test.ts": [{ id: "a_0", name: "broken" }] }))).toEqual([]);
+  expect(unproved(broken, undefined)).toEqual(["broken"]);
+});
+
 test("a run cut short, or many files failing at once, stands", () => {
   const files = (n: number) =>
     Array.from({ length: n }, (_, i) => ({ file: `/r/${i}.test.ts`, tests: [{ id: "1", name: "t" }], kept: [] }));
@@ -165,7 +182,7 @@ test("a run cut short, or many files failing at once, stands", () => {
     complete: true,
     outside: 0,
     files: files(1),
-    passed: [],
+    passed: {},
     ...more,
   });
   expect(again(failed({}))).toEqual(["/r/0.test.ts"]);

@@ -69,7 +69,11 @@ async function install(folders: PnpmFolders, lockfile: string, scratch: string, 
 function forgetSites() {
   const { store } = pnpmFolders(SHARED);
   for (const version of existsSync(store) ? readdirSync(store) : [])
-    rmSync(join(store, version, "projects"), { recursive: true, force: true });
+    try {
+      rmSync(join(store, version, "projects"), { recursive: true, force: true, maxRetries: 3 });
+    } catch {
+      // Another run installs meanwhile: what stays there does no harm, and is not this run's failure.
+    }
 }
 
 export default async function setup() {

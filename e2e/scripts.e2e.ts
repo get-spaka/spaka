@@ -160,42 +160,76 @@ export function stop() {
     rmSync(join(path, "pages/hours.liquid"));
   });
 
-  test("edit mode keeps the page a link is still leading to (Q818)", async () => {
-    write("pages/second.liquid", home("Second"));
-    write(
-      "pages/index.liquid",
-      home("Bread since 1953").replace("</main>", `<a id="next" href="/second">Next</a></main>`),
-    );
-    await until(() => page("fetch('/second').then((r) => r.ok)"));
-    await until(() =>
-      page("!!document.getElementById('next') && document.documentElement.hasAttribute('data-spaka-moving')"),
-    );
-    await settled();
-    await launched.app.evaluate(async () => {
-      // biome-ignore lint/suspicious/noExplicitAny: the main process's globals, set for checks
-      const { preview } = (globalThis as any).spaka;
-      const contents = preview.view.webContents as Electron.WebContents;
-      // The website's server takes half a second for the page, as one with a server module may.
-      const http = preview.server.server as import("node:http").Server;
-      const [answer] = http.listeners("request") as ((req: { url?: string }, res: object) => void)[];
-      http.removeAllListeners("request");
-      http.on("request", (req, res) => void setTimeout(() => answer!(req, res), req.url === "/second" ? 500 : 0));
-      const there = new Promise<void>((r) => contents.once("did-stop-loading", () => r()));
-      contents.once("did-start-navigation", () => preview.setMode("edit"));
-      await contents.executeJavaScript("document.getElementById('next').click(), true");
-      await there;
-      http.removeAllListeners("request");
-      http.on("request", answer!);
+  // Each is on its way for half a second, as from a server module, when edit mode begins.
+  for (const [what, go, ends] of [
+    ["the page a link leads to", "Object.assign(document.createElement('a'), { href: '/second' }).click()", "/second"],
+    ["the page a form is sent to", "POST", "/second"],
+    ["the page another address leads to", "location.assign('/old')", "/second"],
+    ["an answer without a page", "location.assign('/none')", "/"],
+  ] as const)
+    test(`edit mode begins with ${what} on its way (Q818)`, async () => {
+      write("pages/second.liquid", home("Second"));
+      await until(() => page("fetch('/second').then((r) => r.ok)"));
+      await until(() => page("window.__version === 2 && document.documentElement.hasAttribute('data-spaka-moving')"));
+      await settled();
+      const restore = await launched.app.evaluateHandle((_electron, form) => {
+        // biome-ignore lint/suspicious/noExplicitAny: the main process's globals, set for checks
+        const http = (globalThis as any).spaka.preview.server.server as import("node:http").Server;
+        type Answer = (req: import("node:http").IncomingMessage, res: import("node:http").ServerResponse) => void;
+        const [answer] = http.listeners("request") as Answer[];
+        const slow: Answer = (req, res) => {
+          if (!["/second", "/old", "/none"].includes(req.url ?? "")) return answer!(req, res);
+          setTimeout(() => {
+            if (req.url === "/none") return res.writeHead(204).end();
+            if (req.url === "/old") return res.writeHead(303, { location: "/second" }).end();
+            // A form's address takes what is sent, and shows no page of itself.
+            if (form && req.method !== "POST") return res.writeHead(405).end();
+            req.method = "GET";
+            answer!(req, res);
+          }, 500);
+        };
+        http.removeAllListeners("request");
+        http.on("request", slow);
+        return () => {
+          http.removeAllListeners("request");
+          http.on("request", answer!);
+          http.closeAllConnections();
+        };
+      }, go === "POST");
+      try {
+        const code =
+          go === "POST"
+            ? "const f = Object.assign(document.createElement('form'), { method: 'post', action: '/second' }); document.body.append(f); f.submit()"
+            : go;
+        await page("window.__left = true");
+        await launched.app.evaluate(async (_electron, code) => {
+          // biome-ignore lint/suspicious/noExplicitAny: the main process's globals, set for checks
+          const { preview } = (globalThis as any).spaka;
+          const contents = preview.view.webContents as Electron.WebContents;
+          const begun = new Promise<void>((r) =>
+            contents.once("did-start-navigation", () => {
+              preview.setMode("edit");
+              r();
+            }),
+          );
+          await contents.mainFrame.executeJavaScript(`setTimeout(() => { ${code} }), true`);
+          await begun;
+        }, code);
+        // In edit mode, on the page that came, or on the one that stayed, loaded again without what its scripts did.
+        await until(() =>
+          page(
+            "!window.__left && !!document.querySelector('h1') && !document.documentElement.hasAttribute('data-spaka-moving')",
+          ),
+        );
+        expect(await page("[location.pathname, window.__version ?? null]")).toEqual([ends, null]);
+      } finally {
+        await restore.evaluate((put) => put());
+        await invoke("preview:set-mode", "visitor");
+        await invoke("preview:navigate", "/");
+        await until(() => page("location.pathname === '/'"));
+        rmSync(join(path, "pages/second.liquid"));
+      }
     });
-    await settled();
-    expect(await page("[location.pathname, document.querySelector('h1').textContent]")).toEqual(["/second", "Second"]);
-    await invoke("preview:set-mode", "visitor");
-    await invoke("preview:navigate", "/");
-    await until(() => page("location.pathname === '/'"));
-    write("pages/index.liquid", home("Bread since 1953"));
-    rmSync(join(path, "pages/second.liquid"));
-    await until(() => page("!document.getElementById('next')"));
-  });
 
   test("edit mode keeps the page a link led to, while the one before was still loading (Q818)", async () => {
     // An image that never comes: a page with it never stops loading.

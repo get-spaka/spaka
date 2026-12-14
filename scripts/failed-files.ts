@@ -4,8 +4,11 @@
 import { writeFileSync } from "node:fs";
 import type { Reporter, TestCase } from "vitest/node";
 
-/** A test, by the place it has in its file: two may have the same name. */
-type Named = { id: string; name: string };
+/**
+ * A test, by the place it has in its file (its id) and by its name: two may have the same name, and one may have
+ * another's place, when a test before it is not always there.
+ */
+export type Named = { id: string; name: string };
 export type Failed = {
   /** The run went to its end: not stopped, nor cut short. */
   complete: boolean;
@@ -18,8 +21,8 @@ export type Failed = {
     /** Not run, what comes before them having failed, in their suite or in their file. */
     kept: Named[];
   }[];
-  /** The tests that ran and passed, by their ids: one skipped is in neither list. */
-  passed: string[];
+  /** The tests that ran and passed, by file: one skipped is in neither list. */
+  passed: Record<string, Named[]>;
 };
 
 const named = (tests: Iterable<TestCase>): Named[] => [...tests].map((test) => ({ id: test.id, name: test.fullName }));
@@ -44,7 +47,7 @@ export default class FailedFiles implements Reporter {
             kept: named([...kept].filter((test) => !["skip", "todo"].includes(test.options.mode))),
           };
         }),
-      passed: modules.flatMap((module) => named(module.children.allTests("passed")).map((test) => test.id)),
+      passed: Object.fromEntries(modules.map((m) => [m.moduleId, named(m.children.allTests("passed"))])),
     };
     writeFileSync(out, JSON.stringify(failed));
   }
