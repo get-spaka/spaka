@@ -40,6 +40,8 @@ test("no whole-app check gives a wait a limit of its own: `slow()` makes it long
 test("no unit test gives a limit CI cannot keep: `slow()` there too", () => {
   const tests = unit.filter(({ file }) => !/\.real\.|test-wait\.test/.test(file));
   expect(found(tests, /^\s*\}, \d[\d_]*\);$/)).toEqual([]);
+  // The same, on a line of its own.
+  expect(found(tests, /^ {2,4}\d[\d_]*,$/)).toEqual([]);
   expect(found(tests, /\.poll\(.*timeout: \d/)).toEqual([]);
 });
 
