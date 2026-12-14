@@ -61,7 +61,8 @@ function field(front: string, key: string): string {
   // Written twice, the last one counts, as for the agents' kits.
   const at = lines.findLastIndex((line) => starts.test(line));
   if (at < 0) return "";
-  const rest = lines.slice(at + 1);
+  // A comment, at the margin too, ends no field.
+  const rest = lines.slice(at + 1).filter((line) => !line.startsWith("#"));
   const end = rest.findIndex((line) => /^\S/.test(line));
   // Indented with tabs, which YAML refuses, as with spaces.
   const more = (end < 0 ? rest : rest.slice(0, end)).map((line) =>

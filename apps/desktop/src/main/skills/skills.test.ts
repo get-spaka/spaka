@@ -125,6 +125,7 @@ test("of a skill's front matter, the agents get the name and the description alo
     '"KEY": true',
     "x: &t true\nKEY: *t",
     "? KEY\n: true",
+    "KEY:\n# only when I ask\n  true",
   ];
   for (const key of yes)
     expect(marked(`Deploy: to production\n${key}`), key).toContain("disable-model-invocation: true");
@@ -152,6 +153,7 @@ test.each([
   ["[draft]", "[draft]"],
   ["404", "404"],
   [">\n\tOne.\n\tTwo.", "One. Two."],
+  ["One\n# a note\n  two", "One two"],
   ["d\nwhen_to_use: ~", "d"],
   ['"x \\ud800"', "x \ufffd"],
 ])("a description is read whole, and the same by every agent: %s", (written, description) => {
