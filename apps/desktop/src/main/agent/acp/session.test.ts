@@ -485,14 +485,13 @@ test("a failed tool is shown as failed; the CLI ending in the middle of a turn f
 
 test("a project opened where the CLI would see it starts it again at the next message, and no other does", async () => {
   script({ resumable: ["s-new"], turns: [[], [], [], []] });
-  const hidden = ["/home/x"];
-  const place: AgyPlace = { confine: async (file, args) => [file, args], tmp: dir, hidden: () => [...hidden] };
+  const emptied = ["1:1:/home/x"];
+  const place: AgyPlace = { confine: async (file, args) => [file, args], tmp: dir, emptied: () => [...emptied] };
   const { turn } = session(undefined, undefined, place);
   await turn("First");
-  hidden.push("/home/x/Spaka/other");
   await turn("Second");
   expect(received("initialize")).toHaveLength(1);
-  hidden.push("/srv/web/b");
+  emptied.push("1:2:/srv/web/b");
   await turn("Third");
   expect(received("initialize")).toHaveLength(2);
   await turn("Fourth");

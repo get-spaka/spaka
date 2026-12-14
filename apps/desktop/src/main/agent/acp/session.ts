@@ -28,7 +28,6 @@ import { type AssembledSkills, readSkill } from "../../skills/skills";
 import { outcomeOf } from "../account-trouble";
 import { Activities } from "../activity";
 import type { InstructionsFamily, SkillListing } from "../instructions";
-import { seesMore } from "../linux-sandbox";
 import { ASK_TOOL, PLAN_APPROVED, PLAN_REFUSED, PLAN_WRITERS, Waits } from "../questions";
 import type { AgentKit, AgentRunner, PlanDecision } from "../runner";
 import type { SessionDeps, SessionHandlers } from "../session";
@@ -38,7 +37,17 @@ import { readBrainFile } from "./brain-file";
 import { type AcpConnection, connect, rpcError } from "./connection";
 import { keepImageTool } from "./keep-image";
 import { type McpHttp, type McpTool, serveMcp } from "./mcp-http";
-import { type AgyCommand, type AgyPlace, ensureHome, NO_SANDBOX, real, sandboxMissing, spawnAgy } from "./spawn";
+import {
+  type AgyCommand,
+  type AgyPlace,
+  type AgySpawn,
+  ensureHome,
+  NO_SANDBOX,
+  real,
+  sandboxMissing,
+  spawnAgy,
+  watchSight,
+} from "./spawn";
 
 const hasGenerateImage = (kit: AgentKit) => spakaTools(kit.tools).some((d) => d.name === "generate_image");
 
@@ -245,8 +254,8 @@ export class AcpSession implements AgentRunner {
 
   /** On Linux, the website's node_modules the CLI was started with. */
   private packages: PackagesFolder | undefined;
-  /** On Linux, the places emptied for it when it started. */
-  private hidden: string[] | undefined;
+  /** On Linux, whether it sees more than one started now would (watchSight). */
+  private seesMore: (() => boolean) | undefined;
 
   private modelId() {
     return this.project.model.slice(ANTIGRAVITY.length + 1);
@@ -293,8 +302,7 @@ export class AcpSession implements AgentRunner {
     this.mcp = mcp;
     const { cmd, args, readable } = await step(Promise.resolve(this.deps.command()));
     // Before it starts: a project opened meanwhile starts it again, for nothing at worst.
-    this.hidden = this.deps.place?.hidden?.();
-    const child = await spawnAgy({
+    const o: AgySpawn = {
       cmd,
       args,
       cwd: this.project.path,
@@ -302,7 +310,9 @@ export class AcpSession implements AgentRunner {
       sandbox: this.deps.sandbox,
       place: this.deps.place,
       readable: [...this.deps.readable, ...(readable ?? []), ...(skills ? [skills.dir] : [])],
-    });
+    };
+    this.seesMore = watchSight(o);
+    const child = await spawnAgy(o);
     if (!alive()) {
       child.kill();
       mcp.close();
@@ -493,8 +503,7 @@ export class AcpSession implements AgentRunner {
         this.log("the website's node_modules was replaced: the CLI starts again");
         this.teardown();
       }
-      const hidden = this.ready && this.hidden && this.deps.place?.hidden?.();
-      if (hidden && seesMore(this.hidden!, hidden, this.project.path)) {
+      if (this.seesMore?.()) {
         this.log("another project was opened, which the CLI would see: it starts again");
         this.teardown();
       }
@@ -828,6 +837,7 @@ export class AcpSession implements AgentRunner {
     this.planWaits.cancelAll();
     this.packages?.close();
     this.packages = undefined;
+    this.seesMore = undefined;
     const conn = this.conn;
     this.conn = undefined;
     conn?.close();

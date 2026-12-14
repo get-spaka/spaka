@@ -35,7 +35,6 @@ import {
   type LinuxSandbox,
   linuxConfine,
   placesToHide,
-  seesMore,
 } from "./linux-sandbox";
 import { builtLinuxSandbox } from "./sandbox-for-tests";
 
@@ -616,18 +615,4 @@ print("userns", "yes" if libc.unshare(0x10000000) == 0 else ctypes.get_errno())
       expect((await confine("/bin/true", []))[0]).toBe(sandbox.launcher);
     }, 60_000);
   });
-});
-
-test("a project opened since is seen outside the emptied places, or in the program's own project", () => {
-  const site = realpathSync(mkdtempSync(join(tmpdir(), "spaka-linux-sees-")));
-  try {
-    const before = ["/home/x", dirname(site)];
-    expect(seesMore(before, before, site)).toBe(false);
-    expect(seesMore(before, ["/home/x"], site)).toBe(false);
-    expect(seesMore(before, [...before, "/home/x/Spaka/b"], site)).toBe(false);
-    expect(seesMore(before, [...before, "/home/xy"], site)).toBe(true);
-    expect(seesMore(before, [...before, `${site}/inner`], site)).toBe(true);
-  } finally {
-    rmSync(site, { recursive: true, force: true });
-  }
 });

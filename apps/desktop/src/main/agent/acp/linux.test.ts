@@ -20,7 +20,7 @@ import { builtLinuxSandbox } from "../sandbox-for-tests";
 import { AgyAccount } from "./account";
 import { readBrainFile } from "./brain-file";
 import { FAKE_AGENT } from "./fake-agent";
-import { type AgyPlace, spawnAgy } from "./spawn";
+import { type AgyPlace, spawnAgy, watchSight } from "./spawn";
 
 describe.runIf(process.platform === "linux")("Antigravity under Spaka's sandbox on Linux", () => {
   const electron = createRequire(import.meta.url)("electron") as unknown as string;
@@ -89,6 +89,49 @@ describe.runIf(process.platform === "linux")("Antigravity under Spaka's sandbox 
     expect(readFileSync(join(home, ".config", "a"), "utf8")).toBe("a\n");
     expect(readFileSync(join(place.tmp, "t.txt"), "utf8")).toBe("a\n");
     expect(readdirSync(join(site, "node_modules"))).toEqual([]);
+  }, 120_000);
+
+  test("a project that comes in sight after the CLI started is noticed, and no other", async () => {
+    // In the CLI's sight, as a folder of another disk is, with a link to it in the home.
+    const outside = realpathSync(mkdtempSync(join(tmpdir(), "spaka-agy-outside-")));
+    try {
+      const own = join(outside, "a");
+      const kept = join(home, "..", "kept");
+      for (const made of [own, kept]) mkdirSync(made);
+      symlinkSync(outside, join(dir, "www"));
+      const projects = [own, join(outside, "away")];
+      const confine = linuxConfine(builtLinuxSandbox(), {
+        hidden: () => [homedir(), dir, ...projects],
+        checkDir: dir,
+        node: { executable: electron, readable: [dirname(electron)] },
+      });
+      const start = () =>
+        watchSight({
+          ...{ cmd: "/bin/true", args: [], cwd: own, home, sandbox: true, readable: [outside] },
+          place: { confine, tmp: place.tmp, emptied: confine.emptied },
+        })!;
+      const first = start();
+      expect(first()).toBe(false);
+      // Where everything is already out of sight: the home, a removable disk.
+      projects.push(kept, "/mnt/d/site", "/media/u/site");
+      expect(first()).toBe(false);
+      // Known before, its folder back since.
+      mkdirSync(join(outside, "away"));
+      expect(first()).toBe(true);
+      const second = start();
+      expect(second()).toBe(false);
+      // Opened through a link in the home, and one inside the CLI's own project.
+      mkdirSync(join(outside, "b"));
+      projects.push(join(dir, "www", "b"));
+      expect(second()).toBe(true);
+      const third = start();
+      mkdirSync(join(own, "inner"));
+      expect(third()).toBe(false);
+      projects.push(join(own, "inner"));
+      expect(third()).toBe(true);
+    } finally {
+      rmSync(outside, { recursive: true, force: true });
+    }
   }, 120_000);
 
   test("signing in, or asking for the quota, makes no node_modules", async () => {

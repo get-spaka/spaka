@@ -240,20 +240,6 @@ export function bwrapArgs(needs: LinuxNeeds, hidden: string[] = []): string[] {
 }
 
 /**
- * Whether a program started with the places `before` emptied, for `project`,
- * sees one of `now` as it is: a project opened since, from outside the others.
- */
-export function seesMore(before: string[], now: string[], project: string): boolean {
-  const own = [project, realpathSync(project)];
-  return now.some(
-    (place) =>
-      !before.includes(place) &&
-      // In an emptied place it is already out of sight, but for what the project holds, given back with it.
-      (own.some((dir) => inside(place, dir)) || !before.some((dir) => inside(place, dir))),
-  );
-}
-
-/**
  * The places to hide from every confined program of the app, but the folders
  * each is given: the home, Spaka's data, the projects, and the folders the
  * desktop has the maker's files and settings in when they are elsewhere, those
@@ -311,6 +297,20 @@ export function freshFolder(dir: string): string | undefined {
     child.unref();
   });
   return failed;
+}
+
+/**
+ * The places really emptied for a program started now: folders that are there,
+ * by their real path, each told apart from one made again since. A program
+ * already running sees those that were not in this list when it started.
+ */
+export function emptiedPlaces(needs: LinuxNeeds, hidden: string[] = []): string[] {
+  const args = bwrapArgs(needs, hidden);
+  return args.flatMap((arg, i) => {
+    if (arg !== "--tmpfs") return [];
+    const { dev, ino } = statSync(args[i + 1]!);
+    return [`${dev}:${ino}:${args[i + 1]}`];
+  });
 }
 
 /**
@@ -433,7 +433,7 @@ export function linuxConfine(
     checkDir: string;
     node: CheckNode;
   },
-): LinuxConfine & { check: () => Promise<void> } {
+): LinuxConfine & { check: () => Promise<void>; emptied: (needs: LinuxNeeds) => string[] } {
   let held: Promise<void> | undefined;
   const check = () => {
     // Whatever goes wrong, the places to hide included, is a check that failed.
@@ -448,7 +448,7 @@ export function linuxConfine(
     await (held ?? check());
     return confinedOnLinux(sandbox, file, args, needs, options.hidden());
   };
-  return Object.assign(confine, { check });
+  return Object.assign(confine, { check, emptied: (needs: LinuxNeeds) => emptiedPlaces(needs, options.hidden()) });
 }
 
 /**

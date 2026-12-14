@@ -618,7 +618,7 @@ async function main() {
           tmp,
           // Claude's shell, its arguments in a folder of Spaka's that no confined program sees.
           claude: claudeShell(linuxTools, confine, join(userData, "agent-shell"), { read: launcher.readable, tmp }),
-          agy: { confine, tmp: agyTmp, hidden },
+          agy: { confine, tmp: agyTmp, emptied: confine.emptied },
         };
       })()
     : undefined;
