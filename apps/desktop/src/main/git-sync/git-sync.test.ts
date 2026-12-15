@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import type { Vault } from "../connectors/connectors";
-import { slow } from "../test-wait";
+import { slow, until } from "../test-wait";
 import type { Identity } from "./engine";
 import { type ConnectRequest, FIRST_COMMIT, GitSync, SPAKA, SPAKA_ON_GITHUB, spakaFor, tokenUser } from "./git-sync";
 import { type FoundGit, findGit, withoutRepositoryEnv } from "./system-git";
@@ -419,13 +419,13 @@ describe("the maker's git says who the maker is", () => {
 });
 
 describe("isomorphic-git asks for what the maker's git would know", () => {
-  const s = () =>
+  const s = (sealing: Vault = vault) =>
     new GitSync({
       dataFor: (id) => {
         mkdirSync(join(data, id), { recursive: true });
         return join(data, id);
       },
-      vault,
+      vault: sealing,
       git: null,
       spaka,
       githubToken: async () => "from-github",
@@ -451,6 +451,21 @@ describe("isomorphic-git asks for what the maker's git would know", () => {
     expect(Object.keys((await engine.probe(url)).branches)).toEqual(["main"]);
     await sync.disconnect(project.id);
     expect(existsSync(join(data, project.id, "git-sync-token.bin"))).toBe(false);
+  });
+
+  test("a token sealed in a way the vault no longer writes is sealed again when used, whole (Q820)", async () => {
+    guarded.create(name);
+    const url = guarded.url(name);
+    const sealing: Vault = { ...vault, stale: async (data) => data.toString().startsWith("old:") };
+    const sync = s({ ...sealing, decrypt: async (data) => data.toString().replace(/^(sealed|old):/, "") });
+    expect(await sync.connect(project, { url, maker, token: "s3cret" })).toBe("started");
+    const file = join(data, project.id, "git-sync-token.bin");
+    writeFileSync(file, "old:s3cret");
+    const engine = await sync.engine(project);
+    expect(Object.keys((await engine.probe(url)).branches)).toEqual(["main"]);
+    await until(async () => readFileSync(file, "utf8") === "sealed:s3cret");
+    expect(existsSync(`${file}.tmp`)).toBe(false);
+    await sync.disconnect(project.id);
   });
 
   test("the GitHub connection only for github.com", async () => {

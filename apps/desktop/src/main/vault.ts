@@ -77,9 +77,16 @@ function ownKey(file: string): Buffer {
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code;
     // A disk without hard links (FAT, some network or FUSE ones): copied, never over another's.
-    if (code === "EPERM" || code === "ENOTSUP" || code === "EOPNOTSUPP") {
+    if (code === "EPERM" || code === "ENOTSUP" || code === "EOPNOTSUPP" || code === "ENOSYS") {
       try {
         copyFileSync(made, file, constants.COPYFILE_EXCL);
+        // On disk before anything is sealed with it, as the linked one is.
+        const copy = openSync(file, "r");
+        try {
+          fsyncSync(copy);
+        } finally {
+          closeSync(copy);
+        }
       } catch (copied) {
         if ((copied as NodeJS.ErrnoException).code !== "EEXIST") throw copied;
       }
@@ -118,8 +125,8 @@ export const sealedByOwnKey = (sealed: Buffer) => sealed.subarray(0, OWN.length)
 /**
  * The vault on Linux. Electron's own answers do not say whether a keyring
  * answers: Spaka seals a word and looks at its first bytes, once, at the first
- * secret it writes or when asked, never at start-up, since a locked keyring
- * may ask the maker to unlock it. Text is read by its prefix, whichever sealed
+ * secret it writes, when asked, or behind a file Spaka's key sealed, never
+ * waited for at start-up, since a locked keyring may ask the maker to unlock it. Text is read by its prefix, whichever sealed
  * it; once a keyring answers, what Spaka's key sealed is stale, to be sealed
  * again by the system.
  */
