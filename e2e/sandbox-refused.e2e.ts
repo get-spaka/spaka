@@ -66,6 +66,10 @@ describe("a sandbox that does not start", () => {
     await expect(invoke("conversation:send", "Make the opening hours bigger.")).rejects.toThrow(
       "Spaka's sandbox doesn't work on this computer",
     );
+    // An answer, a plan approved or Continue resumes nothing either; Continue says why in its bar.
+    await expect(invoke("conversation:answer", "card", { kind: "skipped" })).rejects.toThrow("sandbox doesn't work");
+    await expect(invoke("conversation:approve-plan", "card")).rejects.toThrow("sandbox doesn't work");
+    expect(await invoke("adaptation:continue")).toContain("Spaka's sandbox doesn't work on this computer");
     // Nothing reached the conversation.
     expect((await invoke<{ items: unknown[] } | null>("conversation:get"))?.items ?? []).toEqual([]);
     await w.getByTestId("sandbox-how").click();

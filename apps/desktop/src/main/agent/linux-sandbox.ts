@@ -457,11 +457,17 @@ export function linuxConfine(
     /** Each check as it starts and ends, for the interface (Q819): its error's words when it failed. */
     onState?: (state: { state: "checking" | "ready" } | SandboxFailure) => void;
   },
-): LinuxConfine & { check: () => Promise<void>; emptied: (needs: LinuxNeeds) => string[] } {
+): LinuxConfine & { check: (fresh?: boolean) => Promise<void>; emptied: (needs: LinuxNeeds) => string[] } {
   let held: Promise<void> | undefined;
   // One check at a time: a program, or Check again, that asks meanwhile waits for it, and none ends out of order.
   let running: Promise<void> | undefined;
-  const check = () => {
+  // `fresh`, for Check again: a check started before the maker's repair is waited for, then one more runs.
+  const check = (fresh = false): Promise<void> => {
+    if (running && fresh)
+      return running.then(
+        () => check(),
+        () => check(),
+      );
     if (running) return running;
     options.onState?.({ state: "checking" });
     // Whatever goes wrong, the places to hide included, is a check that failed.

@@ -63,5 +63,11 @@ describe("a sandbox that does not start", () => {
     expect(confine.check()).toBe(first);
     await Promise.allSettled([first, confine("/bin/sh", [])]);
     expect(heard).toEqual(["checking", "failed"]);
+    // Check again during a program's check: that one ends, then another runs, after the maker's repair.
+    heard.length = 0;
+    const program = confine.check();
+    await confine.check(true).catch(() => {});
+    await program.catch(() => {});
+    expect(heard).toEqual(["checking", "failed", "checking", "failed"]);
   });
 });

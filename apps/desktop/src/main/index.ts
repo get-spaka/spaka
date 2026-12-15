@@ -1209,11 +1209,17 @@ async function main() {
     if (current) comments.clear(current.id);
     return commentsChanged([]);
   };
+  /** No sandbox, no agent (Q816): every way to start or resume it asks first, before anything is changed. */
+  const withSandbox = () => {
+    if (sandboxFailure) throw new SandboxRefused(sandboxFailure.words);
+  };
   const sendComments = () => {
     if (!current) return;
     const list = comments.list(current.id);
     if (!list.length) return;
     if (agent.isWorking(current.id)) throw new Error(t.editing.busy);
+    // The comments are kept until they can be sent.
+    withSandbox();
     const message = commentsMessage(list);
     discardComments();
     sendMessage(current, message.shown, message.forAgent);
@@ -1526,7 +1532,7 @@ async function main() {
     if (refused) {
       ipc.emit("sandbox:changed", { state: "checking", ...(sandboxFailure ? { failed: sandboxFailure } : {}) });
       ipc.emit("sandbox:changed", sandboxState());
-    } else await linux?.confine.check().catch(() => {});
+    } else await linux?.confine.check(true).catch(() => {});
     return sandboxState();
   });
   // Asked by Settings › Accounts alone: a locked keyring may ask the maker to unlock it (Q820).
@@ -1788,6 +1794,8 @@ async function main() {
   ipc.handle("conversation:send", async (text, settings) => {
     const message = text.trim();
     if (!message) return;
+    // Before a new website is made or a waiting agent answered.
+    withSandbox();
     // While the agent waits, what the maker types answers it (Q284).
     const waiting = current && agent.waitingFor(current.id);
     // A secret is given in its card only: words typed meanwhile, which may hold it, stay in the box (Q559).
@@ -1848,8 +1856,7 @@ async function main() {
   });
   /** A message to the agent: `shown` in the conversation, `forAgent` what the agent receives. */
   function sendMessage(project: ProjectInfo, shown: string, forAgent: string) {
-    // No sandbox, no agent (Q816), whichever button asked.
-    if (sandboxFailure) throw new SandboxRefused(sandboxFailure.words);
+    withSandbox();
     // What the maker changed by hand since the last version is kept apart.
     if (history?.projectId === project.id) {
       history.store.snapshot(history.store.list().length ? "outside" : "start", "");
@@ -1865,12 +1872,14 @@ async function main() {
   ipc.handle("conversation:stop", () => current && agent.stop(current.id));
   ipc.handle("conversation:answer", (cardId, answer) => {
     if (!current) return;
+    withSandbox();
     editor.leaveRecord();
     agent.answer(current.id, cardId, answer, notesFor(current.id).take());
   });
   ipc.handle("agent:waiting", () => agent.waiting());
   ipc.handle("conversation:approve-plan", (cardId) => {
     if (!current) return;
+    withSandbox();
     editor.leaveRecord();
     agent.settlePlan(current.id, cardId, { approved: true }, notesFor(current.id).take());
   });
@@ -1881,6 +1890,8 @@ async function main() {
     const project = current;
     if (!project) return;
     if (agent.isWorking(project.id)) return t.adaptation.busy;
+    // Said in the bar, as busy is, before the adaptation's state moves on.
+    if (sandboxFailure) return new SandboxRefused(sandboxFailure.words).message;
     const root = project.path;
     const state = readAdaptation(root);
     if (!state) return;
@@ -2268,6 +2279,7 @@ async function main() {
   });
   ipc.handle("secrets:provide", (cardId, value) => {
     if (!current) throw new Error("No project is open.");
+    withSandbox();
     const card = agent.waitingFor(current.id);
     if (!card || card.id !== cardId || !("purpose" in card))
       throw new Error("The agent no longer asks for this secret.");

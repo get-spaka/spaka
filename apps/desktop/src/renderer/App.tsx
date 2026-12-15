@@ -9,7 +9,7 @@ import { MediaPicker } from "./components/MediaPicker";
 import { OpenFromGit } from "./components/OpenFromGit";
 import { PreviewPane } from "./components/PreviewPane";
 import { RecordPane } from "./components/RecordPane";
-import { SandboxPanel } from "./components/SandboxPanel";
+import { SandboxPanel, useSandboxHelpOpen } from "./components/SandboxPanel";
 import { ShortcutsDialog } from "./components/ShortcutsDialog";
 import { Sidebar } from "./components/Sidebar";
 import { SiteSettings } from "./components/SiteSettings";
@@ -58,6 +58,7 @@ export function App() {
   const history = useHistory(current?.id);
   const status = useAgentStatus();
   const sandbox = useSandbox();
+  const sandboxHelpOpen = useSandboxHelpOpen();
   const skills = useSkills(current?.id);
   const connectors = useConnectors(current?.id);
   const waiting = useWaiting();
@@ -259,7 +260,7 @@ export function App() {
                 project={current}
                 state={preview}
                 working={isWorking(items)}
-                covered={siteShown || settingsOpen || shortcutsOpen || fromGitOpen || !!picking}
+                covered={siteShown || settingsOpen || shortcutsOpen || fromGitOpen || !!picking || sandboxHelpOpen}
                 layoutKey={`${sidebarDocked}:${fullWidth}`}
                 onNeed={setNeed}
                 history={history}

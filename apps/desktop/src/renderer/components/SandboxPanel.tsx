@@ -3,7 +3,7 @@
 // how to repair it, with Check again; in a website or app, a bar over the
 // message box says it in one line and opens the same explanation.
 import { Check, Copy, Loader2, TriangleAlert, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { SandboxState } from "../../shared/ipc";
 import { spaka } from "../lib/bridge";
 import { CLOSE_BUTTON, CLOSE_CROSS } from "../lib/colors";
@@ -17,6 +17,27 @@ import { Tip } from "./ui/tip";
 export const REINSTALL = "sudo apt install --reinstall spaka";
 
 export type SandboxFailed = Extract<SandboxState, { state: "failed" }>;
+
+// Whether the explanation is open over the window: the app hides the page's native view meanwhile, as
+// for its other dialogs, since nothing the interface draws goes above it.
+let helpOpen = false;
+const helpListeners = new Set<() => void>();
+const setHelpOpen = (open: boolean) => {
+  helpOpen = open;
+  for (const listener of helpListeners) listener();
+};
+const closeHelp = () => setHelpOpen(false);
+
+/** Whether the sandbox's explanation is open, for the app to hide the page under it. */
+export function useSandboxHelpOpen(): boolean {
+  return useSyncExternalStore(
+    (listener) => {
+      helpListeners.add(listener);
+      return () => helpListeners.delete(listener);
+    },
+    () => helpOpen,
+  );
+}
 
 /** What stopped the sandbox and its repair, its own words, and Check again. */
 function Help({ failed, checking }: { failed: SandboxFailed; checking: boolean }) {
@@ -55,8 +76,10 @@ function Help({ failed, checking }: { failed: SandboxFailed; checking: boolean }
           type="button"
           data-testid="sandbox-check"
           tip={s.checkAgainTip}
-          disabled={checking}
-          onClick={() => void spaka.invoke("sandbox:check")}
+          // Not disabled while it checks, so that the focus stays on it.
+          aria-disabled={checking}
+          className={cn(checking && "opacity-50")}
+          onClick={() => checking || void spaka.invoke("sandbox:check")}
         >
           {checking && <Loader2 className="animate-spin" />}
           {checking ? s.checking : s.checkAgain}
@@ -105,7 +128,9 @@ export function SandboxPanel({
 
 /** Over the message box of a website or app: the same, in one line, and the explanation on demand. */
 export function SandboxBar({ failed, checking }: { failed: SandboxFailed; checking: boolean }) {
-  const [open, setOpen] = useState(false);
+  const open = useSandboxHelpOpen();
+  // The sandbox back, or the website closed: the explanation goes with the bar.
+  useEffect(() => closeHelp, []);
   return (
     <>
       <div
@@ -120,12 +145,12 @@ export function SandboxBar({ failed, checking }: { failed: SandboxFailed; checki
           size="sm"
           data-testid="sandbox-how"
           tip={t.sandbox.howToFixTip}
-          onClick={() => setOpen(true)}
+          onClick={() => setHelpOpen(true)}
         >
           {t.sandbox.howToFix}
         </Button>
       </div>
-      {open && <SandboxDialog failed={failed} checking={checking} onClose={() => setOpen(false)} />}
+      {open && <SandboxDialog failed={failed} checking={checking} onClose={closeHelp} />}
     </>
   );
 }
@@ -156,6 +181,7 @@ function SandboxDialog({
       window.removeEventListener("keydown", onKey, true);
       opener?.focus();
     };
+    // Once, as it opens: the app's renders in between move no focus.
   }, [onClose]);
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: a click outside is for the pointer; Escape and the close button do the same from the keyboard
