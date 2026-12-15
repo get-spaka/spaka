@@ -15,10 +15,17 @@ export type Vault = {
   stale?(data: Buffer): Promise<boolean>;
 };
 
-/** Reads a sealed value, and seals it again when the vault says its seal is stale; `write` keeps it. */
-export async function openSealed(vault: Vault, data: Buffer, write: (text: string) => void): Promise<string> {
+/**
+ * Reads a sealed value. Whether its seal is stale is asked behind, never
+ * waited for: the keyring may be asking the maker to unlock it, and the app
+ * starts meanwhile. When it is, `reseal` keeps the value again.
+ */
+export async function openSealed(vault: Vault, data: Buffer, reseal: (text: string) => void): Promise<string> {
   const text = await vault.decrypt(data);
-  if (await vault.stale?.(data).catch(() => false)) write(text);
+  void vault.stale?.(data).then(
+    (stale) => stale && reseal(text),
+    () => {},
+  );
   return text;
 }
 
@@ -35,6 +42,8 @@ export class Sealed<T> {
   private value: T | undefined;
   private loaded = false;
   private queue: Promise<void> = Promise.resolve();
+  /** How many times the value was set: a reseal never undoes a change made since the file was read. */
+  private changes = 0;
 
   constructor(
     readonly file: string,
@@ -52,20 +61,16 @@ export class Sealed<T> {
    */
   async load(): Promise<void> {
     if (this.loaded) return;
+    const read = this.changes;
     let value: T | undefined;
     if (existsSync(this.file)) {
       try {
-        let stale = false;
         value = this.text.parse(
           await openSealed(this.vault, readFileSync(this.file), () => {
-            stale = true;
+            // Sealed by a key the vault no longer uses: sealed again by the one it uses now, unless changed since.
+            if (this.changes === read && this.value !== undefined) this.set(this.value);
           }),
         );
-        // Sealed by a key the vault no longer uses: sealed again, by the one it uses now, unless changed meanwhile.
-        if (stale && value !== undefined && !this.loaded) {
-          this.set(value);
-          return;
-        }
       } catch {}
     }
     // A change made while it was read is newer than the file.
@@ -81,6 +86,7 @@ export class Sealed<T> {
 
   /** Keeps a value, or removes the file for undefined. */
   set(value: T | undefined): void {
+    this.changes++;
     this.value = value;
     this.loaded = true;
     const text = value === undefined ? undefined : this.text.format(value);

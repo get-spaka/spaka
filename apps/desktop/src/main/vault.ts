@@ -7,6 +7,8 @@ import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import {
   chmodSync,
   closeSync,
+  constants,
+  copyFileSync,
   fsyncSync,
   linkSync,
   mkdirSync,
@@ -29,8 +31,8 @@ const TAG = 16;
 /** A vault that also says, when asked, whether a keyring keeps its key. */
 export type KeyringVault = Vault & { keyring: () => Promise<boolean> };
 
-/** Spaka's key in `file`, or undefined when there is none of the right size. */
-function readKey(file: string): Buffer | undefined {
+/** What `file` holds: Spaka's key, a file of another size, or nothing. */
+function keyIn(file: string): Buffer | "wrong" | undefined {
   let key: Buffer;
   try {
     key = readFileSync(file);
@@ -40,7 +42,13 @@ function readKey(file: string): Buffer | undefined {
   }
   // Kept to the maker's account, whatever its rights became.
   chmodSync(file, 0o600);
-  return key.length === KEY ? key : undefined;
+  return key.length === KEY ? key : "wrong";
+}
+
+/** Spaka's key in `file`, or undefined when there is none of the right size. */
+function readKey(file: string): Buffer | undefined {
+  const key = keyIn(file);
+  return key === "wrong" ? undefined : key;
 }
 
 /**
@@ -51,11 +59,11 @@ function readKey(file: string): Buffer | undefined {
  * nothing can seal with it: it is replaced.
  */
 function ownKey(file: string): Buffer {
-  const found = readKey(file);
-  if (found) return found;
+  const found = keyIn(file);
+  if (found instanceof Buffer) return found;
   mkdirSync(dirname(file), { recursive: true });
-  // A key of the wrong size: nothing it could have sealed.
-  rmSync(file, { force: true });
+  // A key of the wrong size: nothing it could have sealed. Never one that is right, another start's.
+  if (found === "wrong") rmSync(file, { force: true });
   const made = `${file}.${process.pid}.${randomBytes(4).toString("hex")}`;
   const fd = openSync(made, "wx", 0o600);
   try {
@@ -67,7 +75,15 @@ function ownKey(file: string): Buffer {
   try {
     linkSync(made, file);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+    const code = (error as NodeJS.ErrnoException).code;
+    // A disk without hard links (FAT, some network or FUSE ones): copied, never over another's.
+    if (code === "EPERM" || code === "ENOTSUP" || code === "EOPNOTSUPP") {
+      try {
+        copyFileSync(made, file, constants.COPYFILE_EXCL);
+      } catch (copied) {
+        if ((copied as NodeJS.ErrnoException).code !== "EEXIST") throw copied;
+      }
+    } else if (code !== "EEXIST") throw error;
   } finally {
     rmSync(made, { force: true });
   }

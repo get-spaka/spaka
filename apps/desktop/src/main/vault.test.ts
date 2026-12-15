@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { Sealed, type Vault } from "./sealed";
+import { until } from "./test-wait";
 import { linuxVault, openOwn, sealOwn } from "./vault";
 
 /** Electron's safeStorage as Linux answers it: with a keyring (`v11`), or with Chromium's built-in key (`v10`). */
@@ -80,6 +81,35 @@ describe("the vault on Linux (Q820)", () => {
     expect(readFileSync(file).subarray(0, 3).toString()).toBe("v11");
   });
 
+  test("a file sealed by Spaka's key is read at once, the keyring's answer not waited for; a change since stands", async () => {
+    const file = join(dir, "data", "keys.bin");
+    const before = new Sealed<{ openai: string }>(file, linuxVault(system("v10"), key));
+    await before.load();
+    before.set({ openai: "sk-old" });
+    await before.saved();
+    // A keyring that asks the maker to unlock it, and is not answered yet.
+    let unlock: () => void = () => {};
+    const unlocked = new Promise<void>((done) => {
+      unlock = done;
+    });
+    const locked: Vault = {
+      encrypt: async (text) => {
+        await unlocked;
+        return Buffer.concat([Buffer.from("v11"), Buffer.from(text)]);
+      },
+      decrypt: async (data) => data.subarray(3).toString(),
+    };
+    const after = new Sealed<{ openai: string }>(file, linuxVault(locked, key));
+    await after.load();
+    expect(after.get()).toEqual({ openai: "sk-old" });
+    // The maker changes the key before the keyring answers: the reseal never brings the old one back.
+    after.set({ openai: "sk-new" });
+    unlock();
+    await until(async () => readFileSync(file).subarray(0, 3).toString() === "v11");
+    await after.saved();
+    expect(readFileSync(file).subarray(3).toString()).toBe(JSON.stringify({ openai: "sk-new" }));
+  });
+
   test("the keyring is asked at the first secret written or when asked, never as the vault is made", async () => {
     const asked = system("v11");
     const vault = linuxVault(asked, key);
@@ -104,6 +134,14 @@ describe("the vault on Linux (Q820)", () => {
     changed[changed.length - 1] = (changed[changed.length - 1] ?? 0) ^ 1;
     expect(() => openOwn(key, changed)).toThrow();
     expect(() => openOwn(key, sealed.subarray(0, 20))).toThrow(/cut short/);
+  });
+
+  test("a key of the right size is never replaced, whoever made it", () => {
+    const sealed = sealOwn(key, "secret");
+    const made = readFileSync(key);
+    sealOwn(key, "again");
+    expect(readFileSync(key).equals(made)).toBe(true);
+    expect(openOwn(key, sealed)).toBe("secret");
   });
 
   test("a key cut short, by a full disk or a crash, sealed nothing: it is replaced rather than refused forever", () => {
