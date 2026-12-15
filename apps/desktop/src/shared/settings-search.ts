@@ -32,7 +32,11 @@ export const SETTINGS: SettingEntry[] = [
       "publier",
     ],
   },
-  { page: "general", id: "folder", words: [t.general.folder, t.general.websites, "Finder", "documents", "location"] },
+  {
+    page: "general",
+    id: "folder",
+    words: [t.general.folder, t.general.websites, "Finder", "File Explorer", "file manager", "documents", "location"],
+  },
   {
     page: "general",
     id: "appearance",

@@ -37,6 +37,7 @@ const bridge: Bridge = {
 
 contextBridge.exposeInMainWorld("spaka", bridge);
 
-// The interface makes room for the window's own buttons where the system puts them.
-if (process.platform === "win32")
-  window.addEventListener("DOMContentLoaded", () => document.documentElement.classList.add("platform-win"));
+// The interface makes room for the window's own buttons where the system puts them: drawn over it on
+// Windows and Linux, at the side the desktop chooses.
+if (process.platform === "win32" || process.platform === "linux")
+  window.addEventListener("DOMContentLoaded", () => document.documentElement.classList.add("platform-overlay"));

@@ -97,7 +97,7 @@ export function Welcome() {
         </div>
       </aside>
       <main className="flex min-w-0 flex-1 flex-col overflow-y-auto">
-        <div className="drag-region h-13 shrink-0 win:pr-36" />
+        <div className="drag-region h-13 shrink-0 overlay:pr-controls-4" />
         <div className="mx-auto w-full max-w-2xl px-10 pt-6 pb-10">
           <h2 className="text-lg font-semibold">{w.connectTitle}</h2>
           <p className="mt-1 text-sm text-muted-foreground">{w.connectText}</p>

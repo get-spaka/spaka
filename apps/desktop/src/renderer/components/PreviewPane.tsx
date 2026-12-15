@@ -494,9 +494,9 @@ export function PreviewPane({
         <div
           ref={bar}
           className={cn(
-            "drag-region flex h-13 shrink-0 items-center gap-2 border-b bg-background px-3 win:pr-36",
+            "drag-region flex h-13 shrink-0 items-center gap-2 border-b bg-background px-3 overlay:pr-controls-3",
             // Room for the window's buttons, the columns before it being hidden.
-            previewOnly && "pl-20 win:pl-3",
+            previewOnly && "pl-20 overlay:pl-controls-3",
           )}
         >
           {project && state.routes.length > 0 && (

@@ -39,6 +39,34 @@ describe("the start screen", () => {
     await launched?.close();
   });
 
+  test("the top bar leaves the window's own buttons free, on whichever side the system draws them", async () => {
+    const bar = await launched.window.getByTestId("start").evaluate((start) => {
+      // The window's title bar where the system draws its buttons over the page (not in TypeScript's DOM yet).
+      type Overlay = { visible: boolean; getTitlebarAreaRect(): DOMRect };
+      const overlay = (navigator as Navigator & { windowControlsOverlay?: Overlay }).windowControlsOverlay;
+      const area = overlay?.visible ? overlay.getTitlebarAreaRect() : undefined;
+      const top = start.firstElementChild as HTMLElement;
+      const box = top.getBoundingClientRect();
+      const style = getComputedStyle(top);
+      return {
+        drawn: document.documentElement.classList.contains("platform-overlay"),
+        area: area && { left: area.x, right: area.x + area.width },
+        // Where the bar's own content may go, in the window's coordinates.
+        content: {
+          left: box.left + Number.parseFloat(style.paddingLeft),
+          right: box.right - Number.parseFloat(style.paddingRight),
+        },
+      };
+    });
+    // Windows and Linux draw the window's buttons over the interface; macOS keeps its traffic lights apart.
+    expect(bar.drawn).toBe(process.platform !== "darwin");
+    // Where they are drawn, the bar's content stays inside the free part of the title bar.
+    if (bar.area) {
+      expect(bar.content.right).toBeLessThanOrEqual(bar.area.right);
+      expect(bar.content.left).toBeGreaterThanOrEqual(bar.area.left);
+    }
+  });
+
   test("the templates, by name, and a chip per category they have", async () => {
     const w = launched.window;
     // From scratch at first: the templates folded away, neither zone the maker's yet.
