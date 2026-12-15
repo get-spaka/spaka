@@ -8,7 +8,7 @@
    nativeTheme turns into prefers-color-scheme. */
 @custom-variant dark (@media (prefers-color-scheme: dark));
 /* Windows and Linux: the window's own buttons are drawn over the interface, where the system puts them
-   (at the top right on Windows, on either side on Linux, Q819's slice); macOS's traffic lights at the top left. */
+   (at the top right on Windows, on either side on Linux); macOS's traffic lights at the top left. */
 @custom-variant overlay (&:where(.platform-overlay, .platform-overlay *));
 
 /* shadcn/ui tokens (neutral), with Spaka's own: warning, success, scrim and the settings' panel.
