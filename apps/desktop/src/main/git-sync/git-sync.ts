@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { GitSyncCheck, GitSyncOutcome, GitSyncRequest } from "../../shared/ipc";
 import { readProjectFile } from "../projects";
+import { replaceFile } from "../replace-file";
 import { openSealed, type Vault } from "../sealed";
 import { blobId, checkBranch, type GitEngine, GitSyncError, type Identity, type Probe } from "./engine";
 import { writablePath, writeIntoFolder } from "./into-folder";
@@ -148,16 +149,25 @@ export class GitSync {
     if (settings.signIn === "token" && existsSync(this.tokenFile(id)))
       return {
         username: tokenUser(settings.url),
-        // Sealed again when its seal is stale, as a keyring installed since (Q820).
-        password: await openSealed(
-          this.deps.vault,
-          readFileSync(this.tokenFile(id)),
-          (token) =>
-            void this.deps.vault
-              .encrypt(token)
-              .then((data) => writeFileSync(this.tokenFile(id), data, { mode: 0o600 }))
-              .catch(() => {}),
-        ),
+        // Sealed again when its seal is stale, as a keyring installed since (Q820): whole, and only
+        // over the very token read, so that a disconnection or a new token meanwhile stands.
+        password: await (async () => {
+          const file = this.tokenFile(id);
+          const read = readFileSync(file);
+          return openSealed(
+            this.deps.vault,
+            read,
+            (token) =>
+              void this.deps.vault
+                .encrypt(token)
+                .then((data) => {
+                  if (!existsSync(file) || !readFileSync(file).equals(read)) return;
+                  writeFileSync(`${file}.tmp`, data, { mode: 0o600 });
+                  replaceFile(`${file}.tmp`, file);
+                })
+                .catch(() => {}),
+          );
+        })(),
       };
     return undefined;
   }
