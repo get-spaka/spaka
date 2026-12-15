@@ -4,20 +4,16 @@
 // its sandbox: a link to elsewhere, at any step of the path, would hand the
 // maker's own files to the website. So the place is built from Spaka's own
 // folder for the CLI, never by following a link, and the file is opened with
-// no link on its path: on macOS with O_NOFOLLOW_ANY, which refuses one at any
-// step, at once. On Windows, where the CLI may make a junction with no right
+// no link at any step of its path (openNoLinks). On Windows, where the CLI may make a junction with no right
 // needed, the file is read under the CLI's own SID (Q809) by PowerShell: a
 // junction to a file of the maker's leads to a file that SID cannot read.
 
 import { execFile } from "node:child_process";
-import { constants, mkdirSync } from "node:fs";
-import { open } from "node:fs/promises";
+import { closeSync, fstatSync, mkdirSync, readSync } from "node:fs";
 import { basename, dirname, join, resolve, sep } from "node:path";
+import { openNoLinks } from "@spaka/runtime/node";
 import { longPath, windowsPowerShell } from "../windows-sandbox";
-import { type AgyWindows, real } from "./spawn";
-
-/** macOS 11's O_NOFOLLOW_ANY, which Node does not name. */
-const O_NOFOLLOW_ANY = 0x20000000;
+import { type AgyPlace, real } from "./spawn";
 
 export type BrainRead =
   | { bytes: Buffer; mtimeMs: number }
@@ -52,34 +48,26 @@ export function inBrain(home: string, path: string): string | undefined {
   return file.startsWith(brain + sep) && real(file).startsWith(brain + sep) ? file : undefined;
 }
 
-/**
- * Opens a file for reading with no link at any step of its path on macOS, none
- * at its end elsewhere; without waiting, so that a pipe there blocks nothing.
- */
-export function openNoLinks(file: string) {
-  const flags =
-    constants.O_RDONLY |
-    (constants.O_NONBLOCK ?? 0) |
-    (process.platform === "darwin" ? O_NOFOLLOW_ANY : (constants.O_NOFOLLOW ?? 0));
-  return open(file, flags);
-}
-
 /** The file's bytes, at most `maxBytes`, read from the file opened with no link on its path. */
 export async function readBrainFile(
   home: string,
   path: string,
   maxBytes: number,
-  windows?: AgyWindows,
+  place?: AgyPlace,
 ): Promise<BrainRead> {
   const file = inBrain(home, path);
   if (!file) return { problem: "outside" };
   // On Windows under Spaka's sandbox, read under the CLI's SID; a CLI run without
-  // it (checks only: Spaka never runs it so) is read as on Linux.
-  if (process.platform === "win32" && windows) return readConfined(windows, file, maxBytes);
-  const handle = await openNoLinks(file).catch((e: NodeJS.ErrnoException) => e);
-  if (handle instanceof Error) return { problem: handle.code === "ELOOP" ? "outside" : "missing" };
+  // it (checks only: Spaka never runs it so) is read as elsewhere.
+  if (process.platform === "win32" && place) return readConfined(place, file, maxBytes);
+  let fd: number;
   try {
-    const info = await handle.stat();
+    fd = openNoLinks(file);
+  } catch (error) {
+    return { problem: (error as NodeJS.ErrnoException).code === "ELOOP" ? "outside" : "missing" };
+  }
+  try {
+    const info = fstatSync(fd);
     if (!info.isFile()) return { problem: "not-a-file" };
     // A hard link to a file elsewhere is no file the CLI made.
     if (info.nlink > 1) return { problem: "outside" };
@@ -87,13 +75,13 @@ export async function readBrainFile(
     const bytes = Buffer.alloc(info.size);
     let read = 0;
     while (read < info.size) {
-      const { bytesRead } = await handle.read(bytes, read, info.size - read, read);
-      if (!bytesRead) break;
-      read += bytesRead;
+      const n = readSync(fd, bytes, read, info.size - read, read);
+      if (!n) break;
+      read += n;
     }
     return { bytes: bytes.subarray(0, read), mtimeMs: info.mtimeMs };
   } finally {
-    await handle.close();
+    closeSync(fd);
   }
 }
 
@@ -109,13 +97,13 @@ const READ = [
 ].join("; ");
 
 /** On Windows, the file read under the CLI's own SID (Q809): refused, wherever a junction leads, unless it may read it. */
-export async function readConfined(windows: AgyWindows, named: string, maxBytes: number): Promise<BrainRead> {
-  mkdirSync(windows.tmp, { recursive: true });
+export async function readConfined(place: AgyPlace, named: string, maxBytes: number): Promise<BrainRead> {
+  mkdirSync(place.tmp, { recursive: true });
   // By their long names: PowerShell expands a short one (RUNNER~1) by listing
   // the folders above, which the CLI's SID may not read.
-  const tmp = longPath(windows.tmp);
+  const tmp = longPath(place.tmp);
   const file = longPath(named);
-  const [program, args] = await windows.confine(
+  const [program, args] = await place.confine(
     windowsPowerShell(),
     ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", READ],
     { write: [tmp] },

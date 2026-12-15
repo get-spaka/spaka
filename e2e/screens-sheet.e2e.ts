@@ -346,7 +346,7 @@ body{margin:0;background:#808080;display:flex;gap:16px;padding:16px;width:max-co
   // Google AI, a Google AI plan through Antigravity (Q803-Q808), with a fake of
   // the CLI's sign-in: its row while it signs in, by the browser then by a code;
   // signed in, its section and the accounts' order; its quota used up, the bar.
-  test.skipIf(process.platform === "linux")(
+  test(
     "Google AI: its sign-in, its section, the accounts' order, its quota",
     async () => {
       const dir = mkdtempSync(join(tmpdir(), "spaka-screens-agy-"));

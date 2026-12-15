@@ -350,7 +350,7 @@ test.runIf(process.platform === "win32")(
       home,
       command: async () => ({ cmd: process.execPath, args: [agentFile], readable: [dir] }),
       sandbox: true,
-      windows: { confine: windowsConfine(builtSandbox(), homedir(), {}, "antigravity"), tmp: join(dir, "tmp") },
+      place: { confine: windowsConfine(builtSandbox(), homedir(), {}, "antigravity"), tmp: join(dir, "tmp") },
       changed: () => {},
     });
     expect(await a.name("gemini-4-hydrogen", "Name it.", "Ma boulangerie", 60_000)).toBe("Chez Léa");
@@ -369,7 +369,7 @@ test.runIf(process.platform === "win32")(
       home,
       command: async () => ({ cmd: process.execPath, args: [agentFile], readable: [dir] }),
       sandbox: true,
-      windows: { confine: windowsConfine(builtSandbox(), homedir(), {}, "antigravity"), tmp: join(dir, "tmp") },
+      place: { confine: windowsConfine(builtSandbox(), homedir(), {}, "antigravity"), tmp: join(dir, "tmp") },
       changed: () => {},
     });
     expect(await a.quotaUsedUp()).toBe(true);

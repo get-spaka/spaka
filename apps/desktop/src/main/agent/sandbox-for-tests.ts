@@ -20,7 +20,7 @@ export function builtSandbox(): WindowsSandbox {
 
 export function builtLinuxSandbox(): LinuxSandbox {
   const sandbox = linuxSandbox(join(desktop, "out/sandbox"));
-  if (![sandbox.launcher, sandbox.bwrap, sandbox.filter].every((file) => existsSync(file)))
+  if (![sandbox.launcher, sandbox.bwrap, sandbox.filter, sandbox.shell].every((file) => existsSync(file)))
     execFileSync(process.execPath, [join(desktop, "scripts/build-linux-sandbox.mjs"), "--required"], {
       stdio: "inherit",
     });

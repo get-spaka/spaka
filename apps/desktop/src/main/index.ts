@@ -81,7 +81,7 @@ import { AgentAuth } from "./agent/auth";
 import { claudeModelName, claudeReplacement } from "./agent/claude-models";
 import { agentBinary, appBundle, cleanEnv, nodeLauncher, withPathFirst } from "./agent/confinement";
 import { instructionsFor } from "./agent/instructions";
-import { freshFolder, linuxConfine, linuxSandbox, placesToHide } from "./agent/linux-sandbox";
+import { claudeShell, freshFolder, linuxConfine, linuxSandbox, placesToHide } from "./agent/linux-sandbox";
 import { namingModelFor, namingOffered } from "./agent/naming";
 import { PiAccounts } from "./agent/pi/accounts";
 import { VaultSignIns } from "./agent/pi/connectors";
@@ -571,14 +571,19 @@ async function main() {
         return { tools, confine, agentTmp };
       })()
     : undefined;
+  // Antigravity's own place in Spaka's data: its settings, its sign-in, its conversations (Q796).
+  const agyHome = process.env.SPAKA_AGY_HOME || join(userData, "antigravity");
   // On Linux, Spaka's sandbox (ADR 0025), tried at once and in the background: a
   // program that needs it waits for the answer, and is refused when it is no (Q816).
   const linux = linuxTools
     ? (() => {
         // The agent's own temporary folder, made anew at each start: the system's is every account's.
         const tmp = join(userData, "agent-tmp");
-        const notFresh = freshFolder(tmp);
-        if (notFresh) log("app", "agent's temporary folder not made anew", { error: notFresh });
+        const agyTmp = besideHome(agyHome, "tmp");
+        for (const dir of [tmp, agyTmp]) {
+          const notFresh = freshFolder(dir);
+          if (notFresh) log("app", "agent's temporary folder not made anew", { error: notFresh });
+        }
         // The maker's folders that the desktop may have outside the home.
         const named = (
           ["appData", "desktop", "documents", "downloads", "music", "pictures", "videos"] as const
@@ -589,17 +594,18 @@ async function main() {
             return [];
           }
         });
+        // The projects opened from elsewhere too: one's agent sees no other.
+        const hidden = () =>
+          placesToHide({
+            home: homedir(),
+            dataDir: userData,
+            projectsDir: env.projectsDir,
+            projects: projects.folders(),
+            named,
+            env: process.env,
+          });
         const confine = linuxConfine(linuxTools, {
-          // The projects opened from elsewhere too: one's agent sees no other.
-          hidden: () =>
-            placesToHide({
-              home: homedir(),
-              dataDir: userData,
-              projectsDir: env.projectsDir,
-              projects: projects.folders(),
-              named,
-              env: process.env,
-            }),
+          hidden,
           checkDir: userData,
           node: { executable: process.execPath, readable: [appBundle()] },
         });
@@ -607,7 +613,13 @@ async function main() {
           console.error(`Spaka's sandbox: ${error.message}`);
           log("app", "sandbox not started", { error: error.message });
         });
-        return { confine, tmp };
+        return {
+          confine,
+          tmp,
+          // Claude's shell, its arguments in a folder of Spaka's that no confined program sees.
+          claude: claudeShell(linuxTools, confine, join(userData, "agent-shell"), { read: launcher.readable, tmp }),
+          agy: { confine, tmp: agyTmp, emptied: confine.emptied },
+        };
       })()
     : undefined;
   // A website's packages (ADR 0013): Spaka's own pnpm, and its rules on public signals (Q500).
@@ -644,6 +656,8 @@ async function main() {
             TMP: sandbox.agentTmp,
           }
         : withPathFirst(base, launcher.binDir)),
+      // Linux: the agent's temporary folder, where its shell has it as /tmp too.
+      ...(linux ? { TMPDIR: linux.tmp } : {}),
       CLAUDE_CONFIG_DIR: env.agentConfigDir ?? join(userData, "agent"),
       // Back to the project folder after each shell command: a cd the agent
       // leaves behind would send its next relative paths astray (Q220).
@@ -993,16 +1007,14 @@ async function main() {
   /** Which of Spaka's tools a website's agent is given: changed, its session starts again with them. */
   const toolsKey = (project: { id: string; model?: string }) =>
     [imageModelOf(project) && "images", gitSync.settings(project.id) && "git"].filter(Boolean).join(",");
-  // Antigravity's own place in Spaka's data: its settings, its sign-in, its conversations (Q796).
-  const agyHome = process.env.SPAKA_AGY_HOME || join(userData, "antigravity");
   // On Windows, under the restricted token of ADR 0019 with a SID of its own (Q809): its
   // folder, its Google token among it, no other confined program's; its temporary files beside it.
-  const agyWindows = sandbox
+  const agyPlace = sandbox
     ? {
         confine: windowsConfine(sandbox.tools, homedir(), {}, "antigravity"),
         tmp: besideHome(agyHome, "tmp"),
       }
-    : undefined;
+    : linux?.agy;
   // A stand-in for tests: a script the program named by SPAKA_AGY runs (a node on Windows).
   const agyScript = process.env.SPAKA_AGY_SCRIPT;
   const agy = new AgyAccount({
@@ -1016,9 +1028,9 @@ async function main() {
       ...(agyScript ? { readable: [dirname(agyScript)] } : {}),
     }),
     sandbox: true,
-    windows: agyWindows,
-    // Wherever Spaka's sandbox runs it: macOS's profile, Windows' restricted token (slice 9).
-    available: process.platform === "darwin" || !!agyWindows,
+    place: agyPlace,
+    // Wherever Spaka's sandbox runs it: macOS's profile, Windows' restricted token (slice 9), Linux's bubblewrap.
+    available: process.platform === "darwin" || !!agyPlace,
     installed: () => (!!process.env.SPAKA_AGY && process.env.SPAKA_AGY !== "1") || existsSync(agyProgram(userData)),
     changed: () => agent && ipc.emit("agent:status", agent.status()),
     log: (line) => log("antigravity", line),
@@ -1030,6 +1042,8 @@ async function main() {
       readable: launcher.readable,
       // On Windows, Claude's PowerShell tool runs under Spaka's sandbox (Q606).
       ...(sandbox ? { tmpDir: sandbox.agentTmp, sandboxGrant: (grants: Grants) => sandbox.confine.grant(grants) } : {}),
+      // On Linux, its Bash tool does (ADR 0025).
+      ...(linux ? { tmpDir: linux.tmp, linuxShell: linux.claude } : {}),
       instructions: () => instructionsFor(settings.get().replyStyle),
       extraOptions: (project) => claudeExtras(kitFor(project)),
       connectors: [SPAKA_SERVER],
@@ -1078,7 +1092,7 @@ async function main() {
         instructionsFor(settings.get().replyStyle, family, listed, search, ownImages),
       skills,
       sandbox: true,
-      windows: agyWindows,
+      place: agyPlace,
       readable: launcher.readable,
     },
     agy,

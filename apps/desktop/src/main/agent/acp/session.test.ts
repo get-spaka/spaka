@@ -31,6 +31,7 @@ import {
   questionTexts,
   readPlan,
 } from "./session";
+import type { AgyPlace } from "./spawn";
 
 let dir: string;
 let project: ProjectInfo;
@@ -104,7 +105,11 @@ const questionCard = (items: ConversationItem[]) => {
   return part?.kind === "question" ? part.card : undefined;
 };
 
-function session(command = () => ({ cmd: process.execPath, args: [agentFile] }), turnChecks: TurnChecks = checks) {
+function session(
+  command = () => ({ cmd: process.execPath, args: [agentFile] }),
+  turnChecks: TurnChecks = checks,
+  place?: AgyPlace,
+) {
   let items: ConversationItem[] = [];
   const events: ConversationEvent[] = [];
   const agentEvents: AgentEvent[] = [];
@@ -118,6 +123,7 @@ function session(command = () => ({ cmd: process.execPath, args: [agentFile] }),
       kit: () => ({ tools, checks: turnChecks }),
       instructions: (family) => `Spaka's instructions for ${family}.`,
       sandbox: false,
+      place,
       readable: [],
     },
     {
@@ -474,6 +480,49 @@ test("a failed tool is shown as failed; the CLI ending in the middle of a turn f
   // In the maker's words; the CLI's own reason goes to the log.
   expect(events.at(-1)).toMatchObject({ type: "turn-end", status: "failed", error: en.errors.agentStopped });
 });
+
+test("a project opened where the CLI would see it starts it again at the next message, and no other does", async () => {
+  script({ resumable: ["s-new"], turns: [[], [], [], [], []] });
+  const emptied = ["1:1:/home/x"];
+  const place: AgyPlace = { confine: async (file, args) => [file, args], tmp: dir, emptied: () => [...emptied] };
+  const { turn } = session(undefined, undefined, place);
+  await turn("First");
+  await turn("Second");
+  expect(received("initialize")).toHaveLength(1);
+  emptied.push("1:2:/srv/web/b");
+  await turn("Third");
+  expect(received("initialize")).toHaveLength(2);
+  await turn("Fourth");
+  expect(received("initialize")).toHaveLength(2);
+  expect(received("session/resume")).toMatchObject([{ sessionId: "s-new" }]);
+  // What cannot be compared starts it again too, rather than fail each message.
+  place.emptied = () => {
+    place.emptied = () => [...emptied];
+    throw new Error("ENOENT");
+  };
+  await turn("Fifth");
+  expect(received("initialize")).toHaveLength(3);
+});
+
+// The sandbox keeps the folder it was started with read-only, not its path (ADR 0025).
+test.runIf(process.platform === "linux")(
+  "a website's node_modules replaced since the CLI started: the next message starts it again, its conversation resumed",
+  async () => {
+    const packages = join(project.path, "node_modules");
+    mkdirSync(packages);
+    script({ resumable: ["s-new"], turns: [[], [], []] });
+    const { turn } = session();
+    await turn("First");
+    await turn("Second");
+    expect(received("initialize")).toHaveLength(1);
+    // Removed and made again at once, as by hand: the new one would be given the old one's number.
+    rmSync(packages, { recursive: true });
+    mkdirSync(packages);
+    await turn("Third");
+    expect(received("initialize")).toHaveLength(2);
+    expect(received("session/resume")).toMatchObject([{ sessionId: "s-new" }]);
+  },
+);
 
 test("after a restart the conversation is resumed; started over, a new one begins; one the CLI no longer knows, too", async () => {
   script({ resumable: ["s-new"], turns: [[], [], []] });

@@ -1,6 +1,7 @@
 // Builds Spaka's sandbox for Linux (ADR 0025) into out/sandbox: bwrap, from
 // bubblewrap's pinned source, and spaka-sandbox, which starts it
-// (native/linux-sandbox/launch.c), linked statically with zig cc; filter.bpf,
+// (native/linux-sandbox/launch.c), also as shell/bash, linked statically with
+// zig cc; filter.bpf,
 // the seccomp filter it is given; and the licences of what they hold. Run by
 // build-sandbox.mjs on Linux, or from any system with --arch x64 or arm64.
 // Without zig it says so and stops without failing, unless --required: Spaka
@@ -110,9 +111,15 @@ export async function buildLinuxSandbox({ arch = process.arch, required = false 
   const out = join(here, "../out/sandbox");
   const target = TARGETS[arch];
   if (!target) throw new Error(`build-linux-sandbox: no sandbox for ${arch}.`);
-  const files = ["bwrap", "spaka-sandbox", "filter.bpf", "NOTICE", "COPYING.bubblewrap", "COPYRIGHT.musl"].map((name) =>
-    join(out, name),
-  );
+  const files = [
+    "bwrap",
+    "spaka-sandbox",
+    "shell/bash",
+    "filter.bpf",
+    "NOTICE",
+    "COPYING.bubblewrap",
+    "COPYRIGHT.musl",
+  ].map((name) => join(out, name));
   // Beside the folder, which the app ships whole.
   const stamp = `${out}.sha256`;
   const hash = createHash("sha256").update(arch);
@@ -158,6 +165,9 @@ export async function buildLinuxSandbox({ arch = process.arch, required = false 
       ]),
       { cwd: work, stdio: "inherit" },
     );
+    // Claude's shell (launch.c): Claude takes a file whose path says bash.
+    mkdirSync(join(out, "shell"));
+    copyFileSync(join(out, "spaka-sandbox"), join(out, "shell", "bash"));
     writeFileSync(join(out, "filter.bpf"), filter(target));
     copyFileSync(join(zigLib, "libc/musl/COPYRIGHT"), join(out, "COPYRIGHT.musl"));
     writeFileSync(join(out, "NOTICE"), notice(url));

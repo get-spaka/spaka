@@ -6,14 +6,14 @@ import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { Effort } from "../../../shared/ipc";
 import { connect } from "./connection";
-import { type AgyCommand, type AgyWindows, ensureHome, NO_SANDBOX, sandboxMissing, spawnAgy } from "./spawn";
+import { type AgyCommand, type AgyPlace, ensureHome, NO_SANDBOX, sandboxMissing, spawnAgy } from "./spawn";
 
 export type OneShot = {
   command: () => AgyCommand | Promise<AgyCommand>;
   home: string;
   sandbox: boolean;
   /** On Windows, Spaka's sandbox (ADR 0019). */
-  windows?: AgyWindows;
+  place?: AgyPlace;
   /** Where its empty folder is made for each run, removed afterward. */
   dir: string;
   prompt: string;
@@ -99,7 +99,7 @@ export async function agyOneShot(o: OneShot): Promise<OneShotAnswer> {
     const { cmd, args, readable } = await o.command();
     // Past its time while the CLI was fetched: it is not started for nothing.
     if (settled) throw new Error("Antigravity took too long to answer.");
-    child = await spawnAgy({ cmd, args, cwd: dir, home: o.home, sandbox: o.sandbox, windows: o.windows, readable });
+    child = await spawnAgy({ cmd, args, cwd: dir, home: o.home, sandbox: o.sandbox, place: o.place, readable });
     // Past its time while it was confined: ended at once.
     if (settled) child.kill();
     const c = connect(child, {

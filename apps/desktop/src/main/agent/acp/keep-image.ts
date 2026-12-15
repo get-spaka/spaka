@@ -8,7 +8,7 @@ import { z } from "zod";
 import { addImage, MAX_WIDTH } from "../../media/library";
 import type { SpakaToolDef } from "../spaka-tools";
 import { readBrainFile } from "./brain-file";
-import type { AgyWindows } from "./spawn";
+import type { AgyPlace } from "./spawn";
 
 /** The largest image taken: the CLI's are about 0.6 MB. */
 const MAX_BYTES = 25 * 1024 * 1024;
@@ -20,7 +20,7 @@ export const AGY_IMAGE_MODEL = "Antigravity";
 
 const text = (t: string) => [{ type: "text" as const, text: t }];
 
-export function keepImageTool(home: string, root: string, now = () => new Date(), windows?: AgyWindows): SpakaToolDef {
+export function keepImageTool(home: string, root: string, now = () => new Date(), place?: AgyPlace): SpakaToolDef {
   return {
     name: "keep_image",
     description:
@@ -42,7 +42,7 @@ export function keepImageTool(home: string, root: string, now = () => new Date()
       } catch {
         return text(`${input.path} is not a file address Spaka can read.`);
       }
-      const read = await readBrainFile(home, path, MAX_BYTES, windows);
+      const read = await readBrainFile(home, path, MAX_BYTES, place);
       if ("problem" in read)
         return text(
           read.problem === "outside"

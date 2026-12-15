@@ -11,7 +11,7 @@ import { AGY_VERSION, type AgyDownload } from "../antigravity-cli";
 import { ownFile } from "./brain-file";
 import { AgyLogin, end } from "./login";
 import { agyOneShot } from "./one-shot";
-import { type AgyCommand, type AgyWindows, spawnAgy } from "./spawn";
+import { type AgyCommand, type AgyPlace, spawnAgy } from "./spawn";
 
 /** Where the CLI keeps its sign-in under its home, with its token in a file. */
 export const tokenFile = (home: string) => join(home, ".gemini", "antigravity-cli", "antigravity-oauth-token");
@@ -37,7 +37,7 @@ export type AgyAccountOptions = {
   command: (onProgress: (progress: AgyDownload) => void, signal?: AbortSignal) => Promise<AgyCommand>;
   sandbox: boolean;
   /** On Windows, Spaka's sandbox (ADR 0019). */
-  windows?: AgyWindows;
+  place?: AgyPlace;
   /** Whether the CLI is on disk already: signing out downloads nothing. */
   installed?: () => boolean;
   /** Told when anything the screens show changes. */
@@ -63,7 +63,7 @@ export class AgyAccount {
       command: (signal) => this.command(signal),
       home: o.home,
       sandbox: o.sandbox,
-      windows: o.windows,
+      place: o.place,
       changed: o.changed,
       log: o.log,
     });
@@ -167,7 +167,7 @@ export class AgyAccount {
       command: () => this.command(),
       home: this.o.home,
       sandbox: this.o.sandbox,
-      windows: this.o.windows,
+      place: this.o.place,
       dir: besideHome(this.o.home, "runs", "names"),
       prompt: description,
       systemPrompt: instructions,
@@ -273,7 +273,7 @@ export async function readUsage(o: {
   command: () => Promise<AgyCommand>;
   home: string;
   sandbox: boolean;
-  windows?: AgyWindows;
+  place?: AgyPlace;
   timeoutMs?: number;
 }): Promise<AgyUsage> {
   const { cmd, args, readable } = await o.command();
@@ -283,7 +283,7 @@ export async function readUsage(o: {
     cwd: o.home,
     home: o.home,
     sandbox: o.sandbox,
-    windows: o.windows,
+    place: o.place,
     readable,
     acp: false,
   });

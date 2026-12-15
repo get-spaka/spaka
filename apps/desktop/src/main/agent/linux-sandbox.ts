@@ -32,11 +32,18 @@ export type LinuxSandbox = {
   bwrap: string;
   /** The seccomp filter it is given. */
   filter: string;
+  /** What stands in for bash as Claude's shell: the launcher again, under that name. */
+  shell: string;
 };
 
 /** The sandbox in a folder: the app's resources/sandbox, or out/sandbox in a checkout. */
 export function linuxSandbox(dir: string): LinuxSandbox {
-  return { launcher: join(dir, "spaka-sandbox"), bwrap: join(dir, "bwrap"), filter: join(dir, "filter.bpf") };
+  return {
+    launcher: join(dir, "spaka-sandbox"),
+    bwrap: join(dir, "bwrap"),
+    filter: join(dir, "filter.bpf"),
+    shell: join(dir, "shell", "bash"),
+  };
 }
 
 /** What a confined program needs, besides the system. */
@@ -293,6 +300,21 @@ export function freshFolder(dir: string): string | undefined {
 }
 
 /**
+ * The places really emptied for a program started now: folders that are there,
+ * by their real path, each told apart from one made again since. A program
+ * already running sees those that were not in this list when it started.
+ */
+export function emptiedPlaces(needs: LinuxNeeds, hidden: string[] = []): string[] {
+  const args = bwrapArgs(needs, hidden);
+  return args.flatMap((arg, i) => {
+    if (arg !== "--tmpfs") return [];
+    // Its birth too, where the disk records it: a folder removed gives its number to the next one made.
+    const { dev, ino, birthtimeNs } = statSync(args[i + 1]!, { bigint: true });
+    return [`${dev}:${ino}:${birthtimeNs}:${args[i + 1]}`];
+  });
+}
+
+/**
  * The program and arguments that run `file` confined: the launcher, which
  * closes what Spaka's own process has open but the standard streams, and the
  * channel on descriptor 3 when the program has one, then bubblewrap.
@@ -368,7 +390,7 @@ export async function checkLinuxSandbox(
   node: CheckNode,
   hidden: string[] = [],
 ): Promise<void> {
-  if (![sandbox.launcher, sandbox.bwrap, sandbox.filter].every((file) => existsSync(file)))
+  if (![sandbox.launcher, sandbox.bwrap, sandbox.filter, sandbox.shell].every((file) => existsSync(file)))
     throw new Error("Spaka's sandbox is missing from the app");
   const place = mkdtempSync(join(realpathSync(dir), "sandbox-check-"));
   try {
@@ -412,7 +434,7 @@ export function linuxConfine(
     checkDir: string;
     node: CheckNode;
   },
-): LinuxConfine & { check: () => Promise<void> } {
+): LinuxConfine & { check: () => Promise<void>; emptied: (needs: LinuxNeeds) => string[] } {
   let held: Promise<void> | undefined;
   const check = () => {
     // Whatever goes wrong, the places to hide included, is a check that failed.
@@ -427,5 +449,57 @@ export function linuxConfine(
     await (held ?? check());
     return confinedOnLinux(sandbox, file, args, needs, options.hidden());
   };
-  return Object.assign(confine, { check });
+  return Object.assign(confine, { check, emptied: (needs: LinuxNeeds) => emptiedPlaces(needs, options.hidden()) });
+}
+
+/**
+ * The shell of Claude's binary, on Linux: the stand-in, which starts bash under
+ * the sandbox with what `prepare` wrote for it just before (launch.c).
+ */
+export type ClaudeShell = {
+  /** The variables Claude's binary is started with for a project. */
+  env(projectId: string): Record<string, string>;
+  /**
+   * Readies the sandbox for the project's next command, whose arguments change
+   * with the projects and the state of their folders, and returns the line to put
+   * before it. Rejects with why when the sandbox does not start.
+   *
+   * That line stops the command unless it runs where it must. Claude's binary
+   * passes over a shell it cannot start and takes the system's bash without a
+   * word: the mark, which only the sandbox sets, is missing there.
+   */
+  prepare(project: { id: string; path: string }, needs?: LinuxNeeds): Promise<string>;
+};
+
+export function claudeShell(
+  sandbox: LinuxSandbox,
+  confine: LinuxConfine,
+  /** A folder of Spaka's, hidden from the confined programs, where the arguments are written. */
+  dir: string,
+  /** What every project's commands are given besides the project. */
+  always: LinuxNeeds,
+): ClaudeShell {
+  const mark = randomUUID();
+  const file = (id: string) => join(dir, `${id}.args`);
+  return {
+    env: (id) => ({ SHELL: sandbox.shell, CLAUDE_CODE_SHELL: sandbox.shell, SPAKA_SANDBOX_ARGS: file(id) }),
+    async prepare({ id, path }, needs = {}) {
+      const [, [, filter, bwrap, ...args]] = await confine("/bin/bash", [], {
+        write: [...(always.write ?? []), ...(needs.write ?? []), path],
+        read: [...(always.read ?? []), ...(needs.read ?? [])],
+        // The website's installed packages: Spaka alone writes them (ADR 0013).
+        readOnly: [join(realpathSync(path), "node_modules")],
+        ...(always.tmp ? { tmp: always.tmp } : {}),
+      });
+      // In there, SHELL is bash itself: the stand-in finds neither its arguments nor the right to start another sandbox.
+      const env = ["--setenv", "SPAKA_CONFINED", mark, "--setenv", "SHELL", "/bin/bash"];
+      const command = [filter!, bwrap!, ...env, ...args];
+      mkdirSync(dir, { recursive: true, mode: 0o700 });
+      const written = `${file(id)}-${randomUUID()}`;
+      writeFileSync(written, command.map((part) => `${part}\0`).join(""), { mode: 0o600 });
+      // At once: a command starting meanwhile reads the one before, or this one.
+      renameSync(written, file(id));
+      return `[ "\${SPAKA_CONFINED-}" = ${mark} ] || { echo "Spaka's sandbox did not start" >&2; exit 126; }\n`;
+    },
+  };
 }
