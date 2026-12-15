@@ -260,7 +260,14 @@ export function App() {
                 project={current}
                 state={preview}
                 working={isWorking(items)}
-                covered={siteShown || settingsOpen || shortcutsOpen || fromGitOpen || !!picking || sandboxHelpOpen}
+                covered={
+                  siteShown ||
+                  settingsOpen ||
+                  shortcutsOpen ||
+                  fromGitOpen ||
+                  !!picking ||
+                  (sandboxHelpOpen && !fullWidth)
+                }
                 layoutKey={`${sidebarDocked}:${fullWidth}`}
                 onNeed={setNeed}
                 history={history}

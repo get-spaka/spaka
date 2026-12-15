@@ -30,14 +30,25 @@ const closeHelp = () => setHelpOpen(false);
 
 /** Whether the sandbox's explanation is open, for the app to hide the page under it. */
 export function useSandboxHelpOpen(): boolean {
-  return useSyncExternalStore(
-    (listener) => {
-      helpListeners.add(listener);
-      return () => helpListeners.delete(listener);
-    },
-    () => helpOpen,
-  );
+  return useSyncExternalStore(subscribeHelp, () => helpOpen);
 }
+
+function subscribeHelp(listener: () => void) {
+  helpListeners.add(listener);
+  return () => {
+    helpListeners.delete(listener);
+  };
+}
+
+// A press sent and not heard back yet: a second one, before "checking" comes, runs no second check.
+let checkSent = false;
+const checkAgain = () => {
+  if (checkSent) return;
+  checkSent = true;
+  void spaka.invoke("sandbox:check").finally(() => {
+    checkSent = false;
+  });
+};
 
 /** What stopped the sandbox and its repair, its own words, and Check again. */
 function Help({ failed, checking }: { failed: SandboxFailed; checking: boolean }) {
@@ -78,8 +89,8 @@ function Help({ failed, checking }: { failed: SandboxFailed; checking: boolean }
           tip={s.checkAgainTip}
           // Not disabled while it checks, so that the focus stays on it.
           aria-disabled={checking}
-          className={cn(checking && "opacity-50")}
-          onClick={() => checking || void spaka.invoke("sandbox:check")}
+          className={cn(checking && "cursor-default opacity-50 hover:bg-primary")}
+          onClick={() => checking || checkAgain()}
         >
           {checking && <Loader2 className="animate-spin" />}
           {checking ? s.checking : s.checkAgain}

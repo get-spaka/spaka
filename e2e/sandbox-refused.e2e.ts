@@ -12,6 +12,12 @@ const WORDS = "bwrap: setting up uid map: Permission denied";
 
 describe("a sandbox that does not start", () => {
   let launched: LaunchedApp;
+  // biome-ignore lint/suspicious/noExplicitAny: the main process's objects, for checks
+  const main = <T>(fn: (spaka: any) => T) =>
+    launched.app.evaluate(
+      (_electron, source) => new Function("u", `return (${source})(u)`)((globalThis as { spaka?: unknown }).spaka),
+      fn.toString(),
+    ) as Promise<Awaited<T>>;
   const invoke = <T>(channel: string, ...args: unknown[]) =>
     launched.window.evaluate(
       // biome-ignore lint/suspicious/noExplicitAny: the preload's bridge
@@ -49,7 +55,7 @@ describe("a sandbox that does not start", () => {
     await until(async () => (await w.evaluate(() => (window as unknown as { heard: string[] }).heard)).length === 2);
     expect(await w.evaluate(() => (window as unknown as { heard: string[] }).heard)).toEqual(["checking", "failed"]);
     // Refused again: the page stays, ready for another try.
-    await until(async () => await w.getByTestId("sandbox-check").isEnabled());
+    await until(async () => (await w.getByTestId("sandbox-check").getAttribute("aria-disabled")) !== "true");
     expect(await w.getByTestId("sandbox-panel").count()).toBe(1);
   });
 
@@ -72,14 +78,19 @@ describe("a sandbox that does not start", () => {
     expect(await invoke("adaptation:continue")).toContain("Spaka's sandbox doesn't work on this computer");
     // Nothing reached the conversation.
     expect((await invoke<{ items: unknown[] } | null>("conversation:get"))?.items ?? []).toEqual([]);
+    // The page's place beside the conversation (an empty website shows no page yet; its place is given).
+    await until(() => main((u) => !!u.preview.bounds));
     await w.getByTestId("sandbox-how").click();
     await w.getByTestId("sandbox-dialog").waitFor();
     expect(await w.getByTestId("sandbox-dialog").textContent()).toContain("AppArmor refused it");
     await launched.capture("sandbox-dialog");
+    // The page's own view, which nothing in the window draws over, is given no place under the explanation.
+    await until(async () => !(await main((u) => !!u.preview.bounds)));
     // The focus in the explanation, then back on its button.
     expect(await w.evaluate(() => document.activeElement?.getAttribute("data-testid"))).toBe("sandbox-check");
     await w.keyboard.press("Escape");
     await until(async () => (await w.getByTestId("sandbox-dialog").count()) === 0);
     expect(await w.evaluate(() => document.activeElement?.getAttribute("data-testid"))).toBe("sandbox-how");
+    await until(() => main((u) => !!u.preview.bounds));
   });
 });
