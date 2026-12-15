@@ -37,7 +37,7 @@ import {
 import { applyMigrations, applySeeds } from "@spaka/runtime/node";
 import { droppedFiles, FIXED_COLOUR } from "../gallery/rules";
 import { lockfileOf } from "../packages/lockfile";
-import { parseSkill } from "../skills/skills";
+import { parseSkill } from "../skills/front-matter";
 import { OPEN_LICENCES, olderVersion } from "./manifest";
 import { guideSections, HOME, PAGES_SECTION, pageTypes, strayPageHeadings } from "./pages";
 import { shotPages } from "./pictures";

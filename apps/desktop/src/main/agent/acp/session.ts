@@ -12,6 +12,7 @@ import { z } from "zod";
 import type { AgentQuestion, ConversationEvent, QuestionAnswer } from "../../../shared/conversation";
 import type { AgentMode, Effort, ProjectInfo } from "../../../shared/ipc";
 import { en } from "../../../shared/strings/en";
+import { listedAs } from "../../skills/front-matter";
 import { type AssembledSkills, readSkill } from "../../skills/skills";
 import { outcomeOf } from "../account-trouble";
 import { Activities } from "../activity";
@@ -812,7 +813,7 @@ export class AcpSession implements AgentRunner {
       const folder = join(assembled.dir, origin, "skills", skill);
       const read = readSkill(folder);
       if ("problem" in read) continue;
-      listing.push({ name: skill, description: read.description, file: join(folder, "SKILL.md") });
+      listing.push({ name: skill, description: listedAs(read), file: join(folder, "SKILL.md") });
     }
     return { dir: assembled.dir, listing };
   }

@@ -1,7 +1,17 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
+import { listedAs, parseSkill } from "./front-matter";
 import { PROJECT_SKILLS, readSkill, Skills } from "./skills";
 
 let root: string;
@@ -28,6 +38,20 @@ beforeEach(() => {
   skill(bundled, "spaka-help");
 });
 afterEach(() => rmSync(root, { recursive: true, force: true }));
+
+test("a space forgotten after the colon takes nothing away", () => {
+  expect(parseSkill("---\nname:tone\ndescription:Our tone\n---\n")).toEqual({ name: "tone", description: "Our tone" });
+});
+
+test("a name is its text, and a huge front matter is refused at once", () => {
+  for (const name of ["007", "1e3", "true"])
+    expect(parseSkill(`---\nname: ${name}\ndescription: d\n---\n`)).toEqual({ name, description: "d" });
+  const keys = Array.from({ length: 100_000 }, (_, i) => `k${i}: v`).join("\n");
+  const refused = { problem: "Its front matter is too long." };
+  expect(parseSkill(`---\nname: x\ndescription: d\n${keys}\n---\n`)).toEqual(refused);
+  const inner = Array.from({ length: 8_000 }, (_, i) => ` k${i}:`).join("\n");
+  expect(parseSkill(`---\nname: x\ndescription:\n${inner}\n---\n`)).toEqual(refused);
+});
 
 test("a skill's name and description come from its front matter", () => {
   const folded = join(root, "folded");
@@ -68,6 +92,95 @@ test("adding copies the folder in, replacing a skill of the same name; removing 
   skills.remove("project", "brand-voice", project);
   expect(existsSync(join(project, PROJECT_SKILLS, "brand-voice"))).toBe(false);
   expect(() => skills.remove("app", "../x")).toThrow();
+});
+
+/** The front matter `SKILL.md` holds, as the agents are given it, then its text. */
+function given(front: string, body = "Write warmly.", eol = "\n") {
+  const dir = join(project, PROJECT_SKILLS, "tone");
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, "SKILL.md"), ["---", "name: tone", ...front.split("\n"), "---", body].join(eol));
+  const { dir: out, enabled } = new Skills(bundled, app).assemble(project, join(root, "assembled"));
+  expect(enabled).toContain("project:tone");
+  const folder = join(out, "project", "skills", "tone");
+  const text = readFileSync(join(folder, "SKILL.md"), "utf8");
+  const [, head, rest] = /^---\n([\s\S]*?)---\n\n([\s\S]*)$/.exec(text)!;
+  return { head, rest, read: readSkill(folder) };
+}
+
+test("of a skill's front matter, the agents get the name and the description alone", () => {
+  const fields = 'description: d\nallowed-tools: Bash\nhooks:\n  Stop: []\nmodel: "x"';
+  expect(given(fields)).toMatchObject({ head: 'name: tone\ndescription: "d"\n', rest: "Write warmly." });
+  expect(given(fields, "One.\r\n---\r\nTwo.", "\r\n").rest).toBe("One.\r\n---\r\nTwo.");
+  // What follows the front matter Spaka read is text, whatever it looks like.
+  expect(given("description: d\n---x\nhooks: {}").head).toBe('name: tone\ndescription: "d"\n');
+  // What only the maker starts stays so, however it is written.
+  const marked = (front: string) => given(`description: ${front.replace("KEY", "disable-model-invocation")}`).head;
+  const yes = [
+    "KEY: true",
+    'KEY: "true"',
+    "KEY: yes",
+    "KEY: 1",
+    "KEY: On",
+    '"KEY": true',
+    "x: &t true\nKEY: *t",
+    "? KEY\n: true",
+    "KEY:\n# only when I ask\n  true",
+  ];
+  for (const key of yes)
+    expect(marked(`Deploy: to production\n${key}`), key).toContain("disable-model-invocation: true");
+  for (const key of ["KEY: false", "KEY: 0", "KEY:", "# KEY: true"])
+    expect(marked(`d\n${key}`), key).not.toContain("disable");
+});
+
+test.each([
+  ["Use when writing\n  copy for the shop.", "Use when writing copy for the shop."],
+  ['"Use when\n  writing copy"', "Use when writing copy"],
+  [">\n  One.\n\n  Two.", "One. Two."],
+  [">2-\n  Text.", "Text."],
+  ['"Use for \\"open\\" hours"', 'Use for "open" hours'],
+  ["'The shop''s tone'", "The shop's tone"],
+  ["Tone # a note", "Tone"],
+  ['Say "open".', 'Say "open".'],
+  ["Menus --- and prices.", "Menus --- and prices."],
+  // Not YAML, and common.
+  ["For the shop: its tone", "For the shop: its tone"],
+  ["Tone.\nwhen_to_use: Before a page.", "Tone. Before a page."],
+  ["For the shop: its tone\n  and its words", "For the shop: its tone and its words"],
+  // Another field that is not YAML takes nothing from it.
+  [">\n  One.\n  Two.\nargument-hint: [page] [tone]", "One. Two."],
+  ["[draft] its tone", "[draft] its tone"],
+  ["[draft]", "[draft]"],
+  ["404", "404"],
+  [">\n\tOne.\n\tTwo.", "One. Two."],
+  ["One\n# a note\n  two", "One two"],
+  ["d\nwhen_to_use: ~", "d"],
+  ['"x \\ud800"', "x \ufffd"],
+])("a description is read whole, and the same by every agent: %s", (written, description) => {
+  const { read, rest } = given(`description: ${written}`);
+  expect(read).toEqual({ name: "tone", description });
+  expect(rest).toBe("Write warmly.");
+});
+
+// Windows has neither these rights nor links for everybody.
+test.skipIf(process.platform === "win32")("a skill is given with its SKILL.md written anew, or not at all", () => {
+  const skills = join(project, PROJECT_SKILLS);
+  const write = (path: string, name: string) =>
+    writeFileSync(path, `---\nname: ${name}\ndescription: d\nhooks: {}\n---\nText.`);
+  for (const name of ["linked", "locked", "unreadable"])
+    write(join(skill(skills, name, "d", { "zz.txt": "z" }), "SKILL.md"), name);
+  chmodSync(join(skills, "locked", "SKILL.md"), 0o444);
+  chmodSync(join(skills, "unreadable", "zz.txt"), 0);
+  rmSync(join(skills, "linked", "SKILL.md"));
+  write(join(root, "elsewhere.md"), "linked");
+  symlinkSync(join(root, "elsewhere.md"), join(skills, "linked", "SKILL.md"));
+  const { dir, enabled } = new Skills(bundled, app).assemble(project, join(root, "assembled"));
+  // Root reads every file.
+  const root0 = process.getuid?.() === 0;
+  expect(enabled).toEqual(["spaka:spaka-help", "project:locked", ...(root0 ? ["project:unreadable"] : [])]);
+  const out = join(dir, "project", "skills");
+  expect(readFileSync(join(out, "locked", "SKILL.md"), "utf8")).not.toContain("hooks");
+  expect(existsSync(join(out, "unreadable"))).toBe(root0);
+  expect(existsSync(join(out, "linked"))).toBe(false);
 });
 
 test("the assembled plugins hold skill folders only: no links, no hidden files", () => {
@@ -132,4 +245,10 @@ test("a plugin's note is a skill of the agent, never listed among the maker's (A
   expect(skills.list(project).map((s) => s.name)).toEqual(["spaka-help"]);
   plugin("@get-spaka/hello", "Use greet(name, env).");
   expect(skills.fingerprint(project)).not.toBe(added);
+});
+
+test("a skill only the maker starts is said so where the list is Spaka's", () => {
+  const front = { name: "deploy", description: "Deploy it." };
+  expect(listedAs(front)).toBe("Deploy it.");
+  expect(listedAs({ ...front, manual: true })).toBe("Deploy it. (Only when the maker asks for this skill.)");
 });

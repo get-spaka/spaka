@@ -21,6 +21,7 @@ import type { AgentMode, Effort, ProjectInfo } from "../../../shared/ipc";
 import { en } from "../../../shared/strings/en";
 import type { McpConfig } from "../../connectors/connectors";
 import { replaceFile } from "../../replace-file";
+import { listedAs } from "../../skills/front-matter";
 import { type AssembledSkills, readSkill } from "../../skills/skills";
 import { notTheKey, outcomeOf } from "../account-trouble";
 import { Activities } from "../activity";
@@ -787,7 +788,7 @@ export class PiSession implements AgentRunner {
         this.problems.push(`skill ${name}: ${read.problem}`);
         continue;
       }
-      listing.push({ name: skill, description: read.description, file: join(folder, "SKILL.md") });
+      listing.push({ name: skill, description: listedAs(read), file: join(folder, "SKILL.md") });
     }
     this.skills = { fingerprint, dir };
     return { dir, listing };
