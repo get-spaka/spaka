@@ -97,7 +97,8 @@ export function readEnvironment(
     dataDir: env.SPAKA_DATA_DIR || undefined,
     projectsDir: env.SPAKA_PROJECTS_DIR || join(documents, "Spaka"),
     agentConfigDir: env.SPAKA_AGENT_CONFIG_DIR || undefined,
-    noKeyring: env.SPAKA_NO_KEYRING === "1",
+    // Background mode alone: a real launch never seals the maker's secrets a check's way.
+    noKeyring: env.SPAKA_BACKGROUND === "1" && env.SPAKA_NO_KEYRING === "1",
     agentReplay: env.SPAKA_AGENT_REPLAY || undefined,
     agentReplaySpeed: Number(env.SPAKA_AGENT_REPLAY_SPEED) || 4,
     imagesFixture: env.SPAKA_IMAGES_FIXTURE || undefined,

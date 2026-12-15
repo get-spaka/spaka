@@ -8,7 +8,19 @@ import { dirname } from "node:path";
 import { replaceFile } from "./replace-file";
 
 /** Encrypts and decrypts with a key the operating system keeps (Electron's safeStorage). */
-export type Vault = { encrypt(text: string): Promise<Buffer>; decrypt(data: Buffer): Promise<string> };
+export type Vault = {
+  encrypt(text: string): Promise<Buffer>;
+  decrypt(data: Buffer): Promise<string>;
+  /** Whether `data` was sealed in a way the vault no longer writes, to be sealed again (Q820). */
+  stale?(data: Buffer): Promise<boolean>;
+};
+
+/** Reads a sealed value, and seals it again when the vault says its seal is stale; `write` keeps it. */
+export async function openSealed(vault: Vault, data: Buffer, write: (text: string) => void): Promise<string> {
+  const text = await vault.decrypt(data);
+  if (await vault.stale?.(data).catch(() => false)) write(text);
+  return text;
+}
 
 /** The writes not finished yet, of every sealed file, for the app to wait for before it quits. */
 const writing = new Set<Promise<void>>();
@@ -43,7 +55,17 @@ export class Sealed<T> {
     let value: T | undefined;
     if (existsSync(this.file)) {
       try {
-        value = this.text.parse(await this.vault.decrypt(readFileSync(this.file)));
+        let stale = false;
+        value = this.text.parse(
+          await openSealed(this.vault, readFileSync(this.file), () => {
+            stale = true;
+          }),
+        );
+        // Sealed by a key the vault no longer uses: sealed again, by the one it uses now, unless changed meanwhile.
+        if (stale && value !== undefined && !this.loaded) {
+          this.set(value);
+          return;
+        }
       } catch {}
     }
     // A change made while it was read is newer than the file.

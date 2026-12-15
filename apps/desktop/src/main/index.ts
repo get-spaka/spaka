@@ -693,7 +693,7 @@ async function main() {
   const vault: KeyringVault =
     process.platform === "linux" || env.noKeyring
       ? linuxVault(system, join(userData, "vault-key"))
-      : { ...system, keyring: Promise.resolve(true) };
+      : { ...system, keyring: async () => true };
   const connectors = new Connectors(userData, vault);
   // Each website's management token, for its published site (Q183).
   const tokens = new ManagementTokens(userData, vault);
@@ -1492,9 +1492,10 @@ async function main() {
     if (typeof url !== "string" || !/^https?:\/\//i.test(url)) throw new Error("Only a web address can be opened.");
     if (!env.background) void shell.openExternal(url);
   });
-  ipc.handle("app:info", async () => ({
+  // Asked by Settings › Accounts alone: a locked keyring may ask the maker to unlock it (Q820).
+  ipc.handle("app:keyring", () => vault.keyring());
+  ipc.handle("app:info", () => ({
     version: app.getVersion(),
-    keyring: await vault.keyring,
     sendsStatistics: app.isPackaged && !!APTABASE_KEY,
     platform: process.platform,
     background: env.background,

@@ -319,14 +319,17 @@ function GeneralPage() {
 function AgentPage() {
   const status = useAgentStatus();
   const settings = useAppSettings();
-  const info = useAppInfo();
+  const [keyring, setKeyring] = useState<boolean>();
+  useEffect(() => {
+    void spaka.invoke("app:keyring").then(setKeyring);
+  }, []);
   const a = t.settings.agent;
   const signedIn = status.auth === "signed-in";
   const how = t.settings.account.method(status.method);
   return (
     <>
       <Intro page="agent" text={a.intro} />
-      {info?.keyring === false && (
+      {keyring === false && (
         // Linux without a keyring: the keys are kept all the same, by Spaka's own key (Q820).
         <p
           data-testid="no-keyring"
