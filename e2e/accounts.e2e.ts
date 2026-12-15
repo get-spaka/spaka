@@ -85,6 +85,8 @@ describe("the accounts", () => {
     for (const id of ["account", "api-key", "chatgpt", "openai-key", "gemini-key", "vertex-key", "vertex-gcloud"])
       expect(await w.locator(`[data-setting="${id}"]`).count()).toBe(1);
     expect(await w.locator('[data-setting="gemini-key"]').textContent()).toContain("kept");
+    // A keyring keeps the key of the secrets: no note about it (Q820).
+    expect(await w.getByTestId("no-keyring").count()).toBe(0);
     expect(await w.getByTestId("chatgpt-sign-in").textContent()).toBe("Sign in…");
     // New websites get a connected account's model.
     expect(await w.getByTestId("new-model").inputValue()).toBe("gemini/gemini-4-neon");

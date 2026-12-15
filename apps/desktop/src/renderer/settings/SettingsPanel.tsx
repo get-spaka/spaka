@@ -8,6 +8,7 @@ import {
   BookOpen,
   Info,
   Loader2,
+  LockKeyhole,
   type LucideIcon,
   Plug,
   Search,
@@ -318,12 +319,24 @@ function GeneralPage() {
 function AgentPage() {
   const status = useAgentStatus();
   const settings = useAppSettings();
+  const info = useAppInfo();
   const a = t.settings.agent;
   const signedIn = status.auth === "signed-in";
   const how = t.settings.account.method(status.method);
   return (
     <>
       <Intro page="agent" text={a.intro} />
+      {info?.keyring === false && (
+        // Linux without a keyring: the keys are kept all the same, by Spaka's own key (Q820).
+        <p
+          data-testid="no-keyring"
+          role="note"
+          className="flex gap-2.5 rounded-lg border border-warning/40 bg-warning-muted px-3 py-2.5 leading-snug"
+        >
+          <LockKeyhole aria-hidden="true" className="mt-px size-4 shrink-0 text-warning" />
+          <span>{a.noKeyring}</span>
+        </p>
+      )}
       <AccountOrder status={status} order={settings.accountOrder} />
       <Group title={a.claude}>
         <Row

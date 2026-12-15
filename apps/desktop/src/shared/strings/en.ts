@@ -1245,6 +1245,9 @@ export const en = {
       intro:
         "Spaka's agent works with Claude, ChatGPT, Google AI, OpenAI, Gemini, Vertex AI, OpenRouter or Mistral AI: connect the accounts you have. It works only on your websites and apps, apart from anything else installed on this computer.",
       account: "Accounts",
+      /** Linux without a keyring (Q820). */
+      noKeyring:
+        "This computer has no keyring, so Spaka encrypts your keys with a key of its own, in its folder. A program you run outside Spaka could read them. GNOME Keyring, or KWallet on KDE, keeps them safer: install one, then restart Spaka.",
       claude: "Claude",
       signedInAs: (how: string) => `Signed in with ${how === "API key" ? "an API key" : `your ${how}`}`,
       passwordNote: "Spaka never sees your password.",

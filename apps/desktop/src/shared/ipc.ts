@@ -24,6 +24,8 @@ export type AppInfo = {
   versions: { electron: string; chromium: string; node: string };
   /** Whether this copy of Spaka sends the anonymous statistics: a packaged app with its key. */
   sendsStatistics: boolean;
+  /** Whether a keyring keeps the key of Spaka's secrets; on Linux without one, Spaka's own key does (Q820). */
+  keyring: boolean;
 };
 
 export type Effort = "low" | "medium" | "high" | "xhigh" | "max";
