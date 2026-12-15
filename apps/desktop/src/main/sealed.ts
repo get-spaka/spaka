@@ -66,9 +66,14 @@ export class Sealed<T> {
     if (existsSync(this.file)) {
       try {
         value = this.text.parse(
-          await openSealed(this.vault, readFileSync(this.file), () => {
-            // Sealed by a key the vault no longer uses: sealed again by the one it uses now, unless changed since.
-            if (this.changes === read && this.value !== undefined) this.set(this.value);
+          await openSealed(this.vault, readFileSync(this.file), (text) => {
+            // Sealed by a key the vault no longer uses: sealed again by the one it uses now, the very text
+            // read, unless the value changed since.
+            if (this.changes !== read) return;
+            try {
+              const again = this.text.parse(text);
+              if (again !== undefined) this.set(again);
+            } catch {}
           }),
         );
       } catch {}
