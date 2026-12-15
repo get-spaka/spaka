@@ -67,6 +67,7 @@ import {
   type PreviewView,
   type ProjectInfo,
   type Rect,
+  type SandboxFailure,
   type SandboxState,
   SETTINGS_PAGES,
   type SettingsPage,
@@ -88,6 +89,7 @@ import {
   linuxConfine,
   linuxSandbox,
   placesToHide,
+  SandboxRefused,
   sandboxCause,
 } from "./agent/linux-sandbox";
 import { namingModelFor, namingOffered } from "./agent/naming";
@@ -583,8 +585,14 @@ async function main() {
   // Whether Spaka's sandbox holds, for the interface (Q819): on Linux, as its checks say; elsewhere it does.
   // A check's stand-in for a sandbox that does not start: what the Linux check would say.
   const refused = env.background && env.sandboxRefuses;
-  const refusal = (words: string): SandboxState => ({ state: "failed", cause: sandboxCause(words), words });
-  let sandboxState: SandboxState = refused ? refusal(refused) : { state: linuxTools ? "checking" : "ready" };
+  const refusal = (words: string): SandboxFailure => ({ state: "failed", cause: sandboxCause(words), words });
+  // The last failure stands while a check runs after it: nothing starts the agent meanwhile (Q816).
+  let sandboxFailure: SandboxFailure | undefined = refused ? refusal(refused) : undefined;
+  let sandboxChecking = !!linuxTools && !refused;
+  const sandboxState = (): SandboxState =>
+    sandboxChecking
+      ? { state: "checking", ...(sandboxFailure ? { failed: sandboxFailure } : {}) }
+      : (sandboxFailure ?? { state: "ready" });
   // Antigravity's own place in Spaka's data: its settings, its sign-in, its conversations (Q796).
   const agyHome = process.env.SPAKA_AGY_HOME || join(userData, "antigravity");
   // On Linux, Spaka's sandbox (ADR 0025), tried at once and in the background: a
@@ -625,8 +633,10 @@ async function main() {
           onState: (state) => {
             // A check's stand-in for a refused sandbox is all the interface hears.
             if (refused) return;
-            sandboxState = state;
-            ipc.emit("sandbox:changed", state);
+            sandboxChecking = state.state === "checking";
+            if (state.state === "failed") sandboxFailure = state;
+            if (state.state === "ready") sandboxFailure = undefined;
+            ipc.emit("sandbox:changed", sandboxState());
           },
         });
         confine.check().catch((error: Error) => {
@@ -1511,13 +1521,13 @@ async function main() {
     if (typeof url !== "string" || !/^https?:\/\//i.test(url)) throw new Error("Only a web address can be opened.");
     if (!env.background) void shell.openExternal(url);
   });
-  ipc.handle("sandbox:state", () => sandboxState);
+  ipc.handle("sandbox:state", () => sandboxState());
   ipc.handle("sandbox:check", async () => {
     if (refused) {
-      ipc.emit("sandbox:changed", { state: "checking" });
-      ipc.emit("sandbox:changed", sandboxState);
+      ipc.emit("sandbox:changed", { state: "checking", ...(sandboxFailure ? { failed: sandboxFailure } : {}) });
+      ipc.emit("sandbox:changed", sandboxState());
     } else await linux?.confine.check().catch(() => {});
-    return sandboxState;
+    return sandboxState();
   });
   // Asked by Settings › Accounts alone: a locked keyring may ask the maker to unlock it (Q820).
   ipc.handle("app:keyring", () => vault.keyring());
@@ -1838,6 +1848,8 @@ async function main() {
   });
   /** A message to the agent: `shown` in the conversation, `forAgent` what the agent receives. */
   function sendMessage(project: ProjectInfo, shown: string, forAgent: string) {
+    // No sandbox, no agent (Q816), whichever button asked.
+    if (sandboxFailure) throw new SandboxRefused(sandboxFailure.words);
     // What the maker changed by hand since the last version is kept apart.
     if (history?.projectId === project.id) {
       history.store.snapshot(history.store.list().length ? "outside" : "start", "");

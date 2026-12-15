@@ -36,7 +36,18 @@ describe("a sandbox that does not start", () => {
     expect(await help.textContent()).toContain("sudo apt install --reinstall spaka");
     expect(await help.textContent()).toContain(WORDS);
     await launched.capture("sandbox-panel");
+    // What the interface hears as Check again runs: a check, then its answer.
+    await w.evaluate(() => {
+      const page = window as unknown as {
+        heard: string[];
+        spaka: { on: (channel: string, listener: (state: { state: string }) => void) => void };
+      };
+      page.heard = [];
+      page.spaka.on("sandbox:changed", (state) => page.heard.push(state.state));
+    });
     await w.getByTestId("sandbox-check").click();
+    await until(async () => (await w.evaluate(() => (window as unknown as { heard: string[] }).heard)).length === 2);
+    expect(await w.evaluate(() => (window as unknown as { heard: string[] }).heard)).toEqual(["checking", "failed"]);
     // Refused again: the page stays, ready for another try.
     await until(async () => await w.getByTestId("sandbox-check").isEnabled());
     expect(await w.getByTestId("sandbox-panel").count()).toBe(1);
@@ -49,11 +60,22 @@ describe("a sandbox that does not start", () => {
     expect(await w.getByTestId("account-bar").count()).toBe(0);
     await w.getByTestId("message-input").fill("Make the opening hours bigger.");
     expect(await w.getByTestId("send").isDisabled()).toBe(true);
+    // Neither Enter nor another way to the main process starts the agent.
+    await w.getByTestId("message-input").press("Enter");
+    expect(await w.getByTestId("message-input").inputValue()).toBe("Make the opening hours bigger.");
+    await expect(invoke("conversation:send", "Make the opening hours bigger.")).rejects.toThrow(
+      "Spaka's sandbox doesn't work on this computer",
+    );
+    // Nothing reached the conversation.
+    expect((await invoke<{ items: unknown[] } | null>("conversation:get"))?.items ?? []).toEqual([]);
     await w.getByTestId("sandbox-how").click();
     await w.getByTestId("sandbox-dialog").waitFor();
-    expect(await w.getByTestId("sandbox-dialog").textContent()).toContain("Spaka's AppArmor profile isn't loaded");
+    expect(await w.getByTestId("sandbox-dialog").textContent()).toContain("AppArmor refused it");
     await launched.capture("sandbox-dialog");
+    // The focus in the explanation, then back on its button.
+    expect(await w.evaluate(() => document.activeElement?.getAttribute("data-testid"))).toBe("sandbox-check");
     await w.keyboard.press("Escape");
     await until(async () => (await w.getByTestId("sandbox-dialog").count()) === 0);
+    expect(await w.evaluate(() => document.activeElement?.getAttribute("data-testid"))).toBe("sandbox-how");
   });
 });

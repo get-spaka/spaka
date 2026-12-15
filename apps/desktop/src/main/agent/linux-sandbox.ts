@@ -23,7 +23,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { basename, dirname, isAbsolute, join } from "node:path";
-import type { SandboxCause, SandboxState } from "../../shared/ipc";
+import type { SandboxCause, SandboxFailure } from "../../shared/ipc";
 import type { Grants } from "./windows-sandbox";
 
 export type LinuxSandbox = {
@@ -437,7 +437,7 @@ export function sandboxCause(words: string): SandboxCause {
 /** What a confined program is refused with when the sandbox does not start: why, then its own words. */
 export class SandboxRefused extends Error {
   constructor(readonly words: string) {
-    super(`Spaka's sandbox doesn't start on this computer, so it runs neither the agent nor server code: ${words}`);
+    super(`Spaka's sandbox doesn't work on this computer, so it runs neither the agent nor server code: ${words}`);
   }
 }
 
@@ -455,11 +455,14 @@ export function linuxConfine(
     checkDir: string;
     node: CheckNode;
     /** Each check as it starts and ends, for the interface (Q819): its error's words when it failed. */
-    onState?: (state: SandboxState) => void;
+    onState?: (state: { state: "checking" | "ready" } | SandboxFailure) => void;
   },
 ): LinuxConfine & { check: () => Promise<void>; emptied: (needs: LinuxNeeds) => string[] } {
   let held: Promise<void> | undefined;
+  // One check at a time: a program, or Check again, that asks meanwhile waits for it, and none ends out of order.
+  let running: Promise<void> | undefined;
   const check = () => {
+    if (running) return running;
     options.onState?.({ state: "checking" });
     // Whatever goes wrong, the places to hide included, is a check that failed.
     const mine = (async () => checkLinuxSandbox(sandbox, options.checkDir, options.node, options.hidden()))().catch(
@@ -468,9 +471,14 @@ export function linuxConfine(
       },
     );
     held = mine;
+    running = mine;
     mine.then(
-      () => options.onState?.({ state: "ready" }),
+      () => {
+        running = undefined;
+        options.onState?.({ state: "ready" });
+      },
       (error: SandboxRefused) => {
+        running = undefined;
         if (held === mine) held = undefined;
         options.onState?.({ state: "failed", cause: sandboxCause(error.words), words: error.words });
       },

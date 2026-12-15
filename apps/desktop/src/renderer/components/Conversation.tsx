@@ -351,7 +351,8 @@ export function MessageBox({
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
       event.preventDefault();
-      onSend();
+      // Enter waits for the sandbox as the button does; the main process refuses it too.
+      if (!sandboxFailed) onSend();
     }
   };
   return (
@@ -359,7 +360,7 @@ export function MessageBox({
       className={cn("p-3", className)}
       onSubmit={(event) => {
         event.preventDefault();
-        onSend();
+        if (!sandboxFailed) onSend();
       }}
     >
       {above}

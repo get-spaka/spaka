@@ -3,7 +3,7 @@
 // how to repair it, with Check again; in a website or app, a bar over the
 // message box says it in one line and opens the same explanation.
 import { Check, Copy, Loader2, TriangleAlert, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { SandboxState } from "../../shared/ipc";
 import { spaka } from "../lib/bridge";
 import { CLOSE_BUTTON, CLOSE_CROSS } from "../lib/colors";
@@ -140,10 +140,22 @@ function SandboxDialog({
   checking: boolean;
   onClose: () => void;
 }) {
+  const dialog = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => event.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    // The focus goes into the explanation, and back to what opened it once closed.
+    const opener = document.activeElement as HTMLElement | null;
+    dialog.current?.querySelector<HTMLElement>("[data-testid=sandbox-check]")?.focus();
+    // Escape closes this alone, not the sidebar's drawer behind it.
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.stopPropagation();
+      onClose();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => {
+      window.removeEventListener("keydown", onKey, true);
+      opener?.focus();
+    };
   }, [onClose]);
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: a click outside is for the pointer; Escape and the close button do the same from the keyboard
@@ -156,6 +168,7 @@ function SandboxDialog({
         aria-modal="true"
         aria-label={t.sandbox.title}
         data-testid="sandbox-dialog"
+        ref={dialog}
         className="flex w-full max-w-[520px] flex-col gap-3 rounded-xl border bg-popover p-5 text-[13px] text-popover-foreground shadow-[0_24px_60px_rgba(0,0,0,0.3)]"
       >
         <div className="flex items-center gap-2">

@@ -32,10 +32,14 @@ export type AppInfo = {
  */
 export type SandboxCause = "apparmor" | "namespaces" | "missing" | "other";
 
-/** Whether Spaka's sandbox holds: on Linux, checked at start-up and again on demand; elsewhere always ready. */
-export type SandboxState =
-  | { state: "checking" | "ready" }
-  | { state: "failed"; cause: SandboxCause /** The sandbox's own words. */; words: string };
+/** Why Spaka's sandbox refused, and its own words. */
+export type SandboxFailure = { state: "failed"; cause: SandboxCause; words: string };
+
+/**
+ * Whether Spaka's sandbox holds: on Linux, checked at start-up and again on demand; elsewhere always
+ * ready. A check that runs after a failure keeps it, which stands until the check says otherwise.
+ */
+export type SandboxState = { state: "ready" } | { state: "checking"; failed?: SandboxFailure } | SandboxFailure;
 
 export type Effort = "low" | "medium" | "high" | "xhigh" | "max";
 

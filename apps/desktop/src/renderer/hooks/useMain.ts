@@ -13,6 +13,7 @@ import {
   type PageComment,
   type PreviewState,
   type ProjectInfo,
+  type SandboxFailure,
   type SandboxState,
   type SkillInfo,
   type SpakaAccountState,
@@ -178,12 +179,13 @@ export function useAgentStatus() {
  * otherwise; the check at start-up shows nothing.
  */
 export function useSandbox() {
-  const [failed, setFailed] = useState<Extract<SandboxState, { state: "failed" }>>();
+  const [failed, setFailed] = useState<SandboxFailure>();
   const [checking, setChecking] = useState(false);
   useEffect(() => {
     const heard = (state: SandboxState) => {
       setChecking(state.state === "checking");
       if (state.state === "failed") setFailed(state);
+      if (state.state === "checking" && state.failed) setFailed(state.failed);
       if (state.state === "ready") setFailed(undefined);
     };
     void spaka.invoke("sandbox:state").then(heard);

@@ -468,15 +468,14 @@ export const en = {
       codeRefused: "Google didn't take that code. Sign in again for a new one.",
     },
   },
-  /** An account that no longer works, on the start screen and over the message box (Q774-Q776). */
   /** Spaka's sandbox does not start on Linux (Q816, Q819). */
   sandbox: {
     title: "The agent can't work on this computer",
     lead: "Spaka runs the agent's commands and your websites' server code in a sandbox, so they can't reach the rest of your computer, and the sandbox doesn't start. Your websites and apps are all in the sidebar: you can still open them and change them by hand.",
     causes: {
       apparmor: {
-        title: "Ubuntu refused it: Spaka's AppArmor profile isn't loaded.",
-        fix: "An update installed while Spaka was open does this: restart Spaka. If it's still refused, reinstall Spaka in a terminal, then check again:",
+        title: "AppArmor refused it: Spaka's profile isn't loaded.",
+        fix: "Reinstall Spaka in a terminal, which loads it again, then check again:",
       },
       namespaces: {
         title: "This computer doesn't let programs make a sandbox.",
@@ -487,8 +486,8 @@ export const en = {
         fix: "Reinstall Spaka in a terminal, then check again:",
       },
       other: {
-        title: "The sandbox stopped before it started.",
-        fix: "Reinstall Spaka in a terminal, then check again:",
+        title: "The sandbox didn't start, or didn't hold.",
+        fix: "Spaka runs nothing without it. Reinstall Spaka in a terminal, then check again; if it's still refused, its words below say why:",
       },
     },
     said: "The sandbox said:",
@@ -503,6 +502,7 @@ export const en = {
     howToFixTip: "What stopped the sandbox, and how to repair it",
     close: "Close",
   },
+  /** An account that no longer works, on the start screen and over the message box (Q774-Q776). */
   trouble: {
     noneTitle: "Connect your AI",
     noneLead: "Spaka's agent works with your own AI account. Connect one to build or change a website or app.",

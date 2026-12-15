@@ -40,7 +40,7 @@ describe("a sandbox that does not start", () => {
     );
     expect(refusal).toBeInstanceOf(SandboxRefused);
     expect((refusal as Error).message).toBe(
-      "Spaka's sandbox doesn't start on this computer, so it runs neither the agent nor server code: Spaka's sandbox is missing from the app",
+      "Spaka's sandbox doesn't work on this computer, so it runs neither the agent nor server code: Spaka's sandbox is missing from the app",
     );
     expect(heard).toEqual([
       { state: "checking" },
@@ -49,5 +49,19 @@ describe("a sandbox that does not start", () => {
     // Check again: tried anew, not kept from the last time.
     await confine.check().catch(() => {});
     expect(heard).toHaveLength(4);
+  });
+
+  test("one check at a time: a second asked meanwhile waits for the first, so none ends out of order", async () => {
+    const heard: string[] = [];
+    const confine = linuxConfine(linuxSandbox(join(dir, "nowhere")), {
+      hidden: () => [],
+      checkDir: dir,
+      node: { executable: process.execPath, readable: [] },
+      onState: (state) => heard.push(state.state),
+    });
+    const first = confine.check();
+    expect(confine.check()).toBe(first);
+    await Promise.allSettled([first, confine("/bin/sh", [])]);
+    expect(heard).toEqual(["checking", "failed"]);
   });
 });
