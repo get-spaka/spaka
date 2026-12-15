@@ -13,6 +13,7 @@ import {
   type PageComment,
   type PreviewState,
   type ProjectInfo,
+  type SandboxState,
   type SkillInfo,
   type SpakaAccountState,
   type UpdateState,
@@ -169,6 +170,26 @@ export function useAgentStatus() {
     return spaka.on("agent:status", setStatus);
   }, []);
   return status;
+}
+
+/**
+ * Whether Spaka's sandbox holds (Q819): its last failure, kept while it is
+ * checked again, and whether a check runs. Ready until the main process says
+ * otherwise; the check at start-up shows nothing.
+ */
+export function useSandbox() {
+  const [failed, setFailed] = useState<Extract<SandboxState, { state: "failed" }>>();
+  const [checking, setChecking] = useState(false);
+  useEffect(() => {
+    const heard = (state: SandboxState) => {
+      setChecking(state.state === "checking");
+      if (state.state === "failed") setFailed(state);
+      if (state.state === "ready") setFailed(undefined);
+    };
+    void spaka.invoke("sandbox:state").then(heard);
+    return spaka.on("sandbox:changed", heard);
+  }, []);
+  return { failed, checking };
 }
 
 const EMPTY_PREVIEW: PreviewState = {

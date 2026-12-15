@@ -28,6 +28,17 @@ export type AppInfo = {
   keyring: boolean;
 };
 
+/**
+ * Why Spaka's sandbox does not start on Linux (Q816, Q819): Ubuntu's AppArmor refused it, the kernel
+ * gives ordinary programs no user namespace, its files are missing from the app, or anything else.
+ */
+export type SandboxCause = "apparmor" | "namespaces" | "missing" | "other";
+
+/** Whether Spaka's sandbox holds: on Linux, checked at start-up and again on demand; elsewhere always ready. */
+export type SandboxState =
+  | { state: "checking" | "ready" }
+  | { state: "failed"; cause: SandboxCause /** The sandbox's own words. */; words: string };
+
 export type Effort = "low" | "medium" | "high" | "xhigh" | "max";
 
 /** Build, the usual way, or plan mode, where the agent writes nothing and hands in a plan (Q286). */
@@ -1041,6 +1052,10 @@ export type Invokes = {
   "app:update-state": () => UpdateState;
   /** Quits and opens the downloaded version (Q378). */
   "app:restart-to-update": () => void;
+  /** Whether Spaka's sandbox holds (Q819). */
+  "sandbox:state": () => SandboxState;
+  /** Tries the sandbox again, as **Check again** does; resolves with the answer. */
+  "sandbox:check": () => SandboxState;
   /** Opens the settings panel over the window (Q123), at a page. */
   "settings:open": (page?: SettingsPage) => void;
   "settings:get": () => AppSettings;
@@ -1467,6 +1482,7 @@ export type Events = {
   /** Next or Skip, clicked on the tour's bubble drawn in the page. */
   "tour:action": (action: TourAction) => void;
   "app:update": (state: UpdateState) => void;
+  "sandbox:changed": (state: SandboxState) => void;
 };
 
 export type InvokeChannel = keyof Invokes;
@@ -1480,6 +1496,8 @@ export const channels = {
     "app:open-link",
     "app:update-state",
     "app:restart-to-update",
+    "sandbox:state",
+    "sandbox:check",
     "settings:open",
     "settings:get",
     "settings:set",
@@ -1694,6 +1712,7 @@ export const channels = {
     "tour:start",
     "tour:action",
     "app:update",
+    "sandbox:changed",
   ],
 } as const satisfies {
   invoke: readonly InvokeChannel[];

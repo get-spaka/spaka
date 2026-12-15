@@ -67,6 +67,7 @@ import {
   type PreviewView,
   type ProjectInfo,
   type Rect,
+  type SandboxState,
   SETTINGS_PAGES,
   type SettingsPage,
   type SpakaPublishStep,
@@ -81,7 +82,14 @@ import { AgentAuth } from "./agent/auth";
 import { claudeModelName, claudeReplacement } from "./agent/claude-models";
 import { agentBinary, appBundle, cleanEnv, nodeLauncher, withPathFirst } from "./agent/confinement";
 import { instructionsFor } from "./agent/instructions";
-import { claudeShell, freshFolder, linuxConfine, linuxSandbox, placesToHide } from "./agent/linux-sandbox";
+import {
+  claudeShell,
+  freshFolder,
+  linuxConfine,
+  linuxSandbox,
+  placesToHide,
+  sandboxCause,
+} from "./agent/linux-sandbox";
 import { namingModelFor, namingOffered } from "./agent/naming";
 import { PiAccounts } from "./agent/pi/accounts";
 import { VaultSignIns } from "./agent/pi/connectors";
@@ -572,6 +580,11 @@ async function main() {
         return { tools, confine, agentTmp };
       })()
     : undefined;
+  // Whether Spaka's sandbox holds, for the interface (Q819): on Linux, as its checks say; elsewhere it does.
+  // A check's stand-in for a sandbox that does not start: what the Linux check would say.
+  const refused = env.background && env.sandboxRefuses;
+  const refusal = (words: string): SandboxState => ({ state: "failed", cause: sandboxCause(words), words });
+  let sandboxState: SandboxState = refused ? refusal(refused) : { state: linuxTools ? "checking" : "ready" };
   // Antigravity's own place in Spaka's data: its settings, its sign-in, its conversations (Q796).
   const agyHome = process.env.SPAKA_AGY_HOME || join(userData, "antigravity");
   // On Linux, Spaka's sandbox (ADR 0025), tried at once and in the background: a
@@ -609,6 +622,12 @@ async function main() {
           hidden,
           checkDir: userData,
           node: { executable: process.execPath, readable: [appBundle()] },
+          onState: (state) => {
+            // A check's stand-in for a refused sandbox is all the interface hears.
+            if (refused) return;
+            sandboxState = state;
+            ipc.emit("sandbox:changed", state);
+          },
         });
         confine.check().catch((error: Error) => {
           console.error(`Spaka's sandbox: ${error.message}`);
@@ -1491,6 +1510,14 @@ async function main() {
   ipc.handle("app:open-link", (url) => {
     if (typeof url !== "string" || !/^https?:\/\//i.test(url)) throw new Error("Only a web address can be opened.");
     if (!env.background) void shell.openExternal(url);
+  });
+  ipc.handle("sandbox:state", () => sandboxState);
+  ipc.handle("sandbox:check", async () => {
+    if (refused) {
+      ipc.emit("sandbox:changed", { state: "checking" });
+      ipc.emit("sandbox:changed", sandboxState);
+    } else await linux?.confine.check().catch(() => {});
+    return sandboxState;
   });
   ipc.handle("app:info", async () => ({
     version: app.getVersion(),

@@ -23,6 +23,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { basename, dirname, isAbsolute, join } from "node:path";
+import type { SandboxCause, SandboxState } from "../../shared/ipc";
 import type { Grants } from "./windows-sandbox";
 
 export type LinuxSandbox = {
@@ -421,6 +422,26 @@ export async function checkLinuxSandbox(
 export type LinuxConfine = (file: string, args: string[], needs?: LinuxNeeds) => Promise<[string, string[]]>;
 
 /**
+ * Why the sandbox does not start, from what it said (Q816, Q819), for the repair
+ * Spaka offers: Ubuntu's AppArmor refused its user namespaces (Spaka's profile
+ * not loaded, as after an update under the running app); the kernel allows none
+ * to ordinary programs; the sandbox's own files are missing; anything else.
+ */
+export function sandboxCause(words: string): SandboxCause {
+  if (/missing from the app/.test(words)) return "missing";
+  if (/setting up uid map|uid_map|apparmor/i.test(words)) return "apparmor";
+  if (/new namespace|user namespaces?|unprivileged/i.test(words)) return "namespaces";
+  return "other";
+}
+
+/** What a confined program is refused with when the sandbox does not start: why, then its own words. */
+export class SandboxRefused extends Error {
+  constructor(readonly words: string) {
+    super(`Spaka's sandbox doesn't start on this computer, so it runs neither the agent nor server code: ${words}`);
+  }
+}
+
+/**
  * The confinement for this app, checked before its first program and kept for
  * the session once it held. Rejects rather than run anything unconfined; after
  * a check that failed, the next program tries again.
@@ -433,16 +454,27 @@ export function linuxConfine(
     /** A folder of Spaka's, in one of those, where the check makes its own. */
     checkDir: string;
     node: CheckNode;
+    /** Each check as it starts and ends, for the interface (Q819): its error's words when it failed. */
+    onState?: (state: SandboxState) => void;
   },
 ): LinuxConfine & { check: () => Promise<void>; emptied: (needs: LinuxNeeds) => string[] } {
   let held: Promise<void> | undefined;
   const check = () => {
+    options.onState?.({ state: "checking" });
     // Whatever goes wrong, the places to hide included, is a check that failed.
-    const mine = (async () => checkLinuxSandbox(sandbox, options.checkDir, options.node, options.hidden()))();
+    const mine = (async () => checkLinuxSandbox(sandbox, options.checkDir, options.node, options.hidden()))().catch(
+      (error: Error) => {
+        throw new SandboxRefused(error.message);
+      },
+    );
     held = mine;
-    mine.catch(() => {
-      if (held === mine) held = undefined;
-    });
+    mine.then(
+      () => options.onState?.({ state: "ready" }),
+      (error: SandboxRefused) => {
+        if (held === mine) held = undefined;
+        options.onState?.({ state: "failed", cause: sandboxCause(error.words), words: error.words });
+      },
+    );
     return mine;
   };
   const confine: LinuxConfine = async (file, args, needs = {}) => {

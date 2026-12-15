@@ -32,7 +32,7 @@ import {
   usableModel,
 } from "../../shared/ipc";
 import { useCommands } from "../hooks/useCommand";
-import { useAppSettings } from "../hooks/useMain";
+import { useAppSettings, useSandbox } from "../hooks/useMain";
 import { spaka } from "../lib/bridge";
 import { t } from "../lib/strings";
 import { cn } from "../lib/utils";
@@ -45,6 +45,7 @@ import { ContentTab } from "./ContentTab";
 import { PagesCard } from "./PagesCard";
 import { PlanCard } from "./PlanCard";
 import { QuestionCard } from "./QuestionCard";
+import { SandboxBar } from "./SandboxPanel";
 import { SecretCard } from "./SecretCard";
 import { ThemeTab } from "./ThemeTab";
 import { ExpandSidebarButton } from "./UpdateNote";
@@ -81,6 +82,7 @@ export function Conversation({
   hidden?: boolean;
 }) {
   const [draft, setDraft] = useState("");
+  const sandbox = useSandbox();
   // The middle column's tabs (Q100): the conversation, the gallery's blocks.
   const [tab, setTab] = useState<Tab>("conversation");
   const shownTab = project ? tab : "conversation";
@@ -241,8 +243,13 @@ export function Conversation({
             project={project}
             status={status}
             above={
-              accountBarShown(status, model) && (
-                <AccountBar status={status} model={model} modelName={modelName(status, model)} />
+              // No sandbox, no agent (Q816): before any account's trouble (Q819).
+              sandbox.failed ? (
+                <SandboxBar failed={sandbox.failed} checking={sandbox.checking} />
+              ) : (
+                accountBarShown(status, model) && (
+                  <AccountBar status={status} model={model} modelName={modelName(status, model)} />
+                )
               )
             }
             draft={draft}
@@ -338,7 +345,9 @@ export function MessageBox({
   /** Why the message cannot be sent yet, its button's tip: no template chosen on the start screen. */
   sendBlocked?: string;
 }) {
-  const blocked = !accountReady(status, project?.model ?? newSettings.model);
+  // Sending waits for a working account, and for Spaka's sandbox (Q816).
+  const sandboxFailed = !!useSandbox().failed;
+  const blocked = sandboxFailed || !accountReady(status, project?.model ?? newSettings.model);
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
       event.preventDefault();

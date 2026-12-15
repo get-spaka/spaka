@@ -9,6 +9,7 @@ import { MediaPicker } from "./components/MediaPicker";
 import { OpenFromGit } from "./components/OpenFromGit";
 import { PreviewPane } from "./components/PreviewPane";
 import { RecordPane } from "./components/RecordPane";
+import { SandboxPanel } from "./components/SandboxPanel";
 import { ShortcutsDialog } from "./components/ShortcutsDialog";
 import { Sidebar } from "./components/Sidebar";
 import { SiteSettings } from "./components/SiteSettings";
@@ -25,6 +26,7 @@ import {
   useHistory,
   usePreviewState,
   useProjects,
+  useSandbox,
   useSkills,
   useWaiting,
 } from "./hooks/useMain";
@@ -55,6 +57,7 @@ export function App() {
   const items = useConversation(current?.id);
   const history = useHistory(current?.id);
   const status = useAgentStatus();
+  const sandbox = useSandbox();
   const skills = useSkills(current?.id);
   const connectors = useConnectors(current?.id);
   const waiting = useWaiting();
@@ -273,8 +276,17 @@ export function App() {
               {mailShown && <MailPane shown={shownMail} />}
             </div>
           </>
-        ) : // No website open: the start screen, one large panel (Q245); with no account that works, the accounts (Q774).
-        workingAccount(status) ? (
+        ) : // No website open: the start screen, one large panel (Q245); without Spaka's sandbox, why and its repair
+        // (Q819); with no account that works, the accounts (Q774).
+        sandbox.failed ? (
+          <SandboxPanel
+            failed={sandbox.failed}
+            checking={sandbox.checking}
+            sidebarOpen={sidebarDocked}
+            onExpandSidebar={expandSidebar}
+            othersWaiting={othersWaiting}
+          />
+        ) : workingAccount(status) ? (
           <StartPanel
             status={status}
             sidebarOpen={sidebarDocked}
