@@ -92,5 +92,15 @@ describe("a sandbox that does not start", () => {
     await until(async () => (await w.getByTestId("sandbox-dialog").count()) === 0);
     expect(await w.evaluate(() => document.activeElement?.getAttribute("data-testid"))).toBe("sandbox-how");
     await until(() => main((u) => !!u.preview.bounds));
+    // At full width the explanation closes with the conversation, and the page has its place.
+    await w.getByTestId("sandbox-how").click();
+    await w.getByTestId("sandbox-dialog").waitFor();
+    // By the menu's Page at Full Width, which its shortcut reaches with the explanation open.
+    const fullWidth = () => main((u) => u.win.webContents.send("menu:command", "preview-only"));
+    await fullWidth();
+    await until(async () => (await w.getByTestId("sandbox-dialog").count()) === 0);
+    await until(() => main((u) => !!u.preview.bounds));
+    await fullWidth();
+    await w.getByTestId("sandbox-bar").waitFor();
   });
 });

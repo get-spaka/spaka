@@ -26,7 +26,8 @@ const setHelpOpen = (open: boolean) => {
   helpOpen = open;
   for (const listener of helpListeners) listener();
 };
-const closeHelp = () => setHelpOpen(false);
+/** Closes the sandbox's explanation: as it goes, or as the page takes the whole window. */
+export const closeHelp = () => setHelpOpen(false);
 
 /** Whether the sandbox's explanation is open, for the app to hide the page under it. */
 export function useSandboxHelpOpen(): boolean {
