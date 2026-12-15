@@ -4,7 +4,17 @@
 // its own instead, drawn at random and kept in its data, readable by the maker's
 // account alone and hidden from every confined program (Q820, ADR 0025).
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
-import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  closeSync,
+  fsyncSync,
+  linkSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  rmSync,
+  writeSync,
+} from "node:fs";
 import { dirname } from "node:path";
 import type { Vault } from "./sealed";
 
@@ -12,51 +22,76 @@ import type { Vault } from "./sealed";
 const OWN = Buffer.from("spk1");
 /** Chromium's prefix for text sealed with its built-in key, when no keyring answers (slice 0 of the Linux plan). */
 const BUILT_IN = Buffer.from("v10");
+const KEY = 32;
 const IV = 12;
 const TAG = 16;
 
-/** A vault that also says whether a keyring keeps its key. */
-export type KeyringVault = Vault & { keyring: Promise<boolean> };
+/** A vault that also says, when asked, whether a keyring keeps its key. */
+export type KeyringVault = Vault & { keyring: () => Promise<boolean> };
 
-/**
- * Spaka's own key, from `file`: made at the first need, 32 random bytes that
- * only the maker's account may read. A key of another size is no key: a new
- * one would make every sealed file unreadable, so it is refused.
- */
-function ownKey(file: string): Buffer {
+/** Spaka's key in `file`, or undefined when there is none of the right size. */
+function readKey(file: string): Buffer | undefined {
   let key: Buffer;
   try {
     key = readFileSync(file);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-    mkdirSync(dirname(file), { recursive: true });
-    try {
-      // `wx`: two windows of Spaka starting together never write two keys.
-      writeFileSync(file, randomBytes(32), { mode: 0o600, flag: "wx" });
-    } catch (made) {
-      if ((made as NodeJS.ErrnoException).code !== "EEXIST") throw made;
-    }
-    key = readFileSync(file);
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+    throw error;
   }
-  if (key.length !== 32) throw new Error(`${file} is not Spaka's key`);
   // Kept to the maker's account, whatever its rights became.
   chmodSync(file, 0o600);
+  return key.length === KEY ? key : undefined;
+}
+
+/**
+ * Spaka's own key, made at the first need: 32 random bytes that only the
+ * maker's account may read. Written whole beside it, then linked in place,
+ * which fails if another start made one first: a key cut short by a full disk
+ * or a crash is never left behind. One of another size sealed nothing, since
+ * nothing can seal with it: it is replaced.
+ */
+function ownKey(file: string): Buffer {
+  const found = readKey(file);
+  if (found) return found;
+  mkdirSync(dirname(file), { recursive: true });
+  // A key of the wrong size: nothing it could have sealed.
+  rmSync(file, { force: true });
+  const made = `${file}.${process.pid}.${randomBytes(4).toString("hex")}`;
+  const fd = openSync(made, "wx", 0o600);
+  try {
+    writeSync(fd, randomBytes(KEY));
+    fsyncSync(fd);
+  } finally {
+    closeSync(fd);
+  }
+  try {
+    linkSync(made, file);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+  } finally {
+    rmSync(made, { force: true });
+  }
+  const key = readKey(file);
+  if (!key) throw new Error(`${file} could not be made`);
   return key;
 }
 
 /** Seals with Spaka's own key: its prefix, the nonce, AES-GCM's tag, the text. */
 export function sealOwn(keyFile: string, text: string): Buffer {
   const iv = randomBytes(IV);
-  const cipher = createCipheriv("aes-256-gcm", ownKey(keyFile), iv);
+  const cipher = createCipheriv("aes-256-gcm", ownKey(keyFile), iv, { authTagLength: TAG });
   const data = Buffer.concat([cipher.update(text, "utf8"), cipher.final()]);
   return Buffer.concat([OWN, iv, cipher.getAuthTag(), data]);
 }
 
-/** Opens what `sealOwn` sealed; a changed byte is refused. */
+/** Opens what `sealOwn` sealed; a changed or missing byte, or no key, is refused. Never makes a key. */
 export function openOwn(keyFile: string, sealed: Buffer): string {
+  const key = readKey(keyFile);
+  if (!key) throw new Error("Spaka's key is missing");
+  if (sealed.length < OWN.length + IV + TAG) throw new Error("This sealed text is cut short");
   const iv = sealed.subarray(OWN.length, OWN.length + IV);
   const tag = sealed.subarray(OWN.length + IV, OWN.length + IV + TAG);
-  const decipher = createDecipheriv("aes-256-gcm", ownKey(keyFile), iv);
+  const decipher = createDecipheriv("aes-256-gcm", key, iv, { authTagLength: TAG });
   decipher.setAuthTag(tag);
   return Buffer.concat([decipher.update(sealed.subarray(OWN.length + IV + TAG)), decipher.final()]).toString("utf8");
 }
@@ -66,18 +101,25 @@ export const sealedByOwnKey = (sealed: Buffer) => sealed.subarray(0, OWN.length)
 
 /**
  * The vault on Linux. Electron's own answers do not say whether a keyring
- * answers: Spaka seals a word and looks at its first bytes, once. Text is
- * read by its prefix, whichever sealed it, so that a keyring installed later
- * takes the next writes and the earlier ones stay readable.
+ * answers: Spaka seals a word and looks at its first bytes, once, at the first
+ * secret it writes or when asked, never at start-up, since a locked keyring
+ * may ask the maker to unlock it. Text is read by its prefix, whichever sealed
+ * it; once a keyring answers, what Spaka's key sealed is stale, to be sealed
+ * again by the system.
  */
 export function linuxVault(system: Vault, keyFile: string): KeyringVault {
-  const keyring = system.encrypt("spaka").then(
-    (sealed) => !sealed.subarray(0, BUILT_IN.length).equals(BUILT_IN),
-    () => false,
-  );
+  let probe: Promise<boolean> | undefined;
+  const keyring = () => {
+    probe ??= system.encrypt("spaka").then(
+      (sealed) => !sealed.subarray(0, BUILT_IN.length).equals(BUILT_IN),
+      () => false,
+    );
+    return probe;
+  };
   return {
     keyring,
-    encrypt: async (text) => ((await keyring) ? system.encrypt(text) : sealOwn(keyFile, text)),
+    encrypt: async (text) => ((await keyring()) ? system.encrypt(text) : sealOwn(keyFile, text)),
     decrypt: async (data) => (sealedByOwnKey(data) ? openOwn(keyFile, data) : system.decrypt(data)),
+    stale: async (data) => sealedByOwnKey(data) && (await keyring()),
   };
 }

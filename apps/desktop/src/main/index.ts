@@ -306,8 +306,8 @@ async function main() {
     symbolColor: nativeTheme.shouldUseDarkColors ? "#e5e5e5" : "#262626",
     height: 52,
   });
-  // On Windows, wider by the room the preview's bar keeps for the window's buttons (pr-36, 144 pixels), or the
-  // bar would open folded into its menu; never wider than the screen.
+  // On Windows and Linux, wider by about the room the preview's bar keeps for the window's buttons (the title
+  // bar area's, pr-controls-*), or the bar would open folded into its menu; never wider than the screen.
   const width =
     process.platform === "darwin" ? 1440 : Math.min(1440 + 144, displays.getPrimaryDisplay().workAreaSize.width);
   const win = new BrowserWindow({
@@ -317,8 +317,8 @@ async function main() {
     minHeight: 600,
     show: false,
     title: "Spaka",
-    // macOS: the traffic lights over the interface. Windows: its buttons drawn
-    // at the top right, over the interface too, in the window's colors.
+    // macOS: the traffic lights over the interface. Windows and Linux: their buttons drawn
+    // over the interface too, in the window's colors, at the top right or, on Linux, where the desktop puts them.
     ...(process.platform === "darwin"
       ? { titleBarStyle: "hiddenInset" as const, trafficLightPosition: { x: 16, y: 18 } }
       : { titleBarStyle: "hidden" as const, titleBarOverlay: titleBarOverlay() }),
@@ -712,7 +712,7 @@ async function main() {
   const vault: KeyringVault =
     process.platform === "linux" || env.noKeyring
       ? linuxVault(system, join(userData, "vault-key"))
-      : { ...system, keyring: Promise.resolve(true) };
+      : { ...system, keyring: async () => true };
   const connectors = new Connectors(userData, vault);
   // Each website's management token, for its published site (Q183).
   const tokens = new ManagementTokens(userData, vault);
@@ -1519,9 +1519,10 @@ async function main() {
     } else await linux?.confine.check().catch(() => {});
     return sandboxState;
   });
-  ipc.handle("app:info", async () => ({
+  // Asked by Settings › Accounts alone: a locked keyring may ask the maker to unlock it (Q820).
+  ipc.handle("app:keyring", () => vault.keyring());
+  ipc.handle("app:info", () => ({
     version: app.getVersion(),
-    keyring: await vault.keyring,
     sendsStatistics: app.isPackaged && !!APTABASE_KEY,
     platform: process.platform,
     background: env.background,

@@ -24,8 +24,6 @@ export type AppInfo = {
   versions: { electron: string; chromium: string; node: string };
   /** Whether this copy of Spaka sends the anonymous statistics: a packaged app with its key. */
   sendsStatistics: boolean;
-  /** Whether a keyring keeps the key of Spaka's secrets; on Linux without one, Spaka's own key does (Q820). */
-  keyring: boolean;
 };
 
 /**
@@ -1056,6 +1054,8 @@ export type Invokes = {
   "sandbox:state": () => SandboxState;
   /** Tries the sandbox again, as **Check again** does; resolves with the answer. */
   "sandbox:check": () => SandboxState;
+  /** Whether a keyring keeps the key of Spaka's secrets; on Linux without one, Spaka's own key does (Q820). */
+  "app:keyring": () => boolean;
   /** Opens the settings panel over the window (Q123), at a page. */
   "settings:open": (page?: SettingsPage) => void;
   "settings:get": () => AppSettings;
@@ -1498,6 +1498,7 @@ export const channels = {
     "app:restart-to-update",
     "sandbox:state",
     "sandbox:check",
+    "app:keyring",
     "settings:open",
     "settings:get",
     "settings:set",

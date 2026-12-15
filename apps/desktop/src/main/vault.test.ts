@@ -1,8 +1,8 @@
-import { chmodSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import type { Vault } from "./sealed";
+import { Sealed, type Vault } from "./sealed";
 import { linuxVault, openOwn, sealOwn } from "./vault";
 
 /** Electron's safeStorage as Linux answers it: with a keyring (`v11`), or with Chromium's built-in key (`v10`). */
@@ -24,13 +24,14 @@ describe("the vault on Linux (Q820)", () => {
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), "vault-"));
     key = join(dir, "data", "vault-key");
+    mkdirSync(join(dir, "data"));
   });
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
   test("with a keyring, the system seals and no key of Spaka's is made", async () => {
     const keyring = system("v11");
     const vault = linuxVault(keyring, key);
-    await expect(vault.keyring).resolves.toBe(true);
+    await expect(vault.keyring()).resolves.toBe(true);
     const sealed = await vault.encrypt("sk-key");
     expect(sealed.subarray(0, 3).toString()).toBe("v11");
     await expect(vault.decrypt(sealed)).resolves.toBe("sk-key");
@@ -40,7 +41,7 @@ describe("the vault on Linux (Q820)", () => {
   test("without one, Spaka's own key seals: nothing of it in the file, its key the maker's alone", async () => {
     const builtIn = system("v10");
     const vault = linuxVault(builtIn, key);
-    await expect(vault.keyring).resolves.toBe(false);
+    await expect(vault.keyring()).resolves.toBe(false);
     const sealed = await vault.encrypt("sk-key");
     expect(sealed.subarray(0, 4).toString()).toBe("spk1");
     expect(sealed.includes(Buffer.from("sk-key"))).toBe(false);
@@ -59,15 +60,33 @@ describe("the vault on Linux (Q820)", () => {
       },
       key,
     );
-    await expect(vault.keyring).resolves.toBe(false);
+    await expect(vault.keyring()).resolves.toBe(false);
     await expect(vault.decrypt(await vault.encrypt("token"))).resolves.toBe("token");
   });
 
-  test("a keyring installed later takes the next writes, and what Spaka's key sealed stays readable", async () => {
-    const before = await linuxVault(system("v10"), key).encrypt("old");
-    const after = linuxVault(system("v11"), key);
-    await expect(after.decrypt(before)).resolves.toBe("old");
-    expect((await after.encrypt("new")).subarray(0, 3).toString()).toBe("v11");
+  test("a keyring installed later takes the next writes; what Spaka's key sealed is stale, sealed again on reading", async () => {
+    const file = join(dir, "data", "keys.bin");
+    const before = new Sealed<{ openai: string }>(file, linuxVault(system("v10"), key));
+    await before.load();
+    before.set({ openai: "sk-key" });
+    await before.saved();
+    expect(readFileSync(file).subarray(0, 4).toString()).toBe("spk1");
+    const keyring = linuxVault(system("v11"), key);
+    expect((await keyring.encrypt("new")).subarray(0, 3).toString()).toBe("v11");
+    const after = new Sealed<{ openai: string }>(file, keyring);
+    await after.load();
+    expect(after.get()).toEqual({ openai: "sk-key" });
+    await after.saved();
+    expect(readFileSync(file).subarray(0, 3).toString()).toBe("v11");
+  });
+
+  test("the keyring is asked at the first secret written or when asked, never as the vault is made", async () => {
+    const asked = system("v11");
+    const vault = linuxVault(asked, key);
+    await vault.decrypt(Buffer.from("v11text"));
+    expect(asked.sealed).toEqual([]);
+    await vault.encrypt("sk-key");
+    expect(asked.sealed).toEqual(["spaka", "sk-key"]);
   });
 
   test("the same key from one start to the next, kept to the maker's account", async () => {
@@ -77,12 +96,21 @@ describe("the vault on Linux (Q820)", () => {
     expect(statSync(key).mode & 0o777).toBe(0o600);
   });
 
-  test("a changed byte, or a key that is not Spaka's, is refused rather than read wrong", () => {
+  test("a changed byte, a cut text or a missing key is refused rather than read wrong, and reading makes no key", () => {
+    expect(() => openOwn(key, Buffer.from("spk1short"))).toThrow(/missing/);
+    expect(() => statSync(key)).toThrow();
     const sealed = sealOwn(key, "secret");
     const changed = Buffer.from(sealed);
     changed[changed.length - 1] = (changed[changed.length - 1] ?? 0) ^ 1;
     expect(() => openOwn(key, changed)).toThrow();
-    writeFileSync(key, "short");
-    expect(() => sealOwn(key, "secret")).toThrow(/not Spaka's key/);
+    expect(() => openOwn(key, sealed.subarray(0, 20))).toThrow(/cut short/);
+  });
+
+  test("a key cut short, by a full disk or a crash, sealed nothing: it is replaced rather than refused forever", () => {
+    writeFileSync(key, "");
+    const sealed = sealOwn(key, "secret");
+    expect(readFileSync(key)).toHaveLength(32);
+    expect(openOwn(key, sealed)).toBe("secret");
+    expect(readdirSync(join(dir, "data"))).toEqual(["vault-key"]);
   });
 });

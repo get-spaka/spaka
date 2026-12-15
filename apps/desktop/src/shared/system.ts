@@ -30,9 +30,6 @@ const SYSTEM = systemOf(
 /** Whether the app runs on macOS. */
 export const IS_MAC = SYSTEM === "mac";
 
-/** Whether the app runs on Linux. */
-export const IS_LINUX = SYSTEM === "linux";
-
 /** The system's own name. */
 export const SYSTEM_NAME = namesOf(SYSTEM).system;
 
