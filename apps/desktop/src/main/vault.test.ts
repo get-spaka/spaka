@@ -110,6 +110,22 @@ describe("the vault on Linux (Q820)", () => {
     expect(readFileSync(file).subarray(3).toString()).toBe(JSON.stringify({ openai: "sk-new" }));
   });
 
+  test("a vault that says at once the seal is stale: the very text read is sealed again", async () => {
+    const file = join(dir, "data", "keys.bin");
+    mkdirSync(join(dir, "data"), { recursive: true });
+    writeFileSync(file, `old:${JSON.stringify({ openai: "sk-old" })}`);
+    const answering: Vault = {
+      encrypt: async (text) => Buffer.from(`new:${text}`),
+      decrypt: async (data) => data.toString().replace(/^(old|new):/, ""),
+      stale: (data) => Promise.resolve(data.toString().startsWith("old:")),
+    };
+    const sealed = new Sealed<{ openai: string }>(file, answering);
+    await sealed.load();
+    expect(sealed.get()).toEqual({ openai: "sk-old" });
+    await until(async () => readFileSync(file, "utf8").startsWith("new:"));
+    expect(readFileSync(file, "utf8")).toBe(`new:${JSON.stringify({ openai: "sk-old" })}`);
+  });
+
   test("the keyring is asked at the first secret written or when asked, never as the vault is made", async () => {
     const asked = system("v11");
     const vault = linuxVault(asked, key);
