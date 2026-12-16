@@ -2,14 +2,14 @@
 
 Plan for the issue [get-spaka/spaka#200](https://github.com/get-spaka/spaka/issues/200), "Build and distribute Spaka on Linux". Decisions Q814-Q817 (`docs/v2.0-decisions.md`, section "Linux").
 
-## Status (2026-12-15): slices 0 to 3 built, the server modules and every agent confined on Linux, the app at home there (Q819, Q820)
+## Status (2026-12-16): slices 0 to 3 merged, the server modules and every agent confined on Linux, the app at home there (Q819, Q820)
 
 | Slice | Done | Commits |
 |---|---|---|
 | 0. The spike: the confinement on real Ubuntu runners | 2026-12-14 | branch `spike/linux-sandbox` (not merged), [report](../spikes/linux-sandbox.md), [ADR 0025](../adr/0025-on-linux-spakas-own-bubblewrap-confines.md) |
 | 1. The sandbox, for the server modules and the Pi harness | 2026-12-14 | #217 (8e49249b) |
 | 2. Claude and Antigravity under it | 2026-12-15 | #219 (44b5b5d1), with the skills fix #220 (6458ebe8) |
-| 3. The app at home on Linux: window, words, keyring | 2026-12-15 | #223, #224, #225 (stack, not merged yet) |
+| 3. The app at home on Linux: window, words, keyring | 2026-12-16 | #223 (bddd88df), #224 (cb3cfd47), #225 (3614c27b) |
 | 4. The .deb, installed and checked by CI | | |
 | 5. The apt repository and the release | | |
 | 6. The site, the help, the agent's own help (merged after 0.3.0) | | |
@@ -132,7 +132,7 @@ Ends with a report in `docs/spikes/linux-sandbox.md` and an ADR that amends 0007
 
 ### 4. The .deb
 
-- `build.linux` in `apps/desktop/package.json`: target `deb`, x64, executable `spaka`, icon, category, maintainer `spaka-team@proton.me`. Scripts `dist:linux` and `package:linux`. Its `depends`, if set, replaces electron-builder's own list (GTK, NSS, libsecret…): the whole list is then written out.
+- `build.linux` in `apps/desktop/package.json`: target `deb`, x64, package and executable `spaka`, icon, category, maintainer `spaka-team@proton.me`. Scripts `dist:linux` and `package:linux`. The package must be named `spaka`, where electron-builder would make a name of `@spaka/desktop`: slice 3's sandbox help tells makers to run `sudo apt install --reinstall spaka` (`REINSTALL` in `SandboxPanel.tsx`), and the CI job checks the built package's name against it. Its `depends`, if set, replaces electron-builder's own list (GTK, NSS, libsecret…): the whole list is then written out.
 - The install and removal scripts start from electron-builder's, to keep its AppArmor part, and add the key and the source. A test fails if electron-builder's own version changes under us.
 - **A CI job that installs the `.deb`** on Ubuntu 24.04 and 26.04, the restriction left on, then runs `packaged.e2e.ts` from `/opt/Spaka`: Chromium's sandbox on, slice 0's whole probe under the profile the package gives `bwrap`, a server module and a shell command confined, then an update by `apt` with the app open and a command run after it, then a clean removal. Linux's runners being cheap, on each pull request that changes the app.
 
