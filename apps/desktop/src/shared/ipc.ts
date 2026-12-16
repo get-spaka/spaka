@@ -26,6 +26,21 @@ export type AppInfo = {
   sendsStatistics: boolean;
 };
 
+/**
+ * Why Spaka's sandbox does not start on Linux (Q816, Q819): Ubuntu's AppArmor refused it, the kernel
+ * gives ordinary programs no user namespace, its files are missing from the app, or anything else.
+ */
+export type SandboxCause = "apparmor" | "namespaces" | "missing" | "other";
+
+/** Why Spaka's sandbox refused, and its own words. */
+export type SandboxFailure = { state: "failed"; cause: SandboxCause; words: string };
+
+/**
+ * Whether Spaka's sandbox holds: on Linux, checked at start-up and again on demand; elsewhere always
+ * ready. A check that runs after a failure keeps it, which stands until the check says otherwise.
+ */
+export type SandboxState = { state: "ready" } | { state: "checking"; failed?: SandboxFailure } | SandboxFailure;
+
 export type Effort = "low" | "medium" | "high" | "xhigh" | "max";
 
 /** Build, the usual way, or plan mode, where the agent writes nothing and hands in a plan (Q286). */
@@ -1039,6 +1054,10 @@ export type Invokes = {
   "app:update-state": () => UpdateState;
   /** Quits and opens the downloaded version (Q378). */
   "app:restart-to-update": () => void;
+  /** Whether Spaka's sandbox holds (Q819). */
+  "sandbox:state": () => SandboxState;
+  /** Tries the sandbox again, as **Check again** does; resolves with the answer. */
+  "sandbox:check": () => SandboxState;
   /** Whether a keyring keeps the key of Spaka's secrets; on Linux without one, Spaka's own key does (Q820). */
   "app:keyring": () => boolean;
   /** Opens the settings panel over the window (Q123), at a page. */
@@ -1467,6 +1486,7 @@ export type Events = {
   /** Next or Skip, clicked on the tour's bubble drawn in the page. */
   "tour:action": (action: TourAction) => void;
   "app:update": (state: UpdateState) => void;
+  "sandbox:changed": (state: SandboxState) => void;
 };
 
 export type InvokeChannel = keyof Invokes;
@@ -1480,6 +1500,8 @@ export const channels = {
     "app:open-link",
     "app:update-state",
     "app:restart-to-update",
+    "sandbox:state",
+    "sandbox:check",
     "app:keyring",
     "settings:open",
     "settings:get",
@@ -1695,6 +1717,7 @@ export const channels = {
     "tour:start",
     "tour:action",
     "app:update",
+    "sandbox:changed",
   ],
 } as const satisfies {
   invoke: readonly InvokeChannel[];

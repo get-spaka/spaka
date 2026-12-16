@@ -67,6 +67,8 @@ import {
   type PreviewView,
   type ProjectInfo,
   type Rect,
+  type SandboxFailure,
+  type SandboxState,
   SETTINGS_PAGES,
   type SettingsPage,
   type SpakaPublishStep,
@@ -81,7 +83,15 @@ import { AgentAuth } from "./agent/auth";
 import { claudeModelName, claudeReplacement } from "./agent/claude-models";
 import { agentBinary, appBundle, cleanEnv, nodeLauncher, withPathFirst } from "./agent/confinement";
 import { instructionsFor } from "./agent/instructions";
-import { claudeShell, freshFolder, linuxConfine, linuxSandbox, placesToHide } from "./agent/linux-sandbox";
+import {
+  claudeShell,
+  freshFolder,
+  linuxConfine,
+  linuxSandbox,
+  placesToHide,
+  SandboxRefused,
+  sandboxCause,
+} from "./agent/linux-sandbox";
 import { namingModelFor, namingOffered } from "./agent/naming";
 import { PiAccounts } from "./agent/pi/accounts";
 import { VaultSignIns } from "./agent/pi/connectors";
@@ -572,6 +582,17 @@ async function main() {
         return { tools, confine, agentTmp };
       })()
     : undefined;
+  // Whether Spaka's sandbox holds, for the interface (Q819): on Linux, as its checks say; elsewhere it does.
+  // A check's stand-in for a sandbox that does not start: what the Linux check would say.
+  const refused = env.background && env.sandboxRefuses;
+  const refusal = (words: string): SandboxFailure => ({ state: "failed", cause: sandboxCause(words), words });
+  // The last failure stands while a check runs after it: nothing starts the agent meanwhile (Q816).
+  let sandboxFailure: SandboxFailure | undefined = refused ? refusal(refused) : undefined;
+  let sandboxChecking = !!linuxTools && !refused;
+  const sandboxState = (): SandboxState =>
+    sandboxChecking
+      ? { state: "checking", ...(sandboxFailure ? { failed: sandboxFailure } : {}) }
+      : (sandboxFailure ?? { state: "ready" });
   // Antigravity's own place in Spaka's data: its settings, its sign-in, its conversations (Q796).
   const agyHome = process.env.SPAKA_AGY_HOME || join(userData, "antigravity");
   // On Linux, Spaka's sandbox (ADR 0025), tried at once and in the background: a
@@ -609,6 +630,14 @@ async function main() {
           hidden,
           checkDir: userData,
           node: { executable: process.execPath, readable: [appBundle()] },
+          onState: (state) => {
+            // A check's stand-in for a refused sandbox is all the interface hears.
+            if (refused) return;
+            sandboxChecking = state.state === "checking";
+            if (state.state === "failed") sandboxFailure = state;
+            if (state.state === "ready") sandboxFailure = undefined;
+            ipc.emit("sandbox:changed", sandboxState());
+          },
         });
         confine.check().catch((error: Error) => {
           console.error(`Spaka's sandbox: ${error.message}`);
@@ -1180,11 +1209,17 @@ async function main() {
     if (current) comments.clear(current.id);
     return commentsChanged([]);
   };
+  /** No sandbox, no agent (Q816): every way to start or resume it asks first, before anything is changed. */
+  const withSandbox = () => {
+    if (sandboxFailure) throw new SandboxRefused(sandboxFailure.words);
+  };
   const sendComments = () => {
     if (!current) return;
     const list = comments.list(current.id);
     if (!list.length) return;
     if (agent.isWorking(current.id)) throw new Error(t.editing.busy);
+    // The comments are kept until they can be sent.
+    withSandbox();
     const message = commentsMessage(list);
     discardComments();
     sendMessage(current, message.shown, message.forAgent);
@@ -1492,6 +1527,14 @@ async function main() {
     if (typeof url !== "string" || !/^https?:\/\//i.test(url)) throw new Error("Only a web address can be opened.");
     if (!env.background) void shell.openExternal(url);
   });
+  ipc.handle("sandbox:state", () => sandboxState());
+  ipc.handle("sandbox:check", async () => {
+    if (refused) {
+      ipc.emit("sandbox:changed", { state: "checking", ...(sandboxFailure ? { failed: sandboxFailure } : {}) });
+      ipc.emit("sandbox:changed", sandboxState());
+    } else await linux?.confine.check(true).catch(() => {});
+    return sandboxState();
+  });
   // Asked by Settings › Accounts alone: a locked keyring may ask the maker to unlock it (Q820).
   ipc.handle("app:keyring", () => vault.keyring());
   ipc.handle("app:info", () => ({
@@ -1751,6 +1794,8 @@ async function main() {
   ipc.handle("conversation:send", async (text, settings) => {
     const message = text.trim();
     if (!message) return;
+    // Before a new website is made or a waiting agent answered.
+    withSandbox();
     // While the agent waits, what the maker types answers it (Q284).
     const waiting = current && agent.waitingFor(current.id);
     // A secret is given in its card only: words typed meanwhile, which may hold it, stay in the box (Q559).
@@ -1811,6 +1856,7 @@ async function main() {
   });
   /** A message to the agent: `shown` in the conversation, `forAgent` what the agent receives. */
   function sendMessage(project: ProjectInfo, shown: string, forAgent: string) {
+    withSandbox();
     // What the maker changed by hand since the last version is kept apart.
     if (history?.projectId === project.id) {
       history.store.snapshot(history.store.list().length ? "outside" : "start", "");
@@ -1826,12 +1872,14 @@ async function main() {
   ipc.handle("conversation:stop", () => current && agent.stop(current.id));
   ipc.handle("conversation:answer", (cardId, answer) => {
     if (!current) return;
+    withSandbox();
     editor.leaveRecord();
     agent.answer(current.id, cardId, answer, notesFor(current.id).take());
   });
   ipc.handle("agent:waiting", () => agent.waiting());
   ipc.handle("conversation:approve-plan", (cardId) => {
     if (!current) return;
+    withSandbox();
     editor.leaveRecord();
     agent.settlePlan(current.id, cardId, { approved: true }, notesFor(current.id).take());
   });
@@ -1842,6 +1890,8 @@ async function main() {
     const project = current;
     if (!project) return;
     if (agent.isWorking(project.id)) return t.adaptation.busy;
+    // Said in the bar, as busy is, before the adaptation's state moves on.
+    if (sandboxFailure) return new SandboxRefused(sandboxFailure.words).message;
     const root = project.path;
     const state = readAdaptation(root);
     if (!state) return;
@@ -2229,6 +2279,7 @@ async function main() {
   });
   ipc.handle("secrets:provide", (cardId, value) => {
     if (!current) throw new Error("No project is open.");
+    withSandbox();
     const card = agent.waitingFor(current.id);
     if (!card || card.id !== cardId || !("purpose" in card))
       throw new Error("The agent no longer asks for this secret.");

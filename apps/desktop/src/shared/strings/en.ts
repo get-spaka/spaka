@@ -468,6 +468,40 @@ export const en = {
       codeRefused: "Google didn't take that code. Sign in again for a new one.",
     },
   },
+  /** Spaka's sandbox does not start on Linux (Q816, Q819). */
+  sandbox: {
+    title: "The agent can't work on this computer",
+    lead: "Spaka runs the agent's commands and your websites' server code in a sandbox, so they can't reach the rest of your computer, and the sandbox doesn't start. Your websites and apps are all in the sidebar: you can still open them and change them by hand.",
+    causes: {
+      apparmor: {
+        title: "AppArmor refused it: Spaka's profile isn't loaded.",
+        fix: "Reinstall Spaka in a terminal, which loads it again, then check again:",
+      },
+      namespaces: {
+        title: "This computer doesn't let programs make a sandbox.",
+        fix: "Its system turns off the user namespaces the sandbox needs. Whoever manages this computer can turn them back on, then check again.",
+      },
+      missing: {
+        title: "The sandbox is missing from this copy of Spaka.",
+        fix: "Reinstall Spaka in a terminal, then check again:",
+      },
+      other: {
+        title: "The sandbox didn't start, or didn't hold.",
+        fix: "Spaka runs nothing without it. Reinstall Spaka in a terminal, then check again; if it's still refused, its words below say why:",
+      },
+    },
+    said: "The sandbox said:",
+    checkAgain: "Check again",
+    checkAgainTip: "Try Spaka's sandbox again",
+    checking: "Checking…",
+    copy: "Copy",
+    copied: "Copied",
+    copyTip: "Copy the command, to paste it in a terminal",
+    bar: "Spaka's sandbox doesn't start, so neither the agent nor server code can run. You can still edit by hand.",
+    howToFix: "How to fix…",
+    howToFixTip: "What stopped the sandbox, and how to repair it",
+    close: "Close",
+  },
   /** An account that no longer works, on the start screen and over the message box (Q774-Q776). */
   trouble: {
     noneTitle: "Connect your AI",

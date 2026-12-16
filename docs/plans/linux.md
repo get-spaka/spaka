@@ -2,14 +2,14 @@
 
 Plan for the issue [get-spaka/spaka#200](https://github.com/get-spaka/spaka/issues/200), "Build and distribute Spaka on Linux". Decisions Q814-Q817 (`docs/v2.0-decisions.md`, section "Linux").
 
-## Status (2026-12-15): slices 0 to 2 done, the server modules and every agent confined on Linux; slice 3 designed (Q819, Q820)
+## Status (2026-12-15): slices 0 to 3 built, the server modules and every agent confined on Linux, the app at home there (Q819, Q820)
 
 | Slice | Done | Commits |
 |---|---|---|
 | 0. The spike: the confinement on real Ubuntu runners | 2026-12-14 | branch `spike/linux-sandbox` (not merged), [report](../spikes/linux-sandbox.md), [ADR 0025](../adr/0025-on-linux-spakas-own-bubblewrap-confines.md) |
 | 1. The sandbox, for the server modules and the Pi harness | 2026-12-14 | #217 (8e49249b) |
 | 2. Claude and Antigravity under it | 2026-12-15 | #219 (44b5b5d1), with the skills fix #220 (6458ebe8) |
-| 3. The app at home on Linux: window, words, keyring | | |
+| 3. The app at home on Linux: window, words, keyring | 2026-12-15 | #223, #224, #225 (stack, not merged yet) |
 | 4. The .deb, installed and checked by CI | | |
 | 5. The apt repository and the release | | |
 | 6. The site, the help, the agent's own help (merged after 0.3.0) | | |
@@ -73,7 +73,7 @@ electron-builder's `.deb` already installs an AppArmor profile for `/opt/Spaka/s
 
 **One seam.** Windows already has `Confine` (`agent/windows-sandbox.ts`): a program, its arguments and the folders it needs go in, the command to start comes out. Linux gives a second implementation, `agent/linux-sandbox.ts`. The places that branch on the system (`pi/shell.ts`, `acp/spawn.ts`, `preview/server-process.ts`) take a `Confine` when given one. `sandboxAvailable`, which meant "macOS", is now `seatbeltAvailable`. A command is still a program and its arguments: a small static launcher (`native/linux-sandbox/launch.c`) closes what Spaka's process has open, opens the filter, then becomes `bwrap`.
 
-**The check at start-up (Q816).** Spaka runs a real confined command: write inside, fail to write and read outside, fail to open a Unix socket. For Claude, the check goes through the shell its binary really uses, and no command is granted before it passed. Finding the file is not enough, since on Ubuntu the program is there and refused. The result is kept for the session, and a check that failed is run again before the next program (slice 1). Slice 3's screen adds "Check again", and runs it when a confined program fails to start, since an update can change the answer under a running app (see Updates): until then that program only fails, with `bwrap`'s own words.
+**The check at start-up (Q816).** Spaka runs a real confined command: write inside, fail to write and read outside, fail to open a Unix socket. For Claude, the check goes through the shell its binary really uses, and no command is granted before it passed. Finding the file is not enough, since on Ubuntu the program is there and refused. The result is kept for the session, and a check that failed is run again before the next program (slice 1). Slice 3's screen adds "Check again" (Q819). A check that held is kept for the session: an update under the running app that unloads the profile would make every program fail with `bwrap`'s own words, with no screen. Slice 4 keeps that from happening (the profile of Spaka's `bwrap`, and nothing unloaded during an upgrade) rather than checking again at each failure, and its CI job runs a command after an update with the app open.
 
 **A folder that does not exist yet.** macOS's rules go by path; a mount covers only what is there when the program starts. Antigravity's CLI lives as long as the session: started before the first `add_package`, it could write the new `node_modules` (ADR 0013). Slice 0 confirmed it. And a mount follows the folder, not its path: removed and made again while the CLI runs, the new folder is writable. Spaka makes the folder before it starts any confined program, refuses to start one when a link stands in its place and says why, and starts the CLI again when the folder has been replaced (its inode changed).
 

@@ -31,6 +31,11 @@ export type Environment = {
    * vault answers as Chromium's built-in key does, and Spaka's own key seals the secrets (Q820).
    */
   noKeyring: boolean;
+  /**
+   * A check of a computer where Spaka's sandbox does not start (SPAKA_SANDBOX_REFUSES, the sandbox's words):
+   * in background mode, on every system, the interface hears that it failed, at start-up and at each check (Q819).
+   */
+  sandboxRefuses: string | undefined;
   /** A recorded agent stream to play back instead of running the agent. */
   agentReplay: string | undefined;
   /** How much faster than recorded a playback runs. */
@@ -99,6 +104,7 @@ export function readEnvironment(
     agentConfigDir: env.SPAKA_AGENT_CONFIG_DIR || undefined,
     // Background mode alone: a real launch never seals the maker's secrets a check's way.
     noKeyring: env.SPAKA_BACKGROUND === "1" && env.SPAKA_NO_KEYRING === "1",
+    sandboxRefuses: env.SPAKA_SANDBOX_REFUSES || undefined,
     agentReplay: env.SPAKA_AGENT_REPLAY || undefined,
     agentReplaySpeed: Number(env.SPAKA_AGENT_REPLAY_SPEED) || 4,
     imagesFixture: env.SPAKA_IMAGES_FIXTURE || undefined,
