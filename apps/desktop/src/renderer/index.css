@@ -7,8 +7,9 @@
 /* The interface follows the appearance chosen in General (Q330), which Electron's
    nativeTheme turns into prefers-color-scheme. */
 @custom-variant dark (@media (prefers-color-scheme: dark));
-/* Windows: the window's own buttons sit at the top right, over the interface; macOS's at the top left. */
-@custom-variant win (&:where(.platform-win, .platform-win *));
+/* Windows and Linux: the window's own buttons are drawn over the interface, where the system puts them
+   (at the top right on Windows, on either side on Linux); macOS's traffic lights at the top left. */
+@custom-variant overlay (&:where(.platform-overlay, .platform-overlay *));
 
 /* shadcn/ui tokens (neutral), with Spaka's own: warning, success, scrim and the settings' panel.
    Primary is the violet of Spaka's icon (#817FCC), a little deeper for white labels (Q341): the same
@@ -166,6 +167,17 @@
   background-color: color-mix(in oklab, var(--foreground) 32%, transparent);
 }
 
+/* The room a top bar keeps for those buttons, read from the window's own title bar area: what lies
+   right of it (pr-controls-*), or left of it (pl-controls-*), or the bar's own padding if it is more. */
+@utility pr-controls-* {
+  padding-right: max(
+    calc(var(--spacing) * --value(integer)),
+    calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + var(--spacing) * 1.5)
+  );
+}
+@utility pl-controls-* {
+  padding-left: max(calc(var(--spacing) * --value(integer)), calc(env(titlebar-area-x, 0px) + var(--spacing) * 1.5));
+}
 @utility drag-region {
   -webkit-app-region: drag;
 }

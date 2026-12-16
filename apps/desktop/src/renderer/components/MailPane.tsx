@@ -49,7 +49,7 @@ export function MailPane({ shown }: { shown: ShownMail }) {
   ];
   return (
     <main data-testid="mail-pane" data-id={mail.id} className="flex min-h-0 min-w-0 flex-1 flex-col bg-muted/40">
-      <div className="drag-region flex h-13 shrink-0 items-center gap-2 border-b bg-background px-3 win:pr-36">
+      <div className="drag-region flex h-13 shrink-0 items-center gap-2 border-b bg-background px-3 overlay:pr-controls-3">
         <span className="truncate text-xs text-muted-foreground">{t.content.mails.label}</span>
         <span className="text-xs text-muted-foreground">·</span>
         <span data-testid="mail-position" className="shrink-0 text-xs text-muted-foreground">

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { slow, until } from "../apps/desktop/src/main/test-wait.ts";
-import { type LaunchedApp, launchApp } from "./app.ts";
+import { type LaunchedApp, launchApp, SHOWN } from "./app.ts";
 
 // The start screen (Q245, Q249, Q263, Q264): with no website open, the sidebar
 // and one large panel of templates. Chips filter them, originals first with
@@ -37,6 +37,49 @@ describe("the start screen", () => {
   });
   afterAll(async () => {
     await launched?.close();
+  });
+
+  test("the top bar leaves the window's own buttons free, on whichever side the system draws them", async () => {
+    const w = launched.window;
+    const measure = () =>
+      w.getByTestId("start").evaluate((start) => {
+        // The window's title bar where the system draws its buttons over the page (not in TypeScript's DOM yet).
+        type Overlay = { visible: boolean; getTitlebarAreaRect(): DOMRect };
+        const overlay = (navigator as Navigator & { windowControlsOverlay?: Overlay }).windowControlsOverlay;
+        const area = overlay?.visible ? overlay.getTitlebarAreaRect() : undefined;
+        const top = start.firstElementChild as HTMLElement;
+        const box = top.getBoundingClientRect();
+        const style = getComputedStyle(top);
+        return {
+          drawn: document.documentElement.classList.contains("platform-overlay"),
+          area: area && { left: area.x, right: area.x + area.width },
+          // Where the bar's own content may go, in the window's coordinates.
+          content: {
+            left: box.left + Number.parseFloat(style.paddingLeft),
+            right: box.right - Number.parseFloat(style.paddingRight),
+          },
+        };
+      });
+    const fits = (bar: Awaited<ReturnType<typeof measure>>) => {
+      // Windows and Linux draw the window's buttons over the interface; macOS keeps its traffic lights apart.
+      expect(bar.drawn).toBe(process.platform !== "darwin");
+      // A window shown has the title bar area to read; where the buttons are drawn, the content stays inside it.
+      if (bar.drawn && SHOWN) expect(bar.area).toBeDefined();
+      if (bar.area) {
+        expect(bar.content.right).toBeLessThanOrEqual(bar.area.right);
+        expect(bar.content.left).toBeGreaterThanOrEqual(bar.area.left);
+      }
+    };
+    // Beside the sidebar, the bar meets the window's right edge only.
+    fits(await measure());
+    // The sidebar hidden, it meets the left edge too, where Linux may put the buttons.
+    await w.getByLabel("Hide the sidebar").click();
+    await until(async () => (await w.getByTestId("sidebar").count()) === 0);
+    const alone = await measure();
+    fits(alone);
+    if (alone.area) expect(alone.content.left).toBeGreaterThan(0);
+    await w.getByLabel("Show the sidebar").click();
+    await w.getByTestId("sidebar").waitFor();
   });
 
   test("the templates, by name, and a chip per category they have", async () => {

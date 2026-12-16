@@ -48,8 +48,8 @@ export function AccountsPanel({
     <section data-testid="accounts-panel" className="relative flex min-w-0 flex-1 flex-col bg-background">
       <div
         className={cn(
-          "drag-region flex h-13 shrink-0 items-center gap-2 win:pr-36",
-          sidebarOpen ? "px-4" : "pr-4 pl-20 win:pl-4",
+          "drag-region flex h-13 shrink-0 items-center gap-2 overlay:pr-controls-4",
+          sidebarOpen ? "px-4" : "pr-4 pl-20 overlay:pl-controls-4",
         )}
       >
         {!sidebarOpen && <ExpandSidebarButton onClick={onExpandSidebar} waiting={othersWaiting} />}

@@ -2,13 +2,13 @@
 
 Plan for the issue [get-spaka/spaka#200](https://github.com/get-spaka/spaka/issues/200), "Build and distribute Spaka on Linux". Decisions Q814-Q817 (`docs/v2.0-decisions.md`, section "Linux").
 
-## Status (2026-12-14): slices 0 to 2 done, the server modules and every agent confined on Linux
+## Status (2026-12-15): slices 0 to 2 done, the server modules and every agent confined on Linux; slice 3 designed (Q819, Q820)
 
 | Slice | Done | Commits |
 |---|---|---|
 | 0. The spike: the confinement on real Ubuntu runners | 2026-12-14 | branch `spike/linux-sandbox` (not merged), [report](../spikes/linux-sandbox.md), [ADR 0025](../adr/0025-on-linux-spakas-own-bubblewrap-confines.md) |
 | 1. The sandbox, for the server modules and the Pi harness | 2026-12-14 | #217 (8e49249b) |
-| 2. Claude and Antigravity under it | 2026-12-14 | branch `feat/linux-agents` |
+| 2. Claude and Antigravity under it | 2026-12-15 | #219 (44b5b5d1), with the skills fix #220 (6458ebe8) |
 | 3. The app at home on Linux: window, words, keyring | | |
 | 4. The .deb, installed and checked by CI | | |
 | 5. The apt repository and the release | | |
@@ -20,7 +20,7 @@ Plan for the issue [get-spaka/spaka#200](https://github.com/get-spaka/spaka/issu
 - **Q814**: a `.deb` alone for the first version: Ubuntu 24.04 and later, Debian 13, Linux Mint 22.
 - **Q815**: updates come from an apt repository of Spaka's own, signed, on R2. The app installs nothing itself.
 - **Q816**: where the sandbox does not start, no agent and no server modules. Spaka says so and how to repair it; editing by hand stays.
-- **Q817**: without a keyring, the keys and sign-ins Spaka keeps stay in memory until it quits, never written, and Spaka says so. Two sign-ins are not Spaka's to keep: Claude's and Antigravity's programs write their own in a file of Spaka's data, keyring or not. Spaka's words must not promise otherwise.
+- **Q817**: without a keyring, the keys and sign-ins Spaka keeps stay in memory until it quits, never written, and Spaka says so. **Replaced by Q820** (2026-12-15): they are written all the same, encrypted with a key of Spaka's own in its data, and Settings › Accounts says that a keyring protects them better. Two sign-ins are not Spaka's to keep: Claude's and Antigravity's programs write their own in a file of Spaka's data, keyring or not. Spaka's words must not promise otherwise.
 
 Taken as defaults, to object to when reading this plan:
 
@@ -124,9 +124,9 @@ Ends with a report in `docs/spikes/linux-sandbox.md` and an ADR that amends 0007
 
 ### 3. The app at home on Linux
 
-- **Visual proposals first** (AGENTS.md), two screens: the sandbox does not start, with what to do (Q816); no keyring (Q817). Matt picks.
+- **Visual proposals first** (AGENTS.md), two screens: the sandbox does not start, with what to do (Q816); no keyring (Q817). Matt picked on 2026-12-15, in the artifact "Spaka on Linux: sandbox and keyring": the whole start screen, and a bar in a website that opens it (Q819); the keys kept in a file all the same, with a note in Settings › Accounts (Q820).
 - The agent and the server modules refused without the sandbox, each with its reason; editing by hand, the theme and the export of a website without server modules still work. A static export runs each page's `load` (Q503): refused too, with that reason, when a page has one.
-- Where no keyring answers, secrets stay in memory. Electron's own answers do not tell: Spaka seals a word at start-up, and one that begins with `v10` was sealed with the key everybody has (slice 0). Then no file is written, and an existing one is left alone. It is the vault (`index.ts`) that knows, for `sealed.ts` and for `git-sync.ts`, which writes a repository's token itself.
+- Where no keyring answers, the vault (`index.ts`) encrypts with a key of Spaka's own: 32 random bytes in a file of its data, mode 0600, under every confined program's hidden home. Electron's own answers do not tell: Spaka seals a word at start-up, and one that begins with `v10` was sealed with the key everybody has (slice 0). A file sealed either way is read by its first bytes, so that a keyring installed later takes the next writes. Every secret goes through the vault (`sealed.ts`, `git-sync.ts` included).
 - The window's buttons: on Linux the desktop puts them left or right. The room is read from `env(titlebar-area-*)` rather than fixed at 144 pixels.
 - `SYSTEM_NAME` and `FILE_MANAGER` for Linux, in the interface and the menus.
 

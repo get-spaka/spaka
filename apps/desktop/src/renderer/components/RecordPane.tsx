@@ -303,7 +303,7 @@ export function RecordBar({
   end?: React.ReactNode;
 }) {
   return (
-    <div className="drag-region flex h-13 shrink-0 items-center gap-2 border-b bg-background px-3 win:pr-36">
+    <div className="drag-region flex h-13 shrink-0 items-center gap-2 border-b bg-background px-3 overlay:pr-controls-3">
       <span className="truncate text-xs text-muted-foreground">{label}</span>
       <span className="text-xs text-muted-foreground">·</span>
       <span data-testid="record-position" className="shrink-0 text-xs text-muted-foreground">
