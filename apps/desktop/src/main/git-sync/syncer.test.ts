@@ -11,6 +11,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } fr
 import type { GitSyncStatus } from "../../shared/ipc";
 import type { Vault } from "../connectors/connectors";
 import { History } from "../history/history";
+import { slow } from "../test-wait";
 import type { Identity } from "./engine";
 import { GitSync } from "./git-sync";
 import { COMMIT_WORDS, commitMessage, Syncer, tooLarge } from "./syncer";
@@ -27,11 +28,11 @@ let server: GitServer;
 beforeAll(async () => {
   root = mkdtempSync(join(tmpdir(), "spaka-git-syncer-"));
   server = await gitServer(join(root, "served"));
-});
+}, slow(60_000));
 afterAll(async () => {
   await server?.close();
   rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
-});
+}, slow(60_000));
 
 const sh = (cwd: string, ...args: string[]) =>
   execFileSync(
@@ -75,16 +76,18 @@ beforeEach(() => {
   write(".spaka/project.json", JSON.stringify({ id: project.id, name: "Bakery" }));
   write("pages/index.liquid", "<h1>A bakery</h1>\n<p>Open every day</p>\n<p>Call us</p>\n");
   write("theme.css", ":root{}\n");
-});
+}, slow(60_000));
 afterEach(() => {
   rmSync(project.path, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   rmSync(data, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
-});
+}, slow(60_000));
 
 const engines: [string, FoundGit | null][] = [["isomorphic-git", null]];
 if (system) engines.unshift(["the maker's git", system]);
 
-describe.each(engines)("%s", (_, git) => {
+// A test here runs git a dozen times against a served repository: on a computer busy with the whole run, longer
+// than a test's five seconds there. Its limit, and its hooks', ends what is stuck, not what is slow (Q818).
+describe.each(engines)("%s", { timeout: slow(60_000) }, (_, git) => {
   /** A project connected to its repository and open, its history and its sync at work. */
   const open = async (options: { url?: string; connect?: boolean } = {}) => {
     const gitSync = new GitSync({
