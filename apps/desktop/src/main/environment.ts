@@ -26,6 +26,11 @@ export type Environment = {
    * signed in once, while their app data stays temporary.
    */
   agentConfigDir: string | undefined;
+  /**
+   * A check of a Linux computer without a keyring (SPAKA_NO_KEYRING): in background mode, the system's
+   * vault answers as Chromium's built-in key does, and Spaka's own key seals the secrets (Q820).
+   */
+  noKeyring: boolean;
   /** A recorded agent stream to play back instead of running the agent. */
   agentReplay: string | undefined;
   /** How much faster than recorded a playback runs. */
@@ -92,6 +97,8 @@ export function readEnvironment(
     dataDir: env.SPAKA_DATA_DIR || undefined,
     projectsDir: env.SPAKA_PROJECTS_DIR || join(documents, "Spaka"),
     agentConfigDir: env.SPAKA_AGENT_CONFIG_DIR || undefined,
+    // Background mode alone: a real launch never seals the maker's secrets a check's way.
+    noKeyring: env.SPAKA_BACKGROUND === "1" && env.SPAKA_NO_KEYRING === "1",
     agentReplay: env.SPAKA_AGENT_REPLAY || undefined,
     agentReplaySpeed: Number(env.SPAKA_AGENT_REPLAY_SPEED) || 4,
     imagesFixture: env.SPAKA_IMAGES_FIXTURE || undefined,

@@ -190,6 +190,7 @@ import { hasDarkMode, readTheme, type ThemeMode, type ThemeValues, themeColors, 
 import { TipOverlay } from "./tip-overlay";
 import { opensTour, type TourMoment } from "./tour";
 import { Updates, updatedSince } from "./update";
+import { type KeyringVault, linuxVault } from "./vault";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const env = readEnvironment(process.env, app.getPath("documents"));
@@ -676,16 +677,23 @@ async function main() {
   );
   // Secrets are encrypted by the system keychain. A background launch is a
   // check: it never touches the keychain, which could show a dialog.
-  const vault: Vault = env.background
+  const system: Vault = env.background
     ? {
-        encrypt: async (text) => Buffer.from(`check:${Buffer.from(text).toString("base64")}`),
-        decrypt: async (data) => Buffer.from(data.toString().replace(/^check:/, ""), "base64").toString(),
+        // Chromium's prefix when no keyring answers, for a check of that computer (Q820).
+        encrypt: async (text) =>
+          Buffer.from(`${env.noKeyring ? "v10" : ""}check:${Buffer.from(text).toString("base64")}`),
+        decrypt: async (data) => Buffer.from(data.toString().replace(/^(v10)?check:/, ""), "base64").toString(),
       }
     : {
         encrypt: (text) => safeStorage.encryptStringAsync(text),
         // Data encrypted by the synchronous API of earlier versions is read too.
         decrypt: async (data) => (await safeStorage.decryptStringAsync(data)).result,
       };
+  // On Linux without a keyring, a key of Spaka's own, in its data, hidden from every confined program (Q820).
+  const vault: KeyringVault =
+    process.platform === "linux" || env.noKeyring
+      ? linuxVault(system, join(userData, "vault-key"))
+      : { ...system, keyring: async () => true };
   const connectors = new Connectors(userData, vault);
   // Each website's management token, for its published site (Q183).
   const tokens = new ManagementTokens(userData, vault);
@@ -1484,6 +1492,8 @@ async function main() {
     if (typeof url !== "string" || !/^https?:\/\//i.test(url)) throw new Error("Only a web address can be opened.");
     if (!env.background) void shell.openExternal(url);
   });
+  // Asked by Settings › Accounts alone: a locked keyring may ask the maker to unlock it (Q820).
+  ipc.handle("app:keyring", () => vault.keyring());
   ipc.handle("app:info", () => ({
     version: app.getVersion(),
     sendsStatistics: app.isPackaged && !!APTABASE_KEY,

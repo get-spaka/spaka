@@ -1039,6 +1039,8 @@ export type Invokes = {
   "app:update-state": () => UpdateState;
   /** Quits and opens the downloaded version (Q378). */
   "app:restart-to-update": () => void;
+  /** Whether a keyring keeps the key of Spaka's secrets; on Linux without one, Spaka's own key does (Q820). */
+  "app:keyring": () => boolean;
   /** Opens the settings panel over the window (Q123), at a page. */
   "settings:open": (page?: SettingsPage) => void;
   "settings:get": () => AppSettings;
@@ -1478,6 +1480,7 @@ export const channels = {
     "app:open-link",
     "app:update-state",
     "app:restart-to-update",
+    "app:keyring",
     "settings:open",
     "settings:get",
     "settings:set",
