@@ -11,6 +11,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } fr
 import type { GitSyncStatus } from "../../shared/ipc";
 import type { Vault } from "../connectors/connectors";
 import { History } from "../history/history";
+import { slow } from "../test-wait";
 import type { Identity } from "./engine";
 import { GitSync } from "./git-sync";
 import { COMMIT_WORDS, commitMessage, Syncer, tooLarge } from "./syncer";
@@ -84,7 +85,9 @@ afterEach(() => {
 const engines: [string, FoundGit | null][] = [["isomorphic-git", null]];
 if (system) engines.unshift(["the maker's git", system]);
 
-describe.each(engines)("%s", (_, git) => {
+// A test here runs git a dozen times against a served repository: on a computer busy with the whole run, longer
+// than a test's usual five seconds. Its limit ends what is stuck, not what is slow (Q818).
+describe.each(engines)("%s", { timeout: slow(60_000) }, (_, git) => {
   /** A project connected to its repository and open, its history and its sync at work. */
   const open = async (options: { url?: string; connect?: boolean } = {}) => {
     const gitSync = new GitSync({
