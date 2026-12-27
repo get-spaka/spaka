@@ -34,6 +34,7 @@ import {
 import { useCommands } from "../hooks/useCommand";
 import { useAppSettings, useSandbox } from "../hooks/useMain";
 import { spaka } from "../lib/bridge";
+import { signInErrorSettled } from "../lib/sign-in-error";
 import { t } from "../lib/strings";
 import { cn } from "../lib/utils";
 import { ModelOptions } from "../settings/model";
@@ -96,6 +97,8 @@ export function Conversation({
   });
   // Before the first message there is no project yet: the choice waits for it.
   const [newSettings, setNewSettings] = useNewSettings(status);
+  // Read here, not in the messages: a settled error would show an instant each time they come back.
+  const { claudeSignedInAt } = useAppSettings();
   const working = isWorking(items);
   // The agent waits for the maker's answer: editing comes back, and the message box answers (Q284, Q294).
   const waiting = isWaiting(items);
@@ -234,7 +237,7 @@ export function Conversation({
               <p className="max-w-72 text-sm text-muted-foreground">{t.conversation.emptyText}</p>
             </div>
           ) : (
-            <Messages items={items} />
+            <Messages items={items} claudeSignedInAt={claudeSignedInAt} />
           )}
 
           {adaptation && (adaptation.chosen || !working) && <AdaptationBar state={adaptation} working={working} />}
@@ -427,7 +430,7 @@ export function MessageBox({
   );
 }
 
-function Messages({ items }: { items: ConversationItem[] }) {
+function Messages({ items, claudeSignedInAt }: { items: ConversationItem[]; claudeSignedInAt: number }) {
   const style = useAppSettings().outputStyle;
   const working = isWorking(items);
   const scroller = useRef<HTMLDivElement>(null);
@@ -476,12 +479,17 @@ function Messages({ items }: { items: ConversationItem[] }) {
               )}
             </div>
           );
+        // Claude signed in to since: the error is no longer true. What the agent had begun reads as stopped.
+        const settled = signInErrorSettled(item, claudeSignedInAt);
+        if (settled && !item.parts.length) return null;
         return (
           <div key={item.id} data-testid="agent-message" data-status={item.status} className="space-y-1.5 text-sm">
             <AgentParts parts={item.parts} working={item.status === "working"} style={style} />
             {item.status === "working" && <Thinking parts={item.parts} />}
-            {item.status === "stopped" && <p className="text-xs text-muted-foreground">{t.conversation.stopped}</p>}
-            {item.status === "failed" && item.error && (
+            {(item.status === "stopped" || settled) && (
+              <p className="text-xs text-muted-foreground">{t.conversation.stopped}</p>
+            )}
+            {item.status === "failed" && item.error && !settled && (
               <p data-testid="agent-error" className="text-xs text-destructive">
                 {item.error}
               </p>

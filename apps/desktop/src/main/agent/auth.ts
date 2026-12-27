@@ -6,8 +6,8 @@ import { type ChildProcess, execFile, spawn } from "node:child_process";
 import type { SignInMethod } from "../../shared/ipc";
 import { Sealed, type Vault } from "../sealed";
 
-/** What the binary says about its sign-in (`auth status --json`). */
-export type AuthState = { loggedIn: boolean; method: string };
+/** What the binary says about its sign-in (`auth status --json`); `unsure` when it gave no answer, taken as signed out. */
+export type AuthState = { loggedIn: boolean; method: string; unsure?: true };
 
 export type { Vault };
 
@@ -25,7 +25,8 @@ export class AgentAuth {
       env: () => Record<string, string>;
       keyFile: string;
       vault: Vault;
-      onChange: () => void;
+      /** `made`: a sign-in just finished, or a key was given. */
+      onChange: (made?: boolean) => void;
     },
   ) {
     // The key is kept as its text alone.
@@ -91,7 +92,7 @@ export class AgentAuth {
       this.login = undefined;
       this.signInUrl = undefined;
       this.signInFailed = code !== 0 && signal !== "SIGTERM";
-      this.deps.onChange();
+      this.deps.onChange(code === 0);
     });
     this.deps.onChange();
   }
@@ -111,7 +112,7 @@ export class AgentAuth {
 
   setApiKey(key: string | null) {
     this.key.set(key?.trim() || undefined);
-    this.deps.onChange();
+    this.deps.onChange(this.hasApiKey);
   }
 
   private apiKey(): string | undefined {
@@ -124,7 +125,7 @@ export function parseAuthStatus(stdout: string): AuthState {
     const raw = JSON.parse(stdout);
     return { loggedIn: raw?.loggedIn === true, method: typeof raw?.authMethod === "string" ? raw.authMethod : "none" };
   } catch {
-    return { loggedIn: false, method: "none" };
+    return { loggedIn: false, method: "none", unsure: true };
   }
 }
 

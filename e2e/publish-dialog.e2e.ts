@@ -74,18 +74,24 @@ describe("the Publish dialog at spaka.page", () => {
     await w.getByTestId("spaka-check-email").waitFor();
     expect(await w.getByTestId("spaka-check-email").textContent()).toContain("We sent a link to maker@example.com.");
     await launched.capture("publish-spaka-check-email");
-    hosting.confirm();
-    // Screen F: the build's steps, then the upload's, the dialog kept open meanwhile.
-    await w.getByTestId("spaka-publishing").waitFor();
-    await until(
-      async () =>
-        (await w.locator('[data-testid="spaka-step"][data-step="upload"]').getAttribute("data-state")) === "running",
-      30_000,
-    );
-    expect(await w.locator('[data-testid="spaka-step"][data-step="pages"]').getAttribute("data-state")).toBe("done");
-    await launched.capture("publish-spaka-steps");
-    await w.keyboard.press("Escape");
-    expect(await w.getByTestId("export-dialog").count()).toBe(1);
+    // Held until Escape is pressed: published meanwhile, the dialog would close on it.
+    const release = hosting.hold();
+    try {
+      hosting.confirm();
+      // Screen F: the build's steps, then the upload's, the dialog kept open meanwhile.
+      await w.getByTestId("spaka-publishing").waitFor();
+      await until(
+        async () =>
+          (await w.locator('[data-testid="spaka-step"][data-step="upload"]').getAttribute("data-state")) === "running",
+        30_000,
+      );
+      expect(await w.locator('[data-testid="spaka-step"][data-step="pages"]').getAttribute("data-state")).toBe("done");
+      await launched.capture("publish-spaka-steps");
+      await w.keyboard.press("Escape");
+      expect(await w.getByTestId("export-dialog").count()).toBe(1);
+    } finally {
+      release();
+    }
     await w.getByTestId("spaka-success").waitFor({ timeout: slow(30_000) });
     expect(await w.getByTestId("spaka-url").textContent()).toBe("bakery.spaka.page");
     expect(await w.getByTestId("spaka-qr").locator("svg").count()).toBe(1);
@@ -119,10 +125,16 @@ describe("the Publish dialog at spaka.page", () => {
   test("Cancel stops publishing; the website online stays as it was", async () => {
     await w.getByTestId("export-open").click();
     await w.getByTestId("publish-popover-details").click();
-    await w.getByTestId("spaka-update").click();
-    await w.getByTestId("spaka-publishing").waitFor();
-    await w.getByTestId("spaka-cancel-publish").click();
-    await w.getByTestId("spaka-online").waitFor({ timeout: slow(30_000) });
+    // Held until it is stopped: a quick publish would be over before Cancel is pressed.
+    const release = hosting.hold();
+    try {
+      await w.getByTestId("spaka-update").click();
+      await w.getByTestId("spaka-publishing").waitFor();
+      await w.getByTestId("spaka-cancel-publish").click();
+      await w.getByTestId("spaka-online").waitFor({ timeout: slow(30_000) });
+    } finally {
+      release();
+    }
     expect(await w.getByTestId("export-error").textContent()).toBe(
       "Publishing was stopped. The version online is the one before.",
     );

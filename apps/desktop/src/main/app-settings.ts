@@ -53,6 +53,7 @@ export function chosenFrom(data: unknown): Partial<AppSettings> {
   if (typeof d.notifyDone === "boolean") chosen.notifyDone = d.notifyDone;
   if (typeof d.tourSeen === "boolean") chosen.tourSeen = d.tourSeen;
   if (typeof d.welcomeSeen === "boolean") chosen.welcomeSeen = d.welcomeSeen;
+  if (typeof d.claudeSignedInAt === "number" && d.claudeSignedInAt > 0) chosen.claudeSignedInAt = d.claudeSignedInAt;
   const projectOrder = oneOf(PROJECT_ORDERS, d.projectOrder);
   if (projectOrder) chosen.projectOrder = projectOrder;
   if (typeof d.namingModel === "string" && d.namingModel.trim())

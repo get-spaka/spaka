@@ -107,6 +107,8 @@ export type ConversationItem =
       status: TurnStatus;
       error?: string;
       at: number;
+      /** When the turn failed; not kept before 0.2.1. */
+      failedAt?: number;
     }
   | { kind: "notice"; id: string; text: string; at: number; action?: NoticeAction };
 
@@ -115,7 +117,7 @@ export type ConversationEvent =
   | { type: "text"; text: string }
   | { type: "thinking"; text: string }
   | { type: "activity"; activity: Activity }
-  | { type: "turn-end"; status: Exclude<TurnStatus, "working">; error?: string }
+  | { type: "turn-end"; status: Exclude<TurnStatus, "working">; error?: string; at?: number }
   | { type: "notice"; id: string; text: string; at: number; action?: NoticeAction }
   /** The agent asks; its turn waits for the answer. */
   | { type: "question"; card: QuestionCard }
@@ -207,7 +209,16 @@ export function applyEvent(items: ConversationItem[], event: ConversationEvent):
     if (p.kind === "plan" && p.card.state === "proposed") return { ...p, card: { ...p.card, state: "unanswered" } };
     return p;
   });
-  return [...items.slice(0, -1), { ...last, parts: settled, status: event.status, error: event.error }];
+  return [
+    ...items.slice(0, -1),
+    {
+      ...last,
+      parts: settled,
+      status: event.status,
+      error: event.error,
+      ...(event.at !== undefined ? { failedAt: event.at } : {}),
+    },
+  ];
 }
 
 /**

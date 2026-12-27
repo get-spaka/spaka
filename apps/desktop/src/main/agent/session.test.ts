@@ -472,7 +472,7 @@ test("models, project names, sign-in output", () => {
     loggedIn: true,
     method: "claude.ai",
   });
-  expect(parseAuthStatus("garbage")).toEqual({ loggedIn: false, method: "none" });
+  expect(parseAuthStatus("garbage")).toEqual({ loggedIn: false, method: "none", unsure: true });
   expect(
     findSignInUrl("Browser didn't open? Use the url below to sign in\nhttps://claude.ai/oauth/authorize?x=1\n"),
   ).toBe("https://claude.ai/oauth/authorize?x=1");
