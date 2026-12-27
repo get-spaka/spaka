@@ -33,6 +33,7 @@ import {
 } from "../../shared/ipc";
 import { useCommands } from "../hooks/useCommand";
 import { useAppSettings, useSandbox } from "../hooks/useMain";
+import { accountErrorSettled } from "../lib/account-error";
 import { spaka } from "../lib/bridge";
 import { t } from "../lib/strings";
 import { cn } from "../lib/utils";
@@ -234,7 +235,7 @@ export function Conversation({
               <p className="max-w-72 text-sm text-muted-foreground">{t.conversation.emptyText}</p>
             </div>
           ) : (
-            <Messages items={items} />
+            <Messages items={items} status={status} model={model} />
           )}
 
           {adaptation && (adaptation.chosen || !working) && <AdaptationBar state={adaptation} working={working} />}
@@ -427,7 +428,7 @@ export function MessageBox({
   );
 }
 
-function Messages({ items }: { items: ConversationItem[] }) {
+function Messages({ items, status, model }: { items: ConversationItem[]; status: AgentStatus; model: string }) {
   const style = useAppSettings().outputStyle;
   const working = isWorking(items);
   const scroller = useRef<HTMLDivElement>(null);
@@ -476,14 +477,20 @@ function Messages({ items }: { items: ConversationItem[] }) {
               )}
             </div>
           );
+        // An account's error goes once the account works again: it is no longer true.
+        const error =
+          item.status === "failed" && item.error && !accountErrorSettled(item.error, status, model)
+            ? item.error
+            : undefined;
+        if (item.status === "failed" && !error && !item.parts.length) return null;
         return (
           <div key={item.id} data-testid="agent-message" data-status={item.status} className="space-y-1.5 text-sm">
             <AgentParts parts={item.parts} working={item.status === "working"} style={style} />
             {item.status === "working" && <Thinking parts={item.parts} />}
             {item.status === "stopped" && <p className="text-xs text-muted-foreground">{t.conversation.stopped}</p>}
-            {item.status === "failed" && item.error && (
+            {error && (
               <p data-testid="agent-error" className="text-xs text-destructive">
-                {item.error}
+                {error}
               </p>
             )}
           </div>
