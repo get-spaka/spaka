@@ -19,6 +19,11 @@ const system = (prefix: "v10" | "v11"): Vault & { sealed: string[] } => {
   };
 };
 
+/** That a file is its owner's alone. Not asked on Windows, which has no such rights: any file there reads as 0666. */
+const ownersAlone = (file: string) => {
+  if (process.platform !== "win32") expect(statSync(file).mode & 0o777).toBe(0o600);
+};
+
 describe("the vault on Linux (Q820)", () => {
   let dir: string;
   let key: string;
@@ -49,7 +54,7 @@ describe("the vault on Linux (Q820)", () => {
     await expect(vault.decrypt(sealed)).resolves.toBe("sk-key");
     // Only the word that told the keyring apart went to Chromium's built-in key.
     expect(builtIn.sealed).toEqual(["spaka"]);
-    expect(statSync(key).mode & 0o777).toBe(0o600);
+    ownersAlone(key);
     expect(readFileSync(key)).toHaveLength(32);
   });
 
@@ -139,7 +144,7 @@ describe("the vault on Linux (Q820)", () => {
     const sealed = sealOwn(key, "secret");
     chmodSync(key, 0o644);
     expect(openOwn(key, sealed)).toBe("secret");
-    expect(statSync(key).mode & 0o777).toBe(0o600);
+    ownersAlone(key);
   });
 
   test("a changed byte, a cut text or a missing key is refused rather than read wrong, and reading makes no key", () => {
