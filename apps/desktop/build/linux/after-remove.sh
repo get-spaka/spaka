@@ -23,5 +23,6 @@ if [ -f "$APPARMOR_PROFILE" ]; then
             apparmor_parser --remove "$APPARMOR_PROFILE" || true
         fi
     fi
-    rm -f "$APPARMOR_PROFILE"
+    # With what the installation had AppArmor compile of it.
+    rm -f "$APPARMOR_PROFILE" /var/cache/apparmor/*/'${executable}'
 fi

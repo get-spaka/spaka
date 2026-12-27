@@ -44,6 +44,9 @@ describe.runIf(process.platform === "linux" && deb)("the installed .deb", () => 
   const confined = () =>
     // biome-ignore lint/suspicious/noExplicitAny: the preload's bridge
     launched!.window.evaluate(() => (window as any).spaka.invoke("sandbox:check"));
+  /** The AppArmor profile the running app is under. */
+  const label = () =>
+    readFileSync(`/proc/${launched!.app.process().pid}/attr/current`, "utf8").replace(/\0/g, "").trim();
   /** A page opened now: whether its process is in a process space of its own, and its filter (2: a seccomp program). */
   const chromium = () =>
     launched!.app.evaluate(async ({ BrowserWindow }) => {
@@ -71,8 +74,7 @@ describe.runIf(process.platform === "linux" && deb)("the installed .deb", () => 
     if (loaded()) expect(loaded()).toEqual(BOTH);
     launched = await launchApp({ packaged: true });
     await launched.window.getByTestId("sidebar").waitFor();
-    if (loaded())
-      expect(readFileSync(`/proc/${launched.app.process().pid}/attr/current`, "utf8")).toMatch(/^spaka \(unconfined\)/);
+    if (loaded()) expect(label()).toBe("spaka (unconfined)");
     expect(await chromium()).toEqual({ ownSpace: true, filter: "2" });
     expect(await confined()).toEqual({ state: "ready" });
     // The built app alone, without the checkout it was built from (its templates' pictures weigh 500 MB).
@@ -96,6 +98,8 @@ describe.runIf(process.platform === "linux" && deb)("the installed .deb", () => 
     install(next);
     expect(version()).toBe(`${before}+next`);
     if (loaded()) expect(loaded()).toEqual(BOTH);
+    // Never unloaded meanwhile: an app whose profile was does not get it back when it is loaded again.
+    if (loaded()) expect(label()).toBe("spaka (unconfined)");
     expect(existsSync("/usr/bin/spaka")).toBe(true);
     expect(await confined()).toEqual({ state: "ready" });
     expect(await chromium()).toEqual({ ownSpace: true, filter: "2" });
@@ -108,5 +112,7 @@ describe.runIf(process.platform === "linux" && deb)("the installed .deb", () => 
     for (const path of ["/opt/Spaka", "/usr/bin/spaka", "/usr/share/applications/spaka.desktop", PROFILE])
       expect(existsSync(path), path).toBe(false);
     if (loaded()) expect(loaded()).toEqual([]);
+    if (existsSync("/var/cache/apparmor"))
+      expect(run("sudo", "find", "/var/cache/apparmor", "-name", "spaka")).toBe("");
   });
 });
