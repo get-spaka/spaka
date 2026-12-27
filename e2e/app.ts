@@ -71,7 +71,10 @@ export type LaunchedApp = {
 
 export type LaunchOptions = {
   env?: Record<string, string>;
-  /** Launch the packaged app (apps/desktop/dist) instead of the development build. */
+  /**
+   * Launch the packaged app (apps/desktop/dist; on Linux, the one its .deb installed) instead of the development
+   * build. SPAKA_PACKAGED=1 does it for every check.
+   */
   packaged?: boolean;
   /**
    * The interface follows the appearance setting (Q330) rather than Playwright's
@@ -93,7 +96,7 @@ export type LaunchOptions = {
 
 export async function launchApp({
   env = {},
-  packaged = false,
+  packaged = process.env.SPAKA_PACKAGED === "1",
   followAppearance = false,
   tour = false,
   welcome = false,
@@ -111,6 +114,8 @@ export async function launchApp({
   const app = await _electron.launch({
     executablePath: packaged ? backgroundPackagedApp() : backgroundElectron(),
     args: packaged ? [] : [appDir],
+    // Playwright takes Chromium's sandbox off on Linux: the packaged app is checked with it, as a maker has it.
+    ...(packaged ? { chromiumSandbox: true } : {}),
     ...(followAppearance ? { colorScheme: null } : {}),
     env: {
       ...cleanEnv(),

@@ -18,7 +18,9 @@ export function builtSandbox(): WindowsSandbox {
   return sandbox;
 }
 
+/** SPAKA_SANDBOX_DIR: the sandbox of an installed Spaka instead, under the AppArmor profile its package gives it. */
 export function builtLinuxSandbox(): LinuxSandbox {
+  if (process.env.SPAKA_SANDBOX_DIR) return linuxSandbox(process.env.SPAKA_SANDBOX_DIR);
   const sandbox = linuxSandbox(join(desktop, "out/sandbox"));
   if (![sandbox.launcher, sandbox.bwrap, sandbox.filter, sandbox.shell].every((file) => existsSync(file)))
     execFileSync(process.execPath, [join(desktop, "scripts/build-linux-sandbox.mjs"), "--required"], {

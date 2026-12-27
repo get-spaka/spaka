@@ -71,10 +71,7 @@ describe.skipIf(!existsSync(fixture))("Spaka's own harness, played back", () => 
     // SPAKA_PACKAGED=1: in the packaged app (apps/desktop/dist), once `pnpm package` has run.
     // The replies stream at 4,000 tokens a second rather than 400: the first turn's 7,000 tokens took
     // some 17 s at the slower speed, and the page still shows long before the turn ends (the tools run for real).
-    launched = await launchApp({
-      env: { SPAKA_PI_REPLAY: fixture, SPAKA_AGENT_REPLAY_SPEED: "40" },
-      packaged: process.env.SPAKA_PACKAGED === "1",
-    });
+    launched = await launchApp({ env: { SPAKA_PI_REPLAY: fixture, SPAKA_AGENT_REPLAY_SPEED: "40" } });
     await launched.window.getByTestId("message-input").waitFor();
     // A stand-in key: the replies are played back, nothing reaches Google.
     await main((u) => u.piAccounts.setKey("gemini", "AIza-e2e-stand-in-not-a-key"));

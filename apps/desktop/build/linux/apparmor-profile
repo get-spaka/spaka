@@ -1,0 +1,19 @@
+# Written by Spaka's package, removed with it.
+abi <abi/4.0>,
+include <tunables/global>
+
+# The app: Chromium's own sandbox needs user namespaces, which Ubuntu refuses to a program without a profile.
+profile "${executable}" "/opt/${sanitizedProductName}/${executable}" flags=(unconfined) {
+  userns,
+
+  # Site-specific additions and overrides. See local/README for details.
+  include if exists <local/${executable}>
+}
+
+# Spaka's bubblewrap (ADR 0025), by its own path: it keeps the right to start whatever happens to the app's
+# profile, which a running app does not get back once it was unloaded.
+profile "${executable}-sandbox" "/opt/${sanitizedProductName}/resources/sandbox/bwrap" flags=(unconfined) {
+  userns,
+
+  include if exists <local/${executable}-sandbox>
+}

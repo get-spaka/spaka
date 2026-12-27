@@ -50,3 +50,7 @@ The certificate is created at developer.apple.com → Certificates → "+" → D
 `pnpm --filter @spaka/desktop dist:mac` builds the signed `.dmg` and `.zip` locally with the Developer ID certificate in the keychain (`CSC_NAME` picks one when there are several), and notarizes them when `APPLE_API_KEY` (the `.p8` file's path), `APPLE_API_KEY_ID` and `APPLE_API_ISSUER` are set. `pnpm --filter @spaka/desktop package` stays the unsigned app the checks use.
 
 The official Claude binary inside the app keeps Anthropic's own signature (ADR 0002): the app's signing leaves it out (`signIgnore`).
+
+## Building on Linux
+
+`pnpm --filter @spaka/desktop dist:linux` builds the `.deb` (x64) in `apps/desktop/dist`, with zig installed for Spaka's sandbox; it is not part of a release yet ([the plan](plans/linux.md), slice 5). `-c.deb.compression=gz` after it is several minutes quicker, for a larger file. `package:linux` stops at the unpacked app.

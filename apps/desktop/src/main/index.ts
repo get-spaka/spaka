@@ -1514,10 +1514,11 @@ async function main() {
     mkdirSync(env.projectsDir, { recursive: true });
     if (!env.background) void shell.openPath(env.projectsDir);
   });
-  // The app's own updates (Q367, Q378), from the editor's GitHub releases.
+  // The app's own updates (Q367, Q378), from the editor's GitHub releases. Not on Linux, where the system
+  // updates Spaka (Q815): electron-updater would ask for an administrator's password there.
   const updates = new Updates({
     updater: electronUpdater.autoUpdater,
-    enabled: app.isPackaged && !env.background && process.env.SPAKA_UPDATES !== "0",
+    enabled: app.isPackaged && process.platform !== "linux" && !env.background && process.env.SPAKA_UPDATES !== "0",
     emit: (state) => ipc.emit("app:update", state),
     log: (message) => console.warn(message),
   });
