@@ -81,6 +81,8 @@ export type AgentOptions = {
   /** `seq` numbers the event among the project's, from 1 at each launch. */
   emitConversation: (projectId: string, event: ConversationEvent, seq: number) => void;
   emitStatus: (status: AgentStatus) => void;
+  /** Claude was signed in to, or given a key: not a sign-in found already made at launch. */
+  onClaudeSignedIn?: () => void;
   /** Where the OpenAI and Gemini keys are checked (Q776); false checks none, as the checks do by default. */
   checkUrls?: CheckUrls | false;
   onAgentEvent?: (projectId: string, event: AgentEvent) => void;
@@ -617,8 +619,11 @@ export class Agent {
   }
 
   /** Asks the binary whether it is signed in, then tells the interface. */
-  async checkSignIn() {
-    this.authState = await this.o.auth.status();
+  async checkSignIn(made = false) {
+    const state = await this.o.auth.status();
+    // Signed out until now, or signed in to again over a sign-in that had ended.
+    if (state.loggedIn && (made || this.authState?.loggedIn === false)) this.o.onClaudeSignedIn?.();
+    this.authState = state;
     this.o.emitStatus(this.status());
     return this.authState;
   }
@@ -637,10 +642,10 @@ export class Agent {
   }
 
   /** The sign-in changed (signed in, key added or removed): idle agents start again with it. */
-  async signInChanged() {
+  async signInChanged(made = false) {
     const before = this.authState?.loggedIn;
     this.troubles.set("claude", undefined);
-    await this.checkSignIn();
+    await this.checkSignIn(made);
     if (this.authState?.loggedIn && !before) this.restartIdle();
   }
 

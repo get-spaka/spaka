@@ -7,7 +7,7 @@ import { type LaunchedApp, launchApp } from "./app.ts";
 
 // A message Claude refused because the maker was signed out (#229): its error
 // stays in the conversation while it is true, and goes once Claude is signed in.
-describe("the error of an account that works again", () => {
+describe("a sign-in error once Claude is signed in", () => {
   let launched: LaunchedApp;
   const scratch = mkdtempSync(join(tmpdir(), "spaka-account-error-"));
 
@@ -53,5 +53,10 @@ describe("the error of an account that works again", () => {
     await until(async () => (await w.getByTestId("agent-error").count()) === 0);
     expect(await w.getByTestId("maker-message").textContent()).toBe("A bakery in Lyon");
     await launched.capture("account-error-signed-in");
+
+    // Claude signed out again: a settled error does not come back.
+    await claude(false);
+    await until(async () => (await w.getByTestId("account-bar-action").textContent()) === "Connect…");
+    expect(await w.getByTestId("agent-error").count()).toBe(0);
   });
 });

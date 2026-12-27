@@ -1027,7 +1027,7 @@ async function main() {
     env: agentEnv,
     keyFile: join(userData, "api-key.bin"),
     vault,
-    onChange: () => void agent.signInChanged(),
+    onChange: (made) => void agent.signInChanged(made),
   });
   const signIns = new VaultSignIns(join(userData, "connector-sign-ins.bin"), vault);
   // What the vault keeps is read once, before anything asks for it.
@@ -1185,6 +1185,7 @@ async function main() {
       if (event.type === "turn-end" && projectId === current?.id) void syncPackages(current);
     },
     emitStatus: (status) => ipc.emit("agent:status", status),
+    onClaudeSignedIn: () => ipc.emit("settings:changed", settings.set({ claudeSignedInAt: Date.now() })),
     checkUrls: env.accountChecks === "off" ? false : env.accountChecks,
     // A replayed agent asks no model for a website's name: a check may give it one.
     ...(env.nameReply || env.agentReplay || env.piReplay ? { nameWith: async () => env.nameReply } : {}),

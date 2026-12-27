@@ -33,8 +33,8 @@ import {
 } from "../../shared/ipc";
 import { useCommands } from "../hooks/useCommand";
 import { useAppSettings, useSandbox } from "../hooks/useMain";
-import { accountErrorSettled } from "../lib/account-error";
 import { spaka } from "../lib/bridge";
+import { signInErrorSettled } from "../lib/sign-in-error";
 import { t } from "../lib/strings";
 import { cn } from "../lib/utils";
 import { ModelOptions } from "../settings/model";
@@ -235,7 +235,7 @@ export function Conversation({
               <p className="max-w-72 text-sm text-muted-foreground">{t.conversation.emptyText}</p>
             </div>
           ) : (
-            <Messages items={items} status={status} model={model} />
+            <Messages items={items} />
           )}
 
           {adaptation && (adaptation.chosen || !working) && <AdaptationBar state={adaptation} working={working} />}
@@ -428,8 +428,8 @@ export function MessageBox({
   );
 }
 
-function Messages({ items, status, model }: { items: ConversationItem[]; status: AgentStatus; model: string }) {
-  const style = useAppSettings().outputStyle;
+function Messages({ items }: { items: ConversationItem[] }) {
+  const { outputStyle: style, claudeSignedInAt } = useAppSettings();
   const working = isWorking(items);
   const scroller = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
@@ -477,20 +477,19 @@ function Messages({ items, status, model }: { items: ConversationItem[]; status:
               )}
             </div>
           );
-        // An account's error goes once the account works again: it is no longer true.
-        const error =
-          item.status === "failed" && item.error && !accountErrorSettled(item.error, status, model)
-            ? item.error
-            : undefined;
-        if (item.status === "failed" && !error && !item.parts.length) return null;
+        // Claude signed in to since: the error is no longer true. What the agent had begun reads as stopped.
+        const settled = signInErrorSettled(item, claudeSignedInAt);
+        if (settled && !item.parts.length) return null;
         return (
           <div key={item.id} data-testid="agent-message" data-status={item.status} className="space-y-1.5 text-sm">
             <AgentParts parts={item.parts} working={item.status === "working"} style={style} />
             {item.status === "working" && <Thinking parts={item.parts} />}
-            {item.status === "stopped" && <p className="text-xs text-muted-foreground">{t.conversation.stopped}</p>}
-            {error && (
+            {(item.status === "stopped" || settled) && (
+              <p className="text-xs text-muted-foreground">{t.conversation.stopped}</p>
+            )}
+            {item.status === "failed" && item.error && !settled && (
               <p data-testid="agent-error" className="text-xs text-destructive">
-                {error}
+                {item.error}
               </p>
             )}
           </div>

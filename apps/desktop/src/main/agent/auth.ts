@@ -25,7 +25,8 @@ export class AgentAuth {
       env: () => Record<string, string>;
       keyFile: string;
       vault: Vault;
-      onChange: () => void;
+      /** `made`: a sign-in just finished, or a key was given. */
+      onChange: (made?: boolean) => void;
     },
   ) {
     // The key is kept as its text alone.
@@ -91,7 +92,7 @@ export class AgentAuth {
       this.login = undefined;
       this.signInUrl = undefined;
       this.signInFailed = code !== 0 && signal !== "SIGTERM";
-      this.deps.onChange();
+      this.deps.onChange(code === 0);
     });
     this.deps.onChange();
   }
@@ -111,7 +112,7 @@ export class AgentAuth {
 
   setApiKey(key: string | null) {
     this.key.set(key?.trim() || undefined);
-    this.deps.onChange();
+    this.deps.onChange(this.hasApiKey);
   }
 
   private apiKey(): string | undefined {

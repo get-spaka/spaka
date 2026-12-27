@@ -774,6 +774,8 @@ export type AppSettings = {
   tourSeen: boolean;
   /** The welcome screen has been passed, or an account connected (Q771): it no longer shows. */
   welcomeSeen: boolean;
+  /** When Claude was last signed in to, or given a key, in milliseconds; 0 before that. The errors before it are settled (#229). */
+  claudeSignedInAt: number;
   /** The order of the sidebar's projects (Q394). */
   projectOrder: ProjectOrder;
   /** The model that names a new website (Q407): "auto", the small model of the website's account, or a model's id. */
@@ -794,6 +796,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   notifyDone: true,
   tourSeen: false,
   welcomeSeen: false,
+  claudeSignedInAt: 0,
   projectOrder: "updated",
   namingModel: "auto",
   imageModel: "auto",
