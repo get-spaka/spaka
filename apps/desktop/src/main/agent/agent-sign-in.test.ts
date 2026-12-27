@@ -1,17 +1,18 @@
 // When Claude counts as signed in to (#229): what settles the conversation's sign-in errors.
-import { beforeEach, expect, test } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { Agent, type AgentOptions } from "./agent";
 
 let loggedIn: boolean;
 let unsure: boolean;
 let signedIn: number;
 let at: number;
-const agent = () =>
+const answer = async () => ({ loggedIn, method: loggedIn ? "claude.ai" : "none", ...(unsure ? { unsure } : {}) });
+const agent = (status: () => Promise<unknown> = answer) =>
   new Agent({
     auth: {
       hasApiKey: false,
       env: () => ({}),
-      status: async () => ({ loggedIn, method: loggedIn ? "claude.ai" : "none", ...(unsure ? { unsure } : {}) }),
+      status,
     },
     session: {},
     dataFor: () => "",
@@ -23,6 +24,7 @@ const agent = () =>
     },
   } as unknown as AgentOptions);
 
+afterEach(() => vi.useRealTimers());
 beforeEach(() => {
   signedIn = 0;
   unsure = false;
@@ -99,11 +101,37 @@ test("signed out, no answer, then signed in: a sign-in made elsewhere counts", a
   expect(signedIn).toBe(1);
 });
 
-test("a sign-in the binary denies is forgotten", async () => {
+test("a sign-in the binary denies is forgotten: a later one made elsewhere has its own time", async () => {
+  vi.useFakeTimers({ now: 1000 });
   loggedIn = true;
   const a = agent();
   await a.checkSignIn();
   loggedIn = false;
   await a.signInChanged(true);
   expect(signedIn).toBe(0);
+  vi.setSystemTime(2000);
+  loggedIn = true;
+  await a.checkSignIn();
+  expect(signedIn).toBe(1);
+  expect(at).toBe(2000);
+});
+
+test("signed out, from a check asked before the sign-in, does not forget it", async () => {
+  vi.useFakeTimers({ now: 1000 });
+  const answers: ((state: { loggedIn: boolean; method: string; unsure?: true }) => void)[] = [];
+  const a = agent(() => new Promise((answer) => answers.push(answer)));
+  const older = a.checkSignIn();
+  vi.setSystemTime(2000);
+  const change = a.signInChanged(true);
+  answers[1]?.({ loggedIn: false, method: "none", unsure: true });
+  await change;
+  answers[0]?.({ loggedIn: false, method: "none" });
+  await older;
+  expect(signedIn).toBe(0);
+  vi.setSystemTime(3000);
+  const next = a.checkSignIn();
+  answers[2]?.({ loggedIn: true, method: "claude.ai" });
+  await next;
+  expect(signedIn).toBe(1);
+  expect(at).toBe(2000);
 });
