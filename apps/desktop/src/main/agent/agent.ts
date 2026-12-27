@@ -621,11 +621,12 @@ export class Agent {
   /** Asks the binary whether it is signed in, then tells the interface. */
   async checkSignIn(made = false) {
     const state = await this.o.auth.status();
-    // Signed out until now, or signed in to again over a sign-in that had ended.
-    if (state.loggedIn && (made || this.authState?.loggedIn === false)) this.o.onClaudeSignedIn?.();
+    const before = this.authState;
     this.authState = state;
     this.o.emitStatus(this.status());
-    return this.authState;
+    // Signed out until now, as the binary itself said, or signed in to again over a sign-in that had ended.
+    if (state.loggedIn && (made || (before && !before.loggedIn && !before.unsure))) this.o.onClaudeSignedIn?.();
+    return state;
   }
 
   signIn(method: SignInMethod) {
@@ -727,7 +728,8 @@ export class Agent {
     return session;
   }
 
-  private record(projectId: string, event: ConversationEvent) {
+  private record(projectId: string, said: ConversationEvent) {
+    const event = said.type === "turn-end" && said.status === "failed" ? { ...said, at: Date.now() } : said;
     if (event.type === "turn-end") this.endCards(projectId);
     // The app's log (Q778): a turn's start and end, never the maker's words.
     if (event.type === "turn-start") log("agent", "turn started", { project: projectId });

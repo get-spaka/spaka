@@ -3,13 +3,14 @@ import { beforeEach, expect, test } from "vitest";
 import { Agent, type AgentOptions } from "./agent";
 
 let loggedIn: boolean;
+let unsure: boolean;
 let signedIn: number;
 const agent = () =>
   new Agent({
     auth: {
       hasApiKey: false,
       env: () => ({}),
-      status: async () => ({ loggedIn, method: loggedIn ? "claude.ai" : "none" }),
+      status: async () => ({ loggedIn, method: loggedIn ? "claude.ai" : "none", ...(unsure ? { unsure } : {}) }),
     },
     session: {},
     dataFor: () => "",
@@ -20,6 +21,18 @@ const agent = () =>
 
 beforeEach(() => {
   signedIn = 0;
+  unsure = false;
+});
+
+test("a check the binary did not answer, then one it did: no sign-in was made", async () => {
+  loggedIn = false;
+  unsure = true;
+  const a = agent();
+  await a.checkSignIn();
+  loggedIn = true;
+  unsure = false;
+  await a.signInChanged();
+  expect(signedIn).toBe(0);
 });
 
 test("signed out, then signed in: told once", async () => {

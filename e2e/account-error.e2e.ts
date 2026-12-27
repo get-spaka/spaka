@@ -26,6 +26,20 @@ describe("a sign-in error once Claude is signed in", () => {
   beforeAll(async () => {
     const recording = join(scratch, "signed-out.jsonl");
     const lines = [
+      // The first turn: refused before a word.
+      { type: "assistant", error: "authentication_failed", message: { content: [] } },
+      { type: "result", subtype: "success", is_error: true, result: "Not logged in", duration_ms: 1 },
+      // The second: refused once the agent had begun its reply.
+      {
+        type: "stream_event",
+        parent_tool_use_id: null,
+        event: { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } },
+      },
+      {
+        type: "stream_event",
+        parent_tool_use_id: null,
+        event: { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: "A warm page" } },
+      },
       { type: "assistant", error: "authentication_failed", message: { content: [] } },
       { type: "result", subtype: "success", is_error: true, result: "Not logged in", duration_ms: 1 },
     ];
@@ -53,6 +67,21 @@ describe("a sign-in error once Claude is signed in", () => {
     await until(async () => (await w.getByTestId("agent-error").count()) === 0);
     expect(await w.getByTestId("maker-message").textContent()).toBe("A bakery in Lyon");
     await launched.capture("account-error-signed-in");
+
+    // A sign-in that ended while the binary still says signed in: a new error, which a sign-in cancelled leaves.
+    await w.getByTestId("message-input").fill("Make it warm");
+    await w.getByTestId("message-input").press("Enter");
+    await w.getByTestId("agent-error").waitFor();
+    await claude(true);
+    await until(async () => (await w.getByTestId("account-bar").count()) === 0);
+    expect(await w.getByTestId("agent-error").count()).toBe(1);
+    // A key given goes through the app's own way of telling it: the error goes, the reply cut short stays, as stopped.
+    // biome-ignore lint/suspicious/noExplicitAny: the main process's globals, set for checks
+    await launched.app.evaluate(() => (globalThis as any).spaka.agent.setApiKey("sk-ant-e2e"));
+    await until(async () => (await w.getByTestId("agent-error").count()) === 0);
+    const reply = await w.getByTestId("agent-message").textContent();
+    expect(reply).toContain("A warm page");
+    expect(reply).toContain("Stopped.");
 
     // Claude signed out again: a settled error does not come back.
     await claude(false);

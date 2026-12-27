@@ -12,6 +12,7 @@ export function signInErrorSettled(item: ConversationItem, claudeSignedInAt: num
     item.kind === "agent" &&
     item.status === "failed" &&
     item.error === t.errors.signInNeeded &&
-    item.at < claudeSignedInAt
+    // A turn that outlived the sign-in kept the old one: its error came after.
+    (item.failedAt ?? item.at) < claudeSignedInAt
   );
 }

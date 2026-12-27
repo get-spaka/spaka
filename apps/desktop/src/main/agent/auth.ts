@@ -6,8 +6,8 @@ import { type ChildProcess, execFile, spawn } from "node:child_process";
 import type { SignInMethod } from "../../shared/ipc";
 import { Sealed, type Vault } from "../sealed";
 
-/** What the binary says about its sign-in (`auth status --json`). */
-export type AuthState = { loggedIn: boolean; method: string };
+/** What the binary says about its sign-in (`auth status --json`); `unsure` when it gave no answer, taken as signed out. */
+export type AuthState = { loggedIn: boolean; method: string; unsure?: true };
 
 export type { Vault };
 
@@ -125,7 +125,7 @@ export function parseAuthStatus(stdout: string): AuthState {
     const raw = JSON.parse(stdout);
     return { loggedIn: raw?.loggedIn === true, method: typeof raw?.authMethod === "string" ? raw.authMethod : "none" };
   } catch {
-    return { loggedIn: false, method: "none" };
+    return { loggedIn: false, method: "none", unsure: true };
   }
 }
 

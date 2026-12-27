@@ -97,6 +97,8 @@ export function Conversation({
   });
   // Before the first message there is no project yet: the choice waits for it.
   const [newSettings, setNewSettings] = useNewSettings(status);
+  // Read here, not in the messages: a settled error would show an instant each time they come back.
+  const { claudeSignedInAt } = useAppSettings();
   const working = isWorking(items);
   // The agent waits for the maker's answer: editing comes back, and the message box answers (Q284, Q294).
   const waiting = isWaiting(items);
@@ -235,7 +237,7 @@ export function Conversation({
               <p className="max-w-72 text-sm text-muted-foreground">{t.conversation.emptyText}</p>
             </div>
           ) : (
-            <Messages items={items} />
+            <Messages items={items} claudeSignedInAt={claudeSignedInAt} />
           )}
 
           {adaptation && (adaptation.chosen || !working) && <AdaptationBar state={adaptation} working={working} />}
@@ -428,8 +430,8 @@ export function MessageBox({
   );
 }
 
-function Messages({ items }: { items: ConversationItem[] }) {
-  const { outputStyle: style, claudeSignedInAt } = useAppSettings();
+function Messages({ items, claudeSignedInAt }: { items: ConversationItem[]; claudeSignedInAt: number }) {
+  const style = useAppSettings().outputStyle;
   const working = isWorking(items);
   const scroller = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
