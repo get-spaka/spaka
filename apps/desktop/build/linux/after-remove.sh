@@ -26,3 +26,6 @@ if [ -f "$APPARMOR_PROFILE" ]; then
     # With what the installation had AppArmor compile of it.
     rm -f "$APPARMOR_PROFILE" /var/cache/apparmor/*/'${executable}'
 fi
+
+# Spaka's apt repository: its source before the key it names.
+rm -f '/etc/apt/sources.list.d/${executable}.sources' '/usr/share/keyrings/${executable}.asc'

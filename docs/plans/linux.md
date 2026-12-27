@@ -1,8 +1,8 @@
 # Spaka on Linux
 
-Plan for the issue [get-spaka/spaka#200](https://github.com/get-spaka/spaka/issues/200), "Build and distribute Spaka on Linux". Decisions Q814-Q817 (`docs/v2.0-decisions.md`, section "Linux").
+Plan for the issue [get-spaka/spaka#200](https://github.com/get-spaka/spaka/issues/200), "Build and distribute Spaka on Linux". Decisions Q814-Q820 (`docs/v2.0-decisions.md`, section "Linux").
 
-## Status (2026-12-27): slices 0 to 3 merged, the server modules and every agent confined on Linux, the app at home there (Q819, Q820); slice 4, the `.deb`, in review
+## Status (2026-12-27): slices 0 to 3 merged, the server modules and every agent confined on Linux, the app at home there (Q819, Q820); the `.deb`, installed and checked by CI; slice 5, the apt repository and the release, in review
 
 | Slice | Done | Commits |
 |---|---|---|
@@ -10,8 +10,8 @@ Plan for the issue [get-spaka/spaka#200](https://github.com/get-spaka/spaka/issu
 | 1. The sandbox, for the server modules and the Pi harness | 2026-12-14 | #217 (8e49249b) |
 | 2. Claude and Antigravity under it | 2026-12-15 | #219 (44b5b5d1), with the skills fix #220 (6458ebe8) |
 | 3. The app at home on Linux: window, words, keyring | 2026-12-16 | #223 (bddd88df), #224 (cb3cfd47), #225 (3614c27b) |
-| 4. The .deb, installed and checked by CI | in review | |
-| 5. The apt repository and the release | | |
+| 4. The .deb, installed and checked by CI | 2026-12-27 | #231 (55c44ad1) |
+| 5. The apt repository and the release | in review; the key, the bucket and the secrets are Matt's | |
 | 6. The site, the help, the agent's own help (merged after 0.3.0) | | |
 | 7. The candidates, the real tries, 0.3.0 | | |
 
@@ -88,7 +88,7 @@ electron-builder's `.deb` already installs an AppArmor profile for `/opt/Spaka/s
 - The package writes Spaka's public key in `/usr/share/keyrings` and its source in `/etc/apt/sources.list.d/spaka.sources`. Removing the package removes both.
 - The repository is static files on R2, at `apt.spaka.app`: the packages and their index, signed. Two suites: `stable`, and `candidate`, which gets the `-rc` versions **and** the stable ones, so that a tester is not left on the last candidate. A package registers `candidate` when its own version is one, `stable` otherwise.
 - electron-updater is switched off on Linux: it would see the `.deb` and ask for a password.
-- apt can replace the app while it runs. Spaka watches its installed version and then shows the existing "Update ready", whose Restart only restarts (Q378). No new screen. The version is read from the app's own files: the package's is written `0.3.0~rc.1`, which would never equal `0.3.0-rc.1`.
+- apt can replace the app while it runs. Spaka watches its installed version and then shows the existing "Update ready", whose Restart only restarts (Q378). No new screen. The version is the one `dpkg` gives, `0.3.0~rc.1` read as `0.3.0-rc.1` (changed in slice 5: the app's own files change before the package is whole, and a restart then would open half an update).
 - **The update must not break the running app's sandbox.** electron-builder's removal script also runs on an upgrade: it unloads the AppArmor profile, and the running Spaka does not get it back (slice 0), so that its next shell command is refused until a restart. The profile of Spaka's `bwrap` avoids it, and Spaka's own script unloads nothing during an upgrade.
 
 ## Slices
@@ -143,6 +143,11 @@ Ends with a report in `docs/spikes/linux-sandbox.md` and an ADR that amends 0007
 
 - A script makes the repository's index from the `.deb` files and signs it; tested by `apt` in a container, with a wrong signature refused.
 - `release.yml`: `ubuntu-24.04` joins the build, the `.deb` joins the draft release and the list of required files. Once the release is published, a job sends the package and the index to R2, the index last, so that an interrupted run never announces a missing file.
+- As built: `scripts/apt-repository.ts`, run by the job `apt` of `release.yml`. A suite announces its latest version alone, and an older one sent again does not take its place. The signature is checked with the public key the package carries before anything is sent.
+- **The public key turns Linux on.** `release.yml` builds the `.deb` only when `apps/desktop/build/linux/apt-key.asc` is in the repository, so that 0.2.1 goes out without Linux; a `.deb` built without it registers no source.
+- The package leaves a source already there as it is, so that one turned off stays off, and puts its key in place again at each update, which is how a next key reaches the installed ones.
+- The index has no end date (`Valid-Until`): it would need signing again between releases. Someone who controls the network can therefore hide an update, not forge one.
+- `deb.e2e.ts` updates the installed app from a repository in a folder, signed with a key of its own, then presses Restart. The real bucket is tried with 0.3.0's first candidate (slice 7).
 - **Left to Matt**, with the steps written in `docs/releasing.md`: create the GPG key and keep a copy offline, create the R2 bucket, its domain `apt.spaka.app` and its token, and enter the secrets in the `release` environment. Claude never reads them.
 
 ### 6. The site and the help

@@ -179,6 +179,7 @@ import { allSealed, type Vault } from "./sealed";
 import { SECRET_NAME, SiteSecrets } from "./secrets/site-secrets";
 import { Skills } from "./skills/skills";
 import { APTABASE_KEY, errorType, type PUBLISH_WAYS, Stats } from "./stats";
+import { INSTALLED, LOOK_EVERY_MS, openOnceEnded, systemUpdater } from "./system-updater";
 import { adaptMessage, copyTemplate, removalMessage, removalsOf, reviewNote, stepMessage } from "./templates/adapt";
 import {
   adaptationGuide,
@@ -1514,11 +1515,25 @@ async function main() {
     mkdirSync(env.projectsDir, { recursive: true });
     if (!env.background) void shell.openPath(env.projectsDir);
   });
-  // The app's own updates (Q367, Q378), from the editor's GitHub releases. Not on Linux, where the system
-  // updates Spaka (Q815): electron-updater would ask for an administrator's password there.
+  // The app's own updates (Q367, Q378), from the editor's GitHub releases. On Linux the system updates Spaka (Q815),
+  // where electron-updater would ask for an administrator's password: the app only sees that it was, which asks
+  // nothing of the network, so a check in the background sees it too.
+  const bySystem = process.platform === "linux";
   const updates = new Updates({
-    updater: electronUpdater.autoUpdater,
-    enabled: app.isPackaged && process.platform !== "linux" && !env.background && process.env.SPAKA_UPDATES !== "0",
+    updater: bySystem
+      ? systemUpdater({
+          version: app.getVersion(),
+          restart: () => {
+            app.once("quit", () => openOnceEnded());
+            app.quit();
+          },
+        })
+      : electronUpdater.autoUpdater,
+    enabled:
+      app.isPackaged &&
+      process.env.SPAKA_UPDATES !== "0" &&
+      (bySystem ? process.execPath === INSTALLED : !env.background),
+    ...(bySystem ? { every: LOOK_EVERY_MS } : {}),
     emit: (state) => ipc.emit("app:update", state),
     log: (message) => console.warn(message),
   });
