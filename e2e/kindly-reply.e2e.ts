@@ -53,7 +53,7 @@ describe("Kindly's reply card", () => {
    * and no animation with an end still running (those the page's scroll drives,
    * the header's, are left out).
    */
-  const AT_REST = `window.__sealing === true && !document.querySelector("[data-seal] .sealed-card") &&
+  const AT_REST = `window.__sealing === true && !!document.querySelector("[data-seal]") && !document.querySelector("[data-seal] .sealed-card") &&
     !document.getAnimations().some((a) => a.playState === "running" && a.timeline instanceof DocumentTimeline &&
       a.effect?.getComputedTiming().endTime !== Infinity)`;
 
