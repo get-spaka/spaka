@@ -9,7 +9,7 @@ A tag `vX.Y.Z` on `main` builds and publishes a release (`.github/workflows/rele
 
 Releases are published on [get-spaka/spaka](https://github.com/get-spaka/spaka/releases), which is public: the app updates itself from there, and the README's download link points there.
 
-The builds attach their files to a draft release; once all are there the release is published, with `docs/releases/X.Y.Z.md` as its notes. A tag with a dash (`v0.2.1-rc.0`) is a pre-release: the app does not offer it as an update to a stable version. The job `apt` then sends the published `.deb` to the apt repository, and announces it: the `release` environment asks for an approval for it too, after the builds'.
+The builds attach their files to a draft release; once all are there the release is published, with `docs/releases/X.Y.Z.md` as its notes. A tag with a dash (`v0.2.1-rc.0`) is a pre-release: the app does not offer it as an update to a stable version. The job `apt` then sends the published `.deb` to the apt repository, and announces it: the `release` environment asks for an approval for it too, after the builds'. Give it at once: until then, the first `.deb` of a suite, downloaded from the release page, points `apt` at a suite that is not there yet.
 
 ## Each release
 
@@ -29,7 +29,7 @@ A version is tried as candidates before it is published, in Changesets' pre-rele
 
 1. `pnpm changeset pre enter rc` writes `.changeset/pre.json`, in a pull request of its own. From then on, the pull request "chore: release" makes `X.Y.Z-rc.0`, then `-rc.1`, and so on.
 2. Merge "chore: release", then tag `vX.Y.Z-rc.N`. The release is marked as a pre-release, with `docs/releases/X.Y.Z.md` as its notes, written by hand in this mode. The site's download buttons keep pointing to the latest stable version, since GitHub's latest release leaves pre-releases out.
-3. A next candidate needs a new changeset that releases the app: the changesets already brought stay in `.changeset/pre/` and do not bump it again. Try the update from one candidate to the next on macOS and Windows, and on Linux once it is part of the release: `sudo apt update && sudo apt upgrade`, from the suite `candidate`.
+3. A next candidate needs a new changeset that releases the app: the changesets already brought stay in `.changeset/pre/` and do not bump it again. Try the update from one candidate to the next on macOS and Windows, and on Linux once it is part of the release: `sudo apt update && sudo apt upgrade`, from the suite `candidate`. A computer whose Spaka was first installed from a stable version joins it with `Suites: candidate` in `/etc/apt/sources.list.d/spaka.sources`.
 4. `pnpm changeset pre exit`, in a pull request: the next "chore: release" makes `X.Y.Z`, tagged `vX.Y.Z`.
 
 ## The release's secrets, once
@@ -74,7 +74,7 @@ gpg --show-keys ~/spaka-apt-key.asc
 
 1. R2 → Create bucket: `spaka-apt`, Standard storage. A version takes about 200 MB, and the free tier holds 10 GB.
 2. In its settings: leave the `r2.dev` address off, and add the custom domain `apt.spaka.app`, TLS 1.2 at minimum.
-3. In its settings, a bucket lock rule on the prefix `pool/`, with no end: a published package can then no longer be replaced or deleted, even with the token. To withdraw one, lift the rule first.
+3. In its settings, a bucket lock rule on the prefix `pool/`, with no end: a published package can then no longer be replaced or deleted, even with the token.
 4. On the zone `spaka.app`, a Cache Rule for `http.host eq "apt.spaka.app"`: eligible for cache, Edge TTL and Browser TTL "Use cache-control header if present". The script's headers decide: a year for the packages, the index checked each time.
 5. On the zone, a custom WAF rule, action "Block". Bot Fight Mode stays off, as for `templates.spaka.app`: `apt` cannot answer a challenge.
 
@@ -108,9 +108,20 @@ Once the two offline copies are made and checked, remove what is left on the Mac
 
 In a pull request, put `spaka-apt-key.asc` at `apps/desktop/build/linux/apt-key.asc`. The next tag then builds the `.deb`, attaches it to the release and sends it to the repository. If the private key is not the pair of this one, the job `apt` refuses and sends nothing.
 
+### A bad version
+
+Release a higher one (0.3.2 after 0.3.1), even if it is 0.3.0's code again. `apt` never goes back to an older version by itself, so the computers that took the bad one need it anyway. Do not delete a package a suite still announces: every update of Spaka would then fail, and the script does not put an older version back.
+
 ### Replacing the key
 
-- **Planned**: make a second key, export both public keys into one file (`gpg --armor --export` with both in the keyring) at `apt-key.asc`, and release that version, still signed with the first key. Each installed Spaka takes both keys with that update. Once most have it, put the new private key in `APT_SIGNING_KEY`, and leave the old public key out of the version after.
+- **Planned**: run step 1 again, whole, in a new terminal window: its `GNUPGHOME` is a new one, without which `gpg` refuses a second key of the same name. Then, in the same window and from the repository's folder, add the old public key and export both into one file:
+
+  ```bash
+  gpg --import apps/desktop/build/linux/apt-key.asc
+  gpg --armor --export > ~/spaka-apt-key.asc
+  ```
+
+  Commit that file as `apt-key.asc`, and release a version still signed with the first key. Each installed Spaka takes both keys with that update. Once most have it, put the new private key in `APT_SIGNING_KEY`, and leave the old public key out of the version after.
 - **Leaked**: whoever has the key also needs to write to the bucket, or to stand between it and a maker, to send them anything. Revoke the R2 token, then replace the key as above, both steps close together.
 - **Lost, with both copies**: the secret in GitHub still signs, though nobody can read it back: replace the key as planned. If the secret is lost too, the installed ones refuse every new index, and each maker has to install the new `.deb` by hand.
 

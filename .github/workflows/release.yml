@@ -107,6 +107,16 @@ jobs:
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
           # Windows is not signed yet (Q365).
           CSC_IDENTITY_AUTO_DISCOVERY: ${{ runner.os == 'macOS' && 'true' || 'false' }}
+      # For the job that signs it: what this run built, not what the release's page holds by then, which whoever can
+      # write to the repository can replace.
+      - name: Keep the .deb for the apt repository
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v7
+        with:
+          name: deb
+          path: apps/desktop/dist/Spaka-*-amd64.deb
+          compression-level: 0
+          if-no-files-found: error
   publish:
     needs: [draft, build]
     runs-on: ubuntu-latest
@@ -152,10 +162,11 @@ jobs:
           cache: pnpm
       # For the client that signs R2's requests alone: nothing the packages would run here.
       - run: pnpm install --frozen-lockfile --ignore-scripts --filter @spaka/desktop
-      - name: Take the .deb from the release
-        run: gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --pattern "Spaka-${GITHUB_REF_NAME#v}-amd64.deb" --dir "$RUNNER_TEMP/deb"
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Take the .deb this run built
+        uses: actions/download-artifact@v8
+        with:
+          name: deb
+          path: ${{ runner.temp }}/deb
       - name: Send it to the apt repository, then the signed index
         run: node scripts/apt-repository.ts "$RUNNER_TEMP/deb/Spaka-${GITHUB_REF_NAME#v}-amd64.deb"
         env:

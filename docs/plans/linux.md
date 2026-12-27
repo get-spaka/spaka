@@ -161,6 +161,7 @@ Ends with a report in `docs/spikes/linux-sandbox.md` and an ADR that amends 0007
 
 - `0.3.0-rc.0`, installed from its page, then `rc.1` through apt, from the `candidate` suite.
 - **A real try**, which CI cannot replace: an x64 PC or virtual machine, Ubuntu 24.04 and 26.04 on GNOME, Wayland. Install, connect an account, make a website and an app, publish, update. On KDE (Debian 13): the sandbox, the keyring and the window's buttons. Linux Mint 22: the sandbox.
+- Ubuntu's move from one version to the next, 24.04 to 26.04, is thought to turn off the sources that are not Ubuntu's (`Enabled: no`), and Spaka leaves such a source as it is: see whether its updates stop there, and say in the help how to turn them on again.
 - Then `0.3.0`, the issue closed, "Not verified yet" brought up to date.
 
 ## The risks
