@@ -21,7 +21,7 @@ The builds attach their files to a draft release; once all are there the release
    git tag v0.2.1 && git push origin v0.2.1
    ```
 
-4. Check the release page: the `.dmg`, the `.zip`, the `.exe`, `latest-mac.yml`, `latest.yml`, and the `.deb` when Linux is part of it. The job `apt` says which suites announce the version. When it fails, run that job again: it leaves what was already sent as it is.
+4. Check the release page: the `.dmg`, the `.zip`, the `.exe`, `latest-mac.yml`, `latest.yml`, and the `.deb` when Linux is part of it. The job `apt` says which suites announce the version. When it fails, run that job again, alone ("Re-run all jobs" is refused once the release is published): it leaves what was already sent as it is.
 
 ## Release candidates (Q766)
 
@@ -121,8 +121,10 @@ Release a higher one (0.3.2 after 0.3.1), even if it is 0.3.0's code again. `apt
   gpg --armor --export > ~/spaka-apt-key.asc
   ```
 
-  Commit that file as `apt-key.asc`, and release a version still signed with the first key. Each installed Spaka takes both keys with that update. Once most have it, put the new private key in `APT_SIGNING_KEY`, and leave the old public key out of the version after.
-- **Leaked**: whoever has the key also needs to write to the bucket, or to stand between it and a maker, to send them anything. Revoke the R2 token, then replace the key as above, both steps close together.
+  Make the two offline copies of the new private key, then remove it from the Mac, as at the end of step 3: `APT_SIGNING_KEY` gets it later, from a copy.
+
+  Commit the public file as `apt-key.asc`, and release a version still signed with the first key. Each installed Spaka takes both keys with that update. Once most have it, put the new private key in `APT_SIGNING_KEY`, and leave the old public key out of the version after.
+- **Leaked**: whoever has the key also needs to write to the bucket, or to stand between it and a maker, to send them anything. Revoke the R2 token, make another (step 2.6) and put it in the environment `release`, then replace the key as above, both releases close together.
 - **Lost, with both copies**: the secret in GitHub still signs, though nobody can read it back: replace the key as planned. If the secret is lost too, the installed ones refuse every new index, and each maker has to install the new `.deb` by hand.
 
 ## Building on a Mac

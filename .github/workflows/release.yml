@@ -43,7 +43,13 @@ jobs:
       - name: Create the draft release
         shell: bash
         run: |
-          if ! gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          draft=$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null || true)
+          # Built again, a version would differ from the one makers have, and the apt repository would refuse it.
+          if [ "$draft" = false ]; then
+            echo "::error::$GITHUB_REF_NAME is already published: run again the job that failed, alone."
+            exit 1
+          fi
+          if [ -z "$draft" ]; then
             gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "${GITHUB_REF_NAME#v}"
           fi
         env:
