@@ -49,6 +49,8 @@ export function backgroundElectron(): string {
 export function backgroundPackagedApp(bundle = join(root, "apps/desktop/dist/mac-arm64/Spaka.app")): string {
   // Windows: the unpacked build, run as it is; a check keeps its window hidden by itself (SPAKA_BACKGROUND).
   if (process.platform === "win32") return join(root, "apps/desktop/dist/win-unpacked/Spaka.exe");
+  // Linux: the app as its package installs it, whose AppArmor profile names that place.
+  if (process.platform === "linux") return "/opt/Spaka/spaka";
   // A copy per test process: the files run in parallel each launch their own (Q704). Those of ended runs are removed.
   const copies = join(root, ".cache/packaged-background");
   for (const name of existsSync(copies) ? readdirSync(copies) : [])

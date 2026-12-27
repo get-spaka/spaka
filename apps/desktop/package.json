@@ -4,6 +4,8 @@
   "private": true,
   "version": "0.2.1-rc.1",
   "description": "Build websites by talking to an agent, on your own machine.",
+  "homepage": "https://spaka.app",
+  "desktopName": "spaka.desktop",
   "author": "Spaka",
   "license": "MIT",
   "type": "module",
@@ -19,7 +21,9 @@
     "icon": "node scripts/icon.mjs",
     "dist:mac": "pnpm build && node scripts/template.mjs snapshot && electron-builder --mac --arm64 --publish never",
     "dist:win": "pnpm build && node scripts/build-sandbox.mjs --required && node scripts/template.mjs snapshot && electron-builder --win --x64 --publish never",
-    "package:win": "pnpm build && node scripts/build-sandbox.mjs --required && node scripts/template.mjs snapshot && electron-builder --win --x64 --dir --publish never"
+    "package:win": "pnpm build && node scripts/build-sandbox.mjs --required && node scripts/template.mjs snapshot && electron-builder --win --x64 --dir --publish never",
+    "dist:linux": "pnpm build && node scripts/build-linux-sandbox.mjs --required && node scripts/template.mjs snapshot && electron-builder --linux --x64 --publish never",
+    "package:linux": "pnpm build && node scripts/build-linux-sandbox.mjs --required && node scripts/template.mjs snapshot && electron-builder --linux --x64 --dir --publish never"
   },
   "dependencies": {
     "@anthropic-ai/claude-agent-sdk": "0.3.321",
@@ -82,6 +86,9 @@
       "!out/hosts/**",
       "!out/sandbox/**",
       "!out/sandbox.sha256",
+      "!node_modules/@anthropic-ai/claude-agent-sdk-linux-*-musl/**",
+      "!node_modules/@img/*linuxmusl*/**",
+      "!node_modules/lightningcss-linux-*-musl/**",
       "package.json"
     ],
     "asarUnpack": [
@@ -178,6 +185,47 @@
       "artifactName": "Spaka-Setup-${version}-${arch}.${ext}",
       "shortcutName": "Spaka",
       "deleteAppDataOnUninstall": false
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.icns",
+      "category": "Development",
+      "maintainer": "Spaka <spaka-team@proton.me>",
+      "synopsis": "Build websites by talking to an agent",
+      "executableName": "spaka",
+      "extraResources": [
+        {
+          "from": "out/sandbox",
+          "to": "sandbox"
+        }
+      ],
+      "syncDesktopName": true
+    },
+    "deb": {
+      "packageName": "spaka",
+      "afterRemove": "build/linux/after-remove.sh",
+      "appArmorProfile": "build/linux/apparmor-profile",
+      "depends": [
+        "libgtk-3-0",
+        "libnotify4",
+        "libnss3",
+        "libxss1",
+        "libxtst6",
+        "xdg-utils",
+        "libatspi2.0-0",
+        "libuuid1",
+        "libsecret-1-0",
+        "libgbm1",
+        "libasound2t64 | libasound2"
+      ],
+      "recommends": []
     }
   }
 }

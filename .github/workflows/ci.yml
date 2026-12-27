@@ -1,6 +1,7 @@
 # Every push to main, every pull request, and a run asked for (by ci-box.yml
 # or by hand in the Actions tab). On Linux, always: lint, types, the unit
-# tests and the whole-app checks in eight shards, the quick answer (Q753). On macOS (Apple silicon) and Windows, the two
+# tests, the whole-app checks in eight shards, the quick answer (Q753), and
+# the .deb installed on the Ubuntu versions it is for. On macOS (Apple silicon) and Windows, the two
 # systems Spaka is published for, whose runners cost the most: only on main,
 # on a run asked for, or for a pull request whose description has its box
 # ticked (.github/pull_request_template.md; Q447-Q449). There, the unit tests
@@ -279,6 +280,102 @@ jobs:
             e2e/.runs/*.png
             e2e/.runs/*.log
             e2e/.runs/report.json
+          include-hidden-files: true
+          if-no-files-found: ignore
+      - name: Stop the whole run on a failure
+        if: failure() && github.ref == 'refs/heads/main'
+        shell: bash
+        run: gh run cancel ${{ github.run_id }} --repo ${{ github.repository }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+  # Spaka's .deb (docs/plans/linux.md, slice 4), built and installed by apt on the Ubuntu versions it is for, their
+  # restriction on user namespaces left on: the checks run the app from /opt/Spaka, under the AppArmor profiles
+  # its package brings.
+  deb:
+    name: The .deb on ${{ matrix.os }}
+    needs: changes
+    if: needs.changes.outputs.tests == 'true'
+    strategy:
+      fail-fast: ${{ github.ref == 'refs/heads/main' }}
+      matrix:
+        include:
+          - { os: ubuntu-24.04, bare: "ubuntu:24.04 debian:13" }
+          - { os: ubuntu-26.04, bare: "ubuntu:26.04" }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Restore Spaka's sandbox
+        id: sandbox
+        uses: actions/cache@v6
+        with:
+          path: |
+            apps/desktop/out/sandbox
+            apps/desktop/out/sandbox.sha256
+          key: sandbox-${{ runner.os }}-${{ hashFiles('apps/desktop/native/**', 'apps/desktop/scripts/build-sandbox.mjs', 'apps/desktop/scripts/build-linux-sandbox.mjs') }}-zig-0.17.0
+      - uses: mlugg/setup-zig@v2
+        if: steps.sandbox.outputs.cache-hit != 'true'
+        with:
+          version: 0.17.0
+      - run: pnpm install --frozen-lockfile
+      # gzip: xz, the release's, takes several minutes more.
+      - name: Make the .deb
+        run: |
+          pnpm --filter @spaka/desktop dist:linux -c.deb.compression=gz
+          echo "SPAKA_DEB=$(ls "$PWD"/apps/desktop/dist/*.deb)" >> "$GITHUB_ENV"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      # The runner has many libraries a fresh system does not: there, the package alone brings those the app loads.
+      - name: Install it on bare systems, and find every library
+        run: |
+          for image in ${{ matrix.bare }}; do
+            echo "::group::$image"
+            docker run --rm -v "$SPAKA_DEB:/spaka.deb:ro" "$image" bash -ec '
+              apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends /spaka.deb
+              libraries=$(ldd /opt/Spaka/spaka)
+              if grep "not found" <<<"$libraries"; then exit 1; fi'
+            echo "::endgroup::"
+          done
+      - name: Install it here, Ubuntu's restriction on
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=1
+          sudo apt-get update -q
+          command -v xvfb-run || sudo apt-get install -y -q xvfb
+          sudo apt-get install -y -q "$SPAKA_DEB"
+      # Electron from the checkout is these tests' Node: fetched once, before three files ask for it at once.
+      - name: Check Spaka's sandbox under the package's profile
+        run: |
+          pnpm --filter @spaka/desktop exec node -e "require('electron')"
+          node scripts/checks.ts apps/desktop/src/main/agent/linux-sandbox.test.ts apps/desktop/src/main/agent/claude-linux.test.ts apps/desktop/src/main/agent/acp/linux.test.ts
+        env:
+          SPAKA_SANDBOX_DIR: /opt/Spaka/resources/sandbox
+      # The server modules and the Pi harness's shell, confined, in the installed app.
+      - name: Check the installed app
+        run: xvfb-run -a --server-args="-screen 0 1920x1080x24" node scripts/checks.ts --config e2e/vitest.config.ts e2e/packaged.e2e.ts e2e/server-modules.e2e.ts e2e/agent-pi-replay.e2e.ts
+        env:
+          SPAKA_PACKAGED: "1"
+          GH_TOKEN: ${{ github.token }}
+      - name: Check its update with the app open, and its removal
+        run: xvfb-run -a --server-args="-screen 0 1920x1080x24" node scripts/checks.ts --config e2e/vitest.config.ts e2e/deb.e2e.ts
+      - name: What the kernel refused
+        if: failure()
+        run: sudo dmesg | grep -i apparmor | tail -40 || true
+      - name: Keep the logs of the checks that failed
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: deb-${{ matrix.os }}
+          path: |
+            e2e/.runs/*.png
+            e2e/.runs/*.log
           include-hidden-files: true
           if-no-files-found: ignore
       - name: Stop the whole run on a failure

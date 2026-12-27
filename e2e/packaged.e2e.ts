@@ -13,14 +13,14 @@ import { buildBlog } from "./blog-check.ts";
 import { buildGuestbook, sampleValues } from "./guestbook-check.ts";
 import { previewDriver } from "./preview-driver.ts";
 
-const built = existsSync(
-  join(
-    import.meta.dirname,
-    process.platform === "win32"
-      ? "../apps/desktop/dist/win-unpacked/Spaka.exe"
-      : "../apps/desktop/dist/mac-arm64/Spaka.app",
-  ),
-);
+const PACKAGED: Partial<Record<NodeJS.Platform, string>> = {
+  darwin: join(import.meta.dirname, "../apps/desktop/dist/mac-arm64/Spaka.app"),
+  win32: join(import.meta.dirname, "../apps/desktop/dist/win-unpacked/Spaka.exe"),
+  linux: "/opt/Spaka/spaka",
+};
+// On Linux, only when asked for (SPAKA_PACKAGED=1): the Spaka installed there may be the maker's own.
+const built =
+  existsSync(PACKAGED[process.platform] ?? "") && (process.platform !== "linux" || process.env.SPAKA_PACKAGED === "1");
 const real = process.env.SPAKA_REAL_AGENT === "1";
 const configDir = agentConfigDir();
 
@@ -72,8 +72,8 @@ async function load(launched: LaunchedApp, url: string) {
   }, url);
 }
 
-// Run after `pnpm --filter @spaka/desktop package`.
-describe.runIf(built && (process.platform === "darwin" || process.platform === "win32"))("the packaged app", () => {
+// Run after `pnpm --filter @spaka/desktop package`; on Linux, once the .deb of `dist:linux` is installed, with SPAKA_PACKAGED=1.
+describe.runIf(built)("the packaged app", () => {
   test.runIf(process.platform === "win32")("ships Spaka's sandbox launcher and its stand-ins (ADR 0019)", () => {
     const sandbox = join(import.meta.dirname, "../apps/desktop/dist/win-unpacked/resources/sandbox");
     for (const file of ["spaka-sandbox.exe", "shell/powershell.exe", "shell/pwsh.exe"])
