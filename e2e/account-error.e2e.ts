@@ -72,8 +72,14 @@ describe("a sign-in error once Claude is signed in", () => {
     await w.getByTestId("message-input").fill("Make it warm");
     await w.getByTestId("message-input").press("Enter");
     await w.getByTestId("agent-error").waitFor();
+    const signedInAt = () =>
+      // biome-ignore lint/suspicious/noExplicitAny: the main process's globals, set for checks
+      launched.app.evaluate(() => (globalThis as any).spaka.settings.get().claudeSignedInAt);
+    const first = await signedInAt();
+    expect(first).toBeGreaterThan(0);
     await claude(true);
     await until(async () => (await w.getByTestId("account-bar").count()) === 0);
+    expect(await signedInAt()).toBe(first);
     expect(await w.getByTestId("agent-error").count()).toBe(1);
     // A key given goes through the app's own way of telling it: the error goes, the reply cut short stays, as stopped.
     // biome-ignore lint/suspicious/noExplicitAny: the main process's globals, set for checks

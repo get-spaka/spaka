@@ -5,6 +5,7 @@ import { Agent, type AgentOptions } from "./agent";
 let loggedIn: boolean;
 let unsure: boolean;
 let signedIn: number;
+let at: number;
 const agent = () =>
   new Agent({
     auth: {
@@ -16,7 +17,10 @@ const agent = () =>
     dataFor: () => "",
     emitConversation: () => {},
     emitStatus: () => {},
-    onClaudeSignedIn: () => signedIn++,
+    onClaudeSignedIn: (when: number) => {
+      signedIn++;
+      at = when;
+    },
   } as unknown as AgentOptions);
 
 beforeEach(() => {
@@ -63,4 +67,43 @@ test("signing in over a sign-in that ended counts when it finishes, not when it 
   expect(signedIn).toBe(0);
   await a.signInChanged(true);
   expect(signedIn).toBe(1);
+});
+
+test("a sign-in made while the binary does not answer counts at its next answer, at the time it was made", async () => {
+  loggedIn = false;
+  const a = agent();
+  await a.checkSignIn();
+  unsure = true;
+  const before = Date.now();
+  const change = a.signInChanged(true);
+  const after = Date.now();
+  await change;
+  expect(signedIn).toBe(0);
+  unsure = false;
+  loggedIn = true;
+  await a.checkSignIn();
+  expect(signedIn).toBe(1);
+  expect(at).toBeGreaterThanOrEqual(before);
+  expect(at).toBeLessThanOrEqual(after);
+});
+
+test("signed out, no answer, then signed in: a sign-in made elsewhere counts", async () => {
+  loggedIn = false;
+  const a = agent();
+  await a.checkSignIn();
+  unsure = true;
+  await a.checkSignIn();
+  unsure = false;
+  loggedIn = true;
+  await a.checkSignIn();
+  expect(signedIn).toBe(1);
+});
+
+test("a sign-in the binary denies is forgotten", async () => {
+  loggedIn = true;
+  const a = agent();
+  await a.checkSignIn();
+  loggedIn = false;
+  await a.signInChanged(true);
+  expect(signedIn).toBe(0);
 });

@@ -82,7 +82,7 @@ export type AgentOptions = {
   emitConversation: (projectId: string, event: ConversationEvent, seq: number) => void;
   emitStatus: (status: AgentStatus) => void;
   /** Claude was signed in to, or given a key: not a sign-in found already made at launch. */
-  onClaudeSignedIn?: () => void;
+  onClaudeSignedIn?: (at: number) => void;
   /** Where the OpenAI and Gemini keys are checked (Q776); false checks none, as the checks do by default. */
   checkUrls?: CheckUrls | false;
   onAgentEvent?: (projectId: string, event: AgentEvent) => void;
@@ -113,6 +113,10 @@ export class Agent {
   private readonly seqs = new Map<string, number>();
   private current: ProjectInfo | undefined;
   private authState: AuthState | undefined;
+  /** When a sign-in was made, or a key given, that the binary has not confirmed yet. */
+  private signInMadeAt: number | undefined;
+  /** The binary's last answer was "signed out"; a check it left unanswered changes nothing here. */
+  private signedOut = false;
   /** What went wrong with the accounts (Q776). */
   private quotaTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly troubles = new AccountTroubles(() => this.o.emitStatus(this.status()));
@@ -619,13 +623,18 @@ export class Agent {
   }
 
   /** Asks the binary whether it is signed in, then tells the interface. */
-  async checkSignIn(made = false) {
+  async checkSignIn() {
+    const asked = Date.now();
     const state = await this.o.auth.status();
-    const before = this.authState;
     this.authState = state;
     this.o.emitStatus(this.status());
-    // Signed out until now, as the binary itself said, or signed in to again over a sign-in that had ended.
-    if (state.loggedIn && (made || (before && !before.loggedIn && !before.unsure))) this.o.onClaudeSignedIn?.();
+    if (state.unsure) return state;
+    // Signed out until now, or signed in to again over a sign-in that had ended.
+    const signedInAt = state.loggedIn ? (this.signInMadeAt ?? (this.signedOut ? asked : undefined)) : undefined;
+    // "Signed out" from a check asked before the sign-in says nothing of it.
+    if (state.loggedIn || (this.signInMadeAt ?? 0) <= asked) this.signInMadeAt = undefined;
+    this.signedOut = !state.loggedIn;
+    if (signedInAt !== undefined) this.o.onClaudeSignedIn?.(signedInAt);
     return state;
   }
 
@@ -644,9 +653,10 @@ export class Agent {
 
   /** The sign-in changed (signed in, key added or removed): idle agents start again with it. */
   async signInChanged(made = false) {
+    if (made) this.signInMadeAt = Date.now();
     const before = this.authState?.loggedIn;
     this.troubles.set("claude", undefined);
-    await this.checkSignIn(made);
+    await this.checkSignIn();
     if (this.authState?.loggedIn && !before) this.restartIdle();
   }
 

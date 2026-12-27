@@ -1185,7 +1185,7 @@ async function main() {
       if (event.type === "turn-end" && projectId === current?.id) void syncPackages(current);
     },
     emitStatus: (status) => ipc.emit("agent:status", status),
-    onClaudeSignedIn: () => ipc.emit("settings:changed", settings.set({ claudeSignedInAt: Date.now() })),
+    onClaudeSignedIn: (at) => ipc.emit("settings:changed", settings.set({ claudeSignedInAt: at })),
     checkUrls: env.accountChecks === "off" ? false : env.accountChecks,
     // A replayed agent asks no model for a website's name: a check may give it one.
     ...(env.nameReply || env.agentReplay || env.piReplay ? { nameWith: async () => env.nameReply } : {}),
