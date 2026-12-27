@@ -168,6 +168,9 @@ export async function fakeHosting({ slow = 0 }: { slow?: number } = {}): Promise
     }
     answer(404, { error: { code: "not-found", message: `No ${method} ${path} in Spaka's hosting API.` } });
   });
+  // Connections are kept however long they stay idle: when the machine stops for more than Node's 5 seconds, the
+  // server would close one just as the app, waking up too, sends its next request on it, which then fails.
+  server.keepAliveTimeout = 0;
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const { port } = server.address() as AddressInfo;
   return {

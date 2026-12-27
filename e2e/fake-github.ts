@@ -310,6 +310,8 @@ export function fakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
         response.writeHead(result.status, { "content-type": result.type ?? "application/json" });
         response.end(result.raw ?? (result.body === undefined ? "" : JSON.stringify(result.body)));
       });
+      // Idle connections are kept, as fake-hosting.ts explains.
+      server.keepAliveTimeout = 0;
       await new Promise<void>((r) => server!.listen(0, "127.0.0.1", r));
       origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
       return origin;
