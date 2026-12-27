@@ -1,15 +1,22 @@
 # Each tag vX.Y.Z builds the app for macOS (Apple silicon, signed and
-# notarized) and Windows (x64, NSIS installer, beta and unsigned), attaches
-# them to a draft release, then publishes it once both are there (Q364). Its
-# notes are docs/releases/X.Y.Z.md. A tag with a dash (v0.2.0-rc.1) is a
+# notarized), Windows (x64, NSIS installer, beta and unsigned) and Linux (x64,
+# .deb), attaches them to a draft release, then publishes it once all are there
+# (Q364). Its notes are docs/releases/X.Y.Z.md. A tag with a dash (v0.2.0-rc.1) is a
 # pre-release. The app updates itself from these releases (latest-mac.yml,
-# latest.yml).
+# latest.yml), and on Linux from Spaka's apt repository, which the published
+# release's .deb goes to last (Q815).
+#
+# Linux is part of a release once apps/desktop/build/linux/apt-key.asc, the
+# public key of that repository, is in the repository: before, the .deb would
+# never be updated, and 0.2.1 goes out without it (docs/plans/linux.md).
 #
 # Secrets, entered by the maintainer in the `release` environment (tags v*
 # only, a maintainer's approval), never in the repository's or the
 # organization's secrets, which every branch reaches: CSC_LINK (the Developer
 # ID Application certificate as a base64 .p12), CSC_KEY_PASSWORD, APPLE_API_KEY
-# (the App Store Connect key's .p8 content), APPLE_API_KEY_ID, APPLE_API_ISSUER.
+# (the App Store Connect key's .p8 content), APPLE_API_KEY_ID, APPLE_API_ISSUER;
+# for the apt repository, APT_SIGNING_KEY, R2_ACCOUNT_ID, R2_ACCESS_KEY_ID and
+# R2_SECRET_ACCESS_KEY, with the variable R2_BUCKET.
 name: Release
 on:
   push:
@@ -23,11 +30,26 @@ jobs:
   # installer and latest.yml landed in a second draft that was never published.
   draft:
     runs-on: ubuntu-latest
+    outputs:
+      linux: ${{ steps.linux.outputs.linux }}
     steps:
+      - uses: actions/checkout@v7
+      - name: Whether Linux is part of the release
+        id: linux
+        shell: bash
+        run: |
+          if [ -f apps/desktop/build/linux/apt-key.asc ]; then linux=true; else linux=false; fi
+          echo "linux=$linux" >> "$GITHUB_OUTPUT"
       - name: Create the draft release
         shell: bash
         run: |
-          if ! gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          draft=$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null || true)
+          # Built again, a version would differ from the one makers have, and the apt repository would refuse it.
+          if [ "$draft" = false ]; then
+            echo "::error::$GITHUB_REF_NAME is already published: run again the job that failed, alone."
+            exit 1
+          fi
+          if [ -z "$draft" ]; then
             gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "${GITHUB_REF_NAME#v}"
           fi
         env:
@@ -37,11 +59,10 @@ jobs:
     strategy:
       fail-fast: true
       matrix:
-        include:
-          - os: macos-latest
-            args: --mac --arm64
-          - os: windows-latest
-            args: --win --x64
+        include: >-
+          ${{ fromJSON(needs.draft.outputs.linux == 'true'
+          && '[{"os":"macos-latest","args":"--mac --arm64"},{"os":"windows-latest","args":"--win --x64"},{"os":"ubuntu-24.04","args":"--linux --x64"}]'
+          || '[{"os":"macos-latest","args":"--mac --arm64"},{"os":"windows-latest","args":"--win --x64"}]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     environment: release
@@ -56,9 +77,9 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
-      # zig builds Spaka's sandbox launcher for Windows (ADR 0019, scripts/build-sandbox.mjs).
+      # zig builds Spaka's sandbox for Windows and for Linux (ADR 0019 and 0025, scripts/build-sandbox.mjs).
       - uses: mlugg/setup-zig@v2
-        if: runner.os == 'Windows'
+        if: runner.os != 'macOS'
         with:
           version: 0.17.0
       - run: pnpm install --frozen-lockfile
@@ -81,6 +102,7 @@ jobs:
         shell: bash
         run: |
           pnpm build
+          if [ "$RUNNER_OS" = Linux ]; then node scripts/build-linux-sandbox.mjs --required; fi
           node scripts/template.mjs snapshot
           pnpm exec electron-builder ${{ matrix.args }} --publish always
         env:
@@ -91,8 +113,18 @@ jobs:
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
           # Windows is not signed yet (Q365).
           CSC_IDENTITY_AUTO_DISCOVERY: ${{ runner.os == 'macOS' && 'true' || 'false' }}
+      # For the job that signs it: what this run built, not what the release's page holds by then, which whoever can
+      # write to the repository can replace.
+      - name: Keep the .deb for the apt repository
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v7
+        with:
+          name: deb
+          path: apps/desktop/dist/Spaka-*-amd64.deb
+          compression-level: 0
+          if-no-files-found: error
   publish:
-    needs: build
+    needs: [draft, build]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -106,9 +138,46 @@ jobs:
           if [[ "$version" == *-* ]]; then args+=(--prerelease); else args+=(--latest); fi
           # Every file in the one release before it goes out: a missing one would leave the app without its update.
           version_files=$(gh release view "$GITHUB_REF_NAME" --json assets --jq '[.assets[].name] | join(" ")')
-          for file in latest-mac.yml latest.yml "Spaka-$version-arm64.dmg" "Spaka-$version-arm64.zip" "Spaka-Setup-$version-x64.exe"; do
+          files=(latest-mac.yml latest.yml "Spaka-$version-arm64.dmg" "Spaka-$version-arm64.zip" "Spaka-Setup-$version-x64.exe")
+          if [ "$LINUX" = true ]; then files+=("Spaka-$version-amd64.deb"); fi
+          for file in "${files[@]}"; do
             [[ " $version_files " == *" $file "* ]] || { echo "Missing from the release: $file"; exit 1; }
           done
           gh release edit "$GITHUB_REF_NAME" "${args[@]}"
         env:
           GH_TOKEN: ${{ github.token }}
+          LINUX: ${{ needs.draft.outputs.linux }}
+  # The .deb of the published release, in the apt repository that updates the installed ones. Run again by itself
+  # when it fails: what was already sent is left as it is.
+  apt:
+    needs: [draft, publish]
+    if: needs.draft.outputs.linux == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: release
+    # One release at a time writes the index.
+    concurrency:
+      group: apt-repository
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      # For the client that signs R2's requests alone: nothing the packages would run here.
+      - run: pnpm install --frozen-lockfile --ignore-scripts --filter @spaka/desktop
+      - name: Take the .deb this run built
+        uses: actions/download-artifact@v8
+        with:
+          name: deb
+          path: ${{ runner.temp }}/deb
+      - name: Send it to the apt repository, then the signed index
+        run: node scripts/apt-repository.ts "$RUNNER_TEMP/deb/Spaka-${GITHUB_REF_NAME#v}-amd64.deb"
+        env:
+          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
