@@ -33,6 +33,12 @@ describe("Kindly's reply card", () => {
     pick("sunday", ${JSON.stringify(sunday)});
     form.elements.song.value = "September";
     form.elements.note.value = "We can't wait.";
+    // The card's copy that slides into the envelope: seen, the sealing has begun.
+    new MutationObserver((_, seen) => {
+      if (!document.querySelector("[data-seal] .sealed-card")) return;
+      window.__sealing = true;
+      seen.disconnect();
+    }).observe(document.body, { childList: true, subtree: true });
     form.querySelector('button[type="submit"]').click();
     return true;
   })()`;
@@ -42,11 +48,12 @@ describe("Kindly's reply card", () => {
     return sealed ? { text: sealed.textContent.replace(/\\s+/g, " ").trim(), form: !!document.querySelector('form[hx-post="/_data/rsvps"]') } : null;
   })()`;
   /**
-   * Whether the sealing has come to rest: the card's copy that slid into the
-   * envelope removed, and no animation with an end still running (those the
-   * page's scroll drives, the header's, are left out).
+   * Whether the sealing has come to rest: begun, since the envelope is there a
+   * moment before its script plays it, the card's copy that slid into it removed,
+   * and no animation with an end still running (those the page's scroll drives,
+   * the header's, are left out).
    */
-  const AT_REST = `!!document.querySelector("[data-seal]") && !document.querySelector("[data-seal] .sealed-card") &&
+  const AT_REST = `window.__sealing === true && !document.querySelector("[data-seal] .sealed-card") &&
     !document.getAnimations().some((a) => a.playState === "running" && a.timeline instanceof DocumentTimeline &&
       a.effect?.getComputedTiming().endTime !== Infinity)`;
 
