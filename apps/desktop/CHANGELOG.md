@@ -1,5 +1,40 @@
 # @spaka/desktop
 
+## 0.2.1-rc.2
+
+### Patch Changes
+
+- fix(conversation): drop the sign-in error once Claude is signed in ([#230](https://github.com/get-spaka/spaka/pull/230))
+
+  A turn that failed because Claude was not signed in keeps its error in the conversation. It is no longer shown once Claude is signed in to, or given a key, after it.
+- feat(sandbox): confine Claude and Antigravity on Linux ([#219](https://github.com/get-spaka/spaka/pull/219))
+
+  Claude's shell runs under Spaka's bubblewrap (ADR 0025), and no longer in auto mode; Antigravity is offered on Linux, under the same one. Spaka is not published for Linux yet.
+- feat(linux): update Spaka from an apt repository of its own ([#233](https://github.com/get-spaka/spaka/pull/233))
+
+  The `.deb` registers the repository and its key when it is built with one, and Spaka says "Update ready" once the system has installed another version. Spaka is not published for Linux yet.
+- feat(linux): package Spaka as a .deb, installed and checked by CI ([#231](https://github.com/get-spaka/spaka/pull/231))
+
+  It brings the AppArmor profiles Chromium's sandbox and Spaka's need, and an update under the running app leaves them in place. electron-updater is off on Linux, where the system updates Spaka (Q815). Spaka is not published for Linux yet.
+- feat(linux): say why the sandbox doesn't start and how to repair it ([#225](https://github.com/get-spaka/spaka/pull/225))
+
+  Where Spaka's sandbox does not start, the start screen says so, the cause read from the sandbox's own words (Ubuntu's AppArmor, user namespaces turned off, missing files) and its repair, with **Check again**; in a website, a bar over the message box holds sending and opens the same explanation (Q819). A program the sandbox cannot start is refused with that reason, an export that runs a page's load included. Spaka is not published for Linux yet.
+- feat(sandbox): confine the server modules and the Pi harness's shell on Linux ([#217](https://github.com/get-spaka/spaka/pull/217))
+
+  Both run under a bubblewrap of Spaka's own (ADR 0025), tried at start-up, and neither runs where it does not start (Q816). Spaka is not published for Linux yet.
+- feat(linux): keep the secrets without a keyring, encrypted with a key of Spaka's own ([#224](https://github.com/get-spaka/spaka/pull/224))
+
+  On a Linux computer without a keyring, where Electron would encrypt with a key every computer shares, Spaka encrypts the keys and sign-ins it keeps with a key of its own, in its data and hidden from every confined program, and Settings › Accounts says that a keyring keeps them safer (Q820). Spaka is not published for Linux yet.
+- feat(linux): name the desktop and its file manager, and leave the window's buttons free ([#223](https://github.com/get-spaka/spaka/pull/223))
+
+  On Linux the interface no longer calls the system "Windows" nor its file manager "File Explorer", and its top bars keep the room the system's title bar gives the window's buttons, on either side, read from the window rather than fixed at 144 pixels. Spaka is not published for Linux yet.
+- fix(skills): give the agent a skill's name, description and text only ([#220](https://github.com/get-spaka/spaka/pull/220))
+
+  Claude gets what Spaka reads of a skill's front matter, no other field. A description on several lines, or with quotes, is read whole for every agent.
+- fix(preview): show the page just opened when edit mode begins ([#222](https://github.com/get-spaka/spaka/pull/222))
+
+  On a website with scripts, leaving visitor mode loads the page again; asked by the page itself, that cancelled the opening of another one. The checks no longer depend on the speed of the machine they run on (Q818).
+
 ## 0.2.1-rc.1
 
 ### Patch Changes
